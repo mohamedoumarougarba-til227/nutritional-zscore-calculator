@@ -41,8 +41,7 @@ class WorkspaceApp {
         let prefs = {},legacy='';
         try { prefs = JSON.parse(localStorage.getItem('zscore-ui-v2') || '{}')||{}; } catch (_) { /* Keep work independent of optional settings. */ }
         try { legacy=localStorage.getItem('zscore-app-language'); } catch (_) { /* Keep work independent of optional settings. */ }
-        const device=typeof navigator==='undefined'?{}:navigator;
-        this.prefs = { language: LanguageUI.preferredLanguage(prefs.language,legacy,device.languages,device.language), theme: ['light', 'dark', 'system'].includes(prefs.theme) ? prefs.theme : 'system' };
+        this.prefs = { language: LanguageUI.preferredLanguage(prefs.language,legacy), theme: LanguageUI.preferredTheme(prefs.theme) };
         this.prefs.navCollapsed = prefs.navCollapsed === true;
         this.prefs.dateFormat=['auto','dmy','mdy','iso'].includes(prefs.dateFormat)?prefs.dateFormat:'auto';
         this.prefs.timeZone=DateUI.validTimeZone(prefs.timeZone)?prefs.timeZone:'system';
@@ -697,7 +696,7 @@ class WorkspaceApp {
         const host=this,opener=document.activeElement,dialog=document.createElement('dialog'),frame=document.createElement('iframe');
         dialog.className='context-tour-host';dialog.setAttribute('aria-label',this.t('tourLaunch'));
         frame.title=this.t('tourDemo');frame.setAttribute('sandbox','allow-same-origin');frame.referrerPolicy='no-referrer';
-        const originalLanguage=this.prefs.language,originalTheme=this.prefs.theme||'system';
+        const originalLanguage=LanguageUI.preferredLanguage(this.prefs.language),originalTheme=LanguageUI.preferredTheme(this.prefs.theme);
         let language=originalLanguage,theme=originalTheme,index=0,demo=null,route=[],finished=false,resize=null,doc=null,detachLayout=()=>{};
         let started=false,configurationOpen=false,startChapter='Welcome';
         const themeMedia=matchMedia('(prefers-color-scheme: dark)');

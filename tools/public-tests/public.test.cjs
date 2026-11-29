@@ -531,18 +531,19 @@ test('floating menu anchors stay inside the viewport and switch direction based 
 });
 
 
-test('first use follows supported browser languages and keeps explicit preferences',()=>{
+test('first visit defaults to English and light irrespective of device and preserves saved preferences',()=>{
     const {ReleaseGuard}=require('../../src/js/workspace-bootstrap.js');
     for(const [saved,legacy,languages,language,expected] of [
         ['ar','fr',['en-US'],'en-US','ar'],
-        [null,'en',['fr-FR'],'fr-FR','en'],
-        [null,null,['ar-NE','fr-FR'],'ar-NE','ar'],
+        [null,'fr',['en-US'],'en-US','fr'],
+        [null,null,['ar-NE','fr-FR'],'ar-NE','en'],
         [null,null,['en-GB'],'en-GB','en'],
         [null,null,['de-DE','en-US'],'de-DE','en'],
-        ['invalid',null,['es-ES'],'es-ES','fr'],
-        [null,null,[],'fr-NE','fr'],
-        [null,null,[],'','fr']
+        ['invalid',null,['es-ES'],'es-ES','en'],
+        [null,null,[],'fr-NE','en'],
+        [null,null,[],'','en']
     ])assert.equal(ReleaseGuard.preferredLanguage(saved,legacy,languages,language),expected);
+    for(const [saved,expected] of [[null,'light'],[undefined,'light'],['invalid','light'],['dark','dark'],['system','system'],['light','light']])assert.equal(ReleaseGuard.preferredTheme(saved),expected);
 });
 test('floating menu defaults to upper right and retains saved device position',()=>{
     const previous=global.localStorage;

@@ -12,14 +12,13 @@ class ReleaseGuard {
             event.userChoice.then(clear,clear);
         }
     }
-    static preferredLanguage(saved,legacy,languages=[],language='') {
+    static preferredLanguage(saved,legacy) {
         const supported=['fr','en','ar'];
         for(const choice of [saved,legacy])if(supported.includes(choice))return choice;
-        for(const locale of [...(Array.isArray(languages)?languages:[]),language]){
-            const base=typeof locale==='string'?locale.trim().toLowerCase().split(/[-_]/)[0]:'';
-            if(supported.includes(base))return base;
-        }
-        return 'fr';
+        return 'en';
+    }
+    static preferredTheme(saved) {
+        return ['light','dark','system'].includes(saved)?saved:'light';
     }
     static isReleaseResource(target,baseURI=document.baseURI) {
         const script=target?.tagName==='SCRIPT',style=target?.tagName==='LINK'&&target.getAttribute('rel')==='stylesheet';
@@ -90,11 +89,10 @@ else {window.ReleaseGuard=ReleaseGuard;
     let prefs = {},legacy='';
     try { prefs = JSON.parse(localStorage.getItem('zscore-ui-v2') || '{}')||{}; } catch (_) { /* Settings are optional. */ }
     try { legacy=localStorage.getItem('zscore-app-language'); } catch (_) { /* Settings are optional. */ }
-    const theme=['light','dark','system'].includes(prefs.theme)?prefs.theme:'system';
+    const theme=ReleaseGuard.preferredTheme(prefs.theme);
     const dark = theme === 'dark' || theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    const device=typeof navigator==='undefined'?{}:navigator;
-    document.documentElement.lang = ReleaseGuard.preferredLanguage(prefs.language,legacy,device.languages,device.language);
+    document.documentElement.lang = ReleaseGuard.preferredLanguage(prefs.language,legacy);
     document.documentElement.dir = document.documentElement.lang === 'ar' ? 'rtl' : 'ltr';
     window.addEventListener('beforeinstallprompt',event=>ReleaseGuard.captureInstallOffer(event,()=>window.dispatchEvent(new Event('zscore-install-ready'))));
     window.addEventListener('appinstalled',()=>{ReleaseGuard.installPrompt=null;window.dispatchEvent(new Event('zscore-install-ready'));});
