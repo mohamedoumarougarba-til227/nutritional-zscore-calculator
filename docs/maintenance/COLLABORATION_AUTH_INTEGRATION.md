@@ -15,3 +15,6 @@ Only the dedicated project, not Badge Access or PharmaTrace. Keep verified email
 - Confirm gate closed after tests. The new adapter is not a security guarantee: DB tests with mocked claims and SDK stubs do not qualify actual sessions, email delivery, revocation or recovery. The clinical capability gate is closed, and its future synthetic test activation is not permission to process real patients.
 
 Official documentation: https://supabase.com/docs/guides/auth/passwords ; https://supabase.com/docs/guides/auth/auth-email-templates ; https://supabase.com/docs/guides/auth/auth-mfa ; https://supabase.com/docs/guides/auth/signout ; https://supabase.com/docs/guides/auth/auth-smtp .
+
+## Runtime version
+Vercel and npm package metadata are pinned to Node 24.x to prevent automatic major-version changes and match the project setting. The existing direct Node 20 public regression matrix remains unchanged until a separate support-policy decision. Offline runtime scripts do not install packages. Verify the full Node 20/24 CI after the final reproducible release commit.
