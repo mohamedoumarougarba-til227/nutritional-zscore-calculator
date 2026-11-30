@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {CollaborationAccountPanel,RequestKeys,safeRows,boundedFetch}=require('../../src/js/components/collaboration-account.js');
+const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,boundedFetch}=require('../../src/js/components/collaboration-account.js');
 const id='81000000-0000-4000-8000-000000000001';
 test('account panel has distinct FR EN AR labels without a client or network initialization',()=>{
     assert.equal(CollaborationAccountPanel.label('fr'),'Compte collaboratif');assert.equal(CollaborationAccountPanel.label('en'),'Collaborative account');assert.equal(CollaborationAccountPanel.label('ar'),'الحساب التعاوني');
@@ -29,3 +29,16 @@ test('auth UI retains branded mark, compact inline recovery and resend, password
 });
 
 test('recovery must load verified factors before rendering password reset, resend retains deadline and the visibility control is accessible',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.match(s,/if\(!this\.#factorsLoaded\)/);assert.match(s,/this\.#resendUntil=cooldown/);assert.match(s,/toggle\.setAttribute\('aria-label'/);assert.match(s,/createElementNS/);});
+
+test('organization members are bounded, ordered, typed and stripped of unneeded fields',()=>{
+    const b='81000000-0000-4000-8000-000000000002';
+    const row={user_id:id,display_name:'<img src=x>',role:'member',status:'active',revision:1,email:'never displayed'};
+    assert.deepEqual(safeMemberRows([row]),[{id,name:'<img src=x>',role:'member',status:'active',revision:1}]);
+    for(const invalid of [[row,row],[{...row,user_id:b},row],[{...row,role:'platform_admin'}],[{...row,status:'deleted'}],[{...row,revision:0}],[{...row,revision:'1'}],[{...row,display_name:{}}],Array(26).fill(row)])assert.throws(()=>safeMemberRows(invalid),{code:'invalid_response'});
+});
+test('administrative member editor rejects owner, self, revoked and non-admin actors',()=>{
+    const m={id:'81000000-0000-4000-8000-000000000002',role:'member',status:'active',revision:1};
+    assert.deepEqual(memberEditOptions('owner',id,m),{roles:['admin','member'],statuses:['active','suspended','revoked']});
+    assert.deepEqual(memberEditOptions('admin',id,m).roles,['member']);
+    for(const [actor,member] of [['member',m],['admin',{...m,role:'admin'}],['owner',{...m,role:'owner'}],['owner',{...m,id}],['owner',{...m,status:'revoked'}]])assert.equal(memberEditOptions(actor,id,member),null);
+});

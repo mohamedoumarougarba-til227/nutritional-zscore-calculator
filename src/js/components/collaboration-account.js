@@ -11,6 +11,12 @@ ar:{account:'الحساب التعاوني',pilot:'وصول تعاوني قيد 
 };
 const extraLabels={"fr":{"loginTitle":"Bienvenue","loginIntro":"Connectez-vous à votre espace de travail.","signupTitle":"Créer votre compte","signupIntro":"Un compte gratuit pour collaborer avec votre équipe.","recoverTitle":"Mot de passe oublié ?","recoverIntro":"Saisissez votre adresse pour recevoir un code de réinitialisation.","verifyTitle":"Vérifiez votre adresse","verifyIntro":"Saisissez le code reçu par e-mail.","recoveryTitle":"Vérifiez votre identité","mfaTitle":"Sécurisez votre compte","mfaIntro":"Utilisez votre application d’authentification pour continuer.","passwordTitle":"Choisir un nouveau mot de passe","confirmPassword":"Confirmer le mot de passe","passwordRule":"12 caractères minimum","passwordMatch":"Les deux mots de passe correspondent","passwordMismatch":"Les mots de passe ne correspondent pas.","show":"Afficher","hide":"Masquer","emailHint":"nom@exemple.com","codeHint":"000000","passwordHint":"Votre mot de passe","noAccount":"Pas encore de compte ?","hasAccount":"Déjà un compte ?","confirmLink":"J’ai déjà reçu un code","resendWait":"Renvoyer dans","sendCode":"Envoyer le code","backLogin":"Retour à la connexion","chooseFactor":"Méthode de vérification","forgot":"Mot de passe oublié ?","pilotShort":"Accès d’essai · aucune donnée patient","brandSub":"Espace collaboratif"},"en":{"loginTitle":"Welcome back","loginIntro":"Sign in to your workspace.","signupTitle":"Create your account","signupIntro":"A free account to collaborate with your team.","recoverTitle":"Forgot password?","recoverIntro":"Enter your email to receive a reset code.","verifyTitle":"Verify your email","verifyIntro":"Enter the code sent to your email.","recoveryTitle":"Verify your identity","mfaTitle":"Secure your account","mfaIntro":"Use your authenticator app to continue.","passwordTitle":"Choose a new password","confirmPassword":"Confirm password","passwordRule":"At least 12 characters","passwordMatch":"Passwords match","passwordMismatch":"Passwords do not match.","show":"Show","hide":"Hide","emailHint":"name@example.com","codeHint":"000000","passwordHint":"Your password","noAccount":"New here?","hasAccount":"Already registered?","confirmLink":"I already have a code","resendWait":"Resend in","sendCode":"Send code","backLogin":"Back to sign in","chooseFactor":"Verification method","forgot":"Forgot password?","pilotShort":"Testing access · no patient data","brandSub":"Collaborative workspace"},"ar":{"loginTitle":"مرحبًا بعودتك","loginIntro":"سجّل الدخول إلى مساحة عملك.","signupTitle":"إنشاء حسابك","signupIntro":"حساب مجاني للتعاون مع فريقك.","recoverTitle":"نسيت كلمة المرور؟","recoverIntro":"أدخل بريدك الإلكتروني لتلقي رمز إعادة التعيين.","verifyTitle":"تأكيد بريدك الإلكتروني","verifyIntro":"أدخل الرمز المرسل إلى بريدك الإلكتروني.","recoveryTitle":"تحقق من هويتك","mfaTitle":"أمّن حسابك","mfaIntro":"استخدم تطبيق المصادقة للمتابعة.","passwordTitle":"اختر كلمة مرور جديدة","confirmPassword":"تأكيد كلمة المرور","passwordRule":"12 حرفًا على الأقل","passwordMatch":"كلمتا المرور متطابقتان","passwordMismatch":"كلمتا المرور غير متطابقتين.","show":"إظهار","hide":"إخفاء","emailHint":"name@example.com","codeHint":"000000","passwordHint":"كلمة مرورك","noAccount":"ليس لديك حساب؟","hasAccount":"لديك حساب بالفعل؟","confirmLink":"لدي رمز بالفعل","resendWait":"إعادة الإرسال بعد","sendCode":"إرسال الرمز","backLogin":"العودة إلى تسجيل الدخول","chooseFactor":"طريقة التحقق","forgot":"نسيت كلمة المرور؟","pilotShort":"وصول تجريبي · بدون بيانات مرضى","brandSub":"مساحة العمل التعاونية"}};
 for(const lang of Object.keys(extraLabels))Object.assign(labels[lang],extraLabels[lang]);
+const membershipLabels={
+ fr:{members:'Membres de l’organisation',editMember:'Modifier le membre',memberRole:'Rôle administratif',memberStatus:'Statut',active:'Actif',suspended:'Suspendu',revoked:'Révoqué',saveMember:'Enregistrer la modification',memberSaved:'Modification confirmée.',memberScope:'Ces rôles ne donnent pas automatiquement accès aux données cliniques.',memberRevoke:'Confirmer la révocation ? Les accès aux services seront également retirés.'},
+ en:{members:'Organization members',editMember:'Edit member',memberRole:'Administrative role',memberStatus:'Status',active:'Active',suspended:'Suspended',revoked:'Revoked',saveMember:'Save change',memberSaved:'Change confirmed.',memberScope:'These roles do not automatically grant access to clinical data.',memberRevoke:'Confirm revocation? Service access will also be removed.'},
+ ar:{members:'أعضاء المؤسسة',editMember:'تعديل العضو',memberRole:'الدور الإداري',memberStatus:'الحالة',active:'نشط',suspended:'معلّق',revoked:'ملغى',saveMember:'حفظ التعديل',memberSaved:'تم تأكيد التعديل.',memberScope:'لا تمنح هذه الأدوار تلقائيًا صلاحية الوصول إلى البيانات السريرية.',memberRevoke:'هل تؤكد الإلغاء؟ سيتم أيضًا إلغاء الوصول إلى الخدمات.'}
+};
+for(const lang of Object.keys(membershipLabels))Object.assign(labels[lang],membershipLabels[lang]);
 const locale=lang=>Object.hasOwn(labels,lang)?lang:'en';
 const isUuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const coded=code=>Object.assign(new Error(code),{code});
@@ -27,6 +33,27 @@ function safeRows(rows,kind){
         if(kind==='service'&&r.role!==null&&!['manager','contributor','reader'].includes(r.role))throw coded('invalid_response');
         return {id:r.id,name:r.name,role:r.role,verification:r.verification_status};
     });
+}
+function safeMemberRows(rows){
+    if(!Array.isArray(rows)||rows.length>PAGE)throw coded('invalid_response');
+    const seen=new Set();let previous=null;
+    return rows.map(r=>{
+        if(!r||!isUuid(r.user_id)||seen.has(r.user_id.toLowerCase())||
+            !['owner','admin','member'].includes(r.role)||!['active','suspended','revoked'].includes(r.status)||
+            !Number.isSafeInteger(r.revision)||r.revision<1||
+            !(r.display_name===null||(typeof r.display_name==='string'&&Array.from(r.display_name).length<=100)))throw coded('invalid_response');
+        const id=r.user_id.toLowerCase();
+        if(previous!==null&&id<=previous)throw coded('invalid_response');
+        seen.add(id);previous=id;
+        return {id,name:r.display_name??'',role:r.role,status:r.status,revision:r.revision};
+    });
+}
+function memberEditOptions(actorRole,actorId,member){
+    if(!isUuid(actorId)||!member||!isUuid(member.id)||actorId.toLowerCase()===member.id.toLowerCase()||
+        !['owner','admin'].includes(actorRole)||!['admin','member'].includes(member.role)||
+        !['active','suspended','revoked'].includes(member.status)||member.status==='revoked'||
+        (actorRole==='admin'&&member.role!=='member'))return null;
+    return {roles:actorRole==='owner'?['admin','member']:['member'],statuses:['active','suspended','revoked']};
 }
 function boundedFetch(fetcher,timeoutMs=20000){
     return async(input,init={})=>{
@@ -53,6 +80,7 @@ class RequestKeys{
 }
 class CollaborationAccountPanel{
     #dialog;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
+    #members=[];#memberCursor=null;#memberTarget=null;#membersOpen=false;
     #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog){
@@ -112,7 +140,8 @@ class CollaborationAccountPanel{
     }
     #alternate(body,lead,key,fn){const row=this.#el('div','','collab-alternate');if(lead)row.append(this.#el('span',this.#t(lead)));this.#link(row,key,fn);body.append(row);}
     #switch(view){this.#view=view;this.#message='';this.#render();this.#dialog.querySelector('.collab-heading')?.focus({preventScroll:true});}
-    #clearSpaces(){this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
+    #clearMembers(){this.#members=[];this.#memberCursor=null;this.#memberTarget=null;this.#membersOpen=false;}
+    #clearSpaces(){this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
     #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
     #error(e){const key=e?.code;
         if(key==='pending_request')return 'retry';
@@ -137,13 +166,13 @@ class CollaborationAccountPanel{
         else{this.#view='mfa';this.#factors=await this.#client.listFactors();this.#factorsLoaded=true;}
     }
     async #loadOrgs(after){
-        this.#orgs=safeRows(await this.#client.rpc('collab_list_my_organizations',{after_id:after,page_size:PAGE}),'org');
+        this.#clearMembers();this.#orgs=safeRows(await this.#client.rpc('collab_list_my_organizations',{after_id:after,page_size:PAGE}),'org');
         this.#orgCursor=after;this.#org=null;this.#services=[];this.#quota=null;
         this.#accountQuota=await this.#client.rpc('collab_my_quota_summary',{target_org:null});
         this.#platform=(await this.#client.rpc('collab_platform_is_admin'))===true;this.#loaded=true;
     }
     async #loadServices(org,after){
-        this.#services=safeRows(await this.#client.rpc('collab_list_my_services',{target_org:org.id,after_id:after,page_size:PAGE}),'service');
+        this.#clearMembers();this.#services=safeRows(await this.#client.rpc('collab_list_my_services',{target_org:org.id,after_id:after,page_size:PAGE}),'service');
         this.#org=org;this.#serviceCursor=after;
         this.#quota=['owner','admin'].includes(org.role)?await this.#client.rpc('collab_my_quota_summary',{target_org:org.id}):null;
     }
@@ -209,6 +238,46 @@ class CollaborationAccountPanel{
     #quotaLine(body,q,key,count,limit){
         if(q&&Number.isSafeInteger(q[count])&&Number.isSafeInteger(q[limit]))this.#p(body,this.#t(key)+': '+q[count]+' / '+q[limit],'hint');
     }
+    async #loadMembers(org,after){
+        // Clear stale rows before a fresh scoped read; never reuse a different organization's members.
+        this.#clearMembers();
+        if(this.#org?.id!==org.id||!['owner','admin'].includes(org.role))throw coded('forbidden');
+        const rows=safeMemberRows(await this.#client.rpc('collab_list_members',{target_org:org.id,target_service:null,after_user:after,page_size:PAGE}));
+        if(after&&rows.some(r=>r.id<=after.toLowerCase()))throw coded('invalid_response');
+        this.#members=rows;this.#memberCursor=after;this.#membersOpen=true;
+    }
+    #memberSelect(form,key,options,current){
+        const label=this.#el('label',this.#t(key),'collab-field'),select=this.#el('select');
+        select.name=key;select.required=true;
+        for(const value of options){const option=this.#el('option',this.#t(value));option.value=value;select.append(option);}
+        select.value=current;label.append(select);form.insertBefore(label,form.querySelector('button[type="submit"]'));
+    }
+    #memberSection(section,org){
+        this.#button(section,'members',()=>void this.#run(()=>this.#loadMembers(org,null)));
+        if(!this.#membersOpen)return;
+        const area=this.#el('section','','card');section.append(area);area.append(this.#el('h3',this.#t('members')));
+        this.#p(area,this.#t('memberScope'),'hint');
+        if(!this.#members.length)this.#p(area,this.#t('empty'),'hint');
+        for(const m of this.#members){
+            const row=this.#el('div','','collab-list-row'),name=this.#el('strong',m.name||m.id);
+            name.dir='auto';row.append(name,this.#el('span',this.#t(m.role)+' · '+this.#t(m.status),'hint'));
+            if(memberEditOptions(org.role,this.#client.state.accountId,m))this.#button(row,'editMember',()=>{this.#memberTarget=m;this.#render();});
+            area.append(row);
+        }
+        this.#page(area,this.#members,this.#memberCursor,a=>this.#loadMembers(org,a));
+        const m=this.#memberTarget,options=memberEditOptions(org.role,this.#client.state.accountId,m);
+        if(!options)return;
+        this.#p(area,m.name||m.id,'hint');
+        const form=this.#form(area,'saveMember',[['reason','text','',true,500]],async d=>{
+            if(this.#org?.id!==org.id||!options.roles.includes(d.memberRole)||!options.statuses.includes(d.memberStatus))throw coded('invalid_input');
+            if(d.memberRole===m.role&&d.memberStatus===m.status)throw coded('invalid_input');
+            if(d.memberStatus==='revoked'&&!window.confirm(this.#t('memberRevoke')))return;
+            await this.#mutate('collab_change_org_member',{target_org:org.id,target_user:m.id,new_role:d.memberRole,new_status:d.memberStatus,expected_revision:m.revision,reason:d.reason.trim()},'org-member:'+org.id+':'+m.id);
+            this.#message='memberSaved';await this.#loadMembers(org,this.#memberCursor);
+        });
+        this.#memberSelect(form,'memberRole',options.roles,m.role);
+        this.#memberSelect(form,'memberStatus',options.statuses,m.status);
+    }
     #spaces(body){
         this.#p(body,this.#t('ready'),'notice');
         this.#p(body,this.#t('personal'),'hint');
@@ -226,6 +295,7 @@ class CollaborationAccountPanel{
             if(!this.#services.length)this.#p(section,this.#t('empty'),'hint');
             for(const s of this.#services){const r=this.#el('div','','collab-list-row');r.append(this.#el('strong',s.name),this.#el('span',this.#t(s.role??'none'),'hint'));section.append(r);}
             this.#page(section,this.#services,this.#serviceCursor,a=>this.#loadServices(o,a));
+            if(['owner','admin'].includes(o.role))this.#memberSection(section,o);
             if(['owner','admin'].includes(o.role))this.#form(section,'createService',[['serviceName','text','',true,150]],async d=>{await this.#mutate('collab_create_service',{target_org:o.id,service_name:d.serviceName.trim()},'service:'+o.id);this.#message='created';await this.#loadServices(o,null);});
         }
         if(this.#platform)this.#button(body,'platform',()=>void this.#run(async()=>{this.#view='platform';await this.#loadAccounts(null);}));
@@ -253,7 +323,7 @@ class CollaborationAccountPanel{
         const close=this.#button(top,'close',()=>{if(!this.#busy&&!this.#enrollment)d.close();});close.textContent='×';close.classList.add('collab-close');close.setAttribute('aria-label',this.#t('close'));close.disabled=this.#busy||!!this.#enrollment;d.append(top);
         const body=this.#el('div','','dialog-body collab-body');d.append(body);
         const warning=this.#el('details','','collab-pilot');warning.append(this.#el('summary',this.#t('pilotShort')),this.#el('p',this.#t('warning')));body.append(warning);
-        const status=this.#p(body,this.#message?this.#t(this.#message):'','collab-status');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');if(this.#message&&!['sent','created','quotaSaved','changed'].includes(this.#message))status.classList.add('is-error');
+        const status=this.#p(body,this.#message?this.#t(this.#message):'','collab-status');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');if(this.#message&&!['sent','created','quotaSaved','changed','memberSaved'].includes(this.#message))status.classList.add('is-error');
         const state=this.#client.state;
         if(state.phase==='signed_out')this.#signedOut(body);
         else{
@@ -267,6 +337,6 @@ class CollaborationAccountPanel{
         }
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,boundedFetch};
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,boundedFetch};
 else window.CollaborationAccountPanel=CollaborationAccountPanel;
 })();
