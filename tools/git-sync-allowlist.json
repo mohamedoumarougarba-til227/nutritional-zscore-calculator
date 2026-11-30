@@ -231,6 +231,7 @@
     "supabase/migrations/20261130141452_collaboration_configurable_quotas.sql",
     "supabase/tests/configurable_quotas.sql",
     "supabase/migrations/20261130141657_collaboration_invitation_boundary.sql",
-    "supabase/tests/invitation_boundary.sql"
+    "supabase/tests/invitation_boundary.sql",
+    "supabase/migrations/20261130143305_collaboration_membership_control.sql"
   ]
 }
