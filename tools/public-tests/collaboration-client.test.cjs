@@ -1,0 +1,81 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {CollaborationClient,validatedRpc}=require('../../src/js/services/collaboration-client.js');
+const id='81000000-0000-4000-8000-000000000001',factor='81000000-0000-4000-8000-000000000002',challenge='81000000-0000-4000-8000-000000000003';
+const ok=data=>({data,error:null});
+function fixture({aal='aal1',confirmed=true,failLogout=false,signupSession=false}={}){
+    const calls=[];let level=aal;const sdk={auth:{
+        signUp:async p=>{calls.push(['signup',p]);return ok({session:signupSession?{}:null});},
+        signInWithPassword:async p=>{calls.push(['signin',p]);return ok({});},
+        getUser:async()=>ok({user:{id,email_confirmed_at:confirmed?'now':null,is_anonymous:false}}),
+        verifyOtp:async p=>{calls.push(['otp',p]);return ok({});},
+        resetPasswordForEmail:async e=>{calls.push(['recover',e]);return ok({});},
+        updateUser:async p=>{calls.push(['update',p]);return ok({});},
+        resend:async p=>{calls.push(['resend',p]);return ok({});},
+        signOut:async p=>{calls.push(['logout',p]);return failLogout?{error:{message:'private details'}}:ok({});},
+        stopAutoRefresh:()=>{},
+        mfa:{getAuthenticatorAssuranceLevel:async()=>ok({currentLevel:level}),listFactors:async()=>ok({totp:[{id:factor,status:'verified',friendly_name:'Test'}]}),
+            challenge:async p=>{calls.push(['challenge',p]);return ok({id:challenge});},
+            verify:async p=>{calls.push(['verify',p]);level='aal2';return ok({});}}
+    },rpc:async(n,p)=>{calls.push(['rpc',n,p]);return ok({success:true});}};
+    const client=new CollaborationClient({publishableKey:'sb_publishable_synthetic_only_1234567890',createClient:(url,key,opts)=>{calls.push(['factory',url,opts]);return sdk;}});
+    return {client,calls,sdk};
+}
+test('rejects privileged keys and uses only ephemeral SDK sessions',async()=>{
+    assert.throws(()=>new CollaborationClient({createClient:()=>{},publishableKey:'sb_secret_test'}),{code:'invalid_public_key'});
+    const {client,calls}=fixture();assert.equal(client.state.phase,'signed_out');
+    await client.signIn('test@example.invalid','test-password');
+    assert.equal(calls[0][1],'https://gvzblriartwetmjbrmid.supabase.co');
+    assert.deepEqual(calls[0][2].auth,{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,flowType:'pkce'});
+    assert.deepEqual(client.state,{phase:'mfa_required',accountId:id,aal:'aal1'});
+    await assert.rejects(client.rpc('collab_platform_is_admin'),{code:'mfa_required'});
+    assert.equal(calls.filter(c=>c[0]==='rpc').length,0);
+});
+test('confirmation required and no unverified session retained',async()=>{
+    const {client}=fixture({signupSession:true});
+    await assert.rejects(client.signUp('test@example.invalid','test-password'),{code:'email_confirmation_required'});
+    assert.equal(client.state.phase,'signed_out');
+    const b=fixture({confirmed:false});await assert.rejects(b.client.signIn('test@example.invalid','test-password'),{code:'unverified_session'});
+    assert.equal(b.client.state.accountId,null);
+});
+test('TOTP upgrade then scoped allowlisted RPC with strict payload',async()=>{
+    const {client,calls}=fixture();await client.signIn('test@example.invalid','test-password');
+    await client.verifyTotp(factor,'123456');assert.equal(client.state.phase,'ready');
+    await assert.rejects(client.rpc('unknown',{}),{code:'unsupported_operation'});
+    await assert.rejects(client.rpc('collab_create_service',{target_org:id,service_name:'S',request_key:id,actor_id:id}),{code:'invalid_input'});
+    await assert.rejects(client.rpc('collab_list_members',{target_org:id,target_service:null,after_user:null,page_size:101}),{code:'invalid_input'});
+    assert.deepEqual(await client.rpc('collab_create_service',{target_org:id,service_name:'S',request_key:id}),{success:true});
+    assert.equal(calls.filter(c=>c[0]==='rpc').length,1);
+});
+test('recovery is separate and requires MFA for enrolled account',async()=>{
+    const {client,calls}=fixture();await client.requestRecovery('test@example.invalid');
+    await client.verifyEmailCode('test@example.invalid','123456','recovery');
+    assert.equal(client.state.phase,'recovery');
+    await assert.rejects(client.rpc('collab_platform_is_admin'),{code:'mfa_required'});
+    await assert.rejects(client.changePassword('new-test-password'),{code:'mfa_required'});
+    await client.verifyTotp(factor,'123456');assert.equal(client.state.phase,'recovery');
+    await client.changePassword('new-test-password');assert.equal(client.state.phase,'signed_out');
+    assert.deepEqual(calls.find(c=>c[0]==='logout')[1],{scope:'global'});
+});
+test('logout failure still clears local access and reports remote uncertainty',async()=>{
+    const {client}=fixture({aal:'aal2',failLogout:true});await client.signIn('test@example.invalid','test-password');
+    await assert.rejects(client.signOut(),{code:'remote_signout_unconfirmed'});
+    assert.equal(client.state.phase,'signed_out');
+    await assert.rejects(client.rpc('collab_platform_is_admin'),{code:'mfa_required'});
+});
+test('concurrent auth actions rejected, no silent account switch',async()=>{
+    const {client,sdk}=fixture({aal:'aal2'});let finish;const pending=new Promise(r=>{finish=r;});
+    sdk.auth.signInWithPassword=()=>pending;
+    const first=client.signIn('test@example.invalid','test-password');
+    await assert.rejects(client.signIn('other@example.invalid','test-password'),{code:'operation_in_progress'});
+    finish(ok({}));await first;
+    await assert.rejects(client.signIn('other@example.invalid','test-password'),{code:'sign_out_first'});
+});
+test('typed permissions copied without accepting extra fields or coercion',()=>{
+    const permissions={read_own:true,read_all:false,contribute:true,review:false,export:false,restore:false};
+    const args={target_org:id,target_service:id,target_user:id,permissions,expected_revision:0,reason:'Test',request_key:id};
+    const copy=validatedRpc('collab_set_clinical_authorization',args);permissions.contribute=false;
+    assert.equal(copy.permissions.contribute,true);
+    assert.throws(()=>validatedRpc('collab_set_clinical_authorization',{...args,permissions:{...permissions,review:'false'}}),{code:'invalid_input'});
+    assert.throws(()=>validatedRpc('collab_set_clinical_authorization',{...args,permissions:{...permissions,admin:true}}),{code:'invalid_input'});
+});

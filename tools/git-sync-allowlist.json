@@ -1,6 +1,4 @@
 {
-  "format": 1,
-  "purpose": "Inventaire public explicite ; prÃ©server les fichiers privÃ©s et vÃ©rifier la sÃ©lection avant tout commit.",
   "files": [
     ".gitattributes",
     ".gitignore",
@@ -239,6 +237,9 @@
     "supabase/migrations/20261130144829_collaboration_clinical_authorization.sql",
     "supabase/tests/clinical_authorization.sql",
     "supabase/migrations/20261130144942_collaboration_platform_quota_admin.sql",
-    "supabase/tests/platform_quota_admin.sql"
+    "supabase/tests/platform_quota_admin.sql",
+    "src/js/services/collaboration-client.js",
+    "tools/public-tests/collaboration-client.test.cjs",
+    "docs/maintenance/COLLABORATION_AUTH_INTEGRATION.md"
   ]
 }

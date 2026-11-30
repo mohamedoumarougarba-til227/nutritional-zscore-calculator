@@ -1,0 +1,255 @@
+'use strict';
+// Transport adapter for the official Supabase JS SDK. Not loaded by the public UI until
+// the SDK bundle, its provenance, Auth configuration and browser tests are qualified.
+// No tokens/passwords in persistent storage, no service-role key, no auto sign-in.
+const ZSCORE_COLLAB_URL='https://gvzblriartwetmjbrmid.supabase.co';
+const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+const safeText=(v,max)=>typeof v==='string'&&v.length<=max&&v.trim().length>0;
+const emailValue=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+const passwordValue=(v,min=12)=>typeof v==='string'&&v.length>=min&&v.length<=128;
+const otpValue=v=>typeof v==='string'&&/^\d{6}$/.test(v);
+const fail=code=>Object.assign(new Error(code),{code});
+const authError=e=>{
+    const code=e?.code;
+    if(['over_email_send_rate_limit','over_request_rate_limit','too_many_requests'].includes(code)||e?.status===429)return fail('rate_limited');
+    if(['invalid_credentials','email_not_confirmed','otp_expired','mfa_verification_failed','weak_password','reauthentication_needed'].includes(code))return fail(code);
+    if(e?.name==='AuthRetryableFetchError'||e?.status===0)return fail('network_unavailable');
+    return fail('authentication_failed');
+};
+const rpcError=e=>{
+    if(e?.code==='42501')return fail('forbidden');
+    if(e?.code==='22023')return fail('invalid_input');
+    if(e?.code==='23505')return fail('request_conflict');
+    if(e?.code==='40001')return fail('revision_conflict');
+    if(e?.code==='54000')return fail('quota_or_rate_limit');
+    return fail('request_failed');
+};
+const assert=(v,code='invalid_input')=>{if(!v)throw fail(code);};
+const rpcFields=Object.freeze({
+    collab_create_organization:{org_name:'text150',profile_name:'text100',request_key:'uuid'},
+    collab_create_service:{target_org:'uuid',service_name:'text150',request_key:'uuid'},
+    collab_create_invitation:{target_org:'uuid',target_service:'uuid?',recipient:'email',requested_org_role:'orgRole',requested_service_role:'serviceRole?',digest_hex:'hex',request_key:'uuid'},
+    collab_accept_invitation:{invitation_id:'uuid',token_hex:'hex',profile_name:'text100'},
+    collab_revoke_invitation:{target_org:'uuid',invitation_id:'uuid'},
+    collab_change_org_member:{target_org:'uuid',target_user:'uuid',new_role:'orgRole',new_status:'status',expected_revision:'revision',reason:'text500',request_key:'uuid'},
+    collab_change_service_member:{target_org:'uuid',target_service:'uuid',target_user:'uuid',new_role:'serviceRole',new_status:'status',expected_revision:'revision',reason:'text500',request_key:'uuid'},
+    collab_list_members:{target_org:'uuid',target_service:'uuid?',after_user:'uuid?',page_size:'page100'},
+    collab_offer_ownership:{target_org:'uuid',target_user:'uuid',owner_revision:'revision',target_revision:'revision',request_key:'uuid'},
+    collab_resolve_ownership:{offer_id:'uuid',decision:'decision'},
+    collab_list_ownership_offers:{target_org:'uuid',page_size:'page50'},
+    collab_set_clinical_authorization:{target_org:'uuid',target_service:'uuid',target_user:'uuid',permissions:'permissions',expected_revision:'revision',reason:'text500',request_key:'uuid'},
+    collab_clinical_capabilities:{target_org:'uuid',target_service:'uuid'},
+    collab_platform_is_admin:{},
+    collab_platform_set_quota:{target:'uuid',org_limit:'quota?',service_limit:'quota?',expected_revision:'revision',reason:'text500',request_key:'uuid'},
+    collab_platform_list_accounts:{after_user:'uuid?',page_size:'page100'},
+    collab_my_quota_summary:{target_org:'uuid?'}
+});
+const permissionsKeys=['read_own','read_all','contribute','review','export','restore'];
+function validateField(type,value){
+    if(type.endsWith('?'))return value===null||validateField(type.slice(0,-1),value);
+    if(type.startsWith('text'))return safeText(value,Number(type.slice(4)));
+    if(type.startsWith('page'))return Number.isInteger(value)&&value>=1&&value<=Number(type.slice(4));
+    switch(type){
+    case 'uuid':return uuid(value);
+    case 'email':return emailValue(value);
+    case 'hex':return typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
+    case 'revision':return Number.isSafeInteger(value)&&value>=0;
+    case 'quota':return Number.isInteger(value)&&value>=1&&value<=10000;
+    case 'orgRole':return ['admin','member'].includes(value);
+    case 'serviceRole':return ['manager','contributor','reader'].includes(value);
+    case 'status':return ['active','suspended','revoked'].includes(value);
+    case 'decision':return ['accept','cancel'].includes(value);
+    case 'permissions':return value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===permissionsKeys.length&&permissionsKeys.every(k=>Object.hasOwn(value,k)&&typeof value[k]==='boolean');
+    default:return false;
+    }
+}
+function validatedRpc(name,args){
+    assert(Object.hasOwn(rpcFields,name),'unsupported_operation');
+    assert(args!==null&&typeof args==='object'&&!Array.isArray(args));
+    const spec=rpcFields[name],keys=Object.keys(spec);
+    assert(Object.keys(args).length===keys.length&&keys.every(k=>Object.hasOwn(args,k)&&validateField(spec[k],args[k])));
+    // Snapshot caller-owned objects before any await.
+    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):args[k]]));
+}
+class CollaborationClient {
+    #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;
+    constructor({createClient,publishableKey}={}){
+        assert(typeof createClient==='function','sdk_unavailable');
+        assert(typeof publishableKey==='string'&&/^sb_publishable_[A-Za-z0-9_-]{16,256}$/.test(publishableKey),'invalid_public_key');
+        this.#factory=createClient;this.#key=publishableKey;
+    }
+    get state(){return this.#state;}
+    #set(phase,accountId=null,aal=null){this.#state=Object.freeze({phase,accountId,aal});return this.#state;}
+    #client(){
+        if(!this.#sdk)this.#sdk=this.#factory(ZSCORE_COLLAB_URL,this.#key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,flowType:'pkce'}});
+        return this.#sdk;
+    }
+    #discard(){
+        const sdk=this.#sdk;this.#sdk=null;this.#recovery=false;this.#enrollment=null;this.#set('signed_out');
+        try{sdk?.auth?.stopAutoRefresh?.();}catch(_){/* No persisted session to clear. */}
+    }
+    async #exclusive(fn){
+        assert(!this.#busy,'operation_in_progress');
+        this.#busy=true;
+        try{return await fn();}finally{this.#busy=false;}
+    }
+    async #authResult(promise){
+        let result;try{result=await promise;}catch(e){throw authError(e);}
+        if(result?.error)throw authError(result.error);
+        assert(result&&Object.hasOwn(result,'data'),'authentication_failed');return result.data;
+    }
+    async #inspect(){
+        const sdk=this.#client();
+        try{
+            const {user}=await this.#authResult(sdk.auth.getUser());
+            assert(uuid(user?.id)&&user.email_confirmed_at&&!user.is_anonymous,'unverified_session');
+            const aal=await this.#authResult(sdk.auth.mfa.getAuthenticatorAssuranceLevel());
+            assert(['aal1','aal2'].includes(aal?.currentLevel),'unverified_session');
+            return this.#set(this.#recovery?'recovery':aal.currentLevel==='aal2'?'ready':'mfa_required',user.id,aal.currentLevel);
+        }catch(e){this.#discard();throw e;}
+    }
+    #signedOut(){assert(this.#state.phase==='signed_out','sign_out_first');}
+    async signUp(email,password,language='fr'){
+        assert(emailValue(email)&&passwordValue(password)&&['fr','en','ar'].includes(language));
+        return this.#exclusive(async()=>{
+            this.#signedOut();
+            const sdk=this.#client();
+            try{
+                const data=await this.#authResult(sdk.auth.signUp({email:email.trim(),password,options:{data:{language}}}));
+                if(data?.session){try{await sdk.auth.signOut({scope:'local'});}finally{this.#discard();}throw fail('email_confirmation_required');}
+                // Generic response avoids exposing account existence.
+                this.#discard();return {phase:'check_email'};
+            }catch(e){this.#discard();throw e;}
+        });
+    }
+    async signIn(email,password){
+        assert(emailValue(email)&&passwordValue(password,1));
+        return this.#exclusive(async()=>{
+            this.#signedOut();
+            try{await this.#authResult(this.#client().auth.signInWithPassword({email:email.trim(),password}));return await this.#inspect();}
+            catch(e){this.#discard();throw e;}
+        });
+    }
+    async requestRecovery(email){
+        assert(emailValue(email));
+        return this.#exclusive(async()=>{
+            this.#signedOut();
+            try{await this.#authResult(this.#client().auth.resetPasswordForEmail(email.trim()));return {phase:'check_email'};}
+            finally{this.#discard();}
+        });
+    }
+    async verifyEmailCode(email,code,purpose){
+        assert(emailValue(email)&&otpValue(code)&&['signup','recovery'].includes(purpose));
+        return this.#exclusive(async()=>{
+            this.#signedOut();
+            try{
+                await this.#authResult(this.#client().auth.verifyOtp({email:email.trim(),token:code,type:purpose==='signup'?'email':'recovery'}));
+                this.#recovery=purpose==='recovery';return await this.#inspect();
+            }catch(e){this.#discard();throw e;}
+        });
+    }
+    async resendConfirmation(email){
+        assert(emailValue(email));
+        return this.#exclusive(async()=>{
+            this.#signedOut();
+            try{await this.#authResult(this.#client().auth.resend({type:'signup',email:email.trim()}));return {phase:'check_email'};}
+            finally{this.#discard();}
+        });
+    }
+    async listFactors(){
+        return this.#exclusive(async()=>{
+            assert(this.#state.accountId,'sign_in_required');await this.#inspect();
+            const result=await this.#authResult(this.#client().auth.mfa.listFactors());
+            return (result?.totp||[]).filter(f=>uuid(f.id)&&f.status==='verified').map(f=>({id:f.id,name:typeof f.friendly_name==='string'?f.friendly_name.slice(0,100):''}));
+        });
+    }
+    async enrollTotp(){
+        return this.#exclusive(async()=>{
+            assert(this.#state.accountId&&!this.#recovery,'sign_in_required');
+            await this.#inspect();
+            assert(!this.#enrollment,'enrollment_in_progress');
+            const sdk=this.#client(),existing=await this.#authResult(sdk.auth.mfa.listFactors());
+            assert(!(existing?.totp||[]).some(f=>f.status==='verified')||this.#state.aal==='aal2','mfa_required');
+            const result=await this.#authResult(sdk.auth.mfa.enroll({factorType:'totp',friendlyName:'Z-Score Niger'}));
+            assert(uuid(result?.id)&&typeof result?.totp?.secret==='string'&&/^[A-Z2-7]{16,128}$/i.test(result.totp.secret),'invalid_factor');
+            this.#enrollment=result.id;
+            // Return only the manual secret; the UI must never inject provider SVG or HTML.
+            return {id:result.id,secret:result.totp.secret};
+        });
+    }
+    async cancelEnrollment(){
+        return this.#exclusive(async()=>{
+            assert(this.#enrollment&&this.#state.accountId,'no_enrollment');
+            await this.#inspect();
+            await this.#authResult(this.#client().auth.mfa.unenroll({factorId:this.#enrollment}));this.#enrollment=null;
+        });
+    }
+    async verifyTotp(factorId,code){
+        assert(uuid(factorId)&&otpValue(code));
+        return this.#exclusive(async()=>{
+            assert(this.#state.accountId,'sign_in_required');await this.#inspect();
+            const sdk=this.#client();
+            if(factorId!==this.#enrollment){
+                const result=await this.#authResult(sdk.auth.mfa.listFactors());
+                assert((result?.totp||[]).some(f=>f.id===factorId&&f.status==='verified'),'invalid_factor');
+            }
+            const challenge=await this.#authResult(sdk.auth.mfa.challenge({factorId}));
+            assert(uuid(challenge?.id),'invalid_factor');
+            await this.#authResult(sdk.auth.mfa.verify({factorId,challengeId:challenge.id,code}));
+            if(factorId===this.#enrollment)this.#enrollment=null;
+            const state=await this.#inspect();assert(state.aal==='aal2','mfa_required');return state;
+        });
+    }
+    async changePassword(password,nonce=null){
+        assert(passwordValue(password)&&(nonce===null||otpValue(nonce)));
+        return this.#exclusive(async()=>{
+            assert(this.#state.accountId,'sign_in_required');await this.#inspect();
+            const sdk=this.#client();
+            const factors=await this.#authResult(sdk.auth.mfa.listFactors());
+            if(!this.#recovery||(factors?.totp||[]).some(f=>f.status==='verified'))assert(this.#state.aal==='aal2','mfa_required');
+            const params={password};if(nonce!==null)params.nonce=nonce;
+            await this.#authResult(sdk.auth.updateUser(params));
+            try{const r=await sdk.auth.signOut({scope:'global'});if(r?.error)throw fail('remote_signout_unconfirmed');}
+            catch(_){throw fail('password_changed_remote_signout_unconfirmed');}
+            finally{this.#discard();}
+            return {phase:'signed_out'};
+        });
+    }
+    async requestReauthentication(){
+        return this.#exclusive(async()=>{
+            assert(this.#state.phase==='ready','mfa_required');await this.#inspect();assert(this.#state.phase==='ready','mfa_required');
+            await this.#authResult(this.#client().auth.reauthenticate());return {phase:'check_email'};
+        });
+    }
+    async requestEmailChange(email){
+        assert(emailValue(email));
+        return this.#exclusive(async()=>{
+            assert(this.#state.phase==='ready','mfa_required');await this.#inspect();assert(this.#state.phase==='ready','mfa_required');
+            await this.#authResult(this.#client().auth.updateUser({email:email.trim()}));
+            return {phase:'check_email'};
+        });
+    }
+    async signOut({allDevices=false}={}){
+        assert(typeof allDevices==='boolean');
+        return this.#exclusive(async()=>{
+            const sdk=this.#sdk;
+            try{if(sdk){const r=await sdk.auth.signOut({scope:allDevices?'global':'local'});if(r?.error)throw fail('remote_signout_unconfirmed');}return {phase:'signed_out'};}
+            catch(_){throw fail('remote_signout_unconfirmed');}
+            finally{this.#discard();}
+        });
+    }
+    async rpc(name,args={}){
+        const payload=validatedRpc(name,args);
+        return this.#exclusive(async()=>{
+            assert(this.#state.phase==='ready','mfa_required');
+            const account=this.#state.accountId,state=await this.#inspect();
+            assert(state.accountId===account&&state.phase==='ready','mfa_required');
+            let result;try{result=await this.#client().rpc(name,payload);}catch(_){throw fail('request_failed');}
+            if(result?.error)throw rpcError(result.error);
+            assert(result&&Object.hasOwn(result,'data'),'request_failed');
+            return result.data;
+        });
+    }
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc};
+else window.CollaborationClient=CollaborationClient;
