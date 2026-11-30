@@ -1,4 +1,5 @@
 'use strict';
+(()=>{
 // Transport adapter for the official Supabase JS SDK. Not loaded by the public UI until
 // the SDK bundle, its provenance, Auth configuration and browser tests are qualified.
 // No tokens/passwords in persistent storage, no service-role key, no auto sign-in.
@@ -255,3 +256,5 @@ class CollaborationClient {
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc};
 else window.CollaborationClient=CollaborationClient;
+
+})();

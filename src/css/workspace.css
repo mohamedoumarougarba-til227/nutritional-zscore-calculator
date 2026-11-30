@@ -1275,3 +1275,13 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 #tour-arrow[data-side=top]{border-left:0;border-top:0}
 #tour-arrow[data-side=right]{border-right:0;border-top:0}
 #tour-arrow[data-side=left]{border-left:0;border-bottom:0}
+
+/* Isolated account panel; never shares fields with the personal workspace. */
+#collaboration-dialog{width:min(640px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:hidden}
+.collab-body{display:flex;flex-direction:column;gap:12px}
+.collab-body h3,.collab-body p{margin:0}.collab-form{display:grid;gap:10px;min-width:0}
+.collab-field{display:grid;gap:4px;font-size:14px;font-weight:600;min-width:0}.collab-field input{width:100%;min-width:0}
+.collab-list-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere}
+.collab-secret{display:block;overflow-wrap:anywhere;user-select:all;padding:10px;border:1px solid var(--line);border-radius:8px}
+.collab-status:empty{display:none}.collab-status:not(:empty){min-height:1.5em}
+@media(max-width:680px){.collab-avatar{display:none!important}#collaboration-dialog{padding:12px}}

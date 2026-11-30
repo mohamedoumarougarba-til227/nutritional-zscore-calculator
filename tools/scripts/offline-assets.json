@@ -74,5 +74,6 @@
   "js/services/collaboration-client.js",
   "vendor/supabase/supabase-2.120.0.umd.js.LICENSE.txt",
   "vendor/supabase/NOTICE-supabase.txt",
-  "vendor/supabase/provenance.json"
+  "vendor/supabase/provenance.json",
+  "js/components/collaboration-account.js"
 ]
