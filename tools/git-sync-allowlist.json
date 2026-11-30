@@ -233,6 +233,8 @@
     "supabase/migrations/20261130141657_collaboration_invitation_boundary.sql",
     "supabase/tests/invitation_boundary.sql",
     "supabase/migrations/20261130143305_collaboration_membership_control.sql",
-    "supabase/tests/membership_control.sql"
+    "supabase/tests/membership_control.sql",
+    "supabase/migrations/20261130143503_collaboration_ownership_transfer.sql",
+    "supabase/tests/ownership_transfer.sql"
   ]
 }
