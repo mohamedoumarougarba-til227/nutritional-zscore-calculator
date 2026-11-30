@@ -237,6 +237,8 @@
     "supabase/migrations/20261130143503_collaboration_ownership_transfer.sql",
     "supabase/tests/ownership_transfer.sql",
     "supabase/migrations/20261130144829_collaboration_clinical_authorization.sql",
-    "supabase/tests/clinical_authorization.sql"
+    "supabase/tests/clinical_authorization.sql",
+    "supabase/migrations/20261130144942_collaboration_platform_quota_admin.sql",
+    "supabase/tests/platform_quota_admin.sql"
   ]
 }
