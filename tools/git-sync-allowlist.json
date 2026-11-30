@@ -224,6 +224,9 @@
     "docs/references/PCIMA_SOURCES.json",
     "supabase/migrations/20261130023150_collaboration_identity_boundary.sql",
     "supabase/migrations/20261130023337_collaboration_identity_hardening.sql",
-    "supabase/tests/identity_boundary.sql"
+    "supabase/tests/identity_boundary.sql",
+    "supabase/migrations/20261130140956_collaboration_default_deny.sql",
+    "supabase/tests/security_baseline.sql",
+    "docs/maintenance/COLLABORATION_SECURITY.md"
   ]
 }
