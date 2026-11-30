@@ -12,6 +12,8 @@ class HistoryManager {
         this.lastSaved = '';
         this.recoveryErrors = [];
     }
+    get local(){return this.storage.local??globalThis.localStorage;}
+    localKeys(){return typeof this.local.keys==='function'?this.local.keys():Object.keys(this.local);}
     static emptyArchive() { return { sessions: [], children: [], results: [], settings: [] }; }
     static clone(data) { return JSON.parse(JSON.stringify(data)); }
     static hasDraftWork(draft) {
@@ -66,14 +68,14 @@ class HistoryManager {
         if(signature===this.lastSaved){
             // An undone edit must not leave its transient state as the latest recovery copy.
             if(this.lastCheckpoint&&this.lastCheckpoint!==signature){
-                localStorage.removeItem(this.journalKey);
+                this.local.removeItem(this.journalKey);
                 this.lastCheckpoint='';
             }
             return;
         }
-        if(signature===this.lastCheckpoint&&localStorage.getItem(this.journalKey)!==null)return;
+        if(signature===this.lastCheckpoint&&this.local.getItem(this.journalKey)!==null)return;
         const snapshot = this.makeSnapshot(workspace, 'checkpoint');
-        localStorage.setItem(this.journalKey, JSON.stringify(snapshot));
+        this.local.setItem(this.journalKey, JSON.stringify(snapshot));
         this.lastCheckpoint=signature;
     }
     async save(workspace, reason = 'automatic', force = false) {
@@ -101,11 +103,11 @@ class HistoryManager {
         const archive = await this.storage.readArchive();
         this.recoveryErrors = [];
         const journals = [];
-        for (const key of Object.keys(localStorage)) {
+        for (const key of this.localKeys()) {
             if (!key.startsWith('zscore-work-v5-')) continue;
             let snapshot;
             try {
-                snapshot = JSON.parse(localStorage.getItem(key));
+                snapshot = JSON.parse(this.local.getItem(key));
                 HistoryManager.checkWorkspace(snapshot?.metadata?.workspace);
             } catch (_) {
                 // Preserve the unreadable bytes; one damaged journal must not hide healthy history.
@@ -136,9 +138,9 @@ class HistoryManager {
     async catalog() {
         if(typeof this.storage.scanHistory!=='function')return (await this.list()).map(s=>HistoryManager.summary(s,{kind:'memory',record:s}));
         this.recoveryErrors=[];const journals=[];
-        for(const key of Object.keys(localStorage)){
+        for(const key of this.localKeys()){
             if(!key.startsWith('zscore-work-v5-'))continue;
-            try{const snapshot=HistoryManager.parse(localStorage.getItem(key));HistoryManager.checkWorkspace(snapshot?.metadata?.workspace);journals.push({key,snapshot,signature:HistoryManager.signature(snapshot.metadata.workspace)});}
+            try{const snapshot=HistoryManager.parse(this.local.getItem(key));HistoryManager.checkWorkspace(snapshot?.metadata?.workspace);journals.push({key,snapshot,signature:HistoryManager.signature(snapshot.metadata.workspace)});}
             catch(_){this.recoveryErrors.push(key);}
         }
         const signatures=new Set(journals.map(j=>j.signature)),matched=new Set();

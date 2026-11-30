@@ -666,3 +666,38 @@ test('contextual tour highlights only real status children and separate dropdown
         assert.ok(p.top>=rect.bottom||p.top+Math.min(p.maxHeight,220)<=rect.top);
     }
 });
+
+test('workspace scope keeps legacy personal keys and isolates accounts, organizations and services',async()=>{
+    const {StorageManager,WorkspaceScope}=require('../../src/js/services/storage-manager.js');
+    const ids=[1,2,3,4].map(n=>'00000000-0000-4000-8000-00000000000'+n);
+    const personal=WorkspaceScope.personal(),a=WorkspaceScope.organization(...ids.slice(0,3)),b=WorkspaceScope.organization(ids[0],ids[1],ids[3]),c=WorkspaceScope.organization(ids[3],ids[1],ids[2]),d=WorkspaceScope.organization(ids[0],ids[3],ids[2]);
+    const raw=Object.create(null);Object.defineProperties(raw,{getItem:{value:k=>raw[k]??null},setItem:{value:(k,v)=>{raw[k]=String(v);}},removeItem:{value:k=>{delete raw[k];}}});
+    const previous=global.localStorage;global.localStorage=raw;
+    try{
+        assert.ok(Object.isFrozen(a));assert.equal(personal.dbName,'ZScoreNiger-v5');assert.equal(new Set([personal,a,b,c,d].map(x=>x.dbName)).size,5);
+        assert.throws(()=>WorkspaceScope.organization('bad',ids[1],ids[2]));
+        assert.throws(()=>new StorageManager({kind:'personal'}));
+        for(const [index,scope] of [personal,a,b,c,d].entries()){
+            const store=new StorageManager(scope);await store.addArchive({sessions:[{id:'same',name:String(index)}],children:[],results:[],settings:[{key:'same',value:{importFingerprint:String(index)}}]});
+            store.local.setItem('zscore-work-v5-same',String(index));
+        }
+        for(const [index,scope] of [personal,a,b,c,d].entries()){
+            const store=new StorageManager(scope);assert.equal((await store.readArchive()).sessions[0].name,String(index));assert.deepEqual([...await store.importFingerprints()],[String(index)]);
+            assert.equal(store.local.getItem('zscore-work-v5-same'),String(index));
+            assert.equal(store.local.keys().filter(k=>k.startsWith('zscore-current-archive-')).length,1);
+            assert.equal(TransferManager.stageName(scope.stagePrefix+ids[0],scope),true);
+            for(const other of [personal,a,b,c,d].filter(x=>x!==scope))assert.equal(TransferManager.stageName(other.stagePrefix+ids[0],scope),false);
+            assert.equal(TransferManager.remember(scope.stagePrefix+ids[0],scope),true);
+            assert.equal(TransferManager.registry(scope).length,1);
+        }
+        assert.equal(raw['zscore-work-v5-same'],'0');assert.throws(()=>personal.local(raw).getItem(a.prefix+'zscore-work-v5-same'));
+    }finally{global.localStorage=previous;}
+});
+
+test('queued save retains original history service when workspace changes',async()=>{
+    let release;const gate=new Promise(r=>{release=r;}),writes=[];
+    const a={save:async data=>{writes.push(['a',data]);return 'a';}},b={save:async data=>{writes.push(['b',data]);return 'b';}};
+    const app=Object.assign(Object.create(WorkspaceApp.prototype),{state:{draft:{name:'synthetic A'}},history:a,saving:gate,updateSaveStatus(){}});
+    const pending=app.queueSave();app.history=b;app.state={draft:{name:'synthetic B'}};app.saveState='ready';release();
+    assert.equal(await pending,'a');assert.deepEqual(writes,[['a',{draft:{name:'synthetic A'}}]]);assert.equal(app.saveState,'ready');
+});

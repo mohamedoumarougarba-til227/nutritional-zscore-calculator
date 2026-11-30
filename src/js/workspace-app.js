@@ -1665,11 +1665,11 @@ class WorkspaceApp {
     }
     queueSave(reason='automatic',force=false) {
         const source=this.state,revision=this.saveRevision||0,request=this.saveRequest=(this.saveRequest||0)+1;
-        const workspace = HistoryManager.clone(this.state);
-        const current=()=>this.state===source&&this.saveRequest===request&&(this.saveRevision||0)===revision;
+        const workspace = HistoryManager.clone(this.state),history=this.history;
+        const current=()=>this.history===history&&this.state===source&&this.saveRequest===request&&(this.saveRevision||0)===revision;
         this.saveState='saving';this.updateSaveStatus();
         this.saving = this.saving.catch(()=>{}).then(async()=>{
-            try { const snapshot=await this.history.save(workspace,reason,force); if(current()){this.saveState=HistoryManager.hasWork(workspace)?'saved':'ready';this.updateSaveStatus();} return snapshot; }
+            try { const snapshot=await history.save(workspace,reason,force); if(current()){this.saveState=HistoryManager.hasWork(workspace)?'saved':'ready';this.updateSaveStatus();} return snapshot; }
             catch (error) { if(current()){this.saveState='unsaved';this.updateSaveStatus();}throw error; }
         });
         // The caller can await a durable save; background failures are visible and handled.
