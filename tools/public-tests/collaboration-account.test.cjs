@@ -27,3 +27,5 @@ test('auth UI retains branded mark, compact inline recovery and resend, password
  const fs=require('node:fs'),path=require('node:path');const src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
  assert.match(src,/#inline\(form,'password','forgot'/);assert.match(src,/#inline\(form,'code','resend'/);assert.match(src,/confirm\.setCustomValidity/);assert.match(src,/delete data\.confirmPassword/);assert.match(src,/brand-mark collab-mark/);assert.match(src,/Date\.now\(\)\+60000/);assert.doesNotMatch(src,/localStorage\.setItem|sessionStorage\.setItem|\.innerHTML\s*=/);
 });
+
+test('recovery must load verified factors before rendering password reset, resend retains deadline and the visibility control is accessible',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.match(s,/if\(!this\.#factorsLoaded\)/);assert.match(s,/this\.#resendUntil=cooldown/);assert.match(s,/toggle\.setAttribute\('aria-label'/);assert.match(s,/createElementNS/);});

@@ -1302,3 +1302,5 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 @media(max-width:680px){.collab-avatar{display:none!important}#collaboration-dialog{padding:16px;gap:12px;width:calc(100% - 24px)}#collaboration-dialog .collab-body{gap:10px}}
 @media(max-height:550px){#collaboration-dialog{padding:12px;gap:8px}.collab-brand .collab-mark{width:36px;height:36px;font-size:23px}}
 @media print{#collaboration-dialog{display:none!important}}
+
+.collab-input-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);display:grid;place-items:center;pointer-events:none}.collab-input-icon svg,.collab-reveal svg{width:19px;height:19px}.collab-control.has-icon input{padding-left:40px}.collab-control.has-icon:has(.collab-reveal) input{padding-right:48px;padding-left:40px}#collaboration-dialog .collab-reveal{width:36px;height:36px;min-height:36px;padding:8px;text-decoration:none;border-radius:8px}

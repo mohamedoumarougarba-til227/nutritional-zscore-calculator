@@ -53,7 +53,7 @@ class RequestKeys{
 }
 class CollaborationAccountPanel{
     #dialog;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
-    #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;
+    #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog){
         this.#dialog=dialog;
@@ -72,19 +72,24 @@ class CollaborationAccountPanel{
     #link(parent,key,fn){
         const b=this.#el('button',this.#t(key),'collab-link');b.type='button';b.disabled=this.#busy;b.addEventListener('click',fn);parent.append(b);return b;
     }
-    #heading(body,title,intro){const h=this.#el('h3',this.#t(title),'collab-heading');body.append(h);if(intro)this.#p(body,this.#t(intro),'collab-intro');}
+    #heading(body,title,intro){const h=this.#el('h3',this.#t(title),'collab-heading');h.tabIndex=-1;body.append(h);if(intro)this.#p(body,this.#t(intro),'collab-intro');}
     #inline(form,key,caption,fn){const row=form.querySelector('[data-label="'+key+'"]');return this.#link(row,caption,fn);}
+    #glyph(kind){
+        const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');
+        const shapes={mail:'M3 5h18v14H3z M3 6l9 7 9-7',lock:'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',eyeOff:'M3 3l18 18 M10 5a11 11 0 0 1 12 7 14 14 0 0 1-3 4 M6 6a14 14 0 0 0-4 6s4 7 10 7a10 10 0 0 0 4-1'};
+        const p=document.createElementNS(ns,'path');p.setAttribute('d',shapes[kind]);svg.append(p);return svg;
+    }
     #field(form,key,type='text',value='',required=true,max=150,autocomplete='off'){
         const wrap=this.#el('div','','collab-field'),row=this.#el('div','','collab-label-row'),label=this.#el('label',this.#t(key)),input=this.#el('input');
         input.id='collab-field-'+key;label.htmlFor=input.id;row.dataset.label=key;row.append(label);
         input.name=key;input.type=type;input.value=value;input.required=required;input.maxLength=max;input.autocomplete=autocomplete;
         const secret=type==='password';if(type==='email'||secret||['code','totp','nonce'].includes(key))input.dir='ltr';
         if(type==='email'){input.placeholder=this.#t('emailHint');input.spellcheck=false;input.autocapitalize='none';}
-        if(['code','totp','nonce'].includes(key)){input.inputMode='numeric';input.pattern='[0-9]{6}';input.placeholder=this.#t('codeHint');}
+        if(['code','totp','nonce'].includes(key)){input.inputMode='numeric';input.pattern=key==='nonce'?'(?:[0-9]{6}|[0-9]{8})':'[0-9]{6}';input.placeholder=this.#t('codeHint');}
         if(secret)input.placeholder=this.#t('passwordHint');
         if(['newPassword','confirmPassword'].includes(key))input.minLength=12;
-        const control=this.#el('div','','collab-control');control.append(input);
-        if(secret){const toggle=this.#link(control,'show',()=>{const visible=input.type==='password';input.type=visible?'text':'password';toggle.textContent=this.#t(visible?'hide':'show');toggle.setAttribute('aria-pressed',String(visible));});toggle.classList.add('collab-reveal');toggle.setAttribute('aria-controls',input.id);toggle.setAttribute('aria-pressed','false');}
+        const control=this.#el('div','','collab-control');if(type==='email'||secret){const icon=this.#el('span','','collab-input-icon');icon.append(this.#glyph(type==='email'?'mail':'lock'));control.append(icon);control.classList.add('has-icon');}control.append(input);
+        if(secret){const toggle=this.#link(control,'show',()=>{const visible=input.type==='password';input.type=visible?'text':'password';toggle.replaceChildren(this.#glyph(visible?'eyeOff':'eye'));toggle.setAttribute('aria-label',this.#t(visible?'hide':'show'));toggle.setAttribute('aria-pressed',String(visible));});toggle.classList.add('collab-reveal');toggle.replaceChildren(this.#glyph('eye'));toggle.setAttribute('aria-label',this.#t('show'));toggle.setAttribute('aria-controls',input.id);toggle.setAttribute('aria-pressed','false');}
         wrap.append(row,control);form.append(wrap);return input;
     }
     #form(parent,submitKey,fields,fn){
@@ -106,9 +111,9 @@ class CollaborationAccountPanel{
         update();if(this.#resendUntil>Date.now())this.#resendTimer=setInterval(update,1000);
     }
     #alternate(body,lead,key,fn){const row=this.#el('div','','collab-alternate');if(lead)row.append(this.#el('span',this.#t(lead)));this.#link(row,key,fn);body.append(row);}
-    #switch(view){this.#view=view;this.#message='';this.#render();}
+    #switch(view){this.#view=view;this.#message='';this.#render();this.#dialog.querySelector('.collab-heading')?.focus({preventScroll:true});}
     #clearSpaces(){this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
-    #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
+    #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
     #error(e){const key=e?.code;
         if(key==='pending_request')return 'retry';
         if(['invalid_input','invalid_response','weak_password','invalid_credentials','invalid_public_key'].includes(key))return 'invalid';
@@ -123,13 +128,13 @@ class CollaborationAccountPanel{
         this.#busy=true;clearInterval(this.#resendTimer);this.#resendTimer=null;this.#message='';this.#dialog.querySelectorAll('button,input,select').forEach(x=>x.disabled=true);
         const status=this.#dialog.querySelector('[data-collab-status]');if(status)status.textContent=this.#t('busy');
         try{await fn();}
-        catch(e){this.#message=this.#error(e);if(this.#client.state.phase==='signed_out'){const view=this.#view,email=this.#email;this.#afterSignout();if(['login','signup','recover','verifySignup','verifyRecovery'].includes(view)){this.#view=view;this.#email=email;}}}
-        finally{this.#busy=false;if(this.#dialog.open)this.#render();}
+        catch(e){this.#message=this.#error(e);if(this.#client.state.phase==='signed_out'){const view=this.#view,email=this.#email,cooldown=this.#resendUntil;this.#afterSignout();this.#resendUntil=cooldown;if(['login','signup','recover','verifySignup','verifyRecovery'].includes(view)){this.#view=view;this.#email=email;}}}
+        finally{this.#busy=false;if(this.#dialog.open){this.#render();const status=this.#dialog.querySelector('[data-collab-status]');if(this.#message&&status){status.tabIndex=-1;status.focus({preventScroll:true});}}}
     }
     async #afterAuth(){
-        this.#factors=[];this.#enrollment=null;this.#clearSpaces();
+        this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#clearSpaces();
         if(this.#client.state.phase==='ready'){this.#view='spaces';await this.#loadOrgs(null);}
-        else{this.#view='mfa';this.#factors=await this.#client.listFactors();}
+        else{this.#view='mfa';this.#factors=await this.#client.listFactors();this.#factorsLoaded=true;}
     }
     async #loadOrgs(after){
         this.#orgs=safeRows(await this.#client.rpc('collab_list_my_organizations',{after_id:after,page_size:PAGE}),'org');
@@ -176,6 +181,7 @@ class CollaborationAccountPanel{
         this.#alternate(body,null,'confirmLink',()=>{this.#email=form.elements.namedItem('email').value.trim();this.#switch('verifySignup');});
     }
     #mfa(body,state){
+        if(!this.#factorsLoaded){this.#heading(body,'mfaTitle','mfaIntro');this.#button(body,'refresh',()=>void this.#run(async()=>{this.#factors=await this.#client.listFactors();this.#factorsLoaded=true;}),true);return;}
         if(state.phase==='recovery'&&(state.aal==='aal2'||!this.#factors.length)){this.#password(body,true);return;}
         this.#heading(body,'mfaTitle','mfaIntro');
         if(this.#enrollment){
@@ -192,7 +198,7 @@ class CollaborationAccountPanel{
     }
     #password(body,recovery=false){
         this.#heading(body,'passwordTitle');
-        const form=this.#form(body,'changePassword',[['newPassword','password','',true,128,'new-password'],['confirmPassword','password','',true,128,'new-password'],['nonce','text','',false,6,'one-time-code']],async d=>{await this.#client.changePassword(d.newPassword,d.nonce||null);this.#afterSignout();this.#message='changed';});
+        const form=this.#form(body,'changePassword',[['newPassword','password','',true,128,'new-password'],['confirmPassword','password','',true,128,'new-password'],['nonce','text','',false,8,'one-time-code']],async d=>{await this.#client.changePassword(d.newPassword,d.nonce||null);this.#afterSignout();this.#message='changed';});
         if(!recovery){this.#inline(form,'nonce','reauth',()=>void this.#run(async()=>{await this.#client.requestReauthentication();this.#message='sent';}));this.#alternate(body,null,'back',()=>this.#switch('spaces'));}
     }
     #page(parent,rows,cursor,load){

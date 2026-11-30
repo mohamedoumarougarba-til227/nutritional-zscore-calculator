@@ -204,7 +204,7 @@ class CollaborationClient {
         });
     }
     async changePassword(password,nonce=null){
-        assert(passwordValue(password)&&(nonce===null||otpValue(nonce)));
+        assert(passwordValue(password)&&(nonce===null||(typeof nonce==='string'&&/^(?:\d{6}|\d{8})$/.test(nonce))));
         return this.#exclusive(async()=>{
             assert(this.#state.accountId,'sign_in_required');await this.#inspect();
             const sdk=this.#client();

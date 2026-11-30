@@ -1,0 +1,10 @@
+# Z-Score Niger — modèles d’e-mails Auth
+
+13 modèles natifs Supabase, FR/EN/AR selon `Data.language` (anglais par défaut si absent/inconnu). Pas de code dans le sujet, pas de lien de confirmation consommable automatiquement, pas de pixel ni d'image externe. Le Z correspond au monogramme CSS de l'app : 44 px, rayon 12, fond #12523b, texte blanc 25 px gras 800, contour #798b7f. Les clients e-mail peuvent rendre les coins différemment. Les aperçus utilisent uniquement des données fictives.
+
+1. Ouvrir Authentication > Emails : https://supabase.com/dashboard/project/gvzblriartwetmjbrmid/auth/templates
+2. Copier le sujet de SUJETS.txt et le contenu intégral du fichier HTML dans Source, puis Save changes. Vérifier Preview et la réception réelle. Les expressions Go doivent rester littérales.
+3. Priorité : Confirm signup, Reset password, Reauthentication ; activer Password changed, Email address changed, Verification method added/removed. Les trois autres notifications de sécurité peuvent être activées comme alertes défensives sans activer leurs méthodes d'authentification.
+4. Invite user, Change email address, Magic link : modèles prêts à enregistrer, mais ne pas déclencher ces parcours tant que les écrans et l'acceptation OTP correspondants ne sont pas implémentés/testés. L'invitation Auth n'est pas l'invitation métier de service. Garder Secure email change activé (deux confirmations). Ne pas activer téléphone, login social ou passwordless pour cette seule raison. Aucun changement SMTP.
+5. Limites : la documentation actuelle est contradictoire sur la longueur du nonce de réauthentification (6 ou 8) ; vérifier la valeur réelle dans un essai contrôlé. L'interface doit accepter la longueur prévue, sans altérer les autres OTP. Garder les expirations et limites serveur. Aucun code réel dans une capture ou un rapport. Les modèles sont préparés et vérifiés localement, pas encore appliqués ni livrés par SMTP.
+6. Référence : https://supabase.com/docs/guides/auth/auth-email-templates

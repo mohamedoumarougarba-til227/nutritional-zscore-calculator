@@ -79,3 +79,5 @@ test('typed permissions copied without accepting extra fields or coercion',()=>{
     assert.throws(()=>validatedRpc('collab_set_clinical_authorization',{...args,permissions:{...permissions,review:'false'}}),{code:'invalid_input'});
     assert.throws(()=>validatedRpc('collab_set_clinical_authorization',{...args,permissions:{...permissions,admin:true}}),{code:'invalid_input'});
 });
+
+test('reauthentication nonce accepts documented six or eight digit formats without relaxing OTP validation',async()=>{const {client,calls}=fixture({aal:'aal2'});await client.signIn('test@example.invalid','test-password');await assert.rejects(client.changePassword('new-test-password','1234567'),{code:'invalid_input'});await client.changePassword('new-test-password','12345678');assert.equal(calls.find(c=>c[0]==='update')[1].nonce,'12345678');});
