@@ -22,3 +22,7 @@ Les données saisies, dossiers d’enfants, sauvegardes privées et documents de
 **L’utilisation des contenus CDC et des liens correspondants ne constitue aucune approbation du CDC, du HHS ou du gouvernement des États-Unis de cette application, de TIL ou de ses services.** Aucun logo CDC n’est utilisé. Les sources 5.5.0 proposent un profil américain explicite, avec références conservées par visite et contrôles numériques distincts de la validation clinique ou physique.
 
 Contact public : contact@tilniger.com. Site officiel de l'éditeur : https://tilniger.com/. Application : https://zscore.tilniger.com/.
+
+## Supabase JS SDK (collaborative foundations)
+
+The official pinned `@supabase/supabase-js@2.120.0` browser bundle and MIT/0BSD notices are included without modification to the upstream bundle. The [consolidated notice](src/vendor/supabase/NOTICE-supabase.txt), [provenance](src/vendor/supabase/provenance.json), original npm tarballs, lockfile and offline reconstruction scripts are included in the corresponding-source archive. The personal calculator does not initialize a cloud client automatically. Collaborative features are not qualified for clinical operation.

@@ -26,6 +26,25 @@ function auditLicenses(options={}){
     for(const [file,expected]of Object.entries(report.localInputs))if(sha(read('tools/reference/pdf-report/'+file))!==expected)throw Error('Changed PDF adapter source');
     if(report.inputs.some(p=>/md5|rgbcolor|pdfsecurity/.test(p)))throw Error('Excluded PDF module included');
     for(const item of report.selected)verify('src/'+item.path,item);
+    // Pin the approved SDK, exact sources and notices. Reproduction checks also run in public tests.
+    const sdk=json('src/vendor/supabase/provenance.json');
+    if(sdk.format!==1||sdk.version!=='2.120.0'||sdk.upstream!=='@supabase/supabase-js'||sdk.upstreamCommit!=='164e009e40f1a3e9293ca49af495ed4831e85360'||sdk.selected.length!==3||sdk.downloads.length!==9||sdk.sourceFileCount!==552)throw Error('Unexpected Supabase SDK provenance');
+    const sdkPaths=['vendor/supabase/supabase-2.120.0.umd.js','vendor/supabase/supabase-2.120.0.umd.js.LICENSE.txt','vendor/supabase/NOTICE-supabase.txt'];
+    for(const file of sdkPaths){const matches=sdk.selected.filter(item=>item.targetPath===file);if(matches.length!==1)throw Error('Missing SDK provenance: '+file);verify('src/'+file,matches[0]);}
+    if(sdk.selected.find(item=>item.targetPath===sdkPaths[0]).sha256!=='41d8bb734a812c41b876a55beb410fe817b5f3910effa2c0cae5199efdd1e474')throw Error('Unexpected SDK bundle digest');
+    if(!offline.includes('vendor/supabase/provenance.json'))throw Error('Missing SDK provenance asset');
+    const sdkManifest=read('src/vendor/supabase/sources-manifest.json');
+    if(sha(sdkManifest)!==sdk.sourcesManifestSHA256||JSON.parse(sdkManifest).files.length!==552)throw Error('Changed SDK source manifest');
+    verify('tools/reference/supabase-sdk/lock/package-lock.json',sdk.lockfile,false);
+    const sdkLock=json('tools/reference/supabase-sdk/lock/package-lock.json');
+    for(const item of sdk.downloads){
+        if(!/^[a-z0-9.-]+\.tgz$/.test(item.file)||!['MIT','0BSD'].includes(item.license))throw Error('Invalid SDK source entry');
+        const meta=sdkLock.packages['node_modules/'+item.package];
+        if(!meta||meta.version!==item.version||meta.integrity!==item.integrity||meta.resolved!==item.url)throw Error('SDK lock mismatch');
+        const file='tools/reference/supabase-sdk/tarballs/'+item.file;
+        verify(file,item,false);
+        if('sha512-'+crypto.createHash('sha512').update(read(file)).digest('base64')!==item.integrity)throw Error('SDK package integrity mismatch');
+    }
     const downloads=json('tools/reference/who/downloads.json');
     const licenses=downloads.files.filter(item=>item.path==='LICENSE.md');
     if(licenses.length!==1)throw new Error('Missing Anthro licence provenance');
@@ -82,6 +101,7 @@ function auditLicenses(options={}){
         {component:'jsPDF 4.2.1 TIL report 1',declaredLicense:'MIT upstream; GPL-3.0-only TIL modifications; fflate MIT',notice:'src/vendor/pdf/NOTICE-report.txt'},
         {component:'AutoTable 5.0.8',declaredLicense:'MIT',notice:'src/vendor/pdf/autotable-5.0.8.min.js.LICENSE.txt'},
         {component:'Amiri Regular/Bold',declaredLicense:'OFL-1.1',notice:'src/vendor/pdf/OFL.txt'},
+        {component:'Supabase JS 2.120.0 browser SDK',declaredLicense:'MIT; tslib 0BSD',sourceCommit:sdk.upstreamCommit,notice:'src/vendor/supabase/NOTICE-supabase.txt',correspondingSource:'src/data/zscore-sources.zip'},
         {component:'Z-score Niger original code',declaredLicense:'GPL-3.0-only',notice:'src/data/LICENSE-TIL.txt',correspondingSource:'src/data/zscore-sources.zip'}
     ],inventory,distributionReview:{date:'2026-10-21',preferredModel:'GPL-3.0-only',wholePackageExclusive:false,report:'docs/references/DISTRIBUTION_GPL.md',sourceArchiveSHA256:pack.manifest.sha256,sourceFiles:pack.manifest.files.length,issues:['Hosting plan and model-training preference require an operational decision']},remaining:['Use hosting terms and plan compatible with the intended use; verify model-training preference. Technical licence checks are not a legal opinion.']};
 }

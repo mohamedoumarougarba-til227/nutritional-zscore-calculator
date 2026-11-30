@@ -18,3 +18,6 @@ Official documentation: https://supabase.com/docs/guides/auth/passwords ; https:
 
 ## Runtime version
 Vercel and npm package metadata are pinned to Node 24.x to prevent automatic major-version changes and match the project setting. The existing direct Node 20 public regression matrix remains unchanged until a separate support-policy decision. Offline runtime scripts do not install packages. Verify the full Node 20/24 CI after the final reproducible release commit.
+
+## Vendor transfer and integration
+The SDK is vendored verbatim at version 2.120.0 from the signed transfer commit b2b653d9d8463647e953aebfb7af70d916bfd0de. Public tests run the reconstruction and real UMD simulation, while the license audit verifies the lockfile/tarballs and notice hashes. The HTML, offline asset manifest and hosting CSP pin the bundle and adapter; no account is created or connected on calculator startup. The public-facing account interface is not yet enabled. Validate real Auth configuration and SMTP separately before enabling signup. No clinical gate activation.

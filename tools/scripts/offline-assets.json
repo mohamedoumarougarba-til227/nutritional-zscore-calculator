@@ -69,5 +69,10 @@
   "js/services/intergrowth-visit.js",
   "js/services/intergrowth-result.js",
   "js/services/lot-quality.js",
-  "js/services/pcima-niger.js"
+  "js/services/pcima-niger.js",
+  "vendor/supabase/supabase-2.120.0.umd.js",
+  "js/services/collaboration-client.js",
+  "vendor/supabase/supabase-2.120.0.umd.js.LICENSE.txt",
+  "vendor/supabase/NOTICE-supabase.txt",
+  "vendor/supabase/provenance.json"
 ]
