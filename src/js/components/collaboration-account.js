@@ -9,6 +9,8 @@ fr:{account:'Compte collaboratif',pilot:'Accès collaboratif en qualification',w
 en:{account:'Collaborative account',pilot:'Collaborative access under qualification',warning:'Account and organization features are available for testing only. Do not enter patient data. Your personal records remain on this device.',login:'Sign in',signup:'Create account',recover:'Forgot password',confirm:'Confirm email',email:'Email address',password:'Password',newPassword:'New password (minimum 12 characters)',code:'Email code (6 digits)',totp:'Code from your authenticator app',verify:'Verify',resend:'Resend code',back:'Back',close:'Close',busy:'Working…',sent:'If the request is eligible, an email will be sent. Check your inbox.',mfa:'Two-factor authentication required',setup:'Set up TOTP',secret:'Add a time-based Z-Score Niger account to an authenticator app using this setup key. Do not share the key.',cancel:'Cancel setup',logout:'Sign out',logoutAll:'Sign out all devices',logoutConfirm:'Sign out on all devices?',ready:'Verified account · MFA active',orgs:'My organizations',services:'Services',refresh:'Refresh',next:'Next page',first:'First page',empty:'No entries on this page.',name:'Organization name',profile:'Your display name',serviceName:'Service name',createOrg:'Create organization',createService:'Create service',quota:'Creation quota',orgLimit:'Organizations created',svcLimit:'Services created',unverified:'Unverified',verified:'Verified',owner:'Owner',admin:'Administrator',member:'Member',manager:'Manager',contributor:'Contributor',reader:'Reader',none:'No service authorization',personal:'Calculations and backups remain personal. No automatic transfer.',changePassword:'Change password',reauth:'Request security code',nonce:'Security code (if requested)',changed:'Password changed. Sign in again.',retry:'The previous request has an uncertain outcome. Retry with the same values before starting another.',generic:'Operation unavailable. Check your connection and permissions, then retry.',invalid:'Check the fields.',mfaError:'Invalid code or insufficient authentication.',rate:'Limit reached. Try again later.',remote:'Local session closed. Remote sign-out is unconfirmed.',conflict:'Conflict or outdated request. Refresh before proceeding.',platform:'Quota administration',accounts:'Accounts',limitOrgs:'Organization quota (blank = default)',limitServices:'Service quota (blank = default)',reason:'Reason for change',saveQuota:'Save override',quotaSaved:'Quota saved.',noTarget:'Select an account',created:'Creation confirmed.'},
 ar:{account:'الحساب التعاوني',pilot:'وصول تعاوني قيد التحقق',warning:'وظائف الحساب والمؤسسات متاحة للاختبار فقط. لا تدخل بيانات المرضى. تبقى سجلاتك الشخصية على هذا الجهاز.',login:'تسجيل الدخول',signup:'إنشاء حساب',recover:'نسيت كلمة المرور',confirm:'تأكيد البريد الإلكتروني',email:'البريد الإلكتروني',password:'كلمة المرور',newPassword:'كلمة مرور جديدة (12 حرفًا على الأقل)',code:'رمز البريد الإلكتروني (6 أرقام)',totp:'رمز تطبيق المصادقة',verify:'تحقق',resend:'إعادة إرسال الرمز',back:'رجوع',close:'إغلاق',busy:'جارٍ التنفيذ…',sent:'إذا كان الطلب مؤهلًا فستتلقى رسالة بريد إلكتروني. تحقق من بريدك.',mfa:'المصادقة الثنائية مطلوبة',setup:'إعداد TOTP',secret:'أضف حساب Z-Score Niger إلى تطبيق المصادقة باستخدام مفتاح الإعداد الزمني هذا. لا تشارك المفتاح.',cancel:'إلغاء الإعداد',logout:'تسجيل الخروج',logoutAll:'تسجيل الخروج من كل الأجهزة',logoutConfirm:'هل تريد تسجيل الخروج من كل الأجهزة؟',ready:'حساب مؤكد · مصادقة ثنائية نشطة',orgs:'مؤسساتي',services:'الخدمات',refresh:'تحديث',next:'الصفحة التالية',first:'الصفحة الأولى',empty:'لا توجد عناصر في هذه الصفحة.',name:'اسم المؤسسة',profile:'اسمك المعروض',serviceName:'اسم الخدمة',createOrg:'إنشاء مؤسسة',createService:'إنشاء خدمة',quota:'حصة الإنشاء',orgLimit:'المؤسسات المنشأة',svcLimit:'الخدمات المنشأة',unverified:'غير موثقة',verified:'موثقة',owner:'المالك',admin:'المشرف',member:'عضو',manager:'المسؤول',contributor:'المساهم',reader:'القارئ',none:'لا صلاحية خدمة',personal:'تبقى الحسابات والنسخ الاحتياطية شخصية. لا نقل تلقائي.',changePassword:'تغيير كلمة المرور',reauth:'طلب رمز الأمان',nonce:'رمز الأمان (عند الطلب)',changed:'تم تغيير كلمة المرور. سجل الدخول مرة أخرى.',retry:'نتيجة الطلب السابق غير مؤكدة. أعد المحاولة بالقيم نفسها قبل بدء طلب آخر.',generic:'العملية غير متاحة. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.',invalid:'تحقق من الحقول.',mfaError:'رمز غير صالح أو مصادقة غير كافية.',rate:'تم بلوغ الحد. حاول لاحقًا.',remote:'أغلقت الجلسة المحلية. لم يتأكد تسجيل الخروج البعيد.',conflict:'تعارض أو طلب قديم. حدّث قبل المتابعة.',platform:'إدارة الحصص',accounts:'الحسابات',limitOrgs:'حصة المؤسسات (فارغ = افتراضي)',limitServices:'حصة الخدمات (فارغ = افتراضي)',reason:'سبب التغيير',saveQuota:'حفظ التجاوز',quotaSaved:'تم حفظ الحصة.',noTarget:'اختر حسابًا',created:'تم تأكيد الإنشاء.'}
 };
+const extraLabels={"fr":{"loginTitle":"Bienvenue","loginIntro":"Connectez-vous à votre espace de travail.","signupTitle":"Créer votre compte","signupIntro":"Un compte gratuit pour collaborer avec votre équipe.","recoverTitle":"Mot de passe oublié ?","recoverIntro":"Saisissez votre adresse pour recevoir un code de réinitialisation.","verifyTitle":"Vérifiez votre adresse","verifyIntro":"Saisissez le code reçu par e-mail.","recoveryTitle":"Vérifiez votre identité","mfaTitle":"Sécurisez votre compte","mfaIntro":"Utilisez votre application d’authentification pour continuer.","passwordTitle":"Choisir un nouveau mot de passe","confirmPassword":"Confirmer le mot de passe","passwordRule":"12 caractères minimum","passwordMatch":"Les deux mots de passe correspondent","passwordMismatch":"Les mots de passe ne correspondent pas.","show":"Afficher","hide":"Masquer","emailHint":"nom@exemple.com","codeHint":"000000","passwordHint":"Votre mot de passe","noAccount":"Pas encore de compte ?","hasAccount":"Déjà un compte ?","confirmLink":"J’ai déjà reçu un code","resendWait":"Renvoyer dans","sendCode":"Envoyer le code","backLogin":"Retour à la connexion","chooseFactor":"Méthode de vérification","forgot":"Mot de passe oublié ?","pilotShort":"Accès d’essai · aucune donnée patient","brandSub":"Espace collaboratif"},"en":{"loginTitle":"Welcome back","loginIntro":"Sign in to your workspace.","signupTitle":"Create your account","signupIntro":"A free account to collaborate with your team.","recoverTitle":"Forgot password?","recoverIntro":"Enter your email to receive a reset code.","verifyTitle":"Verify your email","verifyIntro":"Enter the code sent to your email.","recoveryTitle":"Verify your identity","mfaTitle":"Secure your account","mfaIntro":"Use your authenticator app to continue.","passwordTitle":"Choose a new password","confirmPassword":"Confirm password","passwordRule":"At least 12 characters","passwordMatch":"Passwords match","passwordMismatch":"Passwords do not match.","show":"Show","hide":"Hide","emailHint":"name@example.com","codeHint":"000000","passwordHint":"Your password","noAccount":"New here?","hasAccount":"Already registered?","confirmLink":"I already have a code","resendWait":"Resend in","sendCode":"Send code","backLogin":"Back to sign in","chooseFactor":"Verification method","forgot":"Forgot password?","pilotShort":"Testing access · no patient data","brandSub":"Collaborative workspace"},"ar":{"loginTitle":"مرحبًا بعودتك","loginIntro":"سجّل الدخول إلى مساحة عملك.","signupTitle":"إنشاء حسابك","signupIntro":"حساب مجاني للتعاون مع فريقك.","recoverTitle":"نسيت كلمة المرور؟","recoverIntro":"أدخل بريدك الإلكتروني لتلقي رمز إعادة التعيين.","verifyTitle":"تأكيد بريدك الإلكتروني","verifyIntro":"أدخل الرمز المرسل إلى بريدك الإلكتروني.","recoveryTitle":"تحقق من هويتك","mfaTitle":"أمّن حسابك","mfaIntro":"استخدم تطبيق المصادقة للمتابعة.","passwordTitle":"اختر كلمة مرور جديدة","confirmPassword":"تأكيد كلمة المرور","passwordRule":"12 حرفًا على الأقل","passwordMatch":"كلمتا المرور متطابقتان","passwordMismatch":"كلمتا المرور غير متطابقتين.","show":"إظهار","hide":"إخفاء","emailHint":"name@example.com","codeHint":"000000","passwordHint":"كلمة مرورك","noAccount":"ليس لديك حساب؟","hasAccount":"لديك حساب بالفعل؟","confirmLink":"لدي رمز بالفعل","resendWait":"إعادة الإرسال بعد","sendCode":"إرسال الرمز","backLogin":"العودة إلى تسجيل الدخول","chooseFactor":"طريقة التحقق","forgot":"نسيت كلمة المرور؟","pilotShort":"وصول تجريبي · بدون بيانات مرضى","brandSub":"مساحة العمل التعاونية"}};
+for(const lang of Object.keys(extraLabels))Object.assign(labels[lang],extraLabels[lang]);
 const locale=lang=>Object.hasOwn(labels,lang)?lang:'en';
 const isUuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const coded=code=>Object.assign(new Error(code),{code});
@@ -51,12 +53,12 @@ class RequestKeys{
 }
 class CollaborationAccountPanel{
     #dialog;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
-    #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;
+    #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog){
         this.#dialog=dialog;
         dialog.addEventListener('cancel',e=>{if(this.#busy||this.#enrollment)e.preventDefault();});
-        dialog.addEventListener('close',()=>{if(dialog.open)return;dialog.replaceChildren();this.#message='';this.#opener?.focus({preventScroll:true});});
+        dialog.addEventListener('close',()=>{if(dialog.open)return;dialog.replaceChildren();this.#message='';clearInterval(this.#resendTimer);this.#resendTimer=null;this.#opener?.focus({preventScroll:true});});
     }
     open(lang,opener){
         this.#lang=locale(lang);this.#opener=opener;
@@ -67,21 +69,46 @@ class CollaborationAccountPanel{
     #el(tag,copy='',cls=''){const e=document.createElement(tag);if(copy)e.textContent=copy;if(cls)e.className=cls;return e;}
     #p(parent,copy,cls=''){const e=this.#el('p',copy,cls);parent.append(e);return e;}
     #button(parent,key,fn,primary=false){const b=this.#el('button',this.#t(key),'btn'+(primary?' primary':''));b.type='button';b.disabled=this.#busy;b.addEventListener('click',()=>fn());parent.append(b);return b;}
+    #link(parent,key,fn){
+        const b=this.#el('button',this.#t(key),'collab-link');b.type='button';b.disabled=this.#busy;b.addEventListener('click',fn);parent.append(b);return b;
+    }
+    #heading(body,title,intro){const h=this.#el('h3',this.#t(title),'collab-heading');body.append(h);if(intro)this.#p(body,this.#t(intro),'collab-intro');}
+    #inline(form,key,caption,fn){const row=form.querySelector('[data-label="'+key+'"]');return this.#link(row,caption,fn);}
     #field(form,key,type='text',value='',required=true,max=150,autocomplete='off'){
-        const label=this.#el('label',this.#t(key),'collab-field'),input=this.#el('input');input.name=key;input.type=type;input.value=value;input.required=required;input.maxLength=max;input.autocomplete=autocomplete;
-        if(type==='email'||type==='password'||key==='code'||key==='totp'||key==='nonce')input.dir='ltr';
-        if(['code','totp','nonce'].includes(key)){input.inputMode='numeric';input.pattern='[0-9]{6}';}
-        if(key==='newPassword')input.minLength=12;
-        label.append(input);form.append(label);return input;
+        const wrap=this.#el('div','','collab-field'),row=this.#el('div','','collab-label-row'),label=this.#el('label',this.#t(key)),input=this.#el('input');
+        input.id='collab-field-'+key;label.htmlFor=input.id;row.dataset.label=key;row.append(label);
+        input.name=key;input.type=type;input.value=value;input.required=required;input.maxLength=max;input.autocomplete=autocomplete;
+        const secret=type==='password';if(type==='email'||secret||['code','totp','nonce'].includes(key))input.dir='ltr';
+        if(type==='email'){input.placeholder=this.#t('emailHint');input.spellcheck=false;input.autocapitalize='none';}
+        if(['code','totp','nonce'].includes(key)){input.inputMode='numeric';input.pattern='[0-9]{6}';input.placeholder=this.#t('codeHint');}
+        if(secret)input.placeholder=this.#t('passwordHint');
+        if(['newPassword','confirmPassword'].includes(key))input.minLength=12;
+        const control=this.#el('div','','collab-control');control.append(input);
+        if(secret){const toggle=this.#link(control,'show',()=>{const visible=input.type==='password';input.type=visible?'text':'password';toggle.textContent=this.#t(visible?'hide':'show');toggle.setAttribute('aria-pressed',String(visible));});toggle.classList.add('collab-reveal');toggle.setAttribute('aria-controls',input.id);toggle.setAttribute('aria-pressed','false');}
+        wrap.append(row,control);form.append(wrap);return input;
     }
     #form(parent,submitKey,fields,fn){
         const f=this.#el('form','','collab-form');for(const a of fields)this.#field(f,...a);
-        const b=this.#el('button',this.#t(submitKey),'btn primary');b.type='submit';b.disabled=this.#busy;f.append(b);
-        f.addEventListener('submit',e=>{e.preventDefault();if(this.#busy)return;const data=Object.fromEntries(new FormData(f));f.querySelectorAll('input[type=password]').forEach(x=>x.value='');void this.#run(()=>fn(data));});parent.append(f);return f;
+        const password=f.elements.namedItem('newPassword'),confirm=f.elements.namedItem('confirmPassword');
+        if(password&&confirm){
+            const hint=this.#el('p',this.#t('passwordRule'),'collab-password-rule');hint.id='collab-password-rule';hint.setAttribute('aria-live','polite');f.append(hint);
+            password.setAttribute('aria-describedby',hint.id);confirm.setAttribute('aria-describedby',hint.id);
+            const validate=()=>{const match=password.value===confirm.value;confirm.setCustomValidity(match?'':this.#t('passwordMismatch'));hint.textContent=this.#t('passwordRule')+(password.value.length>=12&&confirm.value&&match?' · '+this.#t('passwordMatch'):'');hint.classList.toggle('is-valid',password.value.length>=12&&!!confirm.value&&match);};
+            password.addEventListener('input',validate);confirm.addEventListener('input',validate);
+        }
+        const b=this.#el('button',this.#t(submitKey),'btn primary collab-submit');b.type='submit';b.disabled=this.#busy;f.append(b);
+        f.addEventListener('submit',e=>{e.preventDefault();if(this.#busy)return;const data=Object.fromEntries(new FormData(f));if(password&&confirm&&data.newPassword!==data.confirmPassword){confirm.setCustomValidity(this.#t('passwordMismatch'));confirm.reportValidity();return;}f.querySelectorAll('input').forEach(x=>{if(['password','newPassword','confirmPassword','code','totp','nonce'].includes(x.name))x.value='';});delete data.confirmPassword;void this.#run(()=>fn(data));});parent.append(f);return f;
     }
+    #cooldown(){this.#resendUntil=Date.now()+60000;}
+    #resendLabel(button){
+        clearInterval(this.#resendTimer);
+        const update=()=>{const seconds=Math.max(0,Math.ceil((this.#resendUntil-Date.now())/1000));button.disabled=this.#busy||seconds>0;button.textContent=seconds?this.#t('resendWait')+' '+seconds+' s':this.#t('resend');if(!seconds){clearInterval(this.#resendTimer);this.#resendTimer=null;}};
+        update();if(this.#resendUntil>Date.now())this.#resendTimer=setInterval(update,1000);
+    }
+    #alternate(body,lead,key,fn){const row=this.#el('div','','collab-alternate');if(lead)row.append(this.#el('span',this.#t(lead)));this.#link(row,key,fn);body.append(row);}
     #switch(view){this.#view=view;this.#message='';this.#render();}
     #clearSpaces(){this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
-    #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#enrollment=null;this.#view='login';}
+    #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
     #error(e){const key=e?.code;
         if(key==='pending_request')return 'retry';
         if(['invalid_input','invalid_response','weak_password','invalid_credentials','invalid_public_key'].includes(key))return 'invalid';
@@ -93,10 +120,10 @@ class CollaborationAccountPanel{
     }
     async #run(fn){
         if(this.#busy)return;
-        this.#busy=true;this.#message='';this.#dialog.querySelectorAll('button,input,select').forEach(x=>x.disabled=true);
+        this.#busy=true;clearInterval(this.#resendTimer);this.#resendTimer=null;this.#message='';this.#dialog.querySelectorAll('button,input,select').forEach(x=>x.disabled=true);
         const status=this.#dialog.querySelector('[data-collab-status]');if(status)status.textContent=this.#t('busy');
         try{await fn();}
-        catch(e){this.#message=this.#error(e);if(this.#client.state.phase==='signed_out'){const view=this.#view,email=this.#email;this.#afterSignout();if(['signup','recover','verifySignup','verifyRecovery'].includes(view)){this.#view=view;this.#email=email;}}}
+        catch(e){this.#message=this.#error(e);if(this.#client.state.phase==='signed_out'){const view=this.#view,email=this.#email;this.#afterSignout();if(['login','signup','recover','verifySignup','verifyRecovery'].includes(view)){this.#view=view;this.#email=email;}}}
         finally{this.#busy=false;if(this.#dialog.open)this.#render();}
     }
     async #afterAuth(){
@@ -127,39 +154,46 @@ class CollaborationAccountPanel{
     #signedOut(body){
         if(['verifySignup','verifyRecovery'].includes(this.#view)){
             const purpose=this.#view==='verifySignup'?'signup':'recovery';
-            this.#form(body,'verify',[['email','email',this.#email,true,254,'email'],['code','text','',true,6,'one-time-code']],async d=>{this.#email=d.email.trim();await this.#client.verifyEmailCode(this.#email,d.code,purpose);await this.#afterAuth();});
-            this.#button(body,'resend',()=>void this.#run(async()=>{if(purpose==='signup')await this.#client.resendConfirmation(this.#email);else await this.#client.requestRecovery(this.#email);this.#message='sent';}));
-            this.#button(body,'back',()=>this.#switch('login'));return;
+            this.#heading(body,purpose==='signup'?'verifyTitle':'recoveryTitle','verifyIntro');
+            const form=this.#form(body,'verify',[['email','email',this.#email,true,254,'email'],['code','text','',true,6,'one-time-code']],async d=>{this.#email=d.email.trim();await this.#client.verifyEmailCode(this.#email,d.code,purpose);await this.#afterAuth();});
+            const resend=this.#inline(form,'code','resend',()=>{const email=form.elements.namedItem('email');if(!email.reportValidity())return;this.#email=email.value.trim();void this.#run(async()=>{this.#cooldown();if(purpose==='signup')await this.#client.resendConfirmation(this.#email);else await this.#client.requestRecovery(this.#email);this.#message='sent';});});
+            this.#resendLabel(resend);this.#alternate(body,null,'backLogin',()=>this.#switch('login'));return;
         }
         if(this.#view==='signup'){
-            this.#form(body,'signup',[['email','email',this.#email,true,254,'email'],['newPassword','password','',true,128,'new-password']],async d=>{this.#email=d.email.trim();await this.#client.signUp(this.#email,d.newPassword,this.#lang);this.#view='verifySignup';this.#message='sent';});
-            this.#button(body,'back',()=>this.#switch('login'));return;
+            this.#heading(body,'signupTitle','signupIntro');
+            this.#form(body,'signup',[['email','email',this.#email,true,254,'email'],['newPassword','password','',true,128,'new-password'],['confirmPassword','password','',true,128,'new-password']],async d=>{this.#email=d.email.trim();await this.#client.signUp(this.#email,d.newPassword,this.#lang);this.#cooldown();this.#view='verifySignup';this.#message='sent';});
+            this.#alternate(body,'hasAccount','login',()=>this.#switch('login'));this.#alternate(body,null,'confirmLink',()=>this.#switch('verifySignup'));return;
         }
         if(this.#view==='recover'){
-            this.#form(body,'recover',[['email','email',this.#email,true,254,'email']],async d=>{this.#email=d.email.trim();await this.#client.requestRecovery(this.#email);this.#view='verifyRecovery';this.#message='sent';});
-            this.#button(body,'back',()=>this.#switch('login'));return;
+            this.#heading(body,'recoverTitle','recoverIntro');
+            this.#form(body,'sendCode',[['email','email',this.#email,true,254,'email']],async d=>{this.#email=d.email.trim();await this.#client.requestRecovery(this.#email);this.#cooldown();this.#view='verifyRecovery';this.#message='sent';});
+            this.#alternate(body,null,'backLogin',()=>this.#switch('login'));return;
         }
-        this.#form(body,'login',[['email','email',this.#email,true,254,'email'],['password','password','',true,128,'current-password']],async d=>{this.#email=d.email.trim();await this.#client.signIn(this.#email,d.password);await this.#afterAuth();});
-        const actions=this.#el('div','','toolbar');body.append(actions);
-        for(const [key,view] of [['signup','signup'],['confirm','verifySignup'],['recover','recover']])this.#button(actions,key,()=>this.#switch(view));
+        this.#heading(body,'loginTitle','loginIntro');
+        const form=this.#form(body,'login',[['email','email',this.#email,true,254,'email'],['password','password','',true,128,'current-password']],async d=>{this.#email=d.email.trim();await this.#client.signIn(this.#email,d.password);await this.#afterAuth();});
+        this.#inline(form,'password','forgot',()=>{this.#email=form.elements.namedItem('email').value.trim();this.#switch('recover');});
+        this.#alternate(body,'noAccount','signup',()=>{this.#email=form.elements.namedItem('email').value.trim();this.#switch('signup');});
+        this.#alternate(body,null,'confirmLink',()=>{this.#email=form.elements.namedItem('email').value.trim();this.#switch('verifySignup');});
     }
     #mfa(body,state){
         if(state.phase==='recovery'&&(state.aal==='aal2'||!this.#factors.length)){this.#password(body,true);return;}
-        this.#p(body,this.#t('mfa'),'notice warn');
+        this.#heading(body,'mfaTitle','mfaIntro');
         if(this.#enrollment){
-            this.#p(body,this.#t('secret'));
+            this.#p(body,this.#t('secret'),'hint');
             const code=this.#el('code',this.#enrollment.secret,'collab-secret');code.dir='ltr';body.append(code);
             this.#form(body,'verify',[['totp','text','',true,6,'one-time-code']],async d=>{await this.#client.verifyTotp(this.#enrollment.id,d.totp);await this.#afterAuth();});
-            this.#button(body,'cancel',()=>void this.#run(async()=>{await this.#client.cancelEnrollment();this.#enrollment=null;}));return;
+            this.#alternate(body,null,'cancel',()=>void this.#run(async()=>{await this.#client.cancelEnrollment();this.#enrollment=null;}));return;
         }
         if(this.#factors.length){
-            for(const f of this.#factors.slice(0,10)){if(f.name)this.#p(body,f.name,'hint');this.#form(body,'verify',[['totp','text','',true,6,'one-time-code']],async d=>{await this.#client.verifyTotp(f.id,d.totp);await this.#afterAuth();});}
+            const factors=this.#factors.slice(0,10);if(!factors.some(f=>f.id===this.#factorId))this.#factorId=factors[0].id;
+            if(factors.length>1){const label=this.#el('label',this.#t('chooseFactor'),'collab-field'),select=this.#el('select');for(const f of factors){const o=this.#el('option',f.name||f.id.slice(-8));o.value=f.id;select.append(o);}select.value=this.#factorId;select.addEventListener('change',()=>this.#factorId=select.value);label.append(select);body.append(label);}
+            this.#form(body,'verify',[['totp','text','',true,6,'one-time-code']],async d=>{await this.#client.verifyTotp(this.#factorId,d.totp);await this.#afterAuth();});
         }else this.#button(body,'setup',()=>void this.#run(async()=>{this.#enrollment=await this.#client.enrollTotp();}),true);
     }
     #password(body,recovery=false){
-        if(!recovery)this.#button(body,'reauth',()=>void this.#run(async()=>{await this.#client.requestReauthentication();this.#message='sent';}));
-        this.#form(body,'changePassword',[['newPassword','password','',true,128,'new-password'],['nonce','text','',false,6,'one-time-code']],async d=>{await this.#client.changePassword(d.newPassword,d.nonce||null);this.#afterSignout();this.#message='changed';});
-        if(!recovery)this.#button(body,'back',()=>this.#switch('spaces'));
+        this.#heading(body,'passwordTitle');
+        const form=this.#form(body,'changePassword',[['newPassword','password','',true,128,'new-password'],['confirmPassword','password','',true,128,'new-password'],['nonce','text','',false,6,'one-time-code']],async d=>{await this.#client.changePassword(d.newPassword,d.nonce||null);this.#afterSignout();this.#message='changed';});
+        if(!recovery){this.#inline(form,'nonce','reauth',()=>void this.#run(async()=>{await this.#client.requestReauthentication();this.#message='sent';}));this.#alternate(body,null,'back',()=>this.#switch('spaces'));}
     }
     #page(parent,rows,cursor,load){
         const toolbar=this.#el('div','','toolbar');parent.append(toolbar);
@@ -208,12 +242,12 @@ class CollaborationAccountPanel{
         this.#button(body,'back',()=>this.#switch('spaces'));
     }
     #render(){
-        const d=this.#dialog;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';
-        const top=this.#el('div','','dialog-top'),h=this.#el('h2',this.#t('account'));h.id='collaboration-dialog-title';top.append(h);
-        this.#button(top,'close',()=>{if(!this.#busy&&!this.#enrollment)d.close();}).disabled=this.#busy||!!this.#enrollment;d.append(top);
+        const d=this.#dialog;clearInterval(this.#resendTimer);this.#resendTimer=null;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';d.classList.toggle('collab-auth-compact',this.#client.state.phase!=='ready'||this.#view==='password');
+        const top=this.#el('div','','dialog-top collab-top'),brand=this.#el('div','','collab-brand'),mark=this.#el('span','Z','brand-mark collab-mark'),name=this.#el('div'),h=this.#el('h2','Z-Score Niger');h.id='collaboration-dialog-title';mark.setAttribute('aria-hidden','true');name.append(h,this.#el('small',this.#t('brandSub')));brand.append(mark,name);top.append(brand);
+        const close=this.#button(top,'close',()=>{if(!this.#busy&&!this.#enrollment)d.close();});close.textContent='×';close.classList.add('collab-close');close.setAttribute('aria-label',this.#t('close'));close.disabled=this.#busy||!!this.#enrollment;d.append(top);
         const body=this.#el('div','','dialog-body collab-body');d.append(body);
-        body.append(this.#el('strong',this.#t('pilot')));this.#p(body,this.#t('warning'),'notice warn');
-        const status=this.#p(body,this.#message?this.#t(this.#message):'','collab-status');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+        const warning=this.#el('details','','collab-pilot');warning.append(this.#el('summary',this.#t('pilotShort')),this.#el('p',this.#t('warning')));body.append(warning);
+        const status=this.#p(body,this.#message?this.#t(this.#message):'','collab-status');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');if(this.#message&&!['sent','created','quotaSaved','changed'].includes(this.#message))status.classList.add('is-error');
         const state=this.#client.state;
         if(state.phase==='signed_out')this.#signedOut(body);
         else{

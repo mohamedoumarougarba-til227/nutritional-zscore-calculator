@@ -22,3 +22,8 @@ test('transport accepts only the pinned Auth/RPC origin and forbids caching, coo
     await assert.rejects(send('https://elsewhere.invalid/auth/v1/token'),{code:'forbidden_endpoint'});
     await assert.rejects(send('https://gvzblriartwetmjbrmid.supabase.co/storage/v1/object'),{code:'forbidden_endpoint'});
 });
+
+test('auth UI retains branded mark, compact inline recovery and resend, password confirmation and no secret persistence',()=>{
+ const fs=require('node:fs'),path=require('node:path');const src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ assert.match(src,/#inline\(form,'password','forgot'/);assert.match(src,/#inline\(form,'code','resend'/);assert.match(src,/confirm\.setCustomValidity/);assert.match(src,/delete data\.confirmPassword/);assert.match(src,/brand-mark collab-mark/);assert.match(src,/Date\.now\(\)\+60000/);assert.doesNotMatch(src,/localStorage\.setItem|sessionStorage\.setItem|\.innerHTML\s*=/);
+});
