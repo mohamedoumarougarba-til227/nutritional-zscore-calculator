@@ -570,8 +570,57 @@ class WorkspaceApp {
         catch(_){this.toast('installUnavailable',true);}
         finally{if(prompted&&globalThis.ReleaseGuard?.installPrompt===prompt)globalThis.ReleaseGuard.installPrompt=null;this.updateInstallStatus();}
     }
+    // Date-only fields follow application preferences. Keep valid values in ISO
+    // and retain invalid/unfinished text for explicit validation and recovery.
+    static calendarInputFormat(language,preference){
+        return ['dmy','mdy','iso'].includes(preference)?preference:language==='fr'?'dmy':'iso';
+    }
+    static validCalendarInput(value){
+        if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+        const instant=Date.parse(value+'T00:00:00Z');
+        return Number.isFinite(instant)&&new Date(instant).toISOString().slice(0,10)===value;
+    }
+    static parseCalendarInput(value,format){
+        const raw=String(value??'').trim();
+        if(!raw)return '';
+        const ascii=raw.replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=0x06f0?0x06f0:0x0660)));
+        if(WorkspaceApp.validCalendarInput(ascii))return ascii; // Unambiguous ISO paste.
+        let match,year,month,day;
+        if(format==='iso'){
+            match=ascii.match(/^(\d{4})([-\/])(\d{1,2})\2(\d{1,2})$/)||ascii.match(/^(\d{4})()(\d{2})(\d{2})$/);
+            if(match)[year,month,day]=[match[1],match[3],match[4]];
+        }else if(format==='dmy'||format==='mdy'){
+            match=ascii.match(/^(\d{1,2})([\/.-])(\d{1,2})\2(\d{4})$/)||ascii.match(/^(\d{2})()(\d{2})(\d{4})$/);
+            if(match){year=match[4];[day,month]=format==='dmy'?[match[1],match[3]]:[match[3],match[1]];}
+        }
+        if(!year)return raw;
+        const iso=year+'-'+month.padStart(2,'0')+'-'+day.padStart(2,'0');
+        return WorkspaceApp.validCalendarInput(iso)?iso:raw;
+    }
+    static displayCalendarInput(value,format){
+        const raw=String(value??'');
+        if(!WorkspaceApp.validCalendarInput(raw))return raw;
+        const [year,month,day]=raw.split('-');
+        return format==='dmy'?day+'/'+month+'/'+year:format==='mdy'?month+'/'+day+'/'+year:raw;
+    }
+    calendarInputAttrs(value){
+        const format=WorkspaceApp.calendarInputFormat(this.prefs.language,this.prefs.dateFormat);
+        const placeholder=format==='dmy'?(this.prefs.language==='fr'?'JJ/MM/AAAA':'DD/MM/YYYY'):format==='mdy'?'MM/DD/YYYY':'YYYY-MM-DD';
+        return 'type="text" data-calendar-date="'+format+'" dir="ltr" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="'+placeholder+'" title="'+placeholder+'" value="'+this.esc(WorkspaceApp.displayCalendarInput(value,format))+'"';
+    }
+    static readCalendarInput(input){
+        return input?.dataset?.calendarDate?WorkspaceApp.parseCalendarInput(input.value,input.dataset.calendarDate):input?.value??'';
+    }
+    static readFormFields(form){
+        const fields=Object.fromEntries(new FormData(form));
+        for(const field of form.querySelectorAll?.('[data-calendar-date][name]')||[]){
+            if(!field.disabled)fields[field.name]=WorkspaceApp.readCalendarInput(field);
+        }
+        return fields;
+    }
+
     dateSettingsHTML() {
-        const labels={fr:{zone:'Fuseau horaire',format:'Format des dates',system:'Automatique (appareil)',auto:'Automatique (langue)',help:'Ces préférences modifient l’affichage, jamais les dates de naissance ni les mesures enregistrées. Les champs de date natifs suivent les réglages du navigateur.'},en:{zone:'Time zone',format:'Date format',system:'Automatic (device)',auto:'Automatic (language)',help:'These preferences change display, never recorded birth dates or measurements. Native date fields follow browser settings.'},ar:{zone:'المنطقة الزمنية',format:'تنسيق التاريخ',system:'تلقائي (الجهاز)',auto:'تلقائي (اللغة)',help:'تغيّر هذه الإعدادات العرض فقط دون تغيير تواريخ الميلاد أو القياسات المحفوظة. تتبع حقول التاريخ الأصلية إعدادات المتصفح.'}}[this.prefs.language];
+        const labels={fr:{zone:'Fuseau horaire',format:'Format des dates',system:'Automatique (appareil)',auto:'Automatique (langue)',help:'Ces préférences modifient l’affichage, jamais les dates de naissance ni les mesures enregistrées. Les champs de saisie des dates suivent le format sélectionné.'},en:{zone:'Time zone',format:'Date format',system:'Automatic (device)',auto:'Automatic (language)',help:'These preferences change display, never recorded birth dates or measurements. Date entry fields follow the selected format.'},ar:{zone:'المنطقة الزمنية',format:'تنسيق التاريخ',system:'تلقائي (الجهاز)',auto:'تلقائي (اللغة)',help:'تغيّر هذه الإعدادات العرض فقط دون تغيير تواريخ الميلاد أو القياسات المحفوظة. تتبع حقول إدخال التاريخ التنسيق المحدد.'}}[this.prefs.language];
         const zones=[...new Set(['UTC','Africa/Niamey',Intl.DateTimeFormat().resolvedOptions().timeZone,this.prefs.timeZone,...(Intl.supportedValuesOf?.('timeZone')||[])])].filter(v=>v&&v!=='system'&&DateUI.validTimeZone(v)).sort();
         const select=(key,label,choices)=>'<div class="setting-row"><label for="'+key+'-button">'+this.esc(label)+'</label><select class="choice-trigger" id="'+key+'-button" data-date-preference="'+key+'">'+choices.map(([v,name])=>'<option value="'+this.esc(v)+'"'+(this.prefs[key]===v?' selected':'')+'>'+this.esc(name)+'</option>').join('')+'</select></div>';
         return select('timeZone',labels.zone,[['system',labels.system],...zones.map(v=>[v,v])])+select('dateFormat',labels.format,[['auto',labels.auto],['dmy','JJ/MM/AAAA · DD/MM/YYYY'],['mdy','MM/DD/YYYY'],['iso','YYYY-MM-DD']])+'<p class="hint">'+this.esc(labels.help)+'</p>';
@@ -923,7 +972,7 @@ class WorkspaceApp {
         const ageHelp=ig?'intergrowthAgeHelp':data.growthProfile==='us'?'usAgeHelp':'ageHint',positionHelp=ig?'intergrowthLengthRequired':'positionHint';
         const labelKey=key=>({caseId:'caseShort',name:'nameShort',oedema:'oedemaShort',ageMode:'ageShort',...(compact?{ageMonths:'uiMonthsShort'}:{}),growthProfile:'growthProfileVisit'}[key]||key);
         const label=(key,hint='')=>`<div class="field-label"><label for="${prefix}-${key}">${this.t(labelKey(key))}${['caseId','name'].includes(key)?` <small>(${this.t('optional')})</small>`:''}</label>${hint?this.infoButton(hint,key,`${prefix}-${key}-info`):''}</div>`;
-        const field = (key, type = 'text', attrs = '', hint = '') => `<div class="field" data-field="${key}">${label(key,hint)}<input id="${prefix}-${key}" name="${key}" type="${type}" value="${this.esc(data[key])}" ${attrs}${compact&&['ageYears','ageMonths'].includes(key)?` placeholder="${this.esc(this.t(labelKey(key)))}"`:''}${hint ? ` aria-describedby="${prefix}-${key}-hint"` : ''}>${hint ? `<p id="${prefix}-${key}-hint" class="sr-only">${this.t(hint)}</p>` : ''}</div>`;
+        const field = (key, type = 'text', attrs = '', hint = '') => `<div class="field" data-field="${key}">${label(key,hint)}<input id="${prefix}-${key}" name="${key}" ${type==='date'?this.calendarInputAttrs(data[key]):`type="${type}" value="${this.esc(data[key])}" ${attrs}`}${compact&&['ageYears','ageMonths'].includes(key)?` placeholder="${this.esc(this.t(labelKey(key)))}"`:''}${hint ? ` aria-describedby="${prefix}-${key}-hint"` : ''}>${hint ? `<p id="${prefix}-${key}-hint" class="sr-only">${this.t(hint)}</p>` : ''}</div>`;
         const select = (key, options, hint = '') => `<div class="field" data-field="${key}">${label(key,hint)}<select id="${prefix}-${key}" name="${key}"${hint ? ` aria-describedby="${prefix}-${key}-hint"` : ''}>${options.map(([value,text]) => `<option value="${value}" ${data[key] === value ? 'selected' : ''}>${this.t(text)}</option>`).join('')}</select>${hint ? `<p id="${prefix}-${key}-hint" class="sr-only">${this.t(hint)}</p>` : ''}</div>`;
         const measurement=(key,base,alternative,labelKey)=>{
             const unit=data[key+'Unit']||base;
@@ -1068,7 +1117,7 @@ class WorkspaceApp {
         const ctx=this.batchInlineEdit,active=!!ctx&&ctx.workspace===this.state&&ctx.index===index&&ctx.entry===this.state?.batch?.[index]&&ctx.key===key,id='batch-inline-'+index+'-'+key,name=this.esc(label);
         if(!active)return '<button type="button" class="batch-inline-value" id="'+id+'" data-action="batch-inline-open" data-index="'+index+'" data-field="'+key+'" title="'+this.esc(this.t('batchInlineEdit')+' · '+label)+'" aria-label="'+this.esc(this.t('batchInlineEdit')+' · '+label+' : '+display)+'"><bdi dir="auto">'+this.esc(display)+'</bdi></button>';
         const choices={gender:[['M','male'],['F','female']],position:[['','unknown'],['L','lying'],['H','standing']],oedema:[['','unknown'],['n','no'],['y','yes']]},disabled=ctx.busy?' disabled':'';
-        const control=choices[key]?'<select id="'+id+'" data-inline-input aria-label="'+name+'"'+disabled+'>'+choices[key].map(([v,k])=>'<option value="'+v+'"'+(ctx.value===v?' selected':'')+'>'+this.esc(this.t(k))+'</option>').join('')+'</select>':'<input id="'+id+'" data-inline-input aria-label="'+name+'" type="'+(['birthDate','measurementDate'].includes(key)?'date':'text')+'"'+(!['name','caseId','birthDate','measurementDate'].includes(key)?' inputmode="decimal"':'')+' value="'+this.esc(ctx.value)+'"'+disabled+'>';
+        const control=choices[key]?'<select id="'+id+'" data-inline-input aria-label="'+name+'"'+disabled+'>'+choices[key].map(([v,k])=>'<option value="'+v+'"'+(ctx.value===v?' selected':'')+'>'+this.esc(this.t(k))+'</option>').join('')+'</select>':'<input id="'+id+'" data-inline-input aria-label="'+name+'" '+(['birthDate','measurementDate'].includes(key)?this.calendarInputAttrs(ctx.value):'type="text"'+(!['name','caseId'].includes(key)?' inputmode="decimal"':'')+' value="'+this.esc(ctx.value)+'"')+disabled+'>';
         return '<span class="batch-inline-editor">'+control+(ctx.unit?'<small>'+ctx.unit+'</small>':'')+'<span class="batch-inline-actions"><button type="button" class="btn primary" data-action="batch-inline-save"'+disabled+' title="'+this.esc(this.t(ctx.entry.result?'batchCorrectionApply':'batchInlineSave'))+'" aria-label="'+this.esc(this.t(ctx.entry.result?'batchCorrectionApply':'batchInlineSave'))+'">'+this.icon('check')+'</button><button type="button" class="btn" data-action="batch-inline-cancel"'+disabled+' title="'+this.esc(this.t('cancel'))+'" aria-label="'+this.esc(this.t('cancel'))+'">'+this.icon('close')+'</button></span>'+(ctx.error?'<span class="batch-inline-error" role="alert">'+this.esc(this.t(ctx.error))+'</span>':'')+'</span>';
     }
     batchMeasureHTML(child,index,key){
@@ -1286,7 +1335,7 @@ class WorkspaceApp {
     }
     readBatchCorrection() {
         const context=this.batchCorrection,form=document.getElementById('correction-form');if(!context||!form)return;
-        const {displayWeightUnit,displayHeightUnit,...fields}=Object.fromEntries(new FormData(form));
+        const {displayWeightUnit,displayHeightUnit,...fields}=WorkspaceApp.readFormFields(form);
         if(fields.careProtocol===''&&context.draft.careProtocol==='who2023')fields.careProtocol='who2023';
         context.draft={...context.draft,...fields};
         if(['g','kg'].includes(displayWeightUnit))context.units.weight=displayWeightUnit;
@@ -1295,7 +1344,7 @@ class WorkspaceApp {
     batchOtherFieldsHTML(context){
         const d=context.draft,original=context.entry.child,ig=d.growthProfile==='intergrowth',t=k=>this.esc(this.t(k));
         const group=(key,content,kind)=>'<section class="other-fields-group other-fields-'+kind+'"><h3>'+t(key)+'</h3><div class="other-fields-grid">'+content+'</div></section>';
-        const field=(key,type='text',attrs='')=>'<div class="field"><label for="correction-'+key+'">'+t(key)+'</label><input id="correction-'+key+'" name="'+key+'" type="'+type+'" value="'+this.esc(d[key])+'" '+attrs+'></div>';
+        const field=(key,type='text',attrs='')=>'<div class="field"><label for="correction-'+key+'">'+t(key)+'</label><input id="correction-'+key+'" name="'+key+'" '+(type==='date'?this.calendarInputAttrs(d[key]):'type="'+type+'" value="'+this.esc(d[key])+'" '+attrs)+'></div>';
         const select=(key,options,current=d[key],label=key)=>'<div class="field"><label for="correction-'+key+'">'+t(label)+'</label><select id="correction-'+key+'" name="'+key+'">'+options.map(([value,text])=>'<option value="'+this.esc(value)+'"'+(String(current??'')===value?' selected':'')+'>'+this.esc(this.t(text))+'</option>').join('')+'</select></div>';
         const tri=[['','unknown'],['n','no'],['y','yes']],profile=select('growthProfile',[['who','profileWHO'],['us','profileUS'],['intergrowth','profileINTERGROWTH']],d.growthProfile,'growthProfileVisit');
         const protocol=select('careProtocol',[['','careWHO'],['niger2025','careNiger2025'],['niger2023','careNiger2023']],d.careProtocol==='who2023'?'':d.careProtocol);
@@ -1530,7 +1579,7 @@ class WorkspaceApp {
             else if(event.key==='Escape'){event.preventDefault();this.cancelBatchInline();}
         });
         document.getElementById('app-root').addEventListener('input', event => {
-            if(event.target.matches?.('[data-inline-input]')){if(this.batchInlineEdit&&!this.batchInlineEdit.busy)this.batchInlineEdit.value=event.target.value;return;}
+            if(event.target.matches?.('[data-inline-input]')){if(this.batchInlineEdit&&!this.batchInlineEdit.busy)this.batchInlineEdit.value=WorkspaceApp.readCalendarInput(event.target);return;}
             if(event.target.id==='batch-search'){if(this.batchInlineEdit&&this.batchInlineEdit.workspace===this.state){event.target.value=this.batchSearch||'';return;}this.batchSearch=event.target.value;this.batchPage=0;this.refreshBatchBrowser();return;}
             if (event.target.id === 'history-search') { this.search = event.target.value; this.historyPage = 0; this.renderHistoryList(); return; }
             const displayOnly=['weightUnit','heightUnit'].includes(event.target.name)&&this.changeMeasureUnit(event.target);
@@ -1541,9 +1590,9 @@ class WorkspaceApp {
             }
         });
         document.getElementById('app-root').addEventListener('change', async event => {
-            if(event.target.dataset?.datePreference){const key=event.target.dataset.datePreference,value=event.target.value;if((key==='dateFormat'&&['auto','dmy','mdy','iso'].includes(value))||(key==='timeZone'&&DateUI.validTimeZone(value))){this.prefs[key]=value;this.persistPreferences();this.render(key+'-button');}return;}
+            if(event.target.dataset?.datePreference){const key=event.target.dataset.datePreference,value=event.target.value;if((key==='dateFormat'&&['auto','dmy','mdy','iso'].includes(value))||(key==='timeZone'&&DateUI.validTimeZone(value))){this.readForms();this.prefs[key]=value;this.persistPreferences();this.render(key+'-button');}return;}
             if(event.target.id==='batch-select-all'||event.target.dataset?.batchSelect!==undefined){this.toggleBatchSelection(event.target);return;}
-            if(event.target.matches?.('[data-inline-input]')){if(this.batchInlineEdit&&!this.batchInlineEdit.busy)this.batchInlineEdit.value=event.target.value;return;}
+            if(event.target.matches?.('[data-inline-input]')){if(this.batchInlineEdit&&!this.batchInlineEdit.busy)this.batchInlineEdit.value=WorkspaceApp.readCalendarInput(event.target);return;}
             if(event.target.dataset?.batchUnit){
                 const key=event.target.dataset.batchUnit,unit=event.target.value,id=event.target.id;
                 if(this.batchInlineEdit&&this.batchInlineEdit.workspace===this.state){event.target.value=this.batchUnit(key);this.toast('batchInlineFinish',true);return;}
@@ -1623,7 +1672,7 @@ class WorkspaceApp {
         for (const prefix of ['single','batch']) {
             const form = document.getElementById(prefix+'-form'); if (!form || form.closest?.('[hidden]')) continue;
             const key = prefix === 'single' ? 'draft' : 'batchDraft';
-            this.state[key] = {...this.state[key],...Object.fromEntries(new FormData(form))};
+            this.state[key] = {...this.state[key],...WorkspaceApp.readFormFields(form)};
             if(this.state[key].growthProfile==='intergrowth'&&this.state[key].ageMode!=='pma')this.state[key].postmenstrualDays='';
         }
         const paste = document.getElementById('paste-data'); if (paste && !this.csvBusy && !this.csvReading) this.state.paste = paste.value;
@@ -1915,34 +1964,34 @@ class WorkspaceApp {
             this.individualReport=context;
             this.dialog('pdfReportOptions',`${identityConflict?`<p class="notice warn">${this.t('followupIdentityWarning')}</p>`:''}
                 <div class="report-period">
-                    <label>${this.t('pdfPeriodFrom')} <input type="date" id="report-from"></label>
-                    <label>${this.t('pdfPeriodTo')} <input type="date" id="report-to"></label>
+                    <label>${this.t('pdfPeriodFrom')} <input id="report-from" ${this.calendarInputAttrs('')}></label>
+                    <label>${this.t('pdfPeriodTo')} <input id="report-to" ${this.calendarInputAttrs('')}></label>
                 </div>
                 <fieldset class="report-choices"><legend>${this.t('pdfContent')}</legend><div id="report-sections"></div></fieldset>
                 <p id="report-status" role="status"></p>`,`<button class="btn primary" data-action="individual-report-confirm">${this.t(print?'print':'exportPDF')}</button>`);
             const dialog=document.getElementById('workspace-dialog');
             const update=()=>{
-                const from=dialog.querySelector('#report-from').value,to=dialog.querySelector('#report-to').value;
+                const from=WorkspaceApp.readCalendarInput(dialog.querySelector('#report-from')),to=WorkspaceApp.readCalendarInput(dialog.querySelector('#report-to'));
                 const previous=dialog.querySelector('#report-sections');
                 const choices=new Map([...previous.querySelectorAll('input')].map(input=>[input.value,input.checked]));
-                const invalid=from&&to&&from>to;
+                const malformed=[from,to].some(v=>v&&!WorkspaceApp.validCalendarInput(v)),invalid=malformed||!!(from&&to&&from>to);context.periodInvalid=invalid;
                 context.charts=PDFManager.reportCharts(invalid?[]:visits.filter(e=>(!from||e.child.measurementDate>=from)&&(!to||e.child.measurementDate<=to)),engines);
                 previous.innerHTML=PDFManager.reportSections.map((key,index)=>{
                     const available=!index||context.charts.sections[key].length;
                     const hint=available?'':this.t(index===2||index===4?'pdfTrendUnavailable':'pdfGrowthUnavailable');
                     return `<div><label><input type="checkbox" value="${key}" ${available?'':`disabled aria-describedby="report-hint-${index}"`} ${available&&(choices.get(key)??!index)?'checked':''}> ${this.t(key)}</label>${hint?` <small id="report-hint-${index}">${hint}</small>`:''}</div>`;
                 }).join('');
-                dialog.querySelector('#report-status').textContent=invalid?this.t('pdfPeriodInvalid'):'';
+                dialog.querySelector('#report-status').textContent=malformed?this.t('dateInvalid'):invalid?this.t('pdfPeriodInvalid'):'';
                 dialog.querySelector('[data-action="individual-report-confirm"]').disabled=!!invalid;
             };
-            dialog.querySelectorAll('input[type="date"]').forEach(input=>input.addEventListener('change',update));
+            dialog.querySelectorAll('[data-calendar-date]').forEach(input=>{input.addEventListener('input',update);input.addEventListener('change',update);});
             update();
         };
         try{await refresh();}catch(_){this.toast('pdfUnavailable',true);}
     }
     async confirmIndividualReport(){
         const report=this.individualReport;
-        if(!report||this.state.single!==report.entry||this.page!=='single'||this.pdfBusy)return;
+        if(!report||report.periodInvalid||this.state.single!==report.entry||this.page!=='single'||this.pdfBusy)return;
         const sections=[...document.querySelectorAll('#report-sections input:checked:not(:disabled)')].map(input=>input.value);
         const status=document.getElementById('report-status');
         if(!sections.length){status.textContent=this.t('pdfSelectSection');return;}

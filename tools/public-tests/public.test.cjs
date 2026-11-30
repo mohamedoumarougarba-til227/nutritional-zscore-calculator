@@ -701,3 +701,30 @@ test('queued save retains original history service when workspace changes',async
     const pending=app.queueSave();app.history=b;app.state={draft:{name:'synthetic B'}};app.saveState='ready';release();
     assert.equal(await pending,'a');assert.deepEqual(writes,[['a',{draft:{name:'synthetic A'}}]]);assert.equal(app.saveState,'ready');
 });
+
+test('calendar input follows selected display format without changing the stored date',()=>{
+    const iso='2026-11-30';
+    for(const [format,visible] of [['iso','2026-11-30'],['dmy','30/11/2026'],['mdy','11/30/2026']]){
+        assert.equal(WorkspaceApp.displayCalendarInput(iso,format),visible);
+        assert.equal(WorkspaceApp.parseCalendarInput(visible,format),iso);
+        assert.equal(WorkspaceApp.parseCalendarInput(visible.replace(/[-\/]/g,''),format),iso);
+        assert.equal(WorkspaceApp.parseCalendarInput(iso,format),iso);
+        assert.equal(WorkspaceApp.parseCalendarInput('',format),'');
+    }
+    assert.equal(WorkspaceApp.calendarInputFormat('fr','auto'),'dmy');
+    assert.equal(WorkspaceApp.calendarInputFormat('en','auto'),'iso');
+    assert.equal(WorkspaceApp.calendarInputFormat('ar','auto'),'iso');
+    assert.equal(WorkspaceApp.calendarInputFormat('ar','mdy'),'mdy');
+    assert.equal(WorkspaceApp.parseCalendarInput('01/02/2026','dmy'),'2026-02-01');
+    assert.equal(WorkspaceApp.parseCalendarInput('01/02/2026','mdy'),'2026-01-02');
+    assert.equal(WorkspaceApp.parseCalendarInput('٢٩/٠٢/٢٠٢٤','dmy'),'2024-02-29');
+    assert.equal(WorkspaceApp.parseCalendarInput('29/02/2026','dmy'),'29/02/2026');
+    assert.equal(WorkspaceApp.parseCalendarInput('31/11/2026','dmy'),'31/11/2026');
+    assert.equal(WorkspaceApp.parseCalendarInput('30/','dmy'),'30/');
+    assert.equal(WorkspaceApp.validCalendarInput('2026-02-29'),false);
+    assert.equal(WorkspaceApp.validCalendarInput('2024-02-29'),true);
+    const app=Object.assign(Object.create(WorkspaceApp.prototype),{prefs:{language:'fr',dateFormat:'dmy'}});
+    assert.match(app.calendarInputAttrs(iso),/data-calendar-date="dmy"/);
+    assert.match(app.calendarInputAttrs(iso),/value="30\/11\/2026"/);
+    assert.equal(WorkspaceApp.readCalendarInput({value:'11/30/2026',dataset:{calendarDate:'mdy'}}),iso);
+});
