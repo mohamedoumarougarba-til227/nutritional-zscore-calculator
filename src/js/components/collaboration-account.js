@@ -17,6 +17,12 @@ const membershipLabels={
  ar:{members:'أعضاء المؤسسة',editMember:'تعديل العضو',memberRole:'الدور الإداري',memberStatus:'الحالة',active:'نشط',suspended:'معلّق',revoked:'ملغى',saveMember:'حفظ التعديل',memberSaved:'تم تأكيد التعديل.',memberScope:'لا تمنح هذه الأدوار تلقائيًا صلاحية الوصول إلى البيانات السريرية.',memberRevoke:'هل تؤكد الإلغاء؟ سيتم أيضًا إلغاء الوصول إلى الخدمات.'}
 };
 for(const lang of Object.keys(membershipLabels))Object.assign(labels[lang],membershipLabels[lang]);
+const rosterLabels={
+ fr:{serviceMembers:'Membres du service',orgMembership:'Organisation',serviceMembership:'Service',assignMember:'Affecter au service',serviceRole:'Rôle dans le service',serviceRevoke:'Confirmer la révocation de cet accès au service ?'},
+ en:{serviceMembers:'Service members',orgMembership:'Organization',serviceMembership:'Service',assignMember:'Assign to service',serviceRole:'Service role',serviceRevoke:'Confirm revocation of this service access?'},
+ ar:{serviceMembers:'أعضاء الخدمة',orgMembership:'المؤسسة',serviceMembership:'الخدمة',assignMember:'تعيين في الخدمة',serviceRole:'الدور في الخدمة',serviceRevoke:'هل تؤكد إلغاء الوصول إلى هذه الخدمة؟'}
+};
+for(const lang of Object.keys(rosterLabels))Object.assign(labels[lang],rosterLabels[lang]);
 const locale=lang=>Object.hasOwn(labels,lang)?lang:'en';
 const isUuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const coded=code=>Object.assign(new Error(code),{code});
@@ -55,6 +61,24 @@ function memberEditOptions(actorRole,actorId,member){
         (actorRole==='admin'&&member.role!=='member'))return null;
     return {roles:actorRole==='owner'?['admin','member']:['member'],statuses:['active','suspended','revoked']};
 }
+function safeServiceRoster(rows){
+    if(!Array.isArray(rows)||rows.length>PAGE)throw coded('invalid_response');
+    const org=safeMemberRows(rows.map(r=>({user_id:r?.user_id,display_name:r?.display_name,role:r?.org_role,status:r?.org_status,revision:1})));
+    return org.map((m,i)=>{
+        const r=rows[i],unassigned=r.service_role===null&&r.service_status===null&&r.service_revision===0;
+        const assigned=['manager','contributor','reader'].includes(r.service_role)&&['active','suspended','revoked'].includes(r.service_status)&&Number.isSafeInteger(r.service_revision)&&r.service_revision>=1;
+        if(!unassigned&&!assigned)throw coded('invalid_response');
+        return {id:m.id,name:m.name,orgRole:m.role,orgStatus:m.status,serviceRole:r.service_role,serviceStatus:r.service_status,revision:r.service_revision};
+    });
+}
+function serviceEditOptions(actorRole,actorId,m){
+    if(!isUuid(actorId)||!m||!isUuid(m.id)||!['owner','admin'].includes(actorRole)||
+        !['owner','admin','member'].includes(m.orgRole)||m.orgStatus!=='active'||m.serviceStatus==='revoked'||
+        (actorRole==='admin'&&(m.orgRole!=='member'||actorId.toLowerCase()===m.id.toLowerCase())))return null;
+    if(m.revision===0&&m.serviceRole===null&&m.serviceStatus===null)return {roles:['reader','contributor','manager'],statuses:['active']};
+    if(!Number.isSafeInteger(m.revision)||m.revision<1||!['reader','contributor','manager'].includes(m.serviceRole)||!['active','suspended'].includes(m.serviceStatus))return null;
+    return {roles:['reader','contributor','manager'],statuses:['active','suspended','revoked']};
+}
 function boundedFetch(fetcher,timeoutMs=20000){
     return async(input,init={})=>{
         const url=new URL(typeof input==='string'?input:input.url);
@@ -80,7 +104,7 @@ class RequestKeys{
 }
 class CollaborationAccountPanel{
     #dialog;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
-    #members=[];#memberCursor=null;#memberTarget=null;#membersOpen=false;
+    #members=[];#memberCursor=null;#memberTarget=null;#membersOpen=false;#memberService=null;
     #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog){
@@ -140,7 +164,7 @@ class CollaborationAccountPanel{
     }
     #alternate(body,lead,key,fn){const row=this.#el('div','','collab-alternate');if(lead)row.append(this.#el('span',this.#t(lead)));this.#link(row,key,fn);body.append(row);}
     #switch(view){this.#view=view;this.#message='';this.#render();this.#dialog.querySelector('.collab-heading')?.focus({preventScroll:true});}
-    #clearMembers(){this.#members=[];this.#memberCursor=null;this.#memberTarget=null;this.#membersOpen=false;}
+    #clearMembers(){this.#members=[];this.#memberCursor=null;this.#memberTarget=null;this.#membersOpen=false;this.#memberService=null;}
     #clearSpaces(){this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
     #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
     #error(e){const key=e?.code;
@@ -238,13 +262,16 @@ class CollaborationAccountPanel{
     #quotaLine(body,q,key,count,limit){
         if(q&&Number.isSafeInteger(q[count])&&Number.isSafeInteger(q[limit]))this.#p(body,this.#t(key)+': '+q[count]+' / '+q[limit],'hint');
     }
-    async #loadMembers(org,after){
+    async #loadMembers(org,after,service=null){
         // Clear stale rows before a fresh scoped read; never reuse a different organization's members.
         this.#clearMembers();
-        if(this.#org?.id!==org.id||!['owner','admin'].includes(org.role))throw coded('forbidden');
-        const rows=safeMemberRows(await this.#client.rpc('collab_list_members',{target_org:org.id,target_service:null,after_user:after,page_size:PAGE}));
-        if(after&&rows.some(r=>r.id<=after.toLowerCase()))throw coded('invalid_response');
-        this.#members=rows;this.#memberCursor=after;this.#membersOpen=true;
+        if(this.#org?.id!==org.id||!['owner','admin'].includes(org.role)||
+            (service&&!this.#services.some(s=>s.id===service.id)))throw coded('forbidden');
+        const params={target_org:org.id,target_service:service?.id??null,after_user:after,page_size:PAGE};
+        const result=await this.#client.rpc(service?'collab_list_service_roster':'collab_list_members',params);
+        const rows=service?safeServiceRoster(result):safeMemberRows(result);
+        if(after&&rows.some(r=>r.id.toLowerCase()<=after.toLowerCase()))throw coded('invalid_response');
+        this.#members=rows;this.#memberCursor=after;this.#membersOpen=true;this.#memberService=service;
     }
     #memberSelect(form,key,options,current){
         const label=this.#el('label',this.#t(key),'collab-field'),select=this.#el('select');
@@ -255,28 +282,36 @@ class CollaborationAccountPanel{
     #memberSection(section,org){
         this.#button(section,'members',()=>void this.#run(()=>this.#loadMembers(org,null)));
         if(!this.#membersOpen)return;
-        const area=this.#el('section','','card');section.append(area);area.append(this.#el('h3',this.#t('members')));
+        const service=this.#memberService;
+        const optionsFor=m=>service?serviceEditOptions(org.role,this.#client.state.accountId,m):memberEditOptions(org.role,this.#client.state.accountId,m);
+        const area=this.#el('section','','card');section.append(area);area.append(this.#el('h3',service?this.#t('serviceMembers')+' — '+service.name:this.#t('members')));
         this.#p(area,this.#t('memberScope'),'hint');
         if(!this.#members.length)this.#p(area,this.#t('empty'),'hint');
         for(const m of this.#members){
             const row=this.#el('div','','collab-list-row'),name=this.#el('strong',m.name||m.id);
-            name.dir='auto';row.append(name,this.#el('span',this.#t(m.role)+' · '+this.#t(m.status),'hint'));
-            if(memberEditOptions(org.role,this.#client.state.accountId,m))this.#button(row,'editMember',()=>{this.#memberTarget=m;this.#render();});
+            name.dir='auto';
+            const detail=service?this.#t('orgMembership')+': '+this.#t(m.orgRole)+' · '+this.#t(m.orgStatus)+' / '+this.#t('serviceMembership')+': '+(m.serviceRole?this.#t(m.serviceRole)+' · '+this.#t(m.serviceStatus):this.#t('none')):this.#t(m.role)+' · '+this.#t(m.status);
+            row.append(name,this.#el('span',detail,'hint'));
+            if(optionsFor(m))this.#button(row,service&&m.revision===0?'assignMember':'editMember',()=>{this.#memberTarget=m;this.#render();});
             area.append(row);
         }
-        this.#page(area,this.#members,this.#memberCursor,a=>this.#loadMembers(org,a));
-        const m=this.#memberTarget,options=memberEditOptions(org.role,this.#client.state.accountId,m);
+        this.#page(area,this.#members,this.#memberCursor,a=>this.#loadMembers(org,a,service));
+        const m=this.#memberTarget,options=optionsFor(m);
         if(!options)return;
         this.#p(area,m.name||m.id,'hint');
+        const role=service?m.serviceRole:m.role,status=service?m.serviceStatus:m.status,roleField=service?'serviceRole':'memberRole';
         const form=this.#form(area,'saveMember',[['reason','text','',true,500]],async d=>{
-            if(this.#org?.id!==org.id||!options.roles.includes(d.memberRole)||!options.statuses.includes(d.memberStatus))throw coded('invalid_input');
-            if(d.memberRole===m.role&&d.memberStatus===m.status)throw coded('invalid_input');
-            if(d.memberStatus==='revoked'&&!window.confirm(this.#t('memberRevoke')))return;
-            await this.#mutate('collab_change_org_member',{target_org:org.id,target_user:m.id,new_role:d.memberRole,new_status:d.memberStatus,expected_revision:m.revision,reason:d.reason.trim()},'org-member:'+org.id+':'+m.id);
-            this.#message='memberSaved';await this.#loadMembers(org,this.#memberCursor);
+            const newRole=d[roleField];
+            if(this.#org?.id!==org.id||this.#memberService?.id!==service?.id||!options.roles.includes(newRole)||!options.statuses.includes(d.memberStatus))throw coded('invalid_input');
+            if(newRole===role&&d.memberStatus===status)throw coded('invalid_input');
+            if(d.memberStatus==='revoked'&&!window.confirm(this.#t(service?'serviceRevoke':'memberRevoke')))return;
+            const args={target_org:org.id,target_user:m.id,new_role:newRole,new_status:d.memberStatus,expected_revision:m.revision,reason:d.reason.trim()};
+            if(service)args.target_service=service.id;
+            await this.#mutate(service?'collab_change_service_member':'collab_change_org_member',args,(service?'service-member:'+service.id:'org-member:'+org.id)+':'+m.id);
+            this.#message='memberSaved';await this.#loadMembers(org,this.#memberCursor,service);
         });
-        this.#memberSelect(form,'memberRole',options.roles,m.role);
-        this.#memberSelect(form,'memberStatus',options.statuses,m.status);
+        this.#memberSelect(form,roleField,options.roles,role??options.roles[0]);
+        this.#memberSelect(form,'memberStatus',options.statuses,status??options.statuses[0]);
     }
     #spaces(body){
         this.#p(body,this.#t('ready'),'notice');
@@ -293,7 +328,7 @@ class CollaborationAccountPanel{
             section.append(this.#el('h3',this.#t('services')+' — '+o.name));
             this.#quotaLine(section,this.#quota,'svcLimit','services_created','services_limit');
             if(!this.#services.length)this.#p(section,this.#t('empty'),'hint');
-            for(const s of this.#services){const r=this.#el('div','','collab-list-row');r.append(this.#el('strong',s.name),this.#el('span',this.#t(s.role??'none'),'hint'));section.append(r);}
+            for(const s of this.#services){const r=this.#el('div','','collab-list-row');r.append(this.#el('strong',s.name),this.#el('span',this.#t(s.role??'none'),'hint'));if(['owner','admin'].includes(o.role))this.#button(r,'serviceMembers',()=>void this.#run(()=>this.#loadMembers(o,null,s)));section.append(r);}
             this.#page(section,this.#services,this.#serviceCursor,a=>this.#loadServices(o,a));
             if(['owner','admin'].includes(o.role))this.#memberSection(section,o);
             if(['owner','admin'].includes(o.role))this.#form(section,'createService',[['serviceName','text','',true,150]],async d=>{await this.#mutate('collab_create_service',{target_org:o.id,service_name:d.serviceName.trim()},'service:'+o.id);this.#message='created';await this.#loadServices(o,null);});
@@ -337,6 +372,6 @@ class CollaborationAccountPanel{
         }
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,boundedFetch};
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,boundedFetch};
 else window.CollaborationAccountPanel=CollaborationAccountPanel;
 })();

@@ -81,3 +81,9 @@ test('typed permissions copied without accepting extra fields or coercion',()=>{
 });
 
 test('reauthentication nonce accepts documented six or eight digit formats without relaxing OTP validation',async()=>{const {client,calls}=fixture({aal:'aal2'});await client.signIn('test@example.invalid','test-password');await assert.rejects(client.changePassword('new-test-password','1234567'),{code:'invalid_input'});await client.changePassword('new-test-password','12345678');assert.equal(calls.find(c=>c[0]==='update')[1].nonce,'12345678');});
+
+test('service roster RPC requires explicit service and bounded cursor, no actor override',()=>{
+    const args={target_org:id,target_service:factor,after_user:null,page_size:25};
+    assert.deepEqual(validatedRpc('collab_list_service_roster',args),args);
+    for(const bad of [{target_service:null},{page_size:101},{after_user:'invalid'},{actor_id:id}])assert.throws(()=>validatedRpc('collab_list_service_roster',{...args,...bad}),{code:'invalid_input'});
+});

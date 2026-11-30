@@ -37,6 +37,7 @@ const rpcFields=Object.freeze({
     collab_change_org_member:{target_org:'uuid',target_user:'uuid',new_role:'orgRole',new_status:'status',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_change_service_member:{target_org:'uuid',target_service:'uuid',target_user:'uuid',new_role:'serviceRole',new_status:'status',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_list_members:{target_org:'uuid',target_service:'uuid?',after_user:'uuid?',page_size:'page100'},
+    collab_list_service_roster:{target_org:'uuid',target_service:'uuid',after_user:'uuid?',page_size:'page100'},
     collab_offer_ownership:{target_org:'uuid',target_user:'uuid',owner_revision:'revision',target_revision:'revision',request_key:'uuid'},
     collab_resolve_ownership:{offer_id:'uuid',decision:'decision'},
     collab_list_ownership_offers:{target_org:'uuid',page_size:'page50'},

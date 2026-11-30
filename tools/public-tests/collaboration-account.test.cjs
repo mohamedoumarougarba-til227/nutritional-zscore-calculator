@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,boundedFetch}=require('../../src/js/components/collaboration-account.js');
+const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,boundedFetch}=require('../../src/js/components/collaboration-account.js');
 const id='81000000-0000-4000-8000-000000000001';
 test('account panel has distinct FR EN AR labels without a client or network initialization',()=>{
     assert.equal(CollaborationAccountPanel.label('fr'),'Compte collaboratif');assert.equal(CollaborationAccountPanel.label('en'),'Collaborative account');assert.equal(CollaborationAccountPanel.label('ar'),'الحساب التعاوني');
@@ -41,4 +41,20 @@ test('administrative member editor rejects owner, self, revoked and non-admin ac
     assert.deepEqual(memberEditOptions('owner',id,m),{roles:['admin','member'],statuses:['active','suspended','revoked']});
     assert.deepEqual(memberEditOptions('admin',id,m).roles,['member']);
     for(const [actor,member] of [['member',m],['admin',{...m,role:'admin'}],['owner',{...m,role:'owner'}],['owner',{...m,id}],['owner',{...m,status:'revoked'}]])assert.equal(memberEditOptions(actor,id,member),null);
+});
+
+test('service roster validates joined roles, null assignment and exact revision',()=>{
+    const row={user_id:id,display_name:null,org_role:'member',org_status:'active',service_role:null,service_status:null,service_revision:0};
+    assert.deepEqual(safeServiceRoster([row]),[{id,name:'',orgRole:'member',orgStatus:'active',serviceRole:null,serviceStatus:null,revision:0}]);
+    assert.equal(safeServiceRoster([{...row,service_role:'reader',service_status:'active',service_revision:1}])[0].revision,1);
+    for(const bad of [{service_revision:1},{service_status:'active'},{service_role:'owner',service_status:'active',service_revision:1},{org_role:'platform'},{service_revision:'0'}])assert.throws(()=>safeServiceRoster([{...row,...bad}]),{code:'invalid_response'});
+});
+test('service editor limits administrative authority, rejects inactive and revoked members',()=>{
+    const m={id:'81000000-0000-4000-8000-000000000002',orgRole:'member',orgStatus:'active',serviceRole:null,serviceStatus:null,revision:0};
+    assert.deepEqual(serviceEditOptions('admin',id,m),{roles:['reader','contributor','manager'],statuses:['active']});
+    assert.equal(serviceEditOptions('admin',id,{...m,orgRole:'admin'}),null);
+    assert.equal(serviceEditOptions('admin',id,{...m,id}),null);
+    assert.equal(serviceEditOptions('owner',id,{...m,orgStatus:'suspended'}),null);
+    assert.equal(serviceEditOptions('owner',id,{...m,serviceRole:'reader',serviceStatus:'revoked',revision:2}),null);
+    assert.deepEqual(serviceEditOptions('owner',id,{...m,serviceRole:'reader',serviceStatus:'suspended',revision:2}).statuses,['active','suspended','revoked']);
 });

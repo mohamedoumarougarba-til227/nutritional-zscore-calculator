@@ -27,3 +27,6 @@ The FR/EN/AR account dialog implements the SDK-backed signup, code confirmation,
 
 ## Organization membership UI (H19, partial)
 The account panel now provides a bounded, MFA-backed organization member directory and role/status editing for eligible owner/admin actions. Owner, self and revoked targets are not editable in this interface; admins cannot promote or edit other admins. Server RPCs remain authoritative. Updates pass the displayed revision, reason and existing live-session request key; revocation requires explicit confirmation. No clinical authorization is granted by this interface. Service assignment, invitations, ownership transfer, real HTTP/browser acceptance and persistent mutation recovery remain open.
+
+## Service roster and assignments (H19, partial)
+The scoped roster returns organization membership and the service assignment (revision 0 and null role/status when absent). It is paginated, MFA/owner/admin protected, excludes unrelated users and includes no email or clinical data. The UI permits explicit assignment, role/status editing and suspension/revocation with reason and revision, respecting the existing server restrictions. Organization suspension does not silently reactivate a service. No additional clinical grants are implied. The actual browser/HTTP, concurrent mutations and end-to-end permission recipe remain open.
