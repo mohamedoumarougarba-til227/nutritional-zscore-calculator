@@ -229,6 +229,7 @@
     "supabase/tests/security_baseline.sql",
     "docs/maintenance/COLLABORATION_SECURITY.md",
     "supabase/migrations/20261130141452_collaboration_configurable_quotas.sql",
-    "supabase/tests/configurable_quotas.sql"
+    "supabase/tests/configurable_quotas.sql",
+    "supabase/migrations/20261130141657_collaboration_invitation_boundary.sql"
   ]
 }
