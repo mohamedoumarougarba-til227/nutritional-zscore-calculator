@@ -222,6 +222,8 @@
     "tools/public-tests/individual-report.test.cjs",
     "docs/references/PCIMA_NIGER_2025.md",
     "docs/references/PCIMA_SOURCES.json",
-    "supabase/migrations/20261130023150_collaboration_identity_boundary.sql"
+    "supabase/migrations/20261130023150_collaboration_identity_boundary.sql",
+    "supabase/migrations/20261130023337_collaboration_identity_hardening.sql",
+    "supabase/tests/identity_boundary.sql"
   ]
 }
