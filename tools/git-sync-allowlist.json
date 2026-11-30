@@ -266,6 +266,8 @@
     "tools/reference/supabase-sdk/tarballs/supabase-storage-js-2.120.0.tgz",
     "tools/reference/supabase-sdk/tarballs/supabase-supabase-js-2.120.0.tgz",
     "tools/reference/supabase-sdk/tarballs/tslib-2.8.1.tgz",
-    "tools/public-tests/supabase-vendor.test.cjs"
+    "tools/public-tests/supabase-vendor.test.cjs",
+    "supabase/migrations/20261130211529_collaboration_workspace_discovery.sql",
+    "supabase/tests/workspace_discovery.sql"
   ]
 }

@@ -26,6 +26,8 @@ const rpcError=e=>{
 };
 const assert=(v,code='invalid_input')=>{if(!v)throw fail(code);};
 const rpcFields=Object.freeze({
+    collab_list_my_organizations:{after_id:'uuid?',page_size:'page100'},
+    collab_list_my_services:{target_org:'uuid',after_id:'uuid?',page_size:'page100'},
     collab_create_organization:{org_name:'text150',profile_name:'text100',request_key:'uuid'},
     collab_create_service:{target_org:'uuid',service_name:'text150',request_key:'uuid'},
     collab_create_invitation:{target_org:'uuid',target_service:'uuid?',recipient:'email',requested_org_role:'orgRole',requested_service_role:'serviceRole?',digest_hex:'hex',request_key:'uuid'},
