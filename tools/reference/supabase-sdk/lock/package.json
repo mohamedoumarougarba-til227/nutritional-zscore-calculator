@@ -1,0 +1,8 @@
+{
+  "name": "zscore-supabase-sdk-staging",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0"
+  }
+}

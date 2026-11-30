@@ -1,0 +1,2768 @@
+{
+  "format": 1,
+  "upstream": "@supabase/supabase-js",
+  "version": "2.120.0",
+  "upstreamCommit": "164e009e40f1a3e9293ca49af495ed4831e85360",
+  "files": [
+    {
+      "path": "iceberg-js/LICENSE",
+      "bytes": 1065,
+      "sha256": "e6e972dba808fb9d80863fe90ca222a47710cb850f6e6e2af95cdc0d022f79bd"
+    },
+    {
+      "path": "iceberg-js/README.md",
+      "bytes": 12840,
+      "sha256": "c914afbd4babee74442c5b869ff7477ce3d0a8941b77426d5a39700d1c704cd1"
+    },
+    {
+      "path": "iceberg-js/dist/index.cjs",
+      "bytes": 17389,
+      "sha256": "669b152b63f4655c394095a27401b6b78f776dcec68a6f62c692f0ff3cf1c79b"
+    },
+    {
+      "path": "iceberg-js/dist/index.cjs.map",
+      "bytes": 43298,
+      "sha256": "cd98ec8a0457ac2bfc8e2c64e08111e0d9b682a492379a03567f79c08dc17f0f"
+    },
+    {
+      "path": "iceberg-js/dist/index.d.cts",
+      "bytes": 17646,
+      "sha256": "447b6a80636a59c918ed18af1019de1efa94109a086e8fd8f3d20eb9b9a6937b"
+    },
+    {
+      "path": "iceberg-js/dist/index.d.ts",
+      "bytes": 17646,
+      "sha256": "447b6a80636a59c918ed18af1019de1efa94109a086e8fd8f3d20eb9b9a6937b"
+    },
+    {
+      "path": "iceberg-js/dist/index.mjs",
+      "bytes": 17187,
+      "sha256": "15ed0530ab67a7bfb541eb2cea764023c159312b7f1888e42c029840fafd381d"
+    },
+    {
+      "path": "iceberg-js/dist/index.mjs.map",
+      "bytes": 43296,
+      "sha256": "4fed4aa4a280d91b96f561610a0eb9858626605a4a94a727deded364b0a72aa3"
+    },
+    {
+      "path": "iceberg-js/package.json",
+      "bytes": 1979,
+      "sha256": "0976ea84c41c49a5d853da05066c343ac735329301cf9c9c81c01848e0988c35"
+    },
+    {
+      "path": "supabase__auth-js/LICENSE",
+      "bytes": 1065,
+      "sha256": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936"
+    },
+    {
+      "path": "supabase__auth-js/README.md",
+      "bytes": 7067,
+      "sha256": "1b64b7274352e9467548753513ec3d4002191c99c4f91e85c43944a4ea783f6f"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/AuthAdminApi.d.ts",
+      "bytes": 169,
+      "sha256": "48fb00647745a3d7fcf57a5b452fa86916db347502e464fd1d14e6d2df51f481"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/AuthAdminApi.d.ts.map",
+      "bytes": 206,
+      "sha256": "a02a800d183e1818e756298d8ffb5e1eb2ea2fe33a5f4e6d8d999357453b7019"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/AuthAdminApi.js",
+      "bytes": 309,
+      "sha256": "8e879ad1a0f0ad11923dc1b7bedd7e522532a298025c3fae52669419d342421a"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/AuthAdminApi.js.map",
+      "bytes": 187,
+      "sha256": "3dfa2e47a7334d8ca018d998d225135dbde6aa507c275142ca74aff1b92c1a74"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/AuthClient.d.ts",
+      "bytes": 157,
+      "sha256": "67df288510af6e4d8dd79c65baf1b096badef9490957a7e56b26a773571fb4c5"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/AuthClient.d.ts.map",
+      "bytes": 201,
+      "sha256": "8bf904c0bcb7ef1128ff76ddbd3d3307cbef66719703ea0c417cf220db94a6b2"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/AuthClient.js",
+      "bytes": 297,
+      "sha256": "f9dbb30bd5c6511db0c98a24f1f9b077aa2d080505427c93dea757d97d981568"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/AuthClient.js.map",
+      "bytes": 183,
+      "sha256": "d8ba549f240d096381a1ab430bfe346ad7fc1136dd42d8597c639ed72bc6f841"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/GoTrueAdminApi.d.ts",
+      "bytes": 26855,
+      "sha256": "855a956ef5349b8e872bd7ad50138c9372c77e4e4368d10e7c8a93192d4d8ffc"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/GoTrueAdminApi.d.ts.map",
+      "bytes": 2923,
+      "sha256": "b297d0965913101d180678ea5f4e1a43bf17e16771407cc49653e7f77f8da502"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/GoTrueAdminApi.js",
+      "bytes": 42455,
+      "sha256": "b143e23c83df100fe5f2e8a7fcdad6c97327518e28c000c350011c1f442d4348"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/GoTrueAdminApi.js.map",
+      "bytes": 17340,
+      "sha256": "bceedac956f68a7386bd43a2f6467c1b6ed51f7a61739abfbb55aaa62741ccbb"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/GoTrueClient.d.ts",
+      "bytes": 112911,
+      "sha256": "f0194224fd48ea1bee4ae1c82304604d73ffe9185fb49c20f99b18c1fc6bf3af"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/GoTrueClient.d.ts.map",
+      "bytes": 10781,
+      "sha256": "68b8018d846ae6a1e21abe09aa9bd6a9c3820e1070e1cbdfb766b1c838acd484"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/GoTrueClient.js",
+      "bytes": 281417,
+      "sha256": "81afdfaeeecbdb49775712af24417688915f8cead038507ac1e5b544e5ec5715"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/GoTrueClient.js.map",
+      "bytes": 125906,
+      "sha256": "cbc5894a627b95b22b4bba2340a3d57203de7b69beed1efa03971bf31f087f0c"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/index.d.ts",
+      "bytes": 454,
+      "sha256": "b0cb89c6a4c67d7bd52aed4c5ddd6bf2cf30839d5115dbc0556ba41cfa77d96f"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/index.d.ts.map",
+      "bytes": 423,
+      "sha256": "b0e6c4ee18aeb9ec561f8d722dea19b1ec22c1bad52ea271df1a85caac91d88d"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/index.js",
+      "bytes": 1516,
+      "sha256": "a43ea0c523b8f4f8b8d59bc3b16b9ec9158cad05de53ffc92238fceb26d8bcfd"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/index.js.map",
+      "bytes": 385,
+      "sha256": "3d99bb38cf18c7e68293b603e2396724ceb090b1deca802448d4c37b77fc39bb"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/base64url.d.ts",
+      "bytes": 3116,
+      "sha256": "263effa7516c24d3759ba12ca855c55ff6e24369aa1f5ccfe82061e3db9bb190"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/base64url.d.ts.map",
+      "bytes": 1214,
+      "sha256": "2b2f7e2b083b67d2e35a4c490854b79b57fab8540d13b420cf44a37ce695a8d6"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/base64url.js",
+      "bytes": 9075,
+      "sha256": "1d97eac773480a5e06ba408f4d746e59b4269a6b8afd22aaad75f5773c7cf9d7"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/base64url.js.map",
+      "bytes": 7768,
+      "sha256": "d90dd336eb59c402361265e03daa3e310962557d63c137c3416d65bcf5d0641c"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/constants.d.ts",
+      "bytes": 1997,
+      "sha256": "e196e27b1759468f1e7e01fdd9ee57d1fead1c9c111cdd5dd83de4962c90cc6e"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/constants.d.ts.map",
+      "bytes": 685,
+      "sha256": "b45d16f48624ff4211347c42dade84f0f38a7451d063ee3679ec90f52d37f597"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/constants.js",
+      "bytes": 2693,
+      "sha256": "9218c8a8da3825083fcb3b105a8c52c1c5a542a865f5abf2ab5185b7b4beabf9"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/constants.js.map",
+      "bytes": 938,
+      "sha256": "56cd779e748b5345b563720ef6d6b58d1f728f1da8ad5fb59fe9974febacb272"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/error-codes.d.ts",
+      "bytes": 2576,
+      "sha256": "991eb1de14616b00b3242529da051a6ca8a581a353146d5de9207a5a18b93b8b"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/error-codes.d.ts.map",
+      "bytes": 1284,
+      "sha256": "81340065803bf3b863d4f6cb777f87f179c3beea0a910fc449b2dc6db5079ef8"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/error-codes.js",
+      "bytes": 116,
+      "sha256": "52f7f1d070c4dccf23af10ed45d8058ab163ba485aefc15c288809a7f5c914ab"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/error-codes.js.map",
+      "bytes": 124,
+      "sha256": "9080d16e3468c5583a225a4f5cb83baa8364b690908ea8c41ed56413e1987db9"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/errors.d.ts",
+      "bytes": 8502,
+      "sha256": "7e3e6a44d03e33bfab39e9c14d172647be7b47419f43136d0f7b2f9575fba0d5"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/errors.d.ts.map",
+      "bytes": 3507,
+      "sha256": "0dfef145c74e0af98d910efc739a2c625ab07258412b733ffa9c61f6077ce0e9"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/errors.js",
+      "bytes": 10697,
+      "sha256": "3cf62e517139e8e2092891eb990ea32b25b95678a52a63b4b911ec08e363f77a"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/errors.js.map",
+      "bytes": 4283,
+      "sha256": "54001eb4937ac113737a75a5b9aed21dd2d858d874729b9a592587cbe85bb69b"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/fetch.d.ts",
+      "bytes": 2253,
+      "sha256": "78e76a444fc3c31521d6966d34558e1bc736b048689151882b02580e4552455f"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/fetch.d.ts.map",
+      "bytes": 1824,
+      "sha256": "1049b49c0f2b80f05d8623804d99bb7dfe1a3b28f06a8737f00aece03e7e2eb8"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/fetch.js",
+      "bytes": 9052,
+      "sha256": "50fa4e318e07a49de1179256e3fa3dc927a6a46664386f0baed30ef80f3c1d0b"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/fetch.js.map",
+      "bytes": 7333,
+      "sha256": "d4cb1a84e9eed267063d2c42222939990e14003266ed5c6cc66fe7f2f57c7b09"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/helpers.d.ts",
+      "bytes": 7403,
+      "sha256": "756c8d58454ec05f87638c99626eb7c3b2506ec6cff0a7208521c6ac550d40e4"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/helpers.d.ts.map",
+      "bytes": 3454,
+      "sha256": "1da625638fe88074c0f81f72a112129d6a1666c5c46a8c355dc2a2fc55c8050c"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/helpers.js",
+      "bytes": 24523,
+      "sha256": "e9b82e7663b66ba154d7eddf388047461e0019359d1df50274aa43adbd560678"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/helpers.js.map",
+      "bytes": 16080,
+      "sha256": "bb114480a1d2f80894dac36619669ea4b39cefa9a1ceca7da79be3e93b509213"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/local-storage.d.ts",
+      "bytes": 288,
+      "sha256": "5fd34f03c2820c0cab89eb4b0c30b0970eb19981a864e42c4359dbe1dc83e63d"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/local-storage.d.ts.map",
+      "bytes": 281,
+      "sha256": "3d4627094b77fc6257ae3e980cc6b833d337c114debe91f305d9b74fe5ca306d"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/local-storage.js",
+      "bytes": 573,
+      "sha256": "a3c6841d8c4dc24a2c0ac1d238b42a278c7ac05d18a7571db91c3fc140e42d93"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/local-storage.js.map",
+      "bytes": 488,
+      "sha256": "2eb87f5359f32c34294a688129f6613dcadbd0a6bd1aced8d29cf641676372ae"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/locks.d.ts",
+      "bytes": 4566,
+      "sha256": "0a36f31198efb49894659850d2d033d582921814ca145324a1cbca283c1e489c"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/locks.d.ts.map",
+      "bytes": 733,
+      "sha256": "4eb71f44c717cbe56d636b58addb7ebfbd14664f58aebf1376317db49af29f2e"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/locks.js",
+      "bytes": 16421,
+      "sha256": "d9ebad87448eb4aa3f1db2453f313377e19c6c144824f502154bcf3b0cd851c3"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/locks.js.map",
+      "bytes": 6391,
+      "sha256": "ad4b4d5d6cd92f19c6c11ef18c0ca72ab0d1406d58964995f032cb0d62ec723e"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/polyfills.d.ts",
+      "bytes": 144,
+      "sha256": "569e218ba41f55283dd4fc0f04b27f4dcb2f7f4fe8dad0bea3738a440ce961c1"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/polyfills.d.ts.map",
+      "bytes": 158,
+      "sha256": "a9d9b77062654fcd282b95076744368521f40576ea618c76a1e3d2f5c05d0fcc"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/polyfills.js",
+      "bytes": 862,
+      "sha256": "0b5600e6e4cda1f029ec448d93857062731b850424d3b465fa7dae4e5921ae7e"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/polyfills.js.map",
+      "bytes": 616,
+      "sha256": "6457073ca24ea21f786ffd6d75e38b97d48a6222109394ae6052adafcccff858"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/types.d.ts",
+      "bytes": 112487,
+      "sha256": "bc51cc27a403bba6e839902ea2dca7d450210db9538982e449af58a0b77a4df7"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/types.d.ts.map",
+      "bytes": 37686,
+      "sha256": "1b445b2c6b87d88f046f577c06e910072b167de6693c42937cd9cecdc7abb86e"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/types.js",
+      "bytes": 697,
+      "sha256": "4ba1cf76d3e6b838ad40f6b4ef88845ee054726ddd1f42ebfcdfa9efa23cef43"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/types.js.map",
+      "bytes": 586,
+      "sha256": "e7a7d0c0b54cb3ce246bd70ce57619e30550782c28163176ed39ba080548a700"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/version.d.ts",
+      "bytes": 79,
+      "sha256": "0047e8cc4b7650d2e93986bd65444d641830f9bc265176d0337d6887c1273fb2"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/version.d.ts.map",
+      "bytes": 147,
+      "sha256": "a1247c6db847fd055f22d8b3e4bedd00029c27260d63e2000d9a68457d5388a2"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/version.js",
+      "bytes": 581,
+      "sha256": "534a44ba1d68b5887889988352c0d8e2e4168efe9b9337b4aacd66b28edce579"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/version.js.map",
+      "bytes": 226,
+      "sha256": "10ea62d2f14f764183b70af2165df15e8063c5f52e48fef4dbce55d0998c038a"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/web3/ethereum.d.ts",
+      "bytes": 3104,
+      "sha256": "ab7391ba51833bbd6dbb6fe54a0cf0e887b9b23d451e0a9551cbb34da21297de"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/web3/ethereum.d.ts.map",
+      "bytes": 2024,
+      "sha256": "8a27e74a6d71a31b400e2185bddc65a17bd2410a0e5089525b49760bd32c6988"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/web3/ethereum.js",
+      "bytes": 3287,
+      "sha256": "839a33e8225db3da724f25bea5d1b127ba30cb4c272cab30dd9700232ada431d"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/web3/ethereum.js.map",
+      "bytes": 2536,
+      "sha256": "b72b1f411149b56b9f55ea00711dc41060615733e808b7d5266e9d84e30a90bc"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/web3/solana.d.ts",
+      "bytes": 5509,
+      "sha256": "2baeeb7fc5f9ac9ec470b7ea01bd7ed5c40ddf6e7a571f370e1fc74907c356fd"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/web3/solana.d.ts.map",
+      "bytes": 1693,
+      "sha256": "415041b970cfe8cd4cc5914363c850b5e9d2bf22e8aa0a20201cda5817ce03ed"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/web3/solana.js",
+      "bytes": 235,
+      "sha256": "7f61723b0f05a727cab506171cee5b6c6b8b030f1921ff21266a60f1a5a835ff"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/web3/solana.js.map",
+      "bytes": 134,
+      "sha256": "88c1d9e20eb8e31357239fd0471c3444715ec25620838480d9e1fc28873b8ef3"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/webauthn.d.ts",
+      "bytes": 17547,
+      "sha256": "1ee94c8b51e7209389deb5b755d2c2c0291d967dd526d6173d08db4e0fa0fabd"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/webauthn.d.ts.map",
+      "bytes": 4195,
+      "sha256": "1651067d4316f9d7dcdb8af2a3c270917a075d3b9e0001c70dd26a5843f2a8a7"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/webauthn.dom.d.ts",
+      "bytes": 29404,
+      "sha256": "6b5b828d450e54fb2d69d3556aebcdb90d2cd7a98112147c7e41f7bd6f52ea67"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/webauthn.dom.d.ts.map",
+      "bytes": 4974,
+      "sha256": "a2dbf3e2843dfa339c1b4c2e333a44c3bab5933f9c56e347f11c2567861445ae"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/webauthn.dom.js",
+      "bytes": 218,
+      "sha256": "065b49264dfd6259a831e6346d8a98f1790c58505f9d710a25c59c6da65a6f42"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/webauthn.dom.js.map",
+      "bytes": 138,
+      "sha256": "14d106e667b0a14f806f2d179cd74f19a5d1e6ee098564b5671c49cf7c06eee3"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/webauthn.errors.d.ts",
+      "bytes": 4078,
+      "sha256": "65fee4e33db42239485f4979990748794f511066edf3bc6ceb9dd57422255cc9"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/webauthn.errors.d.ts.map",
+      "bytes": 1436,
+      "sha256": "d0972c3ee2f0d9437167e9444a302551894d1e92c20d4817a1bff77a657bf947"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/webauthn.errors.js",
+      "bytes": 12037,
+      "sha256": "40cb9a8d5f58c798e4b1ea47774ba29e59a9efb455c6edd4d05c8a38c762cd78"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/webauthn.errors.js.map",
+      "bytes": 5696,
+      "sha256": "68c96b169cd0fa4155ceb697647f8a6d49df3fc085702e72275f9f5b9748df2d"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/webauthn.js",
+      "bytes": 36140,
+      "sha256": "016e06c91127c337b8d0536df280cd57c66c07ec236436a39b8b7083ac308db3"
+    },
+    {
+      "path": "supabase__auth-js/dist/main/lib/webauthn.js.map",
+      "bytes": 16073,
+      "sha256": "cfa3e066c0d8ba20d5caac4d513d9af1c55fd98ce7ea23b74a3fab550fb19e65"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/AuthAdminApi.d.ts",
+      "bytes": 169,
+      "sha256": "48fb00647745a3d7fcf57a5b452fa86916db347502e464fd1d14e6d2df51f481"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/AuthAdminApi.d.ts.map",
+      "bytes": 206,
+      "sha256": "a02a800d183e1818e756298d8ffb5e1eb2ea2fe33a5f4e6d8d999357453b7019"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/AuthAdminApi.js",
+      "bytes": 153,
+      "sha256": "f18bf53f4c43d232f849f9000c1f61bdd43eee7bceb42f829339c5053b6eee41"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/AuthAdminApi.js.map",
+      "bytes": 202,
+      "sha256": "f619e7bfe0c00a00f6e7426538efafb4532d226dfd8ae2e409e2a0cb31b78c07"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/AuthClient.d.ts",
+      "bytes": 157,
+      "sha256": "67df288510af6e4d8dd79c65baf1b096badef9490957a7e56b26a773571fb4c5"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/AuthClient.d.ts.map",
+      "bytes": 201,
+      "sha256": "8bf904c0bcb7ef1128ff76ddbd3d3307cbef66719703ea0c417cf220db94a6b2"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/AuthClient.js",
+      "bytes": 141,
+      "sha256": "684b46b2be095e71fe7546e72f6791753f1cae9ebdaacd167b4905a5b7a87903"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/AuthClient.js.map",
+      "bytes": 198,
+      "sha256": "a140db83d2fae9ac54ebe28dcd485016216c74bd06d2e4cb6a8106a913863512"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/GoTrueAdminApi.d.ts",
+      "bytes": 26855,
+      "sha256": "855a956ef5349b8e872bd7ad50138c9372c77e4e4368d10e7c8a93192d4d8ffc"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/GoTrueAdminApi.d.ts.map",
+      "bytes": 2923,
+      "sha256": "b297d0965913101d180678ea5f4e1a43bf17e16771407cc49653e7f77f8da502"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/GoTrueAdminApi.js",
+      "bytes": 41587,
+      "sha256": "f9ed4b869943faf6eb39433bc8914b33c4275afa77eca3b10ae8a15f1e7c4242"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/GoTrueAdminApi.js.map",
+      "bytes": 17152,
+      "sha256": "c468d2afbafad378743d7a2b9b0ca4ce020f045c43ccb4047f8d7b3b7bdfac4d"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/GoTrueClient.d.ts",
+      "bytes": 112911,
+      "sha256": "f0194224fd48ea1bee4ae1c82304604d73ffe9185fb49c20f99b18c1fc6bf3af"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/GoTrueClient.d.ts.map",
+      "bytes": 10781,
+      "sha256": "68b8018d846ae6a1e21abe09aa9bd6a9c3820e1070e1cbdfb766b1c838acd484"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/GoTrueClient.js",
+      "bytes": 278745,
+      "sha256": "43595eb5c76f405ee2d27df738d3a84bc73955d6eea80537128c782a2f518a45"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/GoTrueClient.js.map",
+      "bytes": 125782,
+      "sha256": "7b217515afd0fc2697026b0be40e77fe5a39dd11fa9a76bb7c5e5e8fa04f1382"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/index.d.ts",
+      "bytes": 454,
+      "sha256": "b0cb89c6a4c67d7bd52aed4c5ddd6bf2cf30839d5115dbc0556ba41cfa77d96f"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/index.d.ts.map",
+      "bytes": 423,
+      "sha256": "b0e6c4ee18aeb9ec561f8d722dea19b1ec22c1bad52ea271df1a85caac91d88d"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/index.js",
+      "bytes": 452,
+      "sha256": "9be5694df0e46b33d4f3b7bb8bad0ecef05ce343a5734376d6b4c93a8233eba7"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/index.js.map",
+      "bytes": 421,
+      "sha256": "caef0a5a4d7e21d94c3ef337bd6bd1a4b48efc3a4422062498f45d8141ba6294"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/base64url.d.ts",
+      "bytes": 3116,
+      "sha256": "263effa7516c24d3759ba12ca855c55ff6e24369aa1f5ccfe82061e3db9bb190"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/base64url.d.ts.map",
+      "bytes": 1214,
+      "sha256": "2b2f7e2b083b67d2e35a4c490854b79b57fab8540d13b420cf44a37ce695a8d6"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/base64url.js",
+      "bytes": 8610,
+      "sha256": "2c04328375ce233068e3defa27649a5991f1f1686753e4e4649a9586f30aac0f"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/base64url.js.map",
+      "bytes": 7687,
+      "sha256": "7fcbe03fcebf4fcf0874562fc5c0a04d9d0f064e7141102bd60f8b4fbd4080e2"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/constants.d.ts",
+      "bytes": 1997,
+      "sha256": "e196e27b1759468f1e7e01fdd9ee57d1fead1c9c111cdd5dd83de4962c90cc6e"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/constants.d.ts.map",
+      "bytes": 685,
+      "sha256": "b45d16f48624ff4211347c42dade84f0f38a7451d063ee3679ec90f52d37f597"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/constants.js",
+      "bytes": 2222,
+      "sha256": "8692f4223b2764c186131a58dfeaf6a024785bed84cbf63e9c73df2dd79cc274"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/constants.js.map",
+      "bytes": 1113,
+      "sha256": "10bcbf050cea303f5a85d433870938a2c1b2c8dbc81608e27186bee6a2c3b5d4"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/error-codes.d.ts",
+      "bytes": 2576,
+      "sha256": "991eb1de14616b00b3242529da051a6ca8a581a353146d5de9207a5a18b93b8b"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/error-codes.d.ts.map",
+      "bytes": 1284,
+      "sha256": "81340065803bf3b863d4f6cb777f87f179c3beea0a910fc449b2dc6db5079ef8"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/error-codes.js",
+      "bytes": 50,
+      "sha256": "8d088ca2ed3f729604c5adced61142e62a8c3e5feb06311e708a5052ebac212b"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/error-codes.js.map",
+      "bytes": 124,
+      "sha256": "9080d16e3468c5583a225a4f5cb83baa8364b690908ea8c41ed56413e1987db9"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/errors.d.ts",
+      "bytes": 8502,
+      "sha256": "7e3e6a44d03e33bfab39e9c14d172647be7b47419f43136d0f7b2f9575fba0d5"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/errors.d.ts.map",
+      "bytes": 3507,
+      "sha256": "0dfef145c74e0af98d910efc739a2c625ab07258412b733ffa9c61f6077ce0e9"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/errors.js",
+      "bytes": 9011,
+      "sha256": "fcbfa357dab595c78a4e934b828808e59fe3aded885f90240e349d9fcfb76e59"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/errors.js.map",
+      "bytes": 4123,
+      "sha256": "8a78c806a63af21520af6b4992f548fdbc3d9342a74a9b4220a348f863b97cd9"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/fetch.d.ts",
+      "bytes": 2253,
+      "sha256": "78e76a444fc3c31521d6966d34558e1bc736b048689151882b02580e4552455f"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/fetch.d.ts.map",
+      "bytes": 1824,
+      "sha256": "1049b49c0f2b80f05d8623804d99bb7dfe1a3b28f06a8737f00aece03e7e2eb8"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/fetch.js",
+      "bytes": 8657,
+      "sha256": "a2ad61127a66873e5aa411e599de32deef155e3cb0daaefc59e7a6a65964edde"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/fetch.js.map",
+      "bytes": 7431,
+      "sha256": "e6dbb27087c44017822c44c551bed4cd0b59e5974b8db7e53b9ea06b8a2c9a0d"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/helpers.d.ts",
+      "bytes": 7403,
+      "sha256": "756c8d58454ec05f87638c99626eb7c3b2506ec6cff0a7208521c6ac550d40e4"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/helpers.d.ts.map",
+      "bytes": 3454,
+      "sha256": "1da625638fe88074c0f81f72a112129d6a1666c5c46a8c355dc2a2fc55c8050c"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/helpers.js",
+      "bytes": 22580,
+      "sha256": "bb6677e71a904ff17ec0e047489e990617a318a8c59cbb3d71ac1936eb4a816a"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/helpers.js.map",
+      "bytes": 15812,
+      "sha256": "13fd0bdb9c59b233226b6ae920b7c24ee8db21d6ed2fdb77a75632b8ebc88761"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/local-storage.d.ts",
+      "bytes": 288,
+      "sha256": "5fd34f03c2820c0cab89eb4b0c30b0970eb19981a864e42c4359dbe1dc83e63d"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/local-storage.d.ts.map",
+      "bytes": 281,
+      "sha256": "3d4627094b77fc6257ae3e980cc6b833d337c114debe91f305d9b74fe5ca306d"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/local-storage.js",
+      "bytes": 440,
+      "sha256": "b43bf10da0dbcc5bc91c902c05624b82fc640de82555026c40d03e85549d9f13"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/local-storage.js.map",
+      "bytes": 478,
+      "sha256": "c96844fb98f1ae6ed39fb977b39d35a70f44c4c604f5a1dd1f0d60b61f427579"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/locks.d.ts",
+      "bytes": 4566,
+      "sha256": "0a36f31198efb49894659850d2d033d582921814ca145324a1cbca283c1e489c"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/locks.d.ts.map",
+      "bytes": 733,
+      "sha256": "4eb71f44c717cbe56d636b58addb7ebfbd14664f58aebf1376317db49af29f2e"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/locks.js",
+      "bytes": 15870,
+      "sha256": "dff51f514d51045d15216c9c76239290b15a646f12e34449234960622e0366ff"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/locks.js.map",
+      "bytes": 6384,
+      "sha256": "e034767ffe40ff7a5a73c3b843bf600809962d156fd8001909d2002d40cc93e0"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/polyfills.d.ts",
+      "bytes": 144,
+      "sha256": "569e218ba41f55283dd4fc0f04b27f4dcb2f7f4fe8dad0bea3738a440ce961c1"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/polyfills.d.ts.map",
+      "bytes": 158,
+      "sha256": "a9d9b77062654fcd282b95076744368521f40576ea618c76a1e3d2f5c05d0fcc"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/polyfills.js",
+      "bytes": 743,
+      "sha256": "cd45893a74c685ad8267585114c890cd2515ef584fa79ffc19b134a4333f0544"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/polyfills.js.map",
+      "bytes": 605,
+      "sha256": "a26a0c1c3e37270a12086bf3f9efce54c46d3b615da5074509bdf438995f52d8"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/types.d.ts",
+      "bytes": 112487,
+      "sha256": "bc51cc27a403bba6e839902ea2dca7d450210db9538982e449af58a0b77a4df7"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/types.d.ts.map",
+      "bytes": 37686,
+      "sha256": "1b445b2c6b87d88f046f577c06e910072b167de6693c42937cd9cecdc7abb86e"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/types.js",
+      "bytes": 591,
+      "sha256": "f0e120b7f867b9adb9d003e332cbc5cb9396001c603e86e2e17db598d64ff446"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/types.js.map",
+      "bytes": 593,
+      "sha256": "2aba904bb2b90df4c8751b8dd6fecec3f115ca4ce99d4c1475bfbac22deb5203"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/version.d.ts",
+      "bytes": 79,
+      "sha256": "0047e8cc4b7650d2e93986bd65444d641830f9bc265176d0337d6887c1273fb2"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/version.d.ts.map",
+      "bytes": 147,
+      "sha256": "a1247c6db847fd055f22d8b3e4bedd00029c27260d63e2000d9a68457d5388a2"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/version.js",
+      "bytes": 483,
+      "sha256": "2538a02107f1b7f5b547e0ef431f36c81d409f801d07ee1122d2d57c59f34eb3"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/version.js.map",
+      "bytes": 233,
+      "sha256": "8a09f6116c4d7088ffcdb447a9b1a908dff4a9934ae2a34b0c351b96d9d71153"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/web3/ethereum.d.ts",
+      "bytes": 3104,
+      "sha256": "ab7391ba51833bbd6dbb6fe54a0cf0e887b9b23d451e0a9551cbb34da21297de"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/web3/ethereum.d.ts.map",
+      "bytes": 2024,
+      "sha256": "8a27e74a6d71a31b400e2185bddc65a17bd2410a0e5089525b49760bd32c6988"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/web3/ethereum.js",
+      "bytes": 3108,
+      "sha256": "3c8177cf4fe06f5c675778b0bd296fd20d5f313202471f4117e7e43a358a6a47"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/web3/ethereum.js.map",
+      "bytes": 2504,
+      "sha256": "721bae3e5b6c958b0b4455faa240ab7ee8e53e58bad8cb3f26ad6bb6d22cbc1a"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/web3/solana.d.ts",
+      "bytes": 5509,
+      "sha256": "2baeeb7fc5f9ac9ec470b7ea01bd7ed5c40ddf6e7a571f370e1fc74907c356fd"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/web3/solana.d.ts.map",
+      "bytes": 1693,
+      "sha256": "415041b970cfe8cd4cc5914363c850b5e9d2bf22e8aa0a20201cda5817ce03ed"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/web3/solana.js",
+      "bytes": 169,
+      "sha256": "84ea6cd0258d554f0268f1b8d7e4066016848c5e77f0d926bec1002b9caa872b"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/web3/solana.js.map",
+      "bytes": 133,
+      "sha256": "0b2de64c212076ba3e086f577f64d33797632676544fed8abdcce8c5f20c788a"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/webauthn.d.ts",
+      "bytes": 17547,
+      "sha256": "1ee94c8b51e7209389deb5b755d2c2c0291d967dd526d6173d08db4e0fa0fabd"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/webauthn.d.ts.map",
+      "bytes": 4195,
+      "sha256": "1651067d4316f9d7dcdb8af2a3c270917a075d3b9e0001c70dd26a5843f2a8a7"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/webauthn.dom.d.ts",
+      "bytes": 29404,
+      "sha256": "6b5b828d450e54fb2d69d3556aebcdb90d2cd7a98112147c7e41f7bd6f52ea67"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/webauthn.dom.d.ts.map",
+      "bytes": 4974,
+      "sha256": "a2dbf3e2843dfa339c1b4c2e333a44c3bab5933f9c56e347f11c2567861445ae"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/webauthn.dom.js",
+      "bytes": 152,
+      "sha256": "8e8122bf0d5f918525d6224a18069545712bc1101400c2215c00e4c1b3e60adc"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/webauthn.dom.js.map",
+      "bytes": 137,
+      "sha256": "7afbd63ed762a931f784eeef883cdbc8685e2c3422724c0918ee9ddfb155b07d"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/webauthn.errors.d.ts",
+      "bytes": 4078,
+      "sha256": "65fee4e33db42239485f4979990748794f511066edf3bc6ceb9dd57422255cc9"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/webauthn.errors.d.ts.map",
+      "bytes": 1436,
+      "sha256": "d0972c3ee2f0d9437167e9444a302551894d1e92c20d4817a1bff77a657bf947"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/webauthn.errors.js",
+      "bytes": 11637,
+      "sha256": "0ee6d345e33a254c30e444d7d2466a410519999b7128a83c43c79ab2c1851516"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/webauthn.errors.js.map",
+      "bytes": 5669,
+      "sha256": "6d29f6ca04fa4e3520d13961fca4d3769c1356a9daad862085849e958b1d6d33"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/webauthn.js",
+      "bytes": 34323,
+      "sha256": "816b695280e032e881525ac7c0cc7de52936e7da12e2df25c4e6bf1179946d67"
+    },
+    {
+      "path": "supabase__auth-js/dist/module/lib/webauthn.js.map",
+      "bytes": 16086,
+      "sha256": "5d12cfa3e41a5040b31700dc736a97aed8fc2b2f13fc2dd094452e79cd287a3e"
+    },
+    {
+      "path": "supabase__auth-js/package.json",
+      "bytes": 1653,
+      "sha256": "f7da7c2dc48cc03abbe45701c8743ff6d11a033e4ea3235b871456ddf6993e4e"
+    },
+    {
+      "path": "supabase__auth-js/src/AuthAdminApi.ts",
+      "bytes": 112,
+      "sha256": "cb5211a182049bc9ded2626ac9a4a3470b02c5ab71dfd3b20e61b4a3ed6cae9e"
+    },
+    {
+      "path": "supabase__auth-js/src/AuthClient.ts",
+      "bytes": 102,
+      "sha256": "c875a97b6c449267eace7825350bdcc6fa2f11267de2f278cc38d869bab28a3e"
+    },
+    {
+      "path": "supabase__auth-js/src/GoTrueAdminApi.ts",
+      "bytes": 40005,
+      "sha256": "dbffa4d7ac9365ac2195e9047f0512cfe669ef2f679fef0a0eb687f217b2a0ab"
+    },
+    {
+      "path": "supabase__auth-js/src/GoTrueClient.ts",
+      "bytes": 261367,
+      "sha256": "4e9f67eaade0d8f3c2837e76f4f656ae2db0616e1e0a109d4c47d131b9230021"
+    },
+    {
+      "path": "supabase__auth-js/src/index.ts",
+      "bytes": 419,
+      "sha256": "0298417abceb1dce1aefcd19224ffcfea35a19c6e870132077ced58dec7364ae"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/base64url.ts",
+      "bytes": 8473,
+      "sha256": "e185c898c3c89aad2596bf4f5cafe610039263ac7a3301c91af575ac585ba41c"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/constants.ts",
+      "bytes": 2163,
+      "sha256": "2beb8ae7ea6ae2ca21bd3c68eb8fcc5af0e84fdbbebfade1d7cf34b9b96ee9cd"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/error-codes.ts",
+      "bytes": 2714,
+      "sha256": "883b47542158649f913f9c8ce39d89477aee575d5cd1b51eb17ddea5e820a3db"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/errors.ts",
+      "bytes": 10680,
+      "sha256": "74eb20ed29432805185622f1e4f0a887bf645fddee93e4140b808f10b7a28116"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/fetch.ts",
+      "bytes": 9522,
+      "sha256": "3fe0a5c08d6a8a62611ba196042b640457e844711644df9e69601af8e6c64acf"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/helpers.ts",
+      "bytes": 23030,
+      "sha256": "82025113a07125f319380ec5a510e58544a04f6e3bcf82c6eb8ce3a2cc6b07c5"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/local-storage.ts",
+      "bytes": 440,
+      "sha256": "6584f5f0a310902a2156469508511e55921dfe4692ce8e4511b5f8cb93a3750c"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/locks.ts",
+      "bytes": 15272,
+      "sha256": "a3b2922f18d67d2c2abdeefcb9b325bb48435fbacc689898fbbedc124ab09d8a"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/polyfills.ts",
+      "bytes": 610,
+      "sha256": "aceb7433f744034285c8bd0cab071aafc45481ad8d4f72b65b727d5e646cc2bd"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/types.ts",
+      "bytes": 110171,
+      "sha256": "90882262b0ef51559c6ff26d161fbd6d1366f38f368123863c279a2555b855fd"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/version.ts",
+      "bytes": 447,
+      "sha256": "c46ab02f4a9aa882fbde7ab6fbee337d009a75456d39a4d608b3ee61b386a740"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/web3/ethereum.ts",
+      "bytes": 5651,
+      "sha256": "42b423eeb5892b0329f4d968fe323566590eb955dd209d674c9254ab1a26829a"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/web3/solana.ts",
+      "bytes": 5397,
+      "sha256": "da7cf68515436659fd00757b40f9488da8c9d9d0c0595715e9e9799fcd3fcb8a"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/webauthn.dom.ts",
+      "bytes": 28802,
+      "sha256": "c8e54173701180953071b9c902068f5fec6e299b8592529ac56964e59851fdf6"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/webauthn.errors.ts",
+      "bytes": 11939,
+      "sha256": "28cc41678d89607a3aab7b6adf1fc65df83c45e669603f3427ca9f756b474405"
+    },
+    {
+      "path": "supabase__auth-js/src/lib/webauthn.ts",
+      "bytes": 36196,
+      "sha256": "173dda0eaa4b800a1becad96e5f047cbdc2eb4f8e40be4aaa17662c1b1255561"
+    },
+    {
+      "path": "supabase__functions-js/LICENSE",
+      "bytes": 1065,
+      "sha256": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936"
+    },
+    {
+      "path": "supabase__functions-js/README.md",
+      "bytes": 5327,
+      "sha256": "65057af9d5322651e6292f3daa1c5072fa898bb2e54849a56275999cef0d75c6"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/FunctionsClient.d.ts",
+      "bytes": 7025,
+      "sha256": "fc71c8306184311c2a580297d2f71d1f130eac7217720a22be2548a118ba9a99"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/FunctionsClient.d.ts.map",
+      "bytes": 933,
+      "sha256": "9fac179b199e2d665e4cbe6b61ce5476dcab4a9d127c99c622d7b6321ba97d47"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/FunctionsClient.js",
+      "bytes": 14206,
+      "sha256": "f8a4f5ab75ae570a108ba4a7aa1a30dc58ca62af8d48fb0f9a2dc7e0ea1ca1e1"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/FunctionsClient.js.map",
+      "bytes": 4935,
+      "sha256": "de696e1bb3eef6dcd2870c6931533e23a2bed55f5fb79240e4d3108ff7829ec4"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/helper.d.ts",
+      "bytes": 136,
+      "sha256": "71f297fc6b06da7b35cae866dbc0ff45ba7b2bd415b614aa708ee97e05c8c149"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/helper.d.ts.map",
+      "bytes": 200,
+      "sha256": "fd4aba630193738cd04953cf4ff9f3b096fb03a27dfdf81659609d29d9b542d3"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/helper.js",
+      "bytes": 341,
+      "sha256": "323d5529b134ddf92d2bce3ffb1c1707d483325f182fd2665d59564ca6bb933e"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/helper.js.map",
+      "bytes": 366,
+      "sha256": "5b1bc0e3113e763f79c58cbc1eedbe0e9e886f7129e8c6df63eb53f72b4b5fde"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/index.d.ts",
+      "bytes": 261,
+      "sha256": "752ea0083aefb32d243263378aa2ef08d023f8b529aeae08ccd60227b863ad20"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/index.d.ts.map",
+      "bytes": 274,
+      "sha256": "29dd6bfe5f2cc8ca7c864a34835e6a95b6b12dd63efbf5bcccb09921a68abb02"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/index.js",
+      "bytes": 1161,
+      "sha256": "41f4ff1b0f36c0ccc0a0e0fbd6428f2654dafbe1fd3e3dd89a8736166ac5c4f5"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/index.js.map",
+      "bytes": 268,
+      "sha256": "3e6614bc67c6bdd1affe126749c17071c93f78d254c8129c0610ba4de402cdfa"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/types.d.ts",
+      "bytes": 3162,
+      "sha256": "c73080100d16d4621cd76f663691a07847ace7465d124ca95724230c5ce14e60"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/types.d.ts.map",
+      "bytes": 1666,
+      "sha256": "844bd7d2eb3265395c91548b73184d8691ee6a67f9df7b97cd3fe38c5e61d8cc"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/types.js",
+      "bytes": 3169,
+      "sha256": "c599ec73696bd9a251cc206407bdc5a9b2fbda1b12d97ceb9868b2a060dbb514"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/types.js.map",
+      "bytes": 1244,
+      "sha256": "212897f13f2208d8f6535ec379d1571eebe672c0e72784cd291d69118ff012e7"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/version.d.ts",
+      "bytes": 79,
+      "sha256": "0047e8cc4b7650d2e93986bd65444d641830f9bc265176d0337d6887c1273fb2"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/version.d.ts.map",
+      "bytes": 140,
+      "sha256": "f30bc8378970bb3c7861e2652edd3806b1c09c948985469ed9287a10efc9a990"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/version.js",
+      "bytes": 581,
+      "sha256": "534a44ba1d68b5887889988352c0d8e2e4168efe9b9337b4aacd66b28edce579"
+    },
+    {
+      "path": "supabase__functions-js/dist/main/version.js.map",
+      "bytes": 219,
+      "sha256": "df81f96db6f413fd79a2a03a1ac00ae1d281a2cf912025505f047fcdcc32f36b"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/FunctionsClient.d.ts",
+      "bytes": 7025,
+      "sha256": "fc71c8306184311c2a580297d2f71d1f130eac7217720a22be2548a118ba9a99"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/FunctionsClient.d.ts.map",
+      "bytes": 933,
+      "sha256": "9fac179b199e2d665e4cbe6b61ce5476dcab4a9d127c99c622d7b6321ba97d47"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/FunctionsClient.js",
+      "bytes": 14062,
+      "sha256": "1ef163dd6d24f5a1389f55951a6631baa960d76ef16a14a0597e640dc76dff22"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/FunctionsClient.js.map",
+      "bytes": 5012,
+      "sha256": "3fee2fdf1a0203dee6defe6e591645b64a3bb987368fae9179ac49dc978af11e"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/helper.d.ts",
+      "bytes": 136,
+      "sha256": "71f297fc6b06da7b35cae866dbc0ff45ba7b2bd415b614aa708ee97e05c8c149"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/helper.d.ts.map",
+      "bytes": 200,
+      "sha256": "fd4aba630193738cd04953cf4ff9f3b096fb03a27dfdf81659609d29d9b542d3"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/helper.js",
+      "bytes": 203,
+      "sha256": "b68c1869da88161063d23f7944c71bc1c444229b22bca0680386f4ab33e0c967"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/helper.js.map",
+      "bytes": 351,
+      "sha256": "340d1241a2fa02e0a39bf366f144bc5fb1eccc71fcd95791a7ab5d7948a35c32"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/index.d.ts",
+      "bytes": 261,
+      "sha256": "752ea0083aefb32d243263378aa2ef08d023f8b529aeae08ccd60227b863ad20"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/index.d.ts.map",
+      "bytes": 274,
+      "sha256": "29dd6bfe5f2cc8ca7c864a34835e6a95b6b12dd63efbf5bcccb09921a68abb02"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/index.js",
+      "bytes": 207,
+      "sha256": "cbbfe306ef3197b924ce2e7cad93e2271165995cfff05bfba29d16122477235b"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/index.js.map",
+      "bytes": 236,
+      "sha256": "e4f479aded547c237d13e0e06a449b68da17b9ca9e915e19ec174a71468aadc6"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/types.d.ts",
+      "bytes": 3162,
+      "sha256": "c73080100d16d4621cd76f663691a07847ace7465d124ca95724230c5ce14e60"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/types.d.ts.map",
+      "bytes": 1666,
+      "sha256": "844bd7d2eb3265395c91548b73184d8691ee6a67f9df7b97cd3fe38c5e61d8cc"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/types.js",
+      "bytes": 2763,
+      "sha256": "bb251c280cb70f197775c8e5a66f38246ea2a09e4283ca11f954c557af37fe2e"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/types.js.map",
+      "bytes": 1226,
+      "sha256": "9fdf3116b58c2f8fb813e2a7c26c77444a56b11c00e1aa994e949469575cb418"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/version.d.ts",
+      "bytes": 79,
+      "sha256": "0047e8cc4b7650d2e93986bd65444d641830f9bc265176d0337d6887c1273fb2"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/version.d.ts.map",
+      "bytes": 140,
+      "sha256": "f30bc8378970bb3c7861e2652edd3806b1c09c948985469ed9287a10efc9a990"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/version.js",
+      "bytes": 483,
+      "sha256": "2538a02107f1b7f5b547e0ef431f36c81d409f801d07ee1122d2d57c59f34eb3"
+    },
+    {
+      "path": "supabase__functions-js/dist/module/version.js.map",
+      "bytes": 226,
+      "sha256": "9ac797837c9b1514db33b9b6dc3cd8176278a023e1a77f1ec5b1d0402f34e808"
+    },
+    {
+      "path": "supabase__functions-js/package.json",
+      "bytes": 1683,
+      "sha256": "22a5c1d0f5f37826c2694f41243143aa96339350cdf1013ed58c7013f5f24513"
+    },
+    {
+      "path": "supabase__functions-js/src/FunctionsClient.ts",
+      "bytes": 12365,
+      "sha256": "0de76c12b7ab94ee6c9cac6e2e1ddaff7e1b9e0a78178387a12c235662b108b2"
+    },
+    {
+      "path": "supabase__functions-js/src/edge-runtime.d.ts",
+      "bytes": 5466,
+      "sha256": "1dacc0510c7d377a8b88ca933747a37f11f52da7f077fc54677b8299ebf69600"
+    },
+    {
+      "path": "supabase__functions-js/src/helper.ts",
+      "bytes": 204,
+      "sha256": "568d50628bfe44c88f7b091ba4d2239cb9190695b54bb2f96b36bba97e389089"
+    },
+    {
+      "path": "supabase__functions-js/src/index.ts",
+      "bytes": 238,
+      "sha256": "e8cdbd02273352a8db1a5d95f2ca47e3e41f9c583d821493724cd4a40898067f"
+    },
+    {
+      "path": "supabase__functions-js/src/types.ts",
+      "bytes": 3474,
+      "sha256": "627a7f2efe5727dce6d6b899f860ee0e6961ef6b6cde86b0b98fa473f2fd0fb0"
+    },
+    {
+      "path": "supabase__functions-js/src/version.ts",
+      "bytes": 447,
+      "sha256": "c46ab02f4a9aa882fbde7ab6fbee337d009a75456d39a4d608b3ee61b386a740"
+    },
+    {
+      "path": "supabase__phoenix/LICENSE.md",
+      "bytes": 1071,
+      "sha256": "41a686069f0199ff369d7e5277d5267385cc54d9199f1efc960bacbe2e799255"
+    },
+    {
+      "path": "supabase__phoenix/README.md",
+      "bytes": 3968,
+      "sha256": "c4a7b4ee32a70f04390592d09633023baded4c8ff9f35d30d824b729aab12a65"
+    },
+    {
+      "path": "supabase__phoenix/assets/js/phoenix/ajax.js",
+      "bytes": 3539,
+      "sha256": "53b4323cd371880001b271814b7b0c676ab0ff7f066e7a573e84de40b01a9057"
+    },
+    {
+      "path": "supabase__phoenix/assets/js/phoenix/channel.js",
+      "bytes": 9793,
+      "sha256": "b2faff72bc9c136c8f4337cdcaa4fc9d3dd4bd35525c40a126d1b901f96621e5"
+    },
+    {
+      "path": "supabase__phoenix/assets/js/phoenix/constants.js",
+      "bytes": 1009,
+      "sha256": "0bfa6be2b048c9bccf04f7308897161e4e27fbd090ec8f55a74a738c2d4ba73b"
+    },
+    {
+      "path": "supabase__phoenix/assets/js/phoenix/index.js",
+      "bytes": 7470,
+      "sha256": "14aa28a3d4910fc8f1b3a065986bc09e64b72f528b2ab71e627be0a09b5f87c3"
+    },
+    {
+      "path": "supabase__phoenix/assets/js/phoenix/longpoll.js",
+      "bytes": 6612,
+      "sha256": "d7fd168a099a67f6b4aa840479604ca7fb1ef312287a09ff5481977b2f56467b"
+    },
+    {
+      "path": "supabase__phoenix/assets/js/phoenix/presence.js",
+      "bytes": 7080,
+      "sha256": "6d6070a8734ab529c8f738afaae3bd3d3c4cd5a658e529b84b86b4c436c50172"
+    },
+    {
+      "path": "supabase__phoenix/assets/js/phoenix/push.js",
+      "bytes": 3032,
+      "sha256": "09ebf09ac836f67b982f5a9936a603b7198710a4bc71f9a3996bf465504e0d77"
+    },
+    {
+      "path": "supabase__phoenix/assets/js/phoenix/serializer.js",
+      "bytes": 5441,
+      "sha256": "dbbcb928610cd48cc6ccc06df924b1984d07b31f4724f03968c67580c68632b0"
+    },
+    {
+      "path": "supabase__phoenix/assets/js/phoenix/socket.js",
+      "bytes": 23537,
+      "sha256": "e5dab618ac383356b970a264b59a992cce83763bbcb2e8a1b8ef4963177c553b"
+    },
+    {
+      "path": "supabase__phoenix/assets/js/phoenix/timer.js",
+      "bytes": 1240,
+      "sha256": "a671ef59ada9e70052fc3955d80924e70725763311479ef38aabc417f0de2553"
+    },
+    {
+      "path": "supabase__phoenix/assets/js/phoenix/types.js",
+      "bytes": 6438,
+      "sha256": "7e864c298bfde36ebc43dd49fb41858ca5c062df15b2be418cc36e0e49e27350"
+    },
+    {
+      "path": "supabase__phoenix/assets/js/phoenix/utils.js",
+      "bytes": 314,
+      "sha256": "5afecffa65461e3ecadabf0d2bc3c3037eef0a1f6da12686e9055725225ab721"
+    },
+    {
+      "path": "supabase__phoenix/package.json",
+      "bytes": 1750,
+      "sha256": "eaf685038bf1a69bf37ddd7c32fa5b7a55b5f8455de7590b01e77a353c185269"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/phoenix.cjs.js",
+      "bytes": 57208,
+      "sha256": "0b9d4a6280454132320c6ea886355f4d34059213ecc6697f43d7e836c98920aa"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/phoenix.cjs.js.map",
+      "bytes": 107354,
+      "sha256": "1670732858133e82f7c194565238c532039394dfb285e4b99e3bf3b6c315ff3b"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/phoenix.js",
+      "bytes": 61577,
+      "sha256": "724771fcd4d7cb5fc2f9a31733c87c173b99559b5f73e69828ee6f84cfa8689b"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/phoenix.min.js",
+      "bytes": 26666,
+      "sha256": "8e71743cb3958e2dc5bf1f163f1977a14fe1efe09a5d385dd70693af1c87c20c"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/phoenix.mjs",
+      "bytes": 56197,
+      "sha256": "6e095ff0168d6005f52e1f27cfa029ac4eb31214545d659847e023ac87e40b0f"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/phoenix.mjs.map",
+      "bytes": 99472,
+      "sha256": "704bee43550f8a0c5904e6e664785e7ae7af65342c5a4ff0f6cd501f915f309a"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/ajax.d.ts",
+      "bytes": 740,
+      "sha256": "3221491d1e54daf807acddfc14b2e89bca464124f1be74acecb38848fd642403"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/ajax.d.ts.map",
+      "bytes": 210,
+      "sha256": "fdc3242eec12c7bc04eb5a9e24db73cd39b13f43a1ab21c37f8605c49134c058"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/channel.d.ts",
+      "bytes": 5247,
+      "sha256": "74ce3e810a0dc1c70fc4ec6317938ec11633cde124c88b89ea1a4a54610c7023"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/channel.d.ts.map",
+      "bytes": 1416,
+      "sha256": "c5c31897e13fe579a6d2ab3612c1a1c6a9c06d30da45d56834b7cdaf00648986"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/constants.d.ts",
+      "bytes": 1082,
+      "sha256": "804ab102d84a61b411b30eb965b0df2fd11de1d5e535382cf0b1fa0a221515df"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/constants.d.ts.map",
+      "bytes": 315,
+      "sha256": "cc2e40e594c0d5aa3d97ef5a9b43b3d1821e29fbeaea3940e2747b21274f5de6"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/index.d.ts",
+      "bytes": 362,
+      "sha256": "ec85a2d13dfe95e2c60432b197fc9a079c4ff239de74e7944d57e5332a16a38e"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/index.d.ts.map",
+      "bytes": 205,
+      "sha256": "d424800e16c24382644a50ec8949669bdcd92b0a98a8e8ff30650ffa85822642"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/longpoll.d.ts",
+      "bytes": 938,
+      "sha256": "5a9a8abb81c9105b90512fa88ba6e5b30feed4b9bab9a4709ac829d8a10e4140"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/longpoll.d.ts.map",
+      "bytes": 457,
+      "sha256": "81051572e8180ce28ce357f5a7cdeb30b30b03166de24a6e6dcca3553cb2f377"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/presence.d.ts",
+      "bytes": 4127,
+      "sha256": "3581f84080f8f147bcba93d64bc5b9e4320b8c3ed116337e5dca8b3500f49a40"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/presence.d.ts.map",
+      "bytes": 1449,
+      "sha256": "8d4d5aa98d6070b4dfc494607b812ea59e66ffaad98ce74c9583f7bc96a1cdd0"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/push.d.ts",
+      "bytes": 2005,
+      "sha256": "d0292e9003778ff95b701aa3888b08a9edcf050a80eb19f98cda7b460e2d984f"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/push.d.ts.map",
+      "bytes": 982,
+      "sha256": "62fcc6240c24a6d236d2d84d73d0edecb047a4443910dda0a4ce2e60715b9f7d"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/serializer.d.ts",
+      "bytes": 1986,
+      "sha256": "a1eeb287f1213178470edf1eeb137a90fe59415de9f3821d9970b18f27e99165"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/serializer.d.ts.map",
+      "bytes": 553,
+      "sha256": "245ab2de8c05853ebfb9ccf4d1d3af9809c538c3adbd9d08dc2d880b17c93bb3"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/socket.d.ts",
+      "bytes": 9838,
+      "sha256": "50b956b9d27dd3ad7c85f0676faf5380a05e26ca64dff44a130414f16845e343"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/socket.d.ts.map",
+      "bytes": 3345,
+      "sha256": "54d650a42446df5c76c88dfc8b569e924f0a82098468d435e291fb9759c10926"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/timer.d.ts",
+      "bytes": 1158,
+      "sha256": "843c7d21e12d55182dc5c75ec38b893f613f990452eff51fb9fd234a536a124f"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/timer.d.ts.map",
+      "bytes": 459,
+      "sha256": "73fbf86e23a97102d17a57cc8df49033327b286ab907f5d359ff9c05abcf1d70"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/types.d.ts",
+      "bytes": 7611,
+      "sha256": "1cd34f2670f3f64a35a8bfb26d45f2796bcea0fa42596f62a9254338c1d7abd0"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/types.d.ts.map",
+      "bytes": 2726,
+      "sha256": "55b0e6b00c79ca32ac1422a0464e0880b54530446349d4829f9006d8b56ed9a6"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/utils.d.ts",
+      "bytes": 94,
+      "sha256": "15d8de8ca1f9a8505a8283c6a9ac8401b86bad31275b43bc3f73fad1a7c35352"
+    },
+    {
+      "path": "supabase__phoenix/priv/static/types/utils.d.ts.map",
+      "bytes": 195,
+      "sha256": "b5e80e41b2cfe49c944a4bac86a06686fff40eca3367e4fb787020a6a439222c"
+    },
+    {
+      "path": "supabase__phoenix/tsconfig.json",
+      "bytes": 1600,
+      "sha256": "deae970b7a4e3c1331c2722caa1438b3a2cd88cb41e225f622b2443a8bcaac22"
+    },
+    {
+      "path": "supabase__postgrest-js/LICENSE",
+      "bytes": 1065,
+      "sha256": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936"
+    },
+    {
+      "path": "supabase__postgrest-js/README.md",
+      "bytes": 7478,
+      "sha256": "c5508cd6eeaf58401317473906751124353e53e735326896305cce4a98cb08ed"
+    },
+    {
+      "path": "supabase__postgrest-js/dist/index.cjs",
+      "bytes": 113411,
+      "sha256": "0057bea4eb3b02eedd69c4ad298f30d0bd149bcaabff22790ede22ff146bf304"
+    },
+    {
+      "path": "supabase__postgrest-js/dist/index.cjs.map",
+      "bytes": 214273,
+      "sha256": "f94897f6fad85ae016060a471da8b5a1e640d8ddfabdbc3a1ccd4c230fa3b68a"
+    },
+    {
+      "path": "supabase__postgrest-js/dist/index.d.cts",
+      "bytes": 201919,
+      "sha256": "9b9541b5f7174d2b8a5f5d65d0fc9bdd6b17c7e921f6461fd3166131279d245e"
+    },
+    {
+      "path": "supabase__postgrest-js/dist/index.d.cts.map",
+      "bytes": 84173,
+      "sha256": "9a84d7e6deeb40d1de5fe8cc0221bab7ce2cdbebe73026303c08b82006925e5d"
+    },
+    {
+      "path": "supabase__postgrest-js/dist/index.d.mts",
+      "bytes": 201919,
+      "sha256": "ce7fac21129f30cc132438ec2adf0f1a11d007995819f86bf8d1f6c20c2eaf70"
+    },
+    {
+      "path": "supabase__postgrest-js/dist/index.d.mts.map",
+      "bytes": 84173,
+      "sha256": "1ed374cebada12beb4d8c2fb374b664b552235082160f5ed5dbbab70823e389f"
+    },
+    {
+      "path": "supabase__postgrest-js/dist/index.mjs",
+      "bytes": 113172,
+      "sha256": "a24de48547d6400a7332cc3647cf704c0aa71f7d563901f61c829b41400493ac"
+    },
+    {
+      "path": "supabase__postgrest-js/dist/index.mjs.map",
+      "bytes": 214271,
+      "sha256": "01262e1f01a3d8d2b8518db4b1a7634019cee730915ec4c9ad4cc10f9e5f1312"
+    },
+    {
+      "path": "supabase__postgrest-js/package.json",
+      "bytes": 2241,
+      "sha256": "fdf27cb5cfc53a518106ba2031edf2854c27ab177c0759649433ecf32cce4c0c"
+    },
+    {
+      "path": "supabase__postgrest-js/src/PostgrestBuilder.ts",
+      "bytes": 20117,
+      "sha256": "e467d282941e72864e9718027a0a0bc8a3e5c02ef4ccb65531bd4d5fa078603a"
+    },
+    {
+      "path": "supabase__postgrest-js/src/PostgrestClient.ts",
+      "bytes": 19603,
+      "sha256": "c000689ccf0c604c9462e112e31b46eb66278712de2145aaa466054ea19d0a66"
+    },
+    {
+      "path": "supabase__postgrest-js/src/PostgrestError.ts",
+      "bytes": 2117,
+      "sha256": "a9f1f034b8790569281671fc8d169750904e56b68625eb69cc7d9921deb6530b"
+    },
+    {
+      "path": "supabase__postgrest-js/src/PostgrestFilterBuilder.ts",
+      "bytes": 57748,
+      "sha256": "a1247c0dd4f57bc7621249e0ac96f3964baf74c6497005698ba72e09d5efdf08"
+    },
+    {
+      "path": "supabase__postgrest-js/src/PostgrestQueryBuilder.ts",
+      "bytes": 48598,
+      "sha256": "cbbd131befd6593c6667b59520b9e4a46c995a70ad93571dee5255fb3c490e63"
+    },
+    {
+      "path": "supabase__postgrest-js/src/PostgrestTransformBuilder.ts",
+      "bytes": 28774,
+      "sha256": "e02cae96b5190683fb512df4922a6ccbbefd4b51b1567d4380f3dd201aa908a2"
+    },
+    {
+      "path": "supabase__postgrest-js/src/constants.ts",
+      "bytes": 114,
+      "sha256": "3eaf4d48ff2c226cc3d5641d2b71004e9066959f83d0405acdbc3e1c753870a0"
+    },
+    {
+      "path": "supabase__postgrest-js/src/fetchWithRetry.ts",
+      "bytes": 4767,
+      "sha256": "b4ee8a62534fc048b3a6ce26ee933e0e2ff6addf81519f69ac3fbaa8a6edfc02"
+    },
+    {
+      "path": "supabase__postgrest-js/src/index.ts",
+      "bytes": 1162,
+      "sha256": "1f80ebd064411a44d368eac9e67a24dfc59c69f6fe6d8aeeba9f701ca5080e3a"
+    },
+    {
+      "path": "supabase__postgrest-js/src/select-query-parser/parser.ts",
+      "bytes": 18910,
+      "sha256": "be76b389dc83078fdcebcca0d3c4135c78310ca97cde9214928894a6175a9d8a"
+    },
+    {
+      "path": "supabase__postgrest-js/src/select-query-parser/result.ts",
+      "bytes": 23557,
+      "sha256": "48cb9e7611046b14856a5a3282b722e0596038914668156c46f653d1f6e4d36c"
+    },
+    {
+      "path": "supabase__postgrest-js/src/select-query-parser/types.ts",
+      "bytes": 3713,
+      "sha256": "a76b2e74fe495b276c125b7c508871984ce0a83134437762b97a6088c47e9d07"
+    },
+    {
+      "path": "supabase__postgrest-js/src/select-query-parser/utils.ts",
+      "bytes": 29787,
+      "sha256": "dd0612b435c0ca552ac7477fe2300cfe77e663f465ce05c243d5b83651e83a43"
+    },
+    {
+      "path": "supabase__postgrest-js/src/types/common/common.ts",
+      "bytes": 2457,
+      "sha256": "0f1edb9790c069c5fc439e50848cc8f8fdc2fca56b7322c351ce9c5e9ff536de"
+    },
+    {
+      "path": "supabase__postgrest-js/src/types/common/rpc.ts",
+      "bytes": 6689,
+      "sha256": "2dea1969f57a7c2d7e94d4f2743b5433df7f46f8d7c631bebc619365fef2c814"
+    },
+    {
+      "path": "supabase__postgrest-js/src/types/feature-flags.ts",
+      "bytes": 784,
+      "sha256": "4fc68efd9b141492706407aa165ff885b00bdc50138a99de682a5c95c90b25cf"
+    },
+    {
+      "path": "supabase__postgrest-js/src/types/types.ts",
+      "bytes": 8033,
+      "sha256": "e3e3f8ef46a9e4000322f2368c9feac8536c6ae1bf130dcf0a28bfef8c9bf3a2"
+    },
+    {
+      "path": "supabase__postgrest-js/src/version.ts",
+      "bytes": 447,
+      "sha256": "c46ab02f4a9aa882fbde7ab6fbee337d009a75456d39a4d608b3ee61b386a740"
+    },
+    {
+      "path": "supabase__realtime-js/LICENSE",
+      "bytes": 1065,
+      "sha256": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936"
+    },
+    {
+      "path": "supabase__realtime-js/README.md",
+      "bytes": 15568,
+      "sha256": "9c42af6b1d56e2b2697edca504d3af9ac1770bb4436570edf3dc544ac48fcfe2"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimeChannel.d.ts",
+      "bytes": 24909,
+      "sha256": "da6a2d9bd5ed5b28b5526b51143ac0d13b6c47ffdcf1ad398c3b28be6f452604"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimeChannel.d.ts.map",
+      "bytes": 11023,
+      "sha256": "ac032d0ce123ba9d0fbafd37aafd2a7eeeba3797f62c8fd316a941b40a9dc5cc"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimeChannel.js",
+      "bytes": 37791,
+      "sha256": "33a0221f3ff109237b8354a0b147c7493d6c539556d12b8930002069e16e448d"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimeChannel.js.map",
+      "bytes": 19009,
+      "sha256": "3046eed95c946dd7f693951f4c74c5a0a29cd46c9999aaa70dac34d2b8c93787"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimeClient.d.ts",
+      "bytes": 11741,
+      "sha256": "3012d35b662caa344c6bb37b1693dbff3ee12661576da7827f15527050a21473"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimeClient.d.ts.map",
+      "bytes": 4372,
+      "sha256": "5383a9ae14c03361b7c49c21d313409a7ba200a81f453550d3820724086ed3e6"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimeClient.js",
+      "bytes": 26835,
+      "sha256": "5b952ea16a737736ef797b7def63c07ce672a6b1fc980f0e4b6a8b2fed2a80a8"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimeClient.js.map",
+      "bytes": 15752,
+      "sha256": "e6a89b29ba766657cc8d08b176f5c6a9663436bb2c765ffc47e57fe8757da6ca"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimePostgresFilterBuilder.d.ts",
+      "bytes": 7113,
+      "sha256": "b9682c2e474a86b44a8e0a0c7ce310c2e2ef5f444fbc0c5996d91f2b4c769044"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimePostgresFilterBuilder.d.ts.map",
+      "bytes": 2124,
+      "sha256": "b51aa39152094ee7a678f32de692789498a8bb8728f414c7cebc18c706dbffdb"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimePostgresFilterBuilder.js",
+      "bytes": 7141,
+      "sha256": "87b125bf675a17e13e706d65a3d579c18633dccf5630abd0fde2ff09d5fed7de"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimePostgresFilterBuilder.js.map",
+      "bytes": 3876,
+      "sha256": "2358fed9a70eeef1f72aa5263316750d8e975760377d3e732cc7fb1b60abded2"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimePresence.d.ts",
+      "bytes": 1781,
+      "sha256": "e52d4b25325caa7629304e8984660ac6bb9f798f18b64c9b88086c0f1071d60c"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimePresence.d.ts.map",
+      "bytes": 1381,
+      "sha256": "c794a52bb06e0a828443a235d8ea760e98831054020922582974301f420ad2db"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimePresence.js",
+      "bytes": 1792,
+      "sha256": "a2687fc9777849d24b7ec2b45b5191b7a2a06c4b19b4dc2ccb8c25f31679246d"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/RealtimePresence.js.map",
+      "bytes": 563,
+      "sha256": "4a4deb0943ddf685f875c37e9310cf761df144d915907cb929ef4d7bc9a82247"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/index.d.ts",
+      "bytes": 1721,
+      "sha256": "20ae2b52be64f697e9cc634ce20158e7b1ac540c0f876e7a2253dc7781573a1d"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/index.d.ts.map",
+      "bytes": 989,
+      "sha256": "d24b13dfb9afb4a3d4de82548a238e5a3077bbe9fd0c5a231c09e3f4ad1f4fed"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/index.js",
+      "bytes": 2189,
+      "sha256": "c9b62a4332542a15618a2d2442760c5d2d5ef59f494765f98a297baeb9335582"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/index.js.map",
+      "bytes": 447,
+      "sha256": "b5ec1255cf67502eee184a1ad83d617ca5a683e2ad57cf1c1f19efbd6c9787b9"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/constants.d.ts",
+      "bytes": 1973,
+      "sha256": "134667c6c96829a766e3ab931adad49ec3c741fae9e6ad7618d4975722a7ef88"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/constants.d.ts.map",
+      "bytes": 951,
+      "sha256": "d614630dec7c5fdd3ad9ff390eae436b91a8df1e6cccb2340eaad665fe356645"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/constants.js",
+      "bytes": 1844,
+      "sha256": "4998f76316a28ee16dce3c3346845be0e9ddde85559f34eb6a3c307732fcca35"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/constants.js.map",
+      "bytes": 1058,
+      "sha256": "38d3fe98c24b5c928fc112cb65eeaaae0cfc55d5422392b94abad1960ee055ea"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/normalizeChannelError.d.ts",
+      "bytes": 589,
+      "sha256": "51dba737d764e7c687c7e5cef38bf3c7d7298976019a14c220175ff99bc89b61"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/normalizeChannelError.d.ts.map",
+      "bytes": 217,
+      "sha256": "8ff83fdb07d3356d7c2dfee5adbdfc818c3b095d98acecc891f73847968030f2"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/normalizeChannelError.js",
+      "bytes": 1293,
+      "sha256": "fcea2bd55b4f6c749cc0f9daf956b4d0db126d096656ff8149bb517648475efa"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/normalizeChannelError.js.map",
+      "bytes": 880,
+      "sha256": "c225b41dcfc7df67bda89d0250274b08d95b0af0d2674d8b1f348f90b5ac8d79"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/serializer.d.ts",
+      "bytes": 1241,
+      "sha256": "45f5819f95493fd227d5e095c2473cbadc160f4df4e5e04b4e72a9f32164a1ff"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/serializer.d.ts.map",
+      "bytes": 962,
+      "sha256": "a11d9a2323076287c94707b5ff77c5b37e2df5f3c5074d861fd5793f49978383"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/serializer.js",
+      "bytes": 7992,
+      "sha256": "75cb730ea6570d0a2eaba4f773b863ccf3d6eee2f85b61bd6c9aa6bf5336b8e7"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/serializer.js.map",
+      "bytes": 7276,
+      "sha256": "e0f02ad1b0c659cc71bde29a3a1bfc185a3c10f3bacf29cac1443f29b8bea144"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/transformers.d.ts",
+      "bytes": 3894,
+      "sha256": "4462219a10ce3a7482e3efa4f3e0540f2180e3db8fc4943bc4e4258ede34e671"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/transformers.d.ts.map",
+      "bytes": 1588,
+      "sha256": "a46cc4b366d93c5aac72041acd921d4ebf5540fe222d29d833c0fe12a8ece8cd"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/transformers.js",
+      "bytes": 8974,
+      "sha256": "c6050fcfa7e19d3f5b7f0cc3e7e40e899aa753a75e10d268252be968e9fc7062"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/transformers.js.map",
+      "bytes": 5668,
+      "sha256": "1136bda7f5461a8f1e0b6c8a303437ea8c20aefacf965c54e6b5e2dde3783d6e"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/version.d.ts",
+      "bytes": 79,
+      "sha256": "0047e8cc4b7650d2e93986bd65444d641830f9bc265176d0337d6887c1273fb2"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/version.d.ts.map",
+      "bytes": 147,
+      "sha256": "a1247c6db847fd055f22d8b3e4bedd00029c27260d63e2000d9a68457d5388a2"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/version.js",
+      "bytes": 581,
+      "sha256": "534a44ba1d68b5887889988352c0d8e2e4168efe9b9337b4aacd66b28edce579"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/version.js.map",
+      "bytes": 226,
+      "sha256": "10ea62d2f14f764183b70af2165df15e8063c5f52e48fef4dbce55d0998c038a"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/websocket-factory.d.ts",
+      "bytes": 2691,
+      "sha256": "7d811e160eff7365440deeb9770a5d56d1473c40aace95a5ab3c5b8e044f1309"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/websocket-factory.d.ts.map",
+      "bytes": 1651,
+      "sha256": "5908a4335db4e4f86d25d7444e17b03bee74d3bd597c7b16c54904681e6eca56"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/websocket-factory.js",
+      "bytes": 4553,
+      "sha256": "cb05e6f4ab46ee28118d7baecd0ff6c6116e1a538f4896bb7d4d1de1b60ab1a9"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/lib/websocket-factory.js.map",
+      "bytes": 2271,
+      "sha256": "6e030d08b96e6d4ae1ea3050b055179f4f4d0f07bccc97b4f714158761dd50bd"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/channelAdapter.d.ts",
+      "bytes": 1362,
+      "sha256": "e1cc48b6dcbc0235492a2f7336d306207e26ddc661da143c93757549b7810df5"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/channelAdapter.d.ts.map",
+      "bytes": 1255,
+      "sha256": "170293bd7f3da5bb04596fd050e0c27ba0f0d00a0cd26e01891f1b5092233158"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/channelAdapter.js",
+      "bytes": 3156,
+      "sha256": "07b9e487385763cfa10b923113e76872c0ff1b67b3542b7027261045edf0c875"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/channelAdapter.js.map",
+      "bytes": 3027,
+      "sha256": "5b7cbdb7249905c2056df7c938345aee84c59344adbc75e4bbe23103ffc115fe"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/presenceAdapter.d.ts",
+      "bytes": 1640,
+      "sha256": "aa20f7b82d42e120611d773582f1c25bde6d0af091994a041ab905ae140fc33c"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/presenceAdapter.d.ts.map",
+      "bytes": 687,
+      "sha256": "d96b01fffb4b6391ab52df5662d5ada022f4e6670833ee5d4781c23482fc1f97"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/presenceAdapter.js",
+      "bytes": 3608,
+      "sha256": "568992f5fe7333a3a80ea4e13bfa147759e762f699d9e76b7aa5ee2a58ec981f"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/presenceAdapter.js.map",
+      "bytes": 2721,
+      "sha256": "ea0b683e067714b807284d98c6382b4cdf6c2221e78b55e7addf05afc6a93eba"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/socketAdapter.d.ts",
+      "bytes": 1746,
+      "sha256": "9af7fb4108f763c919b410eb25b9dc207644331a2d269902f9d1869c3b41602e"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/socketAdapter.d.ts.map",
+      "bytes": 1629,
+      "sha256": "02d6bdf50fff5e3c422c2f71e2dda33820cb4f5d3146d31c0ebe4fc060213a3f"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/socketAdapter.js",
+      "bytes": 3044,
+      "sha256": "7db2e3463f86fbaa76f347159403c053ba0ffce5e0c8553708698c2ea534c630"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/socketAdapter.js.map",
+      "bytes": 2922,
+      "sha256": "50a38f6f386da1b7f15cd757e68e60d1b71a8655b3e44d68eb1517ce3eb08e77"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/types.d.ts",
+      "bytes": 608,
+      "sha256": "2a5336ac3650d7dfca1b70278d901a315e6dddb62f47f079762ba1b80255d6b0"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/types.d.ts.map",
+      "bytes": 603,
+      "sha256": "fc4f17c41a481fd88e05245255c53e7b7373f62ae9d7c3b729811ec70214a113"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/types.js",
+      "bytes": 110,
+      "sha256": "b0d2bc4142d0c62d43f996aaeb64f22c4889ac853f8a3765758b505d972d0149"
+    },
+    {
+      "path": "supabase__realtime-js/dist/main/phoenix/types.js.map",
+      "bytes": 116,
+      "sha256": "5952aaaa4219a177d3ddbb8a3feb2958d51a5a7d17da2d6dacf9cf6c133da700"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimeChannel.d.ts",
+      "bytes": 24909,
+      "sha256": "da6a2d9bd5ed5b28b5526b51143ac0d13b6c47ffdcf1ad398c3b28be6f452604"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimeChannel.d.ts.map",
+      "bytes": 11023,
+      "sha256": "ac032d0ce123ba9d0fbafd37aafd2a7eeeba3797f62c8fd316a941b40a9dc5cc"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimeChannel.js",
+      "bytes": 36834,
+      "sha256": "f3f8ce5ce84acac27dd4a3fc86d127fe3ab1e1de81585aab933e253f6c10541f"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimeChannel.js.map",
+      "bytes": 19258,
+      "sha256": "aaa0909c6d3bf318ae00a8e8a6f2ad06be98ae8589828d7983956f9dbcbae532"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimeClient.d.ts",
+      "bytes": 11741,
+      "sha256": "3012d35b662caa344c6bb37b1693dbff3ee12661576da7827f15527050a21473"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimeClient.d.ts.map",
+      "bytes": 4372,
+      "sha256": "5383a9ae14c03361b7c49c21d313409a7ba200a81f453550d3820724086ed3e6"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimeClient.js",
+      "bytes": 26521,
+      "sha256": "3477f031237961b1ef33e2fb0fc9ea382f2d5455a2818d5b3a05ba65aeb1fc16"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimeClient.js.map",
+      "bytes": 15938,
+      "sha256": "38c8b8e6e02ec53f0c99cf9dcff074ff965df69c593c0f29f63e2b562211a839"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimePostgresFilterBuilder.d.ts",
+      "bytes": 7113,
+      "sha256": "b9682c2e474a86b44a8e0a0c7ce310c2e2ef5f444fbc0c5996d91f2b4c769044"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimePostgresFilterBuilder.d.ts.map",
+      "bytes": 2124,
+      "sha256": "b51aa39152094ee7a678f32de692789498a8bb8728f414c7cebc18c706dbffdb"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimePostgresFilterBuilder.js",
+      "bytes": 6872,
+      "sha256": "e05a58149d9cc0f9ac8fb1a7915db7e13d7c8e5a4988a1b7ad8a7b328a797050"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimePostgresFilterBuilder.js.map",
+      "bytes": 3851,
+      "sha256": "f936baf195b9c8f82a7f30f9a2620b2db5f51e8cc8536a4ee385a8718e5b4c15"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimePresence.d.ts",
+      "bytes": 1781,
+      "sha256": "e52d4b25325caa7629304e8984660ac6bb9f798f18b64c9b88086c0f1071d60c"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimePresence.d.ts.map",
+      "bytes": 1381,
+      "sha256": "c794a52bb06e0a828443a235d8ea760e98831054020922582974301f420ad2db"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimePresence.js",
+      "bytes": 1533,
+      "sha256": "462bb638ab2ad7ee41b71cccf64a35c9c3f3610003c80fb831b1758d84742e11"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/RealtimePresence.js.map",
+      "bytes": 588,
+      "sha256": "73c72e0a3bdaea66a656ac750355541c55f70c7a1d7cc5b01067b5365264eca5"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/index.d.ts",
+      "bytes": 1721,
+      "sha256": "20ae2b52be64f697e9cc634ce20158e7b1ac540c0f876e7a2253dc7781573a1d"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/index.d.ts.map",
+      "bytes": 989,
+      "sha256": "d24b13dfb9afb4a3d4de82548a238e5a3077bbe9fd0c5a231c09e3f4ad1f4fed"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/index.js",
+      "bytes": 731,
+      "sha256": "0615b93f9c384133d7a703749eb4c8477f25adaea99f4eefc4eec73b2bfa1aa4"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/index.js.map",
+      "bytes": 510,
+      "sha256": "303f81bbf4947cd6f18a223ea8e2f346bbf6fb0923a2dd8970c35f1a06f90ab2"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/constants.d.ts",
+      "bytes": 1973,
+      "sha256": "134667c6c96829a766e3ab931adad49ec3c741fae9e6ad7618d4975722a7ef88"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/constants.d.ts.map",
+      "bytes": 951,
+      "sha256": "d614630dec7c5fdd3ad9ff390eae436b91a8df1e6cccb2340eaad665fe356645"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/constants.js",
+      "bytes": 1400,
+      "sha256": "9fb3a8406936da59b8b7867bded526c4e50319e4ef398b0f19059837d338491f"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/constants.js.map",
+      "bytes": 1230,
+      "sha256": "c35cc34190d55e7c4dc8afb61be2f732cf53ba4d75c9ec990e13339d73feced8"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/normalizeChannelError.d.ts",
+      "bytes": 589,
+      "sha256": "51dba737d764e7c687c7e5cef38bf3c7d7298976019a14c220175ff99bc89b61"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/normalizeChannelError.d.ts.map",
+      "bytes": 217,
+      "sha256": "8ff83fdb07d3356d7c2dfee5adbdfc818c3b095d98acecc891f73847968030f2"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/normalizeChannelError.js",
+      "bytes": 1168,
+      "sha256": "6a80956a048f351557bf4372a13837b67e214af5a3570e67dcc5f23663b4ab2b"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/normalizeChannelError.js.map",
+      "bytes": 869,
+      "sha256": "d08e6b00fbb6e8a84f22cce699a03eee91702fc0431ae1e16df130bb99a003e3"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/serializer.d.ts",
+      "bytes": 1241,
+      "sha256": "45f5819f95493fd227d5e095c2473cbadc160f4df4e5e04b4e72a9f32164a1ff"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/serializer.d.ts.map",
+      "bytes": 962,
+      "sha256": "a11d9a2323076287c94707b5ff77c5b37e2df5f3c5074d861fd5793f49978383"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/serializer.js",
+      "bytes": 7912,
+      "sha256": "71442e08e8d2d1373d90f0ec8b8fd81ab53cb130deaee37a001fe02b6126b486"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/serializer.js.map",
+      "bytes": 7273,
+      "sha256": "0bd4f2360255ae580446b0929acbd966c3b312db45f6e8e884f7f2e5e8f3a2c2"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/transformers.d.ts",
+      "bytes": 3894,
+      "sha256": "4462219a10ce3a7482e3efa4f3e0540f2180e3db8fc4943bc4e4258ede34e671"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/transformers.d.ts.map",
+      "bytes": 1588,
+      "sha256": "a46cc4b366d93c5aac72041acd921d4ebf5540fe222d29d833c0fe12a8ece8cd"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/transformers.js",
+      "bytes": 8282,
+      "sha256": "a907c21984ed100e56cac3b952e32faf108f4f5efe23dfbcdd3fb63a76581d74"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/transformers.js.map",
+      "bytes": 5516,
+      "sha256": "bde5ee7972056d433f6bb0acee1b5f31f14e877caf834d39ab0df29ad1b19add"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/version.d.ts",
+      "bytes": 79,
+      "sha256": "0047e8cc4b7650d2e93986bd65444d641830f9bc265176d0337d6887c1273fb2"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/version.d.ts.map",
+      "bytes": 147,
+      "sha256": "a1247c6db847fd055f22d8b3e4bedd00029c27260d63e2000d9a68457d5388a2"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/version.js",
+      "bytes": 483,
+      "sha256": "2538a02107f1b7f5b547e0ef431f36c81d409f801d07ee1122d2d57c59f34eb3"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/version.js.map",
+      "bytes": 233,
+      "sha256": "8a09f6116c4d7088ffcdb447a9b1a908dff4a9934ae2a34b0c351b96d9d71153"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/websocket-factory.d.ts",
+      "bytes": 2691,
+      "sha256": "7d811e160eff7365440deeb9770a5d56d1473c40aace95a5ab3c5b8e044f1309"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/websocket-factory.d.ts.map",
+      "bytes": 1651,
+      "sha256": "5908a4335db4e4f86d25d7444e17b03bee74d3bd597c7b16c54904681e6eca56"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/websocket-factory.js",
+      "bytes": 4400,
+      "sha256": "629232bc6bd2f354504f383dbce81de37c5544bb4fcb7835b865d697ff7bdbb0"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/lib/websocket-factory.js.map",
+      "bytes": 2259,
+      "sha256": "2d4df195aa7a5c378575f870383b47f35472ff22e854d2259e430e5c54fa059f"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/channelAdapter.d.ts",
+      "bytes": 1362,
+      "sha256": "e1cc48b6dcbc0235492a2f7336d306207e26ddc661da143c93757549b7810df5"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/channelAdapter.d.ts.map",
+      "bytes": 1255,
+      "sha256": "170293bd7f3da5bb04596fd050e0c27ba0f0d00a0cd26e01891f1b5092233158"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/channelAdapter.js",
+      "bytes": 3012,
+      "sha256": "fb11d798ed7550d8cecba3d8295de1a5ddb88dc45429605346e7581bf2866896"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/channelAdapter.js.map",
+      "bytes": 3063,
+      "sha256": "6a03ec4ccf1cd3f4a1b93f8fc5a6a982b9dd447281c9a405c9b3ad7690712033"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/presenceAdapter.d.ts",
+      "bytes": 1640,
+      "sha256": "aa20f7b82d42e120611d773582f1c25bde6d0af091994a041ab905ae140fc33c"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/presenceAdapter.d.ts.map",
+      "bytes": 687,
+      "sha256": "d96b01fffb4b6391ab52df5662d5ada022f4e6670833ee5d4781c23482fc1f97"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/presenceAdapter.js",
+      "bytes": 3499,
+      "sha256": "5bf404713b44ae899c94c7b346afbc7cbc454ad51f9d91b944a9adc00baaeede"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/presenceAdapter.js.map",
+      "bytes": 2749,
+      "sha256": "083c8df80c479aad2b3b2b0597c9294ca99778d5bd0b4e327b41da8708a44889"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/socketAdapter.d.ts",
+      "bytes": 1746,
+      "sha256": "9af7fb4108f763c919b410eb25b9dc207644331a2d269902f9d1869c3b41602e"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/socketAdapter.d.ts.map",
+      "bytes": 1629,
+      "sha256": "02d6bdf50fff5e3c422c2f71e2dda33820cb4f5d3146d31c0ebe4fc060213a3f"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/socketAdapter.js",
+      "bytes": 2915,
+      "sha256": "bf7df4962367e9a314391b4df7b51e9ffef68eb79da6e9445705ed76ed2f483a"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/socketAdapter.js.map",
+      "bytes": 2983,
+      "sha256": "4ab45baac5520014d04a83b7febe25926410f604c261acc81967042d98d1f1ce"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/types.d.ts",
+      "bytes": 608,
+      "sha256": "2a5336ac3650d7dfca1b70278d901a315e6dddb62f47f079762ba1b80255d6b0"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/types.d.ts.map",
+      "bytes": 603,
+      "sha256": "fc4f17c41a481fd88e05245255c53e7b7373f62ae9d7c3b729811ec70214a113"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/types.js",
+      "bytes": 44,
+      "sha256": "01ae2a5b120382f9a648ced7ee8507493a134f216d100fc61600c6c9738235d2"
+    },
+    {
+      "path": "supabase__realtime-js/dist/module/phoenix/types.js.map",
+      "bytes": 116,
+      "sha256": "5952aaaa4219a177d3ddbb8a3feb2958d51a5a7d17da2d6dacf9cf6c133da700"
+    },
+    {
+      "path": "supabase__realtime-js/package.json",
+      "bytes": 1838,
+      "sha256": "2dcfe3c93b02ace9f4540547fa31d336fce2da6a76e56232a248a091a834725a"
+    },
+    {
+      "path": "supabase__realtime-js/src/RealtimeChannel.ts",
+      "bytes": 48565,
+      "sha256": "63dd56c767024a7fb9940a9fd91a6557e024744ef155cfdb494f94c4a3f3c8dc"
+    },
+    {
+      "path": "supabase__realtime-js/src/RealtimeClient.ts",
+      "bytes": 26456,
+      "sha256": "f231a2da2294557496d56426a3b55694438a2cc461b90a013bfd932ba64c6198"
+    },
+    {
+      "path": "supabase__realtime-js/src/RealtimePostgresFilterBuilder.ts",
+      "bytes": 9643,
+      "sha256": "b034df3bfd937ddf8b2cb2431c0444360682bbca7e46665cb1fb132289395816"
+    },
+    {
+      "path": "supabase__realtime-js/src/RealtimePresence.ts",
+      "bytes": 2049,
+      "sha256": "8f46c9fad693160b323821763473ad0694db52eb158276ea14bc0fcd6b709e67"
+    },
+    {
+      "path": "supabase__realtime-js/src/index.ts",
+      "bytes": 1791,
+      "sha256": "2a10f9bd77431ba32acf55203b89233ddc0dcefeb1bcf943d11cc60ab48ae7a9"
+    },
+    {
+      "path": "supabase__realtime-js/src/lib/constants.ts",
+      "bytes": 1720,
+      "sha256": "30514d237a8ae137d538e64c5d3d4101cf330c25afa961b89f29b2eeb59b41ba"
+    },
+    {
+      "path": "supabase__realtime-js/src/lib/normalizeChannelError.ts",
+      "bytes": 1110,
+      "sha256": "9d2514a52535fcc0b50cadddeaca991246cff67acd4f046dd2a9ced348333708"
+    },
+    {
+      "path": "supabase__realtime-js/src/lib/serializer.ts",
+      "bytes": 7724,
+      "sha256": "58da6acc01c2878005c88942af936958ac434006957d8d80be498b6d17b80f2a"
+    },
+    {
+      "path": "supabase__realtime-js/src/lib/transformers.ts",
+      "bytes": 7908,
+      "sha256": "a7f36938ca5806a4dcf38b49552c99361173d8e71a50fe87576b3820163a26b8"
+    },
+    {
+      "path": "supabase__realtime-js/src/lib/version.ts",
+      "bytes": 447,
+      "sha256": "c46ab02f4a9aa882fbde7ab6fbee337d009a75456d39a4d608b3ee61b386a740"
+    },
+    {
+      "path": "supabase__realtime-js/src/lib/websocket-factory.ts",
+      "bytes": 5950,
+      "sha256": "2ff46c35f9aa3a1b53d02da9fdb7dcacf993dc5d7b2b47e9d504b3aa0d78de0b"
+    },
+    {
+      "path": "supabase__realtime-js/src/phoenix/channelAdapter.ts",
+      "bytes": 3484,
+      "sha256": "8d68260e686f4c39abfd4534611598dbf46e78effb8d3fb53f8aedf45c1f0195"
+    },
+    {
+      "path": "supabase__realtime-js/src/phoenix/presenceAdapter.ts",
+      "bytes": 3631,
+      "sha256": "ff8007a9dd6ce59acb658e3002a53bfb71adc96ad0f312df17cc92023b56f9fb"
+    },
+    {
+      "path": "supabase__realtime-js/src/phoenix/socketAdapter.ts",
+      "bytes": 3459,
+      "sha256": "5d0cffe0bb695412924c140515b82ecb49d32533d2f35d0cd7418dabcedf0e65"
+    },
+    {
+      "path": "supabase__realtime-js/src/phoenix/types.ts",
+      "bytes": 621,
+      "sha256": "b8a1713ca8c673a77f367cb999fb99e38857a3a63773563f957ba7aa35773c64"
+    },
+    {
+      "path": "supabase__storage-js/LICENSE",
+      "bytes": 1065,
+      "sha256": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936"
+    },
+    {
+      "path": "supabase__storage-js/README.md",
+      "bytes": 36919,
+      "sha256": "84921400b68594dff36b14f6b7da244edc6fd85763c36959d9da580d8d508fdd"
+    },
+    {
+      "path": "supabase__storage-js/dist/index.cjs",
+      "bytes": 118902,
+      "sha256": "2bbb36d71d3d6960bd51ae607a4ba212dada8ab74d163796ff22ba74548d2198"
+    },
+    {
+      "path": "supabase__storage-js/dist/index.cjs.map",
+      "bytes": 178923,
+      "sha256": "021d8f6cb4d1365da03cc526db67590ad96324c847bc2b936ad62660db293b49"
+    },
+    {
+      "path": "supabase__storage-js/dist/index.d.cts",
+      "bytes": 117757,
+      "sha256": "e1296f10e1c2118fd759ad55a7387be2e50e55b7258bad85e9e714b0b344a875"
+    },
+    {
+      "path": "supabase__storage-js/dist/index.d.cts.map",
+      "bytes": 26218,
+      "sha256": "f952dce0ebd68e735bd34391886a0702ec2721053274a4d827a35d92a9060182"
+    },
+    {
+      "path": "supabase__storage-js/dist/index.d.mts",
+      "bytes": 117757,
+      "sha256": "1c3243db637f206345a67b8c7301cd2a9c88fa88920d9b80d632e6a646d4cef2"
+    },
+    {
+      "path": "supabase__storage-js/dist/index.d.mts.map",
+      "bytes": 26218,
+      "sha256": "d8ccc2d457a49c49763fb859ac055db2c2e87c7336568e1d08c6f6738884ec8a"
+    },
+    {
+      "path": "supabase__storage-js/dist/index.mjs",
+      "bytes": 118423,
+      "sha256": "9cec4f3a1dc393e15471bbcf380aeacfd875fe1852f9eabc40cdede73b91c5ac"
+    },
+    {
+      "path": "supabase__storage-js/dist/index.mjs.map",
+      "bytes": 178901,
+      "sha256": "3e4108c12d6507401165dbe2c067d5f6dfd32e64115ee22b5f8fb51f2b5e1272"
+    },
+    {
+      "path": "supabase__storage-js/dist/umd/supabase.js",
+      "bytes": 27862,
+      "sha256": "f09601ea29f29997a7cfb179fcddf92880dfb504269bb34c3275e156a7a21911"
+    },
+    {
+      "path": "supabase__storage-js/package.json",
+      "bytes": 1931,
+      "sha256": "99d8f675b9fca921c1171823fbec6428387a53a85c6224d94977dc353d660daa"
+    },
+    {
+      "path": "supabase__storage-js/src/StorageClient.ts",
+      "bytes": 2781,
+      "sha256": "edd85833f84be7a8726598cb36e478d0d8d62069a5965954f175ebabab46fb98"
+    },
+    {
+      "path": "supabase__storage-js/src/index.ts",
+      "bytes": 774,
+      "sha256": "782fc25b5e6cc67dad557d37b091269ce96683612536a6016116a843625175b5"
+    },
+    {
+      "path": "supabase__storage-js/src/lib/common/BaseApiClient.ts",
+      "bytes": 3186,
+      "sha256": "bae662fb70d284a24ad4b2fb9385e7cb5bbb05587756a9c4fe48883b49b8eaae"
+    },
+    {
+      "path": "supabase__storage-js/src/lib/common/errors.ts",
+      "bytes": 5158,
+      "sha256": "b40549256a180656358e01eb7b811254bdc6200e9dd17f2b4ef1b63eb689c8f2"
+    },
+    {
+      "path": "supabase__storage-js/src/lib/common/fetch.ts",
+      "bytes": 9770,
+      "sha256": "9f21e3fb8a31a3bd6039d36d95b257bf888c610733bed4e21b0823af5a1e558f"
+    },
+    {
+      "path": "supabase__storage-js/src/lib/common/headers.ts",
+      "bytes": 1325,
+      "sha256": "345d0aea3fd49682f9991a5df658391fcac6d529ee566aed02e5089d79f8058b"
+    },
+    {
+      "path": "supabase__storage-js/src/lib/common/helpers.ts",
+      "bytes": 5123,
+      "sha256": "f7953bef881f0c3f920a8ac200376b2064e5f0f50a18f8386030376a6bd662ef"
+    },
+    {
+      "path": "supabase__storage-js/src/lib/common/url.ts",
+      "bytes": 651,
+      "sha256": "aef3c5f6b3c9e407bc846f57a2db33e134d1310f93d4a3c974c8b0b0ff60c42c"
+    },
+    {
+      "path": "supabase__storage-js/src/lib/constants.ts",
+      "bytes": 115,
+      "sha256": "05a3a8da717e1e3a28bf4bbc4849b61e954cf99978d5883a4014dec6a683db57"
+    },
+    {
+      "path": "supabase__storage-js/src/lib/types.ts",
+      "bytes": 26115,
+      "sha256": "3fb39fb99fa023e99df3c29c0d0d158d894a7f419607d35e5347a2f1ae44593f"
+    },
+    {
+      "path": "supabase__storage-js/src/lib/version.ts",
+      "bytes": 447,
+      "sha256": "c46ab02f4a9aa882fbde7ab6fbee337d009a75456d39a4d608b3ee61b386a740"
+    },
+    {
+      "path": "supabase__storage-js/src/packages/BlobDownloadBuilder.ts",
+      "bytes": 1809,
+      "sha256": "5a86784dade460988c84125c99e55da9f8702511cdcc5d2ef3ed93317b497af2"
+    },
+    {
+      "path": "supabase__storage-js/src/packages/StorageAnalyticsClient.ts",
+      "bytes": 13871,
+      "sha256": "8587a7058e6009e7b9c3b2f7510ef6abdd02c23b15c161dd795b4725b8236783"
+    },
+    {
+      "path": "supabase__storage-js/src/packages/StorageBucketApi.ts",
+      "bytes": 20590,
+      "sha256": "bee87c50aa23f5b4e27aa9097f66801fa71dac8e68427ca00f3e2a40bd48b17a"
+    },
+    {
+      "path": "supabase__storage-js/src/packages/StorageFileApi.ts",
+      "bytes": 51402,
+      "sha256": "2f5536bd1760501f374e1579436d3675e7e919850812583a852aabac9871ec35"
+    },
+    {
+      "path": "supabase__storage-js/src/packages/StorageVectorsClient.ts",
+      "bytes": 19217,
+      "sha256": "ffb1b0d4aa5070145cf69ef5c87d2379a09e15c25e80c62129b2b59b45b083b0"
+    },
+    {
+      "path": "supabase__storage-js/src/packages/StreamDownloadBuilder.ts",
+      "bytes": 1735,
+      "sha256": "309febd5e7500c660ce3ef8053b62169db45ea55b156deee89578e2ca554581a"
+    },
+    {
+      "path": "supabase__storage-js/src/packages/VectorBucketApi.ts",
+      "bytes": 2444,
+      "sha256": "3a9cb461ab90a533b268b8a0da15e5d48de762db7fc9531aec2f320e79d8d00d"
+    },
+    {
+      "path": "supabase__storage-js/src/packages/VectorDataApi.ts",
+      "bytes": 3606,
+      "sha256": "47a771a0be62b85913590992d55a6401f5d0223d0144d4ae9eee3371f1e0ba97"
+    },
+    {
+      "path": "supabase__storage-js/src/packages/VectorIndexApi.ts",
+      "bytes": 2889,
+      "sha256": "356ce9522c49a84c50bdb4a2e30db3b5fac1090e76adf05ad709012682a78b54"
+    },
+    {
+      "path": "supabase__supabase-js/LICENSE",
+      "bytes": 1065,
+      "sha256": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936"
+    },
+    {
+      "path": "supabase__supabase-js/README.md",
+      "bytes": 14884,
+      "sha256": "f0c8904948c4f770eecbd65a3af4c95066d3eb0890df71c97782071a097c1378"
+    },
+    {
+      "path": "supabase__supabase-js/dist/cors.cjs",
+      "bytes": 2580,
+      "sha256": "b71a0dffc3b35739a15ff74b20ceeb3e57b7fd8fefec57a90573a639b46819b6"
+    },
+    {
+      "path": "supabase__supabase-js/dist/cors.cjs.map",
+      "bytes": 3195,
+      "sha256": "383fefd7718924a7710a95d2e9714d1d6296a0323c10822269c3bac461af26f6"
+    },
+    {
+      "path": "supabase__supabase-js/dist/cors.d.cts",
+      "bytes": 1713,
+      "sha256": "d7c51bcdf83ae7726e8d7b2ba82886f35e537bf6738139bf5f4d9f526d6839b9"
+    },
+    {
+      "path": "supabase__supabase-js/dist/cors.d.cts.map",
+      "bytes": 197,
+      "sha256": "154774df4a2e8a39e7267abbd3f8e544508ee44cf7db8f10c5c88e99d42da94c"
+    },
+    {
+      "path": "supabase__supabase-js/dist/cors.d.mts",
+      "bytes": 1713,
+      "sha256": "5998d1de6719c10ecfe62769bfef3201a9e11a7b95bd194042bf4b6166417592"
+    },
+    {
+      "path": "supabase__supabase-js/dist/cors.d.mts.map",
+      "bytes": 197,
+      "sha256": "9b20e72faf4da99657cb9ee503834efa36c1938737454fa1dec0f81cb9ff0b75"
+    },
+    {
+      "path": "supabase__supabase-js/dist/cors.mjs",
+      "bytes": 2568,
+      "sha256": "f49d75dea0d7447055b5be6a8b427bb81103f0e5ce9bc9c5c30b9d7d3ed869ec"
+    },
+    {
+      "path": "supabase__supabase-js/dist/cors.mjs.map",
+      "bytes": 3194,
+      "sha256": "b361c43f8d2f384f4daf93ace8a2bce15b9684ea1f5e294cd0515b5cc48edf8c"
+    },
+    {
+      "path": "supabase__supabase-js/dist/index.cjs",
+      "bytes": 46924,
+      "sha256": "fe6b00d3a00cb1923138ef5c17d4600004a076705bd1f64ad45f20b5c3779afd"
+    },
+    {
+      "path": "supabase__supabase-js/dist/index.cjs.map",
+      "bytes": 72108,
+      "sha256": "542be392f78cca5b0954a7749f149f073e1a6013630828963d67f52b2fedcb73"
+    },
+    {
+      "path": "supabase__supabase-js/dist/index.d.cts",
+      "bytes": 40445,
+      "sha256": "e6e800bed3b5dd4d2cc8579dd100995e5612c0dc294d3ee9bc321820512b6d60"
+    },
+    {
+      "path": "supabase__supabase-js/dist/index.d.cts.map",
+      "bytes": 13327,
+      "sha256": "56736725f8fe7343f255c760b91c036552d6e6828b3b02e7f3b9b5158ab95110"
+    },
+    {
+      "path": "supabase__supabase-js/dist/index.d.mts",
+      "bytes": 40445,
+      "sha256": "aa1b25d379bbaa34d7a20c46c713898f8f281ad4160d260227ca8a2336923abf"
+    },
+    {
+      "path": "supabase__supabase-js/dist/index.d.mts.map",
+      "bytes": 13327,
+      "sha256": "aa1ec2dec5337a4ea668e94d154e6ae10aed8bd2c6087985e750ebed1809e6c2"
+    },
+    {
+      "path": "supabase__supabase-js/dist/index.mjs",
+      "bytes": 45467,
+      "sha256": "248dbcb646863c5c384855437774be040f33f86591c928c891530481ee3572d7"
+    },
+    {
+      "path": "supabase__supabase-js/dist/index.mjs.map",
+      "bytes": 72011,
+      "sha256": "69bd81ec805dda2b5ab019cd37b1e9d9ee2822cebfab0f4880e7a6490cb07f1f"
+    },
+    {
+      "path": "supabase__supabase-js/dist/tracing.cjs",
+      "bytes": 2136,
+      "sha256": "c5c3d4ee5a0a06031b9471112221ceae4e362ed212b803407911864e9413ce5b"
+    },
+    {
+      "path": "supabase__supabase-js/dist/tracing.cjs.map",
+      "bytes": 2923,
+      "sha256": "ba7b112e4608ef211a7ede94bd2519bdd4955fff214b23a1f3a8ee8f45fbb054"
+    },
+    {
+      "path": "supabase__supabase-js/dist/tracing.d.cts",
+      "bytes": 11,
+      "sha256": "4f1bad288ada6326583a3e6a0a54d7627a03eac3b668adeea9dded12ac5656b8"
+    },
+    {
+      "path": "supabase__supabase-js/dist/tracing.d.mts",
+      "bytes": 11,
+      "sha256": "4f1bad288ada6326583a3e6a0a54d7627a03eac3b668adeea9dded12ac5656b8"
+    },
+    {
+      "path": "supabase__supabase-js/dist/tracing.mjs",
+      "bytes": 2078,
+      "sha256": "82a18ed55970c9a13237b778336376d93b484b1ae4b77547e3da42aef16f301b"
+    },
+    {
+      "path": "supabase__supabase-js/dist/tracing.mjs.map",
+      "bytes": 2891,
+      "sha256": "eec95ae30a4a466ab4e31be053b2745ba3c7ec7dbc08f1704b9fc4851cb6e4f5"
+    },
+    {
+      "path": "supabase__supabase-js/dist/tracingRegistry.cjs",
+      "bytes": 921,
+      "sha256": "52e1680f1b10928a33a252df1a5e6a8756f6148b8f9c19697b2d6396cb4d8ae3"
+    },
+    {
+      "path": "supabase__supabase-js/dist/tracingRegistry.cjs.map",
+      "bytes": 1951,
+      "sha256": "987f35de9791a74aad48400d1627be9c6f92d91f6dd6cf23989de909f4c8167a"
+    },
+    {
+      "path": "supabase__supabase-js/dist/tracingRegistry.mjs",
+      "bytes": 694,
+      "sha256": "1682402eb4078c171f9b70e9a8e52c17eeefee593d94b167059c354ba74eac8f"
+    },
+    {
+      "path": "supabase__supabase-js/dist/tracingRegistry.mjs.map",
+      "bytes": 1950,
+      "sha256": "4c69e1b38c53f9b6a67cdbd0bb038a3a22a93f6c32e03d99c7e18a82c70fe703"
+    },
+    {
+      "path": "supabase__supabase-js/dist/umd/supabase.js",
+      "bytes": 222811,
+      "sha256": "41d8bb734a812c41b876a55beb410fe817b5f3910effa2c0cae5199efdd1e474"
+    },
+    {
+      "path": "supabase__supabase-js/package.json",
+      "bytes": 6437,
+      "sha256": "7583cd347c3480772cba8563ba1663f11480db646980d89cc9ec1b66ef8c331f"
+    },
+    {
+      "path": "supabase__supabase-js/src/SupabaseClient.ts",
+      "bytes": 27333,
+      "sha256": "715b556d11d475a59f09bc0ccd586dac594ecce0bbd003b15b04ef4b8423112a"
+    },
+    {
+      "path": "supabase__supabase-js/src/cors.ts",
+      "bytes": 2693,
+      "sha256": "365d7aee74f77e74d517033741a6ffc5bef20e92646ca7a7f627ee1c117796f9"
+    },
+    {
+      "path": "supabase__supabase-js/src/index.ts",
+      "bytes": 3517,
+      "sha256": "3848f8a066224ae648de2763c575b517d2a82847613c4a88bc45a597c9925d61"
+    },
+    {
+      "path": "supabase__supabase-js/src/lib/SupabaseAuthClient.ts",
+      "bytes": 230,
+      "sha256": "7aa05014846441758bf2565faff83164e5b24b5abe38c235770d587e22662a90"
+    },
+    {
+      "path": "supabase__supabase-js/src/lib/constants.ts",
+      "bytes": 3649,
+      "sha256": "b7b7c49ed09715be492d7f8fc2a4b4ec3565a4f91a8d7ef4aa887f3416f9aa1e"
+    },
+    {
+      "path": "supabase__supabase-js/src/lib/fetch.ts",
+      "bytes": 7525,
+      "sha256": "9b9b92c53df44c448ce35269ed07624fcd72bc08a0b159c4320db0b1a160b3e3"
+    },
+    {
+      "path": "supabase__supabase-js/src/lib/helpers.ts",
+      "bytes": 8258,
+      "sha256": "ee125ffb305c6d7228c2706f63b781889a31e768308f305067cdc761520e5604"
+    },
+    {
+      "path": "supabase__supabase-js/src/lib/rest/types/common/common.ts",
+      "bytes": 2725,
+      "sha256": "3450507ee903c8ae244311bc9d6c46259dbeccd87a19ec5317bb23538621629f"
+    },
+    {
+      "path": "supabase__supabase-js/src/lib/rest/types/common/rpc.ts",
+      "bytes": 6957,
+      "sha256": "0c68685859e397ec90ccb555a39d18a911a6ad56590852490eaaed0c9372d513"
+    },
+    {
+      "path": "supabase__supabase-js/src/lib/tracingRegistry.ts",
+      "bytes": 1647,
+      "sha256": "687af99074458471592c44e71d66c7a23b9e838d28e63f896f2fac3cdf44d032"
+    },
+    {
+      "path": "supabase__supabase-js/src/lib/types.ts",
+      "bytes": 14159,
+      "sha256": "bfe69af3c4ac978d93d3b5a6fbf1dfdfee277e1c4dded76e6c962de34af8e81c"
+    },
+    {
+      "path": "supabase__supabase-js/src/lib/version.ts",
+      "bytes": 447,
+      "sha256": "c46ab02f4a9aa882fbde7ab6fbee337d009a75456d39a4d608b3ee61b386a740"
+    },
+    {
+      "path": "supabase__supabase-js/src/tracing.ts",
+      "bytes": 1029,
+      "sha256": "32bbb6b28e3720520c6f7dadcf07c758763dda6a43c09b21be10391b4835314c"
+    },
+    {
+      "path": "tslib/CopyrightNotice.txt",
+      "bytes": 822,
+      "sha256": "da16ddb65f8ca390998fb99223d0112498b56b45784d00afd77ff8ce1ac4de8b"
+    },
+    {
+      "path": "tslib/LICENSE.txt",
+      "bytes": 655,
+      "sha256": "210b19e543130388c68654b7497e967119ce17145f66ab7d85688fbd70f08751"
+    },
+    {
+      "path": "tslib/README.md",
+      "bytes": 4033,
+      "sha256": "d2e199aa7eafd807ba6c3c31edaf06cc06712f30ef965687e22d315b9e8f0543"
+    },
+    {
+      "path": "tslib/SECURITY.md",
+      "bytes": 2757,
+      "sha256": "89c4e4b9ba7ec705482e2de05135d0626d33bf8c2c66119c65d7a306dd83459c"
+    },
+    {
+      "path": "tslib/modules/index.d.ts",
+      "bytes": 801,
+      "sha256": "b8f34dd1757f68e03262b1ca3ddfa668a855b872f8bdd5224d6f993a7b37dc2c"
+    },
+    {
+      "path": "tslib/modules/index.js",
+      "bytes": 1416,
+      "sha256": "b3a4765da2bc019c79f2c2c12b36f860e946119d976897f1ce945caf227d0468"
+    },
+    {
+      "path": "tslib/modules/package.json",
+      "bytes": 26,
+      "sha256": "f2a77d1fa2e7ee710b2835b2933d75d9c7f5dad4f1bab69e1679876e32b5e9eb"
+    },
+    {
+      "path": "tslib/package.json",
+      "bytes": 1219,
+      "sha256": "f02b4851df316f29bdfcd404aa1eb41e4e216b5859015f81fcd3e91caf8be931"
+    },
+    {
+      "path": "tslib/tslib.d.ts",
+      "bytes": 18317,
+      "sha256": "a6a5253138c5432c68a1510c70fe78a644fe2e632111ba778e1978010d6edfec"
+    },
+    {
+      "path": "tslib/tslib.es6.html",
+      "bytes": 36,
+      "sha256": "759c26504a9ccbbfcd730269c9c5ef15512cf16ba617e61a92212365e57c9f5d"
+    },
+    {
+      "path": "tslib/tslib.es6.js",
+      "bytes": 19215,
+      "sha256": "480042d65f5abdacdcf9d9ade38f9d484455be82aa34bd472bf6ab87ea0e3620"
+    },
+    {
+      "path": "tslib/tslib.es6.mjs",
+      "bytes": 17648,
+      "sha256": "0929993220938091ede542d688b0fdb87dad99a7e77678e1983c32d18a503339"
+    },
+    {
+      "path": "tslib/tslib.html",
+      "bytes": 32,
+      "sha256": "e14179f388a9690437165289d45ff7747f0f839538b5abec63d2dcfe21c2a5f4"
+    },
+    {
+      "path": "tslib/tslib.js",
+      "bytes": 23382,
+      "sha256": "8855865a058bc0a6df8f5db45347be041a2d6bbe1654216c51a805648c1b6e8a"
+    }
+  ]
+}
