@@ -49,12 +49,34 @@ const rpcFields=Object.freeze({
     collab_service_workspace_context:{target_org:'uuid',target_service:'uuid'},
     collab_list_shared_lots:{target_org:'uuid',target_service:'uuid',after_id:'uuid?',page_size:'page100'},
     collab_create_shared_lot:{target_org:'uuid',target_service:'uuid',lot_name:'text150',request_key:'uuid'},
+    collab_create_shared_contribution:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',subject_key:'uuid',visit_key:'uuid',observation:'observation',request_key:'uuid'},
+    collab_change_shared_contribution:{target_org:'uuid',target_service:'uuid',target_contribution:'uuid',operation:'contributionAction',expected_revision:'positiveRevision',new_observation:'observation?',reason:'text500?',request_key:'uuid'},
+    collab_list_shared_contributions:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',after_id:'uuid?',page_size:'page50'},
+    collab_list_shared_contribution_history:{target_org:'uuid',target_service:'uuid',target_contribution:'uuid',after_revision:'revision',page_size:'page50'},
     collab_platform_is_admin:{},
     collab_platform_set_quota:{target:'uuid',org_limit:'quota?',service_limit:'quota?',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_platform_list_accounts:{after_user:'uuid?',page_size:'page100'},
     collab_my_quota_summary:{target_org:'uuid?'}
 });
 const permissionsKeys=['read_own','read_all','contribute','review','export','restore'];
+const observationNumbers=['ageYears','ageMonths','ageDays','ageTotalMonths','postmenstrualDays','gestationalAgeWeeks','gestationalAgeDays','weight','height','muac','headCircumference','tricepsSkinfold','subscapularSkinfold'];
+const observationFlags=['cannotDrink','vomitsEverything','convulsions','lethargy','acuteProblem','breastfeeding','feedingDifficulty','recentWeightLoss','poorWeightGain','medicalSocialProblem','mixedMalnutrition','prematureOrLowBirthWeight','maternalRisk','maternalDanger','previousSevereWasting','moderateRelapse','notRecovering','comorbidity','highRiskContext'];
+const observationEnums={growthProfile:['who','us','intergrowth'],ageMode:['dates','days','months','totalMonths','pma'],gender:['M','F'],position:['','L','H'],oedema:['','n','y'],appetite:['','good','poor'],oedemaGrade:['','1','2','3'],furtherAssessment:['','n','y','cleared'],careProtocol:['','who2023','niger2023','niger2025']};
+const validISODate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v&&v.slice(0,4)!=='0000';
+function observationShape(v){
+    if(!v||typeof v!=='object'||Array.isArray(v)||v.schemaVersion!==1||!['schemaVersion','growthProfile','ageMode','measurementDate','gender','position','oedema'].every(k=>Object.hasOwn(v,k)))return false;
+    const keys=Object.keys(v);
+    if(keys.length>50)return false;
+    for(const k of keys){
+        const x=v[k];if(k==='schemaVersion')continue;
+        if(observationNumbers.includes(k)){if(typeof x!=='number'||!Number.isFinite(x)||x<0||x>1000000000)return false;}
+        else if(observationFlags.includes(k)){if(!['','n','y'].includes(x))return false;}
+        else if(Object.hasOwn(observationEnums,k)){if(!observationEnums[k].includes(x))return false;}
+        else if(['measurementDate','birthDate'].includes(k)){if(!validISODate(x))return false;}
+        else return false;
+    }
+    return true;
+}
 function validateField(type,value){
     if(type.endsWith('?'))return value===null||validateField(type.slice(0,-1),value);
     if(type.startsWith('text'))return safeText(value,Number(type.slice(4)));
@@ -64,6 +86,9 @@ function validateField(type,value){
     case 'email':return emailValue(value);
     case 'hex':return typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
     case 'revision':return Number.isSafeInteger(value)&&value>=0;
+    case 'positiveRevision':return Number.isSafeInteger(value)&&value>=1;
+    case 'contributionAction':return ['edit','submit','request_correction','validate','refuse','archive'].includes(value);
+    case 'observation':return observationShape(value);
     case 'quota':return Number.isInteger(value)&&value>=1&&value<=10000;
     case 'orgRole':return ['admin','member'].includes(value);
     case 'serviceRole':return ['manager','contributor','reader'].includes(value);
@@ -78,8 +103,12 @@ function validatedRpc(name,args){
     assert(args!==null&&typeof args==='object'&&!Array.isArray(args));
     const spec=rpcFields[name],keys=Object.keys(spec);
     assert(Object.keys(args).length===keys.length&&keys.every(k=>Object.hasOwn(args,k)&&validateField(spec[k],args[k])));
-    // Snapshot caller-owned objects before any await.
-    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):args[k]]));
+    if(name==='collab_change_shared_contribution'){
+        assert(args.operation==='edit'?args.new_observation!==null:args.new_observation===null);
+        assert(args.operation==='submit'?args.reason===null:args.reason!==null);
+    }
+    // Snapshot caller-owned scalar observation fields and permissions before any await.
+    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):args[k]]));
 }
 class CollaborationClient {
     #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;

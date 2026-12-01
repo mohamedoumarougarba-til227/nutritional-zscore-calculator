@@ -116,3 +116,18 @@ test('connected lot RPCs require explicit scoped identity, bounded page and requ
     assert.throws(()=>validatedRpc('collab_create_shared_lot',{...args,lot_name:' '}),{code:'invalid_input'});
     assert.throws(()=>validatedRpc('collab_list_shared_lots',{...scope,after_id:null,page_size:101}),{code:'invalid_input'});
 });
+
+test('synthetic observation transport accepts scalar whitelisted fields and rejects identity/result injection',()=>{
+    const obs={schemaVersion:1,growthProfile:'who',ageMode:'months',measurementDate:'2026-11-01',ageYears:2,ageMonths:3,gender:'F',position:'H',oedema:'n',weight:12000,height:88,muac:130,careProtocol:'niger2025'};
+    const args={target_org:id,target_service:factor,target_lot:challenge,subject_key:id,visit_key:factor,observation:obs,request_key:challenge};
+    const snap=validatedRpc('collab_create_shared_contribution',args);assert.deepEqual(snap,args);assert.notEqual(snap.observation,obs);
+    obs.weight=13000;assert.equal(snap.observation.weight,12000);
+    for(const bad of [{name:'not allowed'},{result:{}},{weight:'12000'},{measurementDate:'2026-02-30'},{schemaVersion:2},{gender:'X'},{extra:[]}])assert.throws(()=>validatedRpc('collab_create_shared_contribution',{...args,observation:{...obs,...bad}}),{code:'invalid_input'});
+});
+test('contribution decisions cannot replace another observation and require exact revision and reason',()=>{
+    const args={target_org:id,target_service:factor,target_contribution:challenge,operation:'validate',expected_revision:2,new_observation:null,reason:'Synthetic review',request_key:id};
+    assert.deepEqual(validatedRpc('collab_change_shared_contribution',args),args);
+    for(const bad of [{expected_revision:0},{new_observation:{}},{reason:null},{operation:'delete'},{actor_id:id}])assert.throws(()=>validatedRpc('collab_change_shared_contribution',{...args,...bad}),{code:'invalid_input'});
+    assert.throws(()=>validatedRpc('collab_change_shared_contribution',{...args,operation:'submit'}),{code:'invalid_input'});
+    assert.throws(()=>validatedRpc('collab_list_shared_contribution_history',{target_org:id,target_service:factor,target_contribution:challenge,after_revision:0,page_size:51}),{code:'invalid_input'});
+});
