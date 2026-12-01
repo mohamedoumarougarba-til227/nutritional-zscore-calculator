@@ -77,6 +77,24 @@ function observationShape(v){
     }
     return true;
 }
+// Explicit projection of the active clinical form. No personal identity or result is transported.
+function projectSharedObservation(raw,core){
+    assert(raw&&typeof raw==='object'&&!Array.isArray(raw)&&core&&typeof core.measurements==='function');
+    const profile=raw.growthProfile||'who',mode=raw.ageMode;
+    const ageFields={dates:['birthDate'],days:['ageDays'],months:['ageYears','ageMonths'],totalMonths:['ageTotalMonths'],pma:['postmenstrualDays']};
+    assert(Object.hasOwn(ageFields,mode)&&observationEnums.growthProfile.includes(profile));
+    assert(profile==='intergrowth'?['dates','days','pma'].includes(mode):mode!=='pma');
+    const v={schemaVersion:1,growthProfile:profile,ageMode:mode,measurementDate:raw.measurementDate,gender:raw.gender,position:raw.position??'',oedema:raw.oedema??''};
+    const numeric=k=>{assert(raw[k]!==undefined&&raw[k]!==null&&raw[k]!=='');return core.decimal(raw[k],'invalid_input');};
+    for(const k of ageFields[mode])v[k]=k==='birthDate'?raw[k]:numeric(k);
+    if(profile==='intergrowth'&&mode!=='pma')for(const k of ['gestationalAgeWeeks','gestationalAgeDays'])v[k]=numeric(k);
+    const canonical=core.measurements({weight:raw.weight,height:raw.height,weightUnit:raw.weightUnit,heightUnit:raw.heightUnit});
+    for(const k of ['weight','height'])if(canonical[k]!==undefined&&canonical[k]!==null&&canonical[k]!=='')v[k]=canonical[k];
+    for(const k of ['muac','headCircumference','tricepsSkinfold','subscapularSkinfold'])if(raw[k]!==undefined&&raw[k]!==null&&raw[k]!=='')v[k]=numeric(k);
+    for(const k of [...observationFlags,'appetite','oedemaGrade','furtherAssessment','careProtocol'])if(raw[k]!==undefined&&raw[k]!==null&&raw[k]!=='')v[k]=raw[k];
+    assert(observationShape(v));
+    return Object.freeze(v);
+}
 function validateField(type,value){
     if(type.endsWith('?'))return value===null||validateField(type.slice(0,-1),value);
     if(type.startsWith('text'))return safeText(value,Number(type.slice(4)));
@@ -290,7 +308,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc};
-else window.CollaborationClient=CollaborationClient;
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation});}
 
 })();

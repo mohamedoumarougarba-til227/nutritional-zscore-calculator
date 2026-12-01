@@ -971,6 +971,7 @@ class WorkspaceApp {
         return `<details class="additional-fields"${open?' open':''}>${WorkspaceApp.compactEntryForm(prefix)?this.formSectionSummary(prefix,summaryKey,ig?'intergrowthUnsupportedMeasures':'additionalMeasureHelp',ig?'intergrowthUnsupportedMeasures':''):`<summary>${this.t(summaryKey)}</summary><p class="hint">${this.t(ig?'intergrowthUnsupportedMeasures':'additionalMeasureHelp')}</p>`}<div class="form-grid">${fields}</div>${clear}</details>`;
     }
     formHTML(prefix, data, batch = false) {
+        const shared=prefix==='collab-entry';
         const ig=data.growthProfile==='intergrowth',compact=WorkspaceApp.compactEntryForm(prefix);
         const clinicalHelp=data.careProtocol==='niger2025'?'pcima2025Help':data.careProtocol==='niger2023'?'pcimaHelp':ig?'intergrowthNoScreening':'clinicalHelp';
         const clinicalBrief=ig?'uiClinicalPretermBrief':data.careProtocol==='niger2023'||data.careProtocol==='niger2025'?'uiClinicalPcimaBrief':'uiClinicalWhoBrief';
@@ -986,8 +987,8 @@ class WorkspaceApp {
             const info=key==='weight'?this.infoButton('weightHint',labelKey,`${prefix}-${key}-info`):'';
             return compact?`<div class="field title-measurement" data-field="${key}"><div class="field-label"><label class="sr-only" for="${prefix}-${key}">${this.t(labelKey)}</label>${units}${info}</div>${input}</div>`:`<div class="field" data-field="${key}"><div class="field-label"><label for="${prefix}-${key}">${this.t(labelKey)}</label>${info}</div><div class="measurement-entry">${input}${units}</div></div>`;
         };
-        return `<form id="${prefix}-form" class="clinical-entry-form${compact?' individual-compact-form':''}" novalidate><div class="form-grid entry-core-grid${compact?' entry-flow-grid':''}${compact&&ig?' entry-flow-preterm':''}">${compact?'':`<h3 class="entry-group-title">${this.t('uiIdentity')}</h3>`}${compact&&!ig?'<div class="entry-primary-row">':''}
-            ${field('caseId', 'text', 'maxlength="100" autocomplete="off"')}${field('name', 'text', `maxlength="100" autocomplete="off" placeholder="${this.t('namePlaceholder')}"`)}
+        return `<form id="${prefix}-form" class="clinical-entry-form${compact?' individual-compact-form':''}" novalidate><div class="form-grid entry-core-grid${compact?' entry-flow-grid':''}${compact&&ig?' entry-flow-preterm':''}">${compact||shared?'':`<h3 class="entry-group-title">${this.t('uiIdentity')}</h3>`}${compact&&!ig?'<div class="entry-primary-row">':''}
+            ${shared?'':field('caseId', 'text', 'maxlength="100" autocomplete="off"')+field('name', 'text', `maxlength="100" autocomplete="off" placeholder="${this.t('namePlaceholder')}"`)}
             ${compact?'':`<h3 class="entry-group-title">${this.t('uiAgeSex')}</h3>`}<div class="field${compact?' title-age':''}" data-field="ageMode">${compact?`<div class="field-label"><label class="sr-only" for="${prefix}-ageMode">${this.t('ageShort')}</label>`:label('ageMode',ageHelp)}<select id="${prefix}-ageMode" name="ageMode" aria-describedby="${prefix}-ageMode-hint"${compact?` data-title-choice data-choice-birth-label="${this.esc(this.t('birthDate'))}"`:''}>${(ig?['days','dates','pma']:['days','totalMonths','months','dates']).map(mode => `<option value="${mode}" ${data.ageMode === mode ? 'selected' : ''}>${this.t(mode)}</option>`).join('')}</select>${compact?this.infoButton(ageHelp,'ageMode',`${prefix}-ageMode-info`)+'</div>':''}<p id="${prefix}-ageMode-hint" class="sr-only">${this.t(ageHelp)}</p>${compact?'':'</div>'}
             <div class="age-fields" data-age="months" ${data.ageMode !== 'months' ? 'hidden' : ''}>${field('ageYears','number','min="0" max="19" step="1" inputmode="numeric"')}${field('ageMonths','number','min="0" max="11" step="1" inputmode="numeric"')}</div>
             <div class="age-fields" data-age="totalMonths" ${data.ageMode!=='totalMonths'?'hidden':''}>${field('ageTotalMonths','text','inputmode="decimal" autocomplete="off"')}</div>
@@ -1770,7 +1771,19 @@ class WorkspaceApp {
             if(!globalThis.CollaborationAccountPanel||!globalThis.supabase?.createClient||!globalThis.CollaborationClient)return;
             const dialog=document.getElementById('collaboration-dialog');if(!dialog)return;
             button.closest?.('dialog')?.close();
-            this.accountPanel??=new globalThis.CollaborationAccountPanel(dialog);
+            this.accountPanel??=new globalThis.CollaborationAccountPanel(dialog,Object.freeze({
+                empty:()=>({...this.emptyDraft('who'),careProtocol:''}),
+                form:d=>this.formHTML('collab-entry',d),
+                read:f=>WorkspaceApp.readFormFields(f),
+                profile:(d,p)=>WorkspaceApp.draftForProfile(d,p),
+                age:(d,m)=>WorkspaceApp.draftForAgeMode(d,m),
+                decimal:v=>ClinicalEngine.decimal(v,'measureUnitInvalid'),
+                convert:(v,places)=>ClinicalEngine.shiftDecimal(v,places),
+                project:d=>window.CollaborationObservation.project(d,ClinicalEngine),
+                calculate:o=>{if(!this.engine)throw Error('referenceInvalid');return this.engine.calculate(o);},
+                result:e=>this.resultsHTML(e,false,true),
+                label:k=>this.t(k)
+            }));
             this.accountPanel.open(this.prefs.language,button.isConnected?button:document.getElementById('menu-button'));return;
         }
         if(action==='batch-delete-row'||action==='batch-delete-selected'){await this.deleteBatchRows(action==='batch-delete-row'?[Number(button.dataset.index)]:[...this.batchSelectionSet()]);return;}

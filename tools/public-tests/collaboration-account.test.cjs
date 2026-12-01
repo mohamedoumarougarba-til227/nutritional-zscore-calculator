@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,boundedFetch}=require('../../src/js/components/collaboration-account.js');
+const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch}=require('../../src/js/components/collaboration-account.js');
 const id='81000000-0000-4000-8000-000000000001';
 test('account panel has distinct FR EN AR labels without a client or network initialization',()=>{
     assert.equal(CollaborationAccountPanel.label('fr'),'Compte collaboratif');assert.equal(CollaborationAccountPanel.label('en'),'Collaborative account');assert.equal(CollaborationAccountPanel.label('ar'),'الحساب التعاوني');
@@ -136,4 +136,16 @@ test('shared lots are bounded, ordered, retain identity and reject invalid prove
     assert.equal(safeSharedLots([row,{...row,id:other}]).length,2);
     for(const rows of [[row,row],[{...row,id:other},row],[{...row,created_by:'bad'}],[{...row,revision:0}],[{...row,name:''}],[{...row,created_at:'bad'}]])assert.throws(()=>safeSharedLots(rows),{code:'invalid_response'});
     assert.throws(()=>safeSharedLots([row],id),{code:'invalid_response'});
+});
+
+test('contribution rows and history reject invalid observations, duplicate IDs and missing revisions',()=>{
+    const {observationShape}=require('../../src/js/services/collaboration-client.js');
+    const observation={schemaVersion:1,growthProfile:'who',ageMode:'months',measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',ageYears:2,ageMonths:0,weight:12000,height:88};
+    const raw={id,subject_id:id,visit_id:id,created_by:id,created_at:'2026-11-01T00:00:00Z',updated_at:'2026-11-01T00:00:00Z',revision:1,status:'draft',observation};
+    const row=safeContributions([raw],null,observationShape)[0];assert.equal(row.author,id);assert.ok(Object.isFrozen(row.observation));assert.throws(()=>safeContributions([raw,raw],null,observationShape),{code:'invalid_response'});assert.throws(()=>safeContributions([{...raw,observation:{...observation,name:'private'}}],null,observationShape),{code:'invalid_response'});
+    const event={revision:1,action:'create',status:'draft',actor_id:id,created_at:raw.created_at,reason:null,observation};assert.equal(safeContributionHistory([event],0,observationShape)[0].revision,1);assert.throws(()=>safeContributionHistory([{...event,revision:2}],0,observationShape),{code:'invalid_response'});assert.throws(()=>safeContributionHistory([{...event,action:'submit'}],0,observationShape),{code:'invalid_response'});
+});
+test('contribution action presentation follows explicit rights, state and author separation',()=>{
+    const ctx={synthetic:true,permissions:{contribute:true,review:true,read_all:true}},other='81000000-0000-4000-8000-000000000002';
+    assert.deepEqual(contributionControls(ctx,id,{author:id,status:'draft'}),['edit','submit']);assert.deepEqual(contributionControls(ctx,id,{author:id,status:'submitted'}),[]);assert.deepEqual(contributionControls(ctx,id,{author:other,status:'submitted'}),['request_correction','validate','refuse']);assert.deepEqual(contributionControls(ctx,id,{author:other,status:'validated'}),['archive']);assert.deepEqual(contributionControls({...ctx,synthetic:false},id,{author:other,status:'submitted'}),[]);
 });

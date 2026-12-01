@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {CollaborationClient,validatedRpc}=require('../../src/js/services/collaboration-client.js');
+const {CollaborationClient,validatedRpc,projectSharedObservation}=require('../../src/js/services/collaboration-client.js');
 const id='81000000-0000-4000-8000-000000000001',factor='81000000-0000-4000-8000-000000000002',challenge='81000000-0000-4000-8000-000000000003';
 const ok=data=>({data,error:null});
 function fixture({aal='aal1',confirmed=true,failLogout=false,signupSession=false}={}){
@@ -130,4 +130,14 @@ test('contribution decisions cannot replace another observation and require exac
     for(const bad of [{expected_revision:0},{new_observation:{}},{reason:null},{operation:'delete'},{actor_id:id}])assert.throws(()=>validatedRpc('collab_change_shared_contribution',{...args,...bad}),{code:'invalid_input'});
     assert.throws(()=>validatedRpc('collab_change_shared_contribution',{...args,operation:'submit'}),{code:'invalid_input'});
     assert.throws(()=>validatedRpc('collab_list_shared_contribution_history',{target_org:id,target_service:factor,target_contribution:challenge,after_revision:0,page_size:51}),{code:'invalid_input'});
+});
+
+test('professional observation projects active age only, canonical units and no identity or result',()=>{
+    const {ClinicalEngine}=require('../../src/js/services/clinical-engine.js');
+    const raw={growthProfile:'who',ageMode:'months',ageYears:'2',ageMonths:'3',ageDays:'99',birthDate:'2000-01-01',measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:'12,5',weightUnit:'kg',height:'0.88',heightUnit:'m',name:'Do not transfer',caseId:'private',id:'private',result:{},muac:'130'};
+    const obs=projectSharedObservation(raw,ClinicalEngine);assert.equal(obs.weight,12500);assert.equal(obs.height,88);assert.equal(obs.ageYears,2);assert.equal(obs.ageMonths,3);assert.equal(obs.muac,130);assert.ok(Object.isFrozen(obs));
+    for(const k of ['name','caseId','id','result','birthDate','ageDays','weightUnit','heightUnit'])assert.equal(Object.hasOwn(obs,k),false);
+    const ig=projectSharedObservation({...raw,growthProfile:'intergrowth',ageMode:'pma',postmenstrualDays:'224',gestationalAgeWeeks:'31',gestationalAgeDays:'4'},ClinicalEngine);
+    assert.equal(ig.postmenstrualDays,224);for(const k of ['gestationalAgeWeeks','gestationalAgeDays','ageYears','ageDays'])assert.equal(Object.hasOwn(ig,k),false);
+    assert.throws(()=>projectSharedObservation({...raw,measurementDate:'2026-02-30'},ClinicalEngine),{code:'invalid_input'});
 });
