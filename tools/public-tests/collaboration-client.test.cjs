@@ -107,3 +107,12 @@ test('clinical checked RPC requires membership revisions and rejects the retired
     assert.throws(()=>validatedRpc('collab_set_clinical_authorization',args),{code:'unsupported_operation'});
     assert.throws(()=>validatedRpc('collab_set_clinical_authorization_checked',{...args,expected_org_revision:null}),{code:'invalid_input'});
 });
+
+test('connected lot RPCs require explicit scoped identity, bounded page and request key',()=>{
+    const scope={target_org:id,target_service:factor},args={...scope,lot_name:'Synthetic',request_key:challenge};
+    assert.deepEqual(validatedRpc('collab_service_workspace_context',scope),scope);
+    assert.deepEqual(validatedRpc('collab_create_shared_lot',args),args);
+    assert.throws(()=>validatedRpc('collab_create_shared_lot',{...args,actor_id:id}),{code:'invalid_input'});
+    assert.throws(()=>validatedRpc('collab_create_shared_lot',{...args,lot_name:' '}),{code:'invalid_input'});
+    assert.throws(()=>validatedRpc('collab_list_shared_lots',{...scope,after_id:null,page_size:101}),{code:'invalid_input'});
+});

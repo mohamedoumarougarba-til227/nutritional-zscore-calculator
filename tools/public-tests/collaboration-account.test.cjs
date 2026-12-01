@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,boundedFetch}=require('../../src/js/components/collaboration-account.js');
+const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,boundedFetch}=require('../../src/js/components/collaboration-account.js');
 const id='81000000-0000-4000-8000-000000000001';
 test('account panel has distinct FR EN AR labels without a client or network initialization',()=>{
     assert.equal(CollaborationAccountPanel.label('fr'),'Compte collaboratif');assert.equal(CollaborationAccountPanel.label('en'),'Collaborative account');assert.equal(CollaborationAccountPanel.label('ar'),'الحساب التعاوني');
@@ -119,4 +119,21 @@ test('clinical permission configuration is separate, bounded by role and exact r
     assert.deepEqual(checkedPermissions({...permissions,contribute:true},ceilings),{...permissions,contribute:true});
     assert.throws(()=>checkedPermissions({...permissions,review:true},ceilings),{code:'invalid_input'});
     assert.throws(()=>checkedPermissions({...permissions,review:true},{...ceilings,review:true}),{code:'invalid_input'});
+});
+
+test('connected workspace rejects mismatched account, organization, service and closed-gate rights',()=>{
+    const {WorkspaceScope}=require('../../src/js/services/storage-manager.js');
+    const org='81000000-0000-4000-8000-000000000002',service='81000000-0000-4000-8000-000000000003',scope=WorkspaceScope.organization(id,org,service);
+    const permissions={read_own:false,read_all:false,contribute:false,review:false,export:false,restore:false};
+    const raw={account_id:id,organization_id:org,service_id:service,org_role:'member',service_role:'contributor',synthetic_enabled:false,permissions};
+    assert.equal(canReadLots(safeWorkspaceContext(raw,scope)),false);
+    for(const bad of [{account_id:org},{organization_id:service},{service_id:org},{permissions:{...permissions,contribute:true}},{synthetic_enabled:'false'}])assert.throws(()=>safeWorkspaceContext({...raw,...bad},scope),{code:'invalid_response'});
+    const ctx=safeWorkspaceContext({...raw,synthetic_enabled:true,permissions:{...permissions,contribute:true}},scope);
+    assert.equal(canReadLots(ctx),true);assert.equal(Object.isFrozen(ctx.permissions),true);
+});
+test('shared lots are bounded, ordered, retain identity and reject invalid provenance',()=>{
+    const other='81000000-0000-4000-8000-000000000002',row={id,name:'Same name',created_by:id,created_at:'2026-12-01T12:00:00Z',revision:1};
+    assert.equal(safeSharedLots([row,{...row,id:other}]).length,2);
+    for(const rows of [[row,row],[{...row,id:other},row],[{...row,created_by:'bad'}],[{...row,revision:0}],[{...row,name:''}],[{...row,created_at:'bad'}]])assert.throws(()=>safeSharedLots(rows),{code:'invalid_response'});
+    assert.throws(()=>safeSharedLots([row],id),{code:'invalid_response'});
 });
