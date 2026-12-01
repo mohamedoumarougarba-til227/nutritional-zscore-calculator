@@ -682,7 +682,7 @@ class CollaborationAccountPanel{
         this.#preview=null;this.#contributionHistory=null;
         const raw=row?{...this.#clinicalUI.empty(),...Object.fromEntries(Object.entries(row.observation).filter(([k])=>k!=='schemaVersion').map(([k,v])=>[k,String(v)]))}:this.#clinicalUI.empty();
         this.#editor={row,raw,subject:row?.subject??crypto.randomUUID(),visit:row?.visit??crypto.randomUUID(),newSubject:!row,reason:'',computed:null};
-        this.#render();
+        if(!this.#busy)this.#render();
     }
     #showClinical(parent,entry){
         this.#p(parent,this.#t('newCalculation'),'notice');
@@ -691,7 +691,7 @@ class CollaborationAccountPanel{
         for(const b of target.querySelectorAll('[data-action]')){const key=b.dataset.info;if(key){const details=this.#el('details'),summary=this.#el('summary',b.getAttribute('aria-label')||this.#clinicalUI.label(key));details.append(summary,this.#el('p',this.#clinicalUI.label(key)));b.replaceWith(details);}else b.remove();}
         parent.append(target);
     }
-    #clinicalEditor(body){
+    #contributionEditor(body){
         const e=this.#editor,ui=this.#clinicalUI,lot=this.#lot,ctx=this.#workspaceContext;
         if(!e||!ctx.synthetic||!ctx.permissions.contribute)return;
         this.#heading(body,e.row?'edit':'newContribution');
@@ -703,7 +703,7 @@ class CollaborationAccountPanel{
             option('new',this.#t('newSubject'));
             for(const id of [...new Set(this.#contributions.map(r=>r.subject))])option(id,id);
             select.value=e.newSubject?'new':e.subject;
-            select.addEventListener('change',()=>{if(select.value==='new'){e.subject=crypto.randomUUID();e.newSubject=true;}else{e.subject=select.value;e.newSubject=false;}e.computed=null;});
+            select.addEventListener('change',()=>{if(select.value==='new'){e.subject=crypto.randomUUID();e.newSubject=true;}else{e.subject=select.value;e.newSubject=false;}invalidate();});
             body.append(label,select);
         }
         this.#p(body,this.#t('visit')+' : '+e.visit,'hint');
@@ -719,7 +719,7 @@ class CollaborationAccountPanel{
                 const key=field.name==='weightUnit'?'weight':'height',input=form.elements.namedItem(key),old=e.raw[field.name]||(key==='weight'?'g':'cm'),next=field.value;
                 if(old!==next&&input.value.trim()){
                     try{const places=u=>u==='kg'?3:u==='m'?2:0,amount=ui.decimal(input.value),converted=ui.convert(amount,places(old)-places(next));if(!Number.isFinite(converted)||ui.convert(amount,places(old))!==ui.convert(converted,places(next)))throw Error('invalid_input');input.value=String(converted);}
-                    catch(_){field.value=old;error.textContent=this.#t('contributionError');return;}
+                    catch(_){field.value=old;invalidate();error.hidden=false;error.textContent=this.#t('contributionError');return;}
                 }
             }
             capture();invalidate();
@@ -746,7 +746,7 @@ class CollaborationAccountPanel{
         const resultBox=this.#el('div');body.append(resultBox);
         const calculate=()=>{
             capture();invalidate();error.hidden=true;
-            try{const observation=ui.project(e.raw),entry=ui.calculate(observation);e.computed=Object.freeze({observation,entry});this.#showClinical(resultBox,entry);save.disabled=false;}
+            try{const observation=ui.project(ui.read(form)),entry=ui.calculate(observation);e.computed=Object.freeze({observation,entry});this.#showClinical(resultBox,entry);save.disabled=false;}
             catch(err){error.hidden=false;error.textContent=ui.label(err?.message||'calculationInvalid');}
         };
         form.addEventListener('submit',event=>{event.preventDefault();event.stopPropagation();calculate();});
@@ -759,7 +759,7 @@ class CollaborationAccountPanel{
                 const current=await this.#freshContext();
                 if(!current.permissions.contribute||this.#editor!==e||this.#lot!==lot)throw coded('forbidden');
                 if(e.row)await this.#writeContribution(e.row,'edit',payload,e.reason.trim());
-                else await this.#clinicalMutation('collab_create_shared_contribution',{...this.#params(),target_lot:lot.id,subject_key:e.subject,visit_key:e.visit,observation:payload},'create:'+e.visit);
+                else {const created=await this.#clinicalMutation('collab_create_shared_contribution',{...this.#params(),target_lot:lot.id,subject_key:e.subject,visit_key:e.visit,observation:payload},'create:'+e.visit);if(created.revision!==1||created.status!=='draft')throw coded('invalid_response');}
                 this.#editor=null;this.#message='savedContribution';await this.#loadLot(lot);
             });
         },true);
@@ -793,7 +793,7 @@ class CollaborationAccountPanel{
         if(!lot||!ctx?.synthetic||this.#workspace?.scope.accountId!==this.#client.state.accountId){this.#clearWorkspace();this.#view='spaces';this.#spaces(body);return;}
         this.#heading(body,'contributions','workspaceSynthetic');
         this.#p(body,this.#workspace.org.name+' — '+this.#workspace.service.name+' — '+lot.name,'hint');
-        if(this.#editor){this.#clinicalEditor(body);return;}
+        if(this.#editor){this.#contributionEditor(body);return;}
         this.#button(body,'backLots',()=>{this.#clearLot();this.#switch('workspace');});
         this.#button(body,'refresh',()=>void this.#run(()=>this.#loadLot(lot,this.#contributionCursor)));
         if(ctx.permissions.contribute&&ctx.permissions.read_own)this.#button(body,'newContribution',()=>this.#newEditor(),true);
@@ -811,7 +811,7 @@ class CollaborationAccountPanel{
             }));
             this.#button(section,'history',()=>void this.#run(()=>this.#loadContributionHistory(row)));
             const controls=contributionControls(ctx,this.#workspace.scope.accountId,row);
-            if(controls.includes('edit'))this.#button(section,'edit',()=>this.#newEditor(row));
+            if(controls.includes('edit'))this.#button(section,'edit',()=>void this.#run(async()=>{await this.#freshContext();if(!contributionControls(this.#workspaceContext,this.#workspace.scope.accountId,row).includes('edit'))throw coded('forbidden');const current=safeContributions(await this.#client.rpc('collab_list_shared_contributions',{...this.#params(),target_lot:lot.id,after_id:this.#contributionCursor,page_size:PAGE}),this.#contributionCursor,window.CollaborationObservation.shape).find(x=>x.id===row.id&&x.revision===row.revision);if(!current)throw coded('revision_conflict');this.#newEditor(row);}));
             if(controls.includes('submit'))this.#button(section,'submit',()=>{if(window.confirm(this.#t('checkContribution')))void this.#run(async()=>{await this.#writeContribution(row,'submit',null,null);this.#message='actionSaved';await this.#loadLot(lot);});},true);
             const decisions=controls.filter(k=>!['edit','submit'].includes(k));
             if(decisions.length){
@@ -893,8 +893,8 @@ class CollaborationAccountPanel{
             else if(this.#view==='platform'&&this.#platform)this.#admin(body);
             else this.#spaces(body);
             const foot=this.#el('div','','toolbar');d.append(foot);
-            this.#button(foot,'logout',()=>void this.#run(async()=>{if(this.#enrollment)await this.#client.cancelEnrollment();try{await this.#client.signOut();}finally{this.#afterSignout();}}));
-            this.#button(foot,'logoutAll',()=>{if(window.confirm(this.#t('logoutConfirm')))void this.#run(async()=>{if(this.#enrollment)await this.#client.cancelEnrollment();try{await this.#client.signOut({allDevices:true});}finally{this.#afterSignout();}});});
+            this.#button(foot,'logout',()=>{if(this.#editor&&!window.confirm(this.#t('draftUnsaved')))return;void this.#run(async()=>{if(this.#enrollment)await this.#client.cancelEnrollment();try{await this.#client.signOut();}finally{this.#afterSignout();}});});
+            this.#button(foot,'logoutAll',()=>{if((!this.#editor||window.confirm(this.#t('draftUnsaved')))&&window.confirm(this.#t('logoutConfirm')))void this.#run(async()=>{if(this.#enrollment)await this.#client.cancelEnrollment();try{await this.#client.signOut({allDevices:true});}finally{this.#afterSignout();}});});
         }
     }
 }
