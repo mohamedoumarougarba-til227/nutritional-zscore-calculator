@@ -34,6 +34,7 @@ const rpcFields=Object.freeze({
     collab_create_invitation:{target_org:'uuid',target_service:'uuid?',recipient:'email',requested_org_role:'orgRole',requested_service_role:'serviceRole?',digest_hex:'hex',request_key:'uuid'},
     collab_accept_invitation:{invitation_id:'uuid',token_hex:'hex',profile_name:'text100'},
     collab_revoke_invitation:{target_org:'uuid',invitation_id:'uuid'},
+    collab_list_invitations:{target_org:'uuid',after_id:'uuid?',page_size:'page100'},
     collab_change_org_member:{target_org:'uuid',target_user:'uuid',new_role:'orgRole',new_status:'status',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_change_service_member:{target_org:'uuid',target_service:'uuid',target_user:'uuid',new_role:'serviceRole',new_status:'status',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_list_members:{target_org:'uuid',target_service:'uuid?',after_user:'uuid?',page_size:'page100'},

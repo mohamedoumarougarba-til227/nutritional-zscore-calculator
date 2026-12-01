@@ -271,6 +271,8 @@
     "supabase/tests/workspace_discovery.sql",
     "supabase/migrations/20261130233951_collaboration_service_roster.sql",
     "supabase/tests/service_roster.sql",
+    "supabase/migrations/20261201164323_collaboration_invitation_history.sql",
+    "supabase/tests/invitation_history.sql",
     "src/js/components/collaboration-account.js",
     "tools/public-tests/collaboration-account.test.cjs",
     "docs/maintenance/COLLABORATION_AUTH_EMAILS.md",

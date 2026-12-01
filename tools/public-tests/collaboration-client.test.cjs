@@ -87,3 +87,9 @@ test('service roster RPC requires explicit service and bounded cursor, no actor 
     assert.deepEqual(validatedRpc('collab_list_service_roster',args),args);
     for(const bad of [{target_service:null},{page_size:101},{after_user:'invalid'},{actor_id:id}])assert.throws(()=>validatedRpc('collab_list_service_roster',{...args,...bad}),{code:'invalid_input'});
 });
+
+test('invitation history RPC is strict and has no actor or token override',()=>{
+    const args={target_org:id,after_id:null,page_size:25};
+    assert.deepEqual(validatedRpc('collab_list_invitations',args),args);
+    for(const bad of [{page_size:101},{after_id:'invalid'},{actor_id:id},{token_hex:'a1'.repeat(32)}])assert.throws(()=>validatedRpc('collab_list_invitations',{...args,...bad}),{code:'invalid_input'});
+});

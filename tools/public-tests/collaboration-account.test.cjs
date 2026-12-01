@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,boundedFetch}=require('../../src/js/components/collaboration-account.js');
+const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,boundedFetch}=require('../../src/js/components/collaboration-account.js');
 const id='81000000-0000-4000-8000-000000000001';
 test('account panel has distinct FR EN AR labels without a client or network initialization',()=>{
     assert.equal(CollaborationAccountPanel.label('fr'),'Compte collaboratif');assert.equal(CollaborationAccountPanel.label('en'),'Collaborative account');assert.equal(CollaborationAccountPanel.label('ar'),'الحساب التعاوني');
@@ -57,4 +57,32 @@ test('service editor limits administrative authority, rejects inactive and revok
     assert.equal(serviceEditOptions('owner',id,{...m,orgStatus:'suspended'}),null);
     assert.equal(serviceEditOptions('owner',id,{...m,serviceRole:'reader',serviceStatus:'revoked',revision:2}),null);
     assert.deepEqual(serviceEditOptions('owner',id,{...m,serviceRole:'reader',serviceStatus:'suspended',revision:2}).statuses,['active','suspended','revoked']);
+});
+
+test('business invitation code is strictly parsed without URLs or extra fields',()=>{
+    const token='a1'.repeat(32);
+    assert.deepEqual(parseInvitationCode(id+'.'+token),{invitation_id:id,token_hex:token});
+    for(const value of ['https://example.invalid/?token='+token,id+'.'+token+'.x',id+'.'+token.toUpperCase(),id+'.abc'])assert.throws(()=>parseInvitationCode(value),{code:'invalid_input'});
+});
+test('invitation history is bounded, sorted, role-scoped and strips secrets',()=>{
+    const row={id,recipient:'a@example.invalid',service_id:null,org_role:'member',service_role:null,status:'pending',expires_at:'2026-12-03T12:00:00Z',token_hash:'never'};
+    assert.equal(safeInvitationRows([row],'admin')[0].recipient,'a@example.invalid');
+    assert.equal(Object.hasOwn(safeInvitationRows([row],'owner')[0],'token_hash'),false);
+    for(const bad of [[row,row],[{...row,org_role:'admin'}],[{...row,service_role:'reader'}],[{...row,status:'unknown'}],[{...row,expires_at:'invalid'}]])assert.throws(()=>safeInvitationRows(bad,'admin'),{code:'invalid_response'});
+    assert.throws(()=>safeInvitationRows([row],'owner',id),{code:'invalid_response'});
+});
+test('ambiguous invitation creation retries identical digest and request key, secret is not submitted',async()=>{
+    const crypt=require('node:crypto').webcrypto,attempt=new InvitationAttempt(),args={target_org:id,recipient:'a@example.invalid',target_service:null,requested_org_role:'member',requested_service_role:null};
+    await attempt.create(args,crypt);let first;
+    await assert.rejects(attempt.submit(id,p=>{first=p;throw Object.assign(new Error('network'),{code:'request_failed'});}),{code:'request_failed'});
+    assert.equal(attempt.organization,id);
+    await assert.rejects(attempt.create(args,crypt),{code:'pending_request'});
+    const result=await attempt.submit(id,p=>{assert.deepEqual(p,first);assert.equal(Object.hasOwn(p,'token_hex'),false);return id;});
+    assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(parseInvitationCode(result.code).token_hex,'hex')).digest('hex'),first.digest_hex);
+    assert.equal(attempt.organization,null);
+});
+test('definitive invitation rejection clears the pending attempt',async()=>{
+    const attempt=new InvitationAttempt();await attempt.create({target_org:id,recipient:'a@example.invalid'},require('node:crypto').webcrypto);
+    await assert.rejects(attempt.submit(id,()=>{throw Object.assign(new Error('denied'),{code:'forbidden'});}),{code:'forbidden'});
+    assert.equal(attempt.organization,null);
 });
