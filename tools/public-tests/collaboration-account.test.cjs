@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,boundedFetch}=require('../../src/js/components/collaboration-account.js');
+const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,boundedFetch}=require('../../src/js/components/collaboration-account.js');
 const id='81000000-0000-4000-8000-000000000001';
 test('account panel has distinct FR EN AR labels without a client or network initialization',()=>{
     assert.equal(CollaborationAccountPanel.label('fr'),'Compte collaboratif');assert.equal(CollaborationAccountPanel.label('en'),'Collaborative account');assert.equal(CollaborationAccountPanel.label('ar'),'الحساب التعاوني');
@@ -85,4 +85,21 @@ test('definitive invitation rejection clears the pending attempt',async()=>{
     const attempt=new InvitationAttempt();await attempt.create({target_org:id,recipient:'a@example.invalid'},require('node:crypto').webcrypto);
     await assert.rejects(attempt.submit(id,()=>{throw Object.assign(new Error('denied'),{code:'forbidden'});}),{code:'forbidden'});
     assert.equal(attempt.organization,null);
+});
+
+test('ownership offer requires a distinct active administrator and displayed revision',()=>{
+    const target='81000000-0000-4000-8000-000000000002',m={id:target,role:'admin',status:'active',revision:2};
+    assert.equal(canOfferOwnership('owner',id,m),true);
+    for(const bad of [{...m,id},{...m,role:'member'},{...m,status:'suspended'},{...m,revision:0}])assert.equal(canOfferOwnership('owner',id,bad),false);
+    assert.equal(canOfferOwnership('admin',id,m),false);
+    assert.deepEqual(safeOwnershipContext({owner_revision:3,target_revision:2},2),{owner_revision:3,target_revision:2});
+    assert.throws(()=>safeOwnershipContext({owner_revision:3,target_revision:3},2),{code:'revision_conflict'});
+    assert.throws(()=>safeOwnershipContext({owner_revision:0,target_revision:2},2),{code:'invalid_response'});
+});
+test('ownership offer list rejects non-participants, foreign orgs and multiple active offers',()=>{
+    const target='81000000-0000-4000-8000-000000000002',org='81000000-0000-4000-8000-000000000003',other='81000000-0000-4000-8000-000000000004';
+    const offer={id,organization_id:org,offered_by:id,target_user:target,expires_at:'2026-12-03T12:00:00Z'};
+    assert.equal(safeOwnershipOffers([offer],org,target)[0].to,target);
+    assert.equal(safeOwnershipOffers([offer],org,id)[0].from,id);
+    for(const [rows,o,a] of [[[offer],org,other],[[offer],other,id],[[offer,offer],org,id],[[{...offer,target_user:id}],org,id]])assert.throws(()=>safeOwnershipOffers(rows,o,a),{code:'invalid_response'});
 });

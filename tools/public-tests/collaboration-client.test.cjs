@@ -93,3 +93,9 @@ test('invitation history RPC is strict and has no actor or token override',()=>{
     assert.deepEqual(validatedRpc('collab_list_invitations',args),args);
     for(const bad of [{page_size:101},{after_id:'invalid'},{actor_id:id},{token_hex:'a1'.repeat(32)}])assert.throws(()=>validatedRpc('collab_list_invitations',{...args,...bad}),{code:'invalid_input'});
 });
+
+test('ownership context RPC accepts only organization and candidate UUIDs',()=>{
+    const args={target_org:id,target_user:factor};
+    assert.deepEqual(validatedRpc('collab_ownership_offer_context',args),args);
+    for(const bad of [{target_user:null},{owner_revision:1},{actor_id:id}])assert.throws(()=>validatedRpc('collab_ownership_offer_context',{...args,...bad}),{code:'invalid_input'});
+});

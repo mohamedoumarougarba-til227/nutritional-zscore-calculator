@@ -40,6 +40,7 @@ const rpcFields=Object.freeze({
     collab_list_members:{target_org:'uuid',target_service:'uuid?',after_user:'uuid?',page_size:'page100'},
     collab_list_service_roster:{target_org:'uuid',target_service:'uuid',after_user:'uuid?',page_size:'page100'},
     collab_offer_ownership:{target_org:'uuid',target_user:'uuid',owner_revision:'revision',target_revision:'revision',request_key:'uuid'},
+    collab_ownership_offer_context:{target_org:'uuid',target_user:'uuid'},
     collab_resolve_ownership:{offer_id:'uuid',decision:'decision'},
     collab_list_ownership_offers:{target_org:'uuid',page_size:'page50'},
     collab_set_clinical_authorization:{target_org:'uuid',target_service:'uuid',target_user:'uuid',permissions:'permissions',expected_revision:'revision',reason:'text500',request_key:'uuid'},
