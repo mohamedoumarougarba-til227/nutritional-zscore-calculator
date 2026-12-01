@@ -73,11 +73,11 @@ test('concurrent auth actions rejected, no silent account switch',async()=>{
 });
 test('typed permissions copied without accepting extra fields or coercion',()=>{
     const permissions={read_own:true,read_all:false,contribute:true,review:false,export:false,restore:false};
-    const args={target_org:id,target_service:id,target_user:id,permissions,expected_revision:0,reason:'Test',request_key:id};
-    const copy=validatedRpc('collab_set_clinical_authorization',args);permissions.contribute=false;
+    const args={target_org:id,target_service:id,target_user:id,permissions,expected_revision:0,expected_org_revision:1,expected_service_revision:1,reason:'Test',request_key:id};
+    const copy=validatedRpc('collab_set_clinical_authorization_checked',args);permissions.contribute=false;
     assert.equal(copy.permissions.contribute,true);
-    assert.throws(()=>validatedRpc('collab_set_clinical_authorization',{...args,permissions:{...permissions,review:'false'}}),{code:'invalid_input'});
-    assert.throws(()=>validatedRpc('collab_set_clinical_authorization',{...args,permissions:{...permissions,admin:true}}),{code:'invalid_input'});
+    assert.throws(()=>validatedRpc('collab_set_clinical_authorization_checked',{...args,permissions:{...permissions,review:'false'}}),{code:'invalid_input'});
+    assert.throws(()=>validatedRpc('collab_set_clinical_authorization_checked',{...args,permissions:{...permissions,admin:true}}),{code:'invalid_input'});
 });
 
 test('reauthentication nonce accepts documented six or eight digit formats without relaxing OTP validation',async()=>{const {client,calls}=fixture({aal:'aal2'});await client.signIn('test@example.invalid','test-password');await assert.rejects(client.changePassword('new-test-password','1234567'),{code:'invalid_input'});await client.changePassword('new-test-password','12345678');assert.equal(calls.find(c=>c[0]==='update')[1].nonce,'12345678');});
@@ -98,4 +98,12 @@ test('ownership context RPC accepts only organization and candidate UUIDs',()=>{
     const args={target_org:id,target_user:factor};
     assert.deepEqual(validatedRpc('collab_ownership_offer_context',args),args);
     for(const bad of [{target_user:null},{owner_revision:1},{actor_id:id}])assert.throws(()=>validatedRpc('collab_ownership_offer_context',{...args,...bad}),{code:'invalid_input'});
+});
+
+test('clinical checked RPC requires membership revisions and rejects the retired operation',()=>{
+    const permissions={read_own:true,read_all:false,contribute:false,review:false,export:false,restore:false};
+    const args={target_org:id,target_service:factor,target_user:challenge,permissions,expected_revision:0,expected_org_revision:1,expected_service_revision:1,reason:'synthetic',request_key:id};
+    assert.deepEqual(validatedRpc('collab_set_clinical_authorization_checked',args),args);
+    assert.throws(()=>validatedRpc('collab_set_clinical_authorization',args),{code:'unsupported_operation'});
+    assert.throws(()=>validatedRpc('collab_set_clinical_authorization_checked',{...args,expected_org_revision:null}),{code:'invalid_input'});
 });

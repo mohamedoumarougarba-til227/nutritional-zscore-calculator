@@ -275,6 +275,7 @@
     "supabase/tests/invitation_history.sql",
     "supabase/migrations/20261201164707_collaboration_ownership_offer_context.sql",
     "supabase/tests/ownership_offer_context.sql",
+    "supabase/migrations/20261201165106_collaboration_clinical_authorization_context.sql",
     "src/js/components/collaboration-account.js",
     "tools/public-tests/collaboration-account.test.cjs",
     "docs/maintenance/COLLABORATION_AUTH_EMAILS.md",

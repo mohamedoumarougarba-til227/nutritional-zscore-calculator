@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,boundedFetch}=require('../../src/js/components/collaboration-account.js');
+const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,boundedFetch}=require('../../src/js/components/collaboration-account.js');
 const id='81000000-0000-4000-8000-000000000001';
 test('account panel has distinct FR EN AR labels without a client or network initialization',()=>{
     assert.equal(CollaborationAccountPanel.label('fr'),'Compte collaboratif');assert.equal(CollaborationAccountPanel.label('en'),'Collaborative account');assert.equal(CollaborationAccountPanel.label('ar'),'الحساب التعاوني');
@@ -102,4 +102,21 @@ test('ownership offer list rejects non-participants, foreign orgs and multiple a
     assert.equal(safeOwnershipOffers([offer],org,target)[0].to,target);
     assert.equal(safeOwnershipOffers([offer],org,id)[0].from,id);
     for(const [rows,o,a] of [[[offer],org,other],[[offer],other,id],[[offer,offer],org,id],[[{...offer,target_user:id}],org,id]])assert.throws(()=>safeOwnershipOffers(rows,o,a),{code:'invalid_response'});
+});
+
+test('clinical permission configuration is separate, bounded by role and exact revision',()=>{
+    const member={id:'81000000-0000-4000-8000-000000000002',orgRole:'member',orgStatus:'active',serviceStatus:'active',revision:2};
+    assert.equal(clinicalEditable('owner',id,member),true);assert.equal(clinicalEditable('admin',id,member),true);
+    assert.equal(clinicalEditable('admin',id,{...member,id}),false);
+    assert.equal(clinicalEditable('admin',id,{...member,orgRole:'admin'}),false);
+    assert.equal(clinicalEditable('owner',id,{...member,serviceStatus:'suspended'}),false);
+    const permissions={read_own:false,read_all:false,contribute:false,review:false,export:false,restore:false};
+    const ceilings={...permissions,read_own:true,contribute:true};
+    const ctx={org_revision:1,service_revision:2,authorization_revision:1,stale:true,permissions,ceilings};
+    assert.equal(safeClinicalContext(ctx,2).stale,true);
+    assert.throws(()=>safeClinicalContext(ctx,3),{code:'revision_conflict'});
+    assert.throws(()=>safeClinicalContext({...ctx,permissions:{...permissions,contribute:true}},2),{code:'invalid_response'});
+    assert.deepEqual(checkedPermissions({...permissions,contribute:true},ceilings),{...permissions,contribute:true});
+    assert.throws(()=>checkedPermissions({...permissions,review:true},ceilings),{code:'invalid_input'});
+    assert.throws(()=>checkedPermissions({...permissions,review:true},{...ceilings,review:true}),{code:'invalid_input'});
 });
