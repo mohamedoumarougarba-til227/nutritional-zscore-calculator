@@ -274,6 +274,6 @@ test('transfer inbox checks ownership, exact item ordering and terminal receipt 
     assert.throws(()=>safeTransferItems(items.slice().reverse(),row,()=>true),{code:'invalid_response'});
     assert.throws(()=>safeTransferItems([items[0],{...items[1],visit_id:id}],row,()=>true),{code:'invalid_response'});
     const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
-    const block=src.slice(src.indexOf('    async #loadTransferInbox('),src.indexOf('    #contributionView(body){'));
+    const block=src.slice(src.indexOf('    async #loadTransferInbox('),src.indexOf('    async #openTransferPreview('));
     assert.match(block,/#freshContext\(\)/);assert.doesNotMatch(block,/collab_review_personal_transfer|collab_submit_personal_transfer|localStorage|indexedDB/);
 });

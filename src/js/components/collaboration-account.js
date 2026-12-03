@@ -946,6 +946,62 @@ class CollaborationAccountPanel{
         const rows=safeContributionHistory(await this.#client.rpc('collab_list_shared_contribution_history',{...this.#params(),target_contribution:row.id,after_revision:after,page_size:PAGE}),after,window.CollaborationObservation.shape);
         this.#contributionHistory={row,after,rows};
     }
+    async #loadTransferInbox(after=null){
+        const scope=this.#workspace?.scope,lot=this.#lot;
+        this.#transferInbox=null;this.#preview=null;this.#contributionHistory=null;
+        if(!scope||!lot||this.#editor||this.#transferPreview||this.#clinicalRequests.active||this.#lotRefreshPending)throw coded('forbidden');
+        const ctx=await this.#freshContext();
+        if(this.#workspace?.scope!==scope||this.#lot!==lot)throw coded('forbidden');
+        const rows=safeTransferRows(await this.#client.rpc('collab_list_personal_transfers',{...this.#params(),target_lot:lot.id,after_id:after,page_size:PAGE}),after,scope.accountId,ctx.permissions.review&&ctx.permissions.read_all);
+        if(this.#workspace?.scope!==scope||this.#lot!==lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
+        this.#transferInbox={scope,lot,rows,after,detail:null};
+    }
+    async #readTransferInbox(row){
+        const box=this.#transferInbox;
+        if(!box||!box.rows.includes(row))throw coded('forbidden');
+        box.detail=null;
+        const ctx=await this.#freshContext();
+        if(this.#transferInbox!==box||this.#workspace?.scope!==box.scope||this.#lot!==box.lot||!(row.submitter===box.scope.accountId&&ctx.permissions.read_own||ctx.permissions.review&&ctx.permissions.read_all))throw coded('forbidden');
+        const params={...this.#params(),target_lot:box.lot.id,target_transfer:row.id};
+        const items=safeTransferItems(await this.#client.rpc('collab_read_personal_transfer',params),row,window.CollaborationObservation.shape);
+        const receipt=safeTransferReceipt(await this.#client.rpc('collab_personal_transfer_receipt',params),row);
+        if(this.#transferInbox!==box||this.#workspace?.scope!==box.scope||this.#lot!==box.lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==box.scope.accountId)throw coded('forbidden');
+        box.detail={row,items,receipt};
+    }
+    #transferInboxView(body){
+        const box=this.#transferInbox,ctx=this.#workspaceContext;
+        if(!box||box.scope!==this.#workspace?.scope||box.lot!==this.#lot||!ctx?.synthetic){this.#transferInbox=null;return;}
+        this.#heading(body,'transferInbox','transferInboxReadOnly');
+        this.#button(body,'transferReturn',()=>{this.#transferInbox=null;this.#render();});
+        this.#button(body,'refresh',()=>void this.#run(()=>this.#loadTransferInbox(box.after)));
+        if(!box.rows.length)this.#p(body,this.#t('empty'),'hint');
+        const stateKey={pending:'transferPending',accepted:'transferAccepted',partial:'transferPartial',refused:'transferRefused'};
+        for(const row of box.rows){
+            const section=this.#el('section','','card');
+            section.append(this.#el('strong',this.#t(stateKey[row.status])+' · '+this.#t('transferCount')+' : '+row.count));
+            this.#p(section,this.#t('transferSubmitter')+' : '+row.submitter,'hint');
+            this.#p(section,new Date(row.createdAt).toLocaleString(this.#lang)+' · '+row.id,'hint');
+            this.#p(section,this.#t('transferOriginalUnknown'),'hint');
+            this.#button(section,'transferRead',()=>void this.#run(()=>this.#readTransferInbox(row)));
+            if(box.detail?.row===row){
+                const {items,receipt}=box.detail;
+                if(receipt){
+                    this.#p(section,this.#t('transferReceipt'),'notice');
+                    this.#p(section,this.#t('transferReviewer')+' : '+receipt.reviewer,'hint');
+                    this.#p(section,this.#t('transferReviewReason')+' : '+receipt.reason);
+                }
+                for(const item of items){
+                    const detail=this.#el('section','','card');
+                    const accepted=receipt?.accepted.find(a=>a.ordinal===item.ordinal);
+                    detail.append(this.#el('strong',this.#t('visit')+' '+item.ordinal+(receipt?' · '+this.#t(accepted?'transferImportedDraft':'transferRejectedVisit'):'')));
+                    if(accepted)this.#p(detail,accepted.contribution,'hint');
+                    this.#observationValues(detail,item.observation);section.append(detail);
+                }
+            }
+            body.append(section);
+        }
+        this.#page(body,box.rows,box.after,a=>this.#loadTransferInbox(a));
+    }
     async #openTransferPreview(offset=0){
         const scope=this.#workspace?.scope,lot=this.#lot;
         if(!lot||this.#editor||this.#clinicalRequests.active||this.#lotRefreshPending||typeof this.#clinicalUI?.personalSelection!=='function')throw coded('forbidden');
@@ -1044,62 +1100,6 @@ class CollaborationAccountPanel{
         // Import does not transmit anything. A separate explicit retry is required.
         this.#clinicalRequests.restore(scope,lot.id,item,window.CollaborationObservation.recoveryItem);
         this.#preview=null;this.#contributionHistory=null;this.#message='recoveryLoaded';
-    }
-    async #loadTransferInbox(after=null){
-        const scope=this.#workspace?.scope,lot=this.#lot;
-        this.#transferInbox=null;this.#preview=null;this.#contributionHistory=null;
-        if(!scope||!lot||this.#editor||this.#transferPreview||this.#clinicalRequests.active||this.#lotRefreshPending)throw coded('forbidden');
-        const ctx=await this.#freshContext();
-        if(this.#workspace?.scope!==scope||this.#lot!==lot)throw coded('forbidden');
-        const rows=safeTransferRows(await this.#client.rpc('collab_list_personal_transfers',{...this.#params(),target_lot:lot.id,after_id:after,page_size:PAGE}),after,scope.accountId,ctx.permissions.review&&ctx.permissions.read_all);
-        if(this.#workspace?.scope!==scope||this.#lot!==lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
-        this.#transferInbox={scope,lot,rows,after,detail:null};
-    }
-    async #readTransferInbox(row){
-        const box=this.#transferInbox;
-        if(!box||!box.rows.includes(row))throw coded('forbidden');
-        box.detail=null;
-        const ctx=await this.#freshContext();
-        if(this.#transferInbox!==box||this.#workspace?.scope!==box.scope||this.#lot!==box.lot||!(row.submitter===box.scope.accountId&&ctx.permissions.read_own||ctx.permissions.review&&ctx.permissions.read_all))throw coded('forbidden');
-        const params={...this.#params(),target_lot:box.lot.id,target_transfer:row.id};
-        const items=safeTransferItems(await this.#client.rpc('collab_read_personal_transfer',params),row,window.CollaborationObservation.shape);
-        const receipt=safeTransferReceipt(await this.#client.rpc('collab_personal_transfer_receipt',params),row);
-        if(this.#transferInbox!==box||this.#workspace?.scope!==box.scope||this.#lot!==box.lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==box.scope.accountId)throw coded('forbidden');
-        box.detail={row,items,receipt};
-    }
-    #transferInboxView(body){
-        const box=this.#transferInbox,ctx=this.#workspaceContext;
-        if(!box||box.scope!==this.#workspace?.scope||box.lot!==this.#lot||!ctx?.synthetic){this.#transferInbox=null;return;}
-        this.#heading(body,'transferInbox','transferInboxReadOnly');
-        this.#button(body,'transferReturn',()=>{this.#transferInbox=null;this.#render();});
-        this.#button(body,'refresh',()=>void this.#run(()=>this.#loadTransferInbox(box.after)));
-        if(!box.rows.length)this.#p(body,this.#t('empty'),'hint');
-        const stateKey={pending:'transferPending',accepted:'transferAccepted',partial:'transferPartial',refused:'transferRefused'};
-        for(const row of box.rows){
-            const section=this.#el('section','','card');
-            section.append(this.#el('strong',this.#t(stateKey[row.status])+' · '+this.#t('transferCount')+' : '+row.count));
-            this.#p(section,this.#t('transferSubmitter')+' : '+row.submitter,'hint');
-            this.#p(section,new Date(row.createdAt).toLocaleString(this.#lang)+' · '+row.id,'hint');
-            this.#p(section,this.#t('transferOriginalUnknown'),'hint');
-            this.#button(section,'transferRead',()=>void this.#run(()=>this.#readTransferInbox(row)));
-            if(box.detail?.row===row){
-                const {items,receipt}=box.detail;
-                if(receipt){
-                    this.#p(section,this.#t('transferReceipt'),'notice');
-                    this.#p(section,this.#t('transferReviewer')+' : '+receipt.reviewer,'hint');
-                    this.#p(section,this.#t('transferReviewReason')+' : '+receipt.reason);
-                }
-                for(const item of items){
-                    const detail=this.#el('section','','card');
-                    const accepted=receipt?.accepted.find(a=>a.ordinal===item.ordinal);
-                    detail.append(this.#el('strong',this.#t('visit')+' '+item.ordinal+(receipt?' · '+this.#t(accepted?'transferImportedDraft':'transferRejectedVisit'):'')));
-                    if(accepted)this.#p(detail,accepted.contribution,'hint');
-                    this.#observationValues(detail,item.observation);section.append(detail);
-                }
-            }
-            body.append(section);
-        }
-        this.#page(body,box.rows,box.after,a=>this.#loadTransferInbox(a));
     }
     #contributionView(body){
         const lot=this.#lot,ctx=this.#workspaceContext;
