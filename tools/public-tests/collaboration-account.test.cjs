@@ -219,7 +219,7 @@ test('uncertain clinical write is frozen and retries only within exact account, 
 test('pending clinical writes take precedence over editors and require explicit leave warning',()=>{
     const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
     assert.match(src,/#mayLeaveClinical\(\)\{return this\.#clinicalRequests\.active\?window\.confirm/);
-    assert.match(src,/if\(this\.#clinicalRequests\.active\)\{this\.#p\(body,this\.#t\('writeUnknown'\)/);
+    assert.match(src,/if\(this\.#clinicalRequests\.active\)\{\s*this\.#p\(body,this\.#t\('writeUnknown'\)/);
     assert.match(src,/#clinicalRequests\.accept\(item,await this\.#client\.rpc\(item\.name,item\.payload\)\)/);
     assert.match(src,/#clearLot\(\)\{[^\n]+#clinicalRequests\.clear\(\)/);
 });
@@ -238,4 +238,19 @@ test('personal transfer preview is local-only and cleared at workspace changes',
     assert.match(block,/this\.#transferPreview!==state\|\|this\.#workspace\?\.scope!==state\.scope/);
     assert.doesNotMatch(block,/\.rpc\(|localStorage|indexedDB|#clinicalMutation\(/);
     assert.match(src,/#clearLot\(\)\{this\.#transferPreview=null/);
+});
+
+test('recovering a pending creation retains the original UUID and cannot overwrite a pending operation',()=>{
+    const {PendingClinicalWrite}=require('../../src/js/components/collaboration-account.js'),{recoveryItem}=require('../../src/js/services/collaboration-client.js');
+    const scope={kind:'organization',accountId:id,organizationId:id,serviceId:id};
+    const observation={schemaVersion:1,growthProfile:'who',ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12500,height:88};
+    const first=new PendingClinicalWrite(),item=first.begin(scope,id,'collab_create_shared_contribution',{target_org:id,target_service:id,target_lot:id,subject_key:id,visit_key:id,observation});
+    const next=new PendingClinicalWrite(),restored=next.restore(scope,id,structuredClone(item),recoveryItem);
+    assert.equal(restored.payload.request_key,item.payload.request_key);
+    assert.throws(()=>next.restore(scope,id,item,recoveryItem),{code:'pending_request'});
+    assert.equal(next.forScope(scope,id),restored);
+    next.accept(restored,{id,revision:1,status:'draft'});assert.equal(next.active,false);
+    const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const block=src.slice(src.indexOf('    async #restoreClinicalRecovery('),src.indexOf('    #contributionView(body){'));
+    assert.match(block,/#clinicalRequests\.restore\(/);assert.doesNotMatch(block,/\.rpc\(|#retryClinicalWrite\(|localStorage|indexedDB/);
 });

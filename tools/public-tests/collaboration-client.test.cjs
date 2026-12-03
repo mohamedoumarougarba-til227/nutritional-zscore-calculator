@@ -204,3 +204,24 @@ test('personal selection pages bind explicit visits to unchanged source, without
     current=false;await assert.rejects(()=>next.prepare(dest,id,[25]),{code:'invalid_input'});
     assert.throws(()=>personalTransferSelection(dest,workspace,0,()=>true,ClinicalEngine),{code:'invalid_input'});
 });
+
+test('encrypted creation recovery is authenticated, scoped, and incompatible with personal archive import',async()=>{
+    const {WorkspaceScope}=require('../../src/js/services/storage-manager.js'),{EncryptedBackup}=require('../../src/js/services/encrypted-backup.js');
+    const {sealClinicalRecovery,openClinicalRecovery,recoveryItem}=require('../../src/js/services/collaboration-client.js');
+    const scope=WorkspaceScope.organization(id,factor,challenge),password='Synthetic-recovery-only-123';
+    const observation={schemaVersion:1,growthProfile:'who',ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12500,height:88};
+    const item={account:id,org:factor,service:challenge,lot:id,name:'collab_create_shared_contribution',payload:{target_org:factor,target_service:challenge,target_lot:id,subject_key:id,visit_key:factor,observation,request_key:challenge}};
+    const blob=await sealClinicalRecovery(scope,id,item,password);
+    assert.equal(await EncryptedBackup.isEncrypted(blob),false);
+    assert.ok(!(await blob.text()).includes('12500'));
+    const restored=await openClinicalRecovery(scope,id,blob,password);
+    assert.deepEqual(restored,item);assert.ok(Object.isFrozen(restored.payload.observation));assert.equal(restored.payload.request_key,challenge);
+    for(const wrong of [WorkspaceScope.organization(factor,factor,challenge),WorkspaceScope.organization(id,id,challenge),WorkspaceScope.organization(id,factor,id),WorkspaceScope.personal()])assert.throws(()=>recoveryItem(wrong,id,item),{code:'forbidden'});
+    await assert.rejects(()=>openClinicalRecovery(scope,factor,blob,password),{code:'forbidden'});
+    await assert.rejects(()=>openClinicalRecovery(scope,id,blob,'Wrong-password-123'),{code:'recovery_invalid'});
+    const bytes=new Uint8Array(await blob.arrayBuffer());bytes[bytes.length-1]^=1;
+    await assert.rejects(()=>openClinicalRecovery(scope,id,new Blob([bytes]),password),{code:'recovery_invalid'});
+    await assert.rejects(()=>openClinicalRecovery(scope,id,new Blob(['ZSCOREENC1\n']),password),{code:'recovery_invalid'});
+    assert.throws(()=>recoveryItem(scope,id,{...item,name:'collab_change_shared_contribution'}),{code:'invalid_input'});
+    assert.throws(()=>recoveryItem(scope,id,{...item,payload:{...item.payload,observation:{...observation,name:'do not include'}}}),{code:'invalid_input'});
+});

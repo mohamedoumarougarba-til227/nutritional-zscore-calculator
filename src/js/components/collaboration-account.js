@@ -68,6 +68,11 @@ fr:{transferPrepare:'Préparer un transfert personnel',transferChoose:'Choisir l
 en:{transferPrepare:'Prepare a personal transfer',transferChoose:'Choose personal visits',transferSource:'Source: currently open personal work (calculated results only).',transferLocal:'Local preview only. Use synthetic data only. Nothing will be sent or saved in this service.',transferSelected:'Selected visits',transferPreview:'Review selection',transferPlan:'Prepared transfer preview',transferMinimized:'Local names, case identifiers and calculated results are excluded from the prepared content. The original author is unverified. Originals remain intact.',transferNoSend:'Server submission and review are not available yet.',transferPage:'Personal selection page',transferPageHelp:'Changing page clears selection. Up to 25 visits per preparation.',transferFingerprint:'Payload and destination fingerprint',transferReturn:'Return to lot',transferEmpty:'No personal result in the open work.',transferFromSingle:'Individual calculation',transferFromBatch:'Batch processing',transferPrevious:'Previous page',transferNext:'Next page'},
 ar:{transferPrepare:'تحضير نقل شخصي',transferChoose:'اختيار الزيارات الشخصية',transferSource:'المصدر: العمل الشخصي المفتوح حالياً (النتائج المحسوبة فقط).',transferLocal:'معاينة محلية فقط. استخدم بيانات اصطناعية حصراً. لن يتم إرسال أو حفظ أي شيء في هذه الخدمة.',transferSelected:'الزيارات المحددة',transferPreview:'مراجعة الاختيار',transferPlan:'معاينة النقل المحضر',transferMinimized:'تُستبعد الأسماء ومعرفات الملفات والنتائج المحسوبة المحلية. المؤلف الأصلي غير متحقق منه. تبقى البيانات الأصلية كما هي.',transferNoSend:'الإرسال والمراجعة على الخادم غير متاحين بعد.',transferPage:'صفحة الاختيار الشخصي',transferPageHelp:'تغيير الصفحة يمسح الاختيار. حتى 25 زيارة لكل تحضير.',transferFingerprint:'بصمة المحتوى والوجهة',transferReturn:'العودة إلى الدفعة',transferEmpty:'لا توجد نتائج شخصية في العمل المفتوح.',transferFromSingle:'حساب فردي',transferFromBatch:'معالجة دفعات',transferPrevious:'الصفحة السابقة',transferNext:'الصفحة التالية'}
 };for(const lang of Object.keys(transferPreviewLabels))Object.assign(labels[lang],transferPreviewLabels[lang]);
+const recoveryLabels={
+fr:{recoverySeal:'Préparer un fichier de reprise chiffré',recoveryOpen:'Reprendre une création depuis un fichier',recoveryPassword:'Mot de passe du fichier (12 caractères minimum)',recoveryConfirm:'Confirmer le mot de passe du fichier',recoveryFile:'Fichier .zscore-recovery.enc',recoveryInspect:'Déchiffrer et vérifier le périmètre',recoveryInvalid:'Fichier ou mot de passe invalide. Vérifiez le format et le périmètre.',recoveryNote:'Fichier sensible, distinct des sauvegardes personnelles. Conservez-le en lieu sûr. Uniquement la création non confirmée ; aucun envoi automatique.',recoveryPrepared:'Fichier chiffré préparé. Vérifiez son enregistrement par le navigateur.',recoveryLoaded:'Opération récupérée. Vérifiez les valeurs et relancez explicitement la même création.',recoveryScope:'Le fichier est lié au compte, à l’organisation, au service et au lot d’origine. Une autorisation valide est nécessaire pour reprendre.'},
+en:{recoverySeal:'Prepare encrypted recovery file',recoveryOpen:'Recover a creation from a file',recoveryPassword:'File password (at least 12 characters)',recoveryConfirm:'Confirm file password',recoveryFile:'.zscore-recovery.enc file',recoveryInspect:'Decrypt and check destination',recoveryInvalid:'Invalid file or password. Check format and destination.',recoveryNote:'Sensitive file, separate from personal backups. Keep it secure. Only an unconfirmed creation; no automatic submission.',recoveryPrepared:'Encrypted file prepared. Verify that your browser saved it.',recoveryLoaded:'Operation recovered. Check the values and explicitly retry the same creation.',recoveryScope:'The file is bound to its original account, organization, service and lot. Valid authorization is required to resume.'},
+ar:{recoverySeal:'تحضير ملف استعادة مشفر',recoveryOpen:'استعادة إنشاء من ملف',recoveryPassword:'كلمة مرور الملف (12 حرفاً على الأقل)',recoveryConfirm:'تأكيد كلمة مرور الملف',recoveryFile:'ملف .zscore-recovery.enc',recoveryInspect:'فك التشفير والتحقق من الوجهة',recoveryInvalid:'ملف أو كلمة مرور غير صالحة. تحقق من الصيغة والوجهة.',recoveryNote:'ملف حساس منفصل عن النسخ الشخصية. احفظه بأمان. للإنشاء غير المؤكد فقط؛ لا إرسال تلقائي.',recoveryPrepared:'تم تحضير الملف المشفر. تحقق من حفظه في المتصفح.',recoveryLoaded:'تم استعادة العملية. تحقق من القيم وأعد محاولة الإنشاء نفسه صراحةً.',recoveryScope:'الملف مرتبط بالحساب والمؤسسة والخدمة والدفعة الأصلية. يلزم تصريح صالح للاستعادة.'}
+};for(const lang of Object.keys(recoveryLabels))Object.assign(labels[lang],recoveryLabels[lang]);
 const locale=lang=>Object.hasOwn(labels,lang)?lang:'en';
 const isUuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const coded=code=>Object.assign(new Error(code),{code});
@@ -298,6 +303,12 @@ class PendingClinicalWrite{
         if(!x||!scope||x.account!==scope.accountId||x.org!==scope.organizationId||x.service!==scope.serviceId||x.lot!==lot)throw coded('forbidden');
         return x;
     }
+    restore(scope,lot,item,validate){
+        if(this.#item)throw coded('pending_request');
+        if(typeof validate!=='function')throw coded('invalid_input');
+        this.#item=validate(scope,lot,item);
+        return this.#item;
+    }
     accept(item,out){
         if(item!==this.#item||!out||!isUuid(out.id)||!Number.isSafeInteger(out.revision)||out.revision<1||!contributionStates.includes(out.status))throw coded('invalid_response');
         const a=item.payload;
@@ -395,6 +406,7 @@ class CollaborationAccountPanel{
     #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
     #error(e){const key=e?.code;
         if(key==='pending_request')return 'retry';
+        if(key==='recovery_invalid')return 'recoveryInvalid';
         if(['invalid_input','invalid_response','weak_password','invalid_credentials','invalid_public_key'].includes(key))return 'invalid';
         if(['mfa_required','mfa_verification_failed','otp_expired','unverified_session','invalid_factor'].includes(key))return 'mfaError';
         if(['rate_limited','quota_or_rate_limit'].includes(key))return 'rate';
@@ -408,7 +420,7 @@ class CollaborationAccountPanel{
         const status=this.#dialog.querySelector('[data-collab-status]');if(status)status.textContent=this.#t('busy');
         try{await fn();}
         catch(e){this.#message=this.#error(e);if(['workspace','contributions'].includes(this.#view)&&['forbidden','mfa_required','unverified_session'].includes(e?.code)){this.#clearWorkspace();this.#view='spaces';}if(this.#client.state.phase==='signed_out'){const view=this.#view,email=this.#email,cooldown=this.#resendUntil;this.#afterSignout();this.#resendUntil=cooldown;if(['login','signup','recover','verifySignup','verifyRecovery'].includes(view)){this.#view=view;this.#email=email;}}}
-        finally{if(this.#clinicalRequests.active)this.#message='writeUnknown';this.#busy=false;if(this.#dialog.open){this.#render();const status=this.#dialog.querySelector('[data-collab-status]');if(this.#message&&status){status.tabIndex=-1;status.focus({preventScroll:true});}}}
+        finally{if(this.#clinicalRequests.active&&!['recoveryPrepared','recoveryLoaded','recoveryInvalid'].includes(this.#message))this.#message='writeUnknown';this.#busy=false;if(this.#dialog.open){this.#render();const status=this.#dialog.querySelector('[data-collab-status]');if(this.#message&&status){status.tabIndex=-1;status.focus({preventScroll:true});}}}
     }
     async #afterAuth(){
         this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#clearSpaces();
@@ -957,12 +969,60 @@ class CollaborationAccountPanel{
         if(state.page.offset>0)this.#button(body,'transferPrevious',()=>void this.#run(()=>this.#openTransferPreview(Math.max(0,state.page.offset-25))));
         if(state.page.offset+state.page.rows.length<state.page.total)this.#button(body,'transferNext',()=>void this.#run(()=>this.#openTransferPreview(state.page.offset+25)));
     }
+    #recoveryForm(parent,opening){
+        const form=this.#el('form','','collab-form');
+        this.#p(form,this.#t('recoveryNote'),'notice');this.#p(form,this.#t('recoveryScope'),'hint');
+        let file=null,confirm=null;
+        if(opening){
+            const label=this.#el('label',this.#t('recoveryFile')),input=this.#el('input');
+            input.type='file';input.id='collab-recovery-file';input.accept='.enc';input.required=true;label.htmlFor=input.id;form.append(label,input);file=input;
+        }
+        const password=this.#field(form,'recoveryPassword','password','',true,1024,opening?'off':'new-password');
+        password.minLength=12;
+        if(!opening){confirm=this.#field(form,'recoveryConfirm','password','',true,1024,'new-password');confirm.minLength=12;confirm.addEventListener('input',()=>confirm.setCustomValidity(''));}
+        const submit=this.#el('button',this.#t(opening?'recoveryInspect':'recoverySeal'),'btn primary');submit.type='submit';submit.disabled=this.#busy;form.append(submit);
+        form.addEventListener('submit',event=>{
+            event.preventDefault();if(this.#busy)return;
+            if(confirm&&password.value!==confirm.value){confirm.setCustomValidity(this.#t('passwordMismatch'));confirm.reportValidity();return;}
+            const secret=password.value,selected=file?.files?.[0];password.value='';if(confirm)confirm.value='';if(file)file.value='';
+            void this.#run(()=>opening?this.#restoreClinicalRecovery(selected,secret):this.#saveClinicalRecovery(secret));
+        });
+        const details=this.#el('details'),summary=this.#el('summary',this.#t(opening?'recoveryOpen':'recoverySeal'));details.append(summary,form);parent.append(details);
+    }
+    async #saveClinicalRecovery(password){
+        const scope=this.#workspace?.scope,lot=this.#lot,item=this.#clinicalRequests.forScope(scope,lot.id);
+        if(!this.#workspaceContext?.synthetic||!this.#workspaceContext.permissions.contribute||item.name!=='collab_create_shared_contribution')throw coded('forbidden');
+        const file=await window.CollaborationObservation.sealClinicalRecovery(scope,lot.id,item,password);
+        if(this.#workspace?.scope!==scope||this.#lot!==lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId||this.#clinicalRequests.forScope(scope,lot.id)!==item)throw coded('forbidden');
+        const url=URL.createObjectURL(file),a=this.#el('a');a.href=url;a.download='zscore-creation-recovery.zscore-recovery.enc';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+        this.#message='recoveryPrepared';
+    }
+    async #restoreClinicalRecovery(file,password){
+        const scope=this.#workspace?.scope,lot=this.#lot;
+        if(!scope||!lot||this.#editor||this.#transferPreview||this.#clinicalRequests.active||this.#lotRefreshPending)throw coded('forbidden');
+        const first=await this.#freshContext();
+        if(!first.permissions.contribute||!first.permissions.read_own)throw coded('forbidden');
+        const item=await window.CollaborationObservation.openClinicalRecovery(scope,lot.id,file,password);
+        const current=await this.#freshContext();
+        if(this.#workspace?.scope!==scope||this.#lot!==lot||!current.permissions.contribute||!current.permissions.read_own||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
+        // Import does not transmit anything. A separate explicit retry is required.
+        this.#clinicalRequests.restore(scope,lot.id,item,window.CollaborationObservation.recoveryItem);
+        this.#preview=null;this.#contributionHistory=null;this.#message='recoveryLoaded';
+    }
     #contributionView(body){
         const lot=this.#lot,ctx=this.#workspaceContext;
         if(!lot||!ctx?.synthetic||this.#workspace?.scope.accountId!==this.#client.state.accountId){this.#clearWorkspace();this.#view='spaces';this.#spaces(body);return;}
         this.#heading(body,'contributions','workspaceSynthetic');
         this.#p(body,this.#workspace.org.name+' — '+this.#workspace.service.name+' — '+lot.name,'hint');
-        if(this.#clinicalRequests.active){this.#p(body,this.#t('writeUnknown'),'notice');this.#p(body,this.#t('writeMemory'),'hint');this.#button(body,'writeRetry',()=>void this.#run(()=>this.#retryClinicalWrite()),true);return;}
+        if(this.#clinicalRequests.active){
+            this.#p(body,this.#t('writeUnknown'),'notice');this.#p(body,this.#t('writeMemory'),'hint');
+            const pending=this.#clinicalRequests.forScope(this.#workspace.scope,lot.id);
+            if(pending.name==='collab_create_shared_contribution'){
+                this.#p(body,this.#t('visit')+' : '+pending.payload.visit_key,'hint');this.#observationValues(body,pending.payload.observation);
+                if(ctx.permissions.contribute)this.#recoveryForm(body,false);
+            }
+            this.#button(body,'writeRetry',()=>void this.#run(()=>this.#retryClinicalWrite()),true);return;
+        }
         if(this.#editor){this.#contributionEditor(body);return;}
         if(this.#transferPreview){this.#personalTransferView(body);return;}
         this.#button(body,'backLots',()=>{this.#clearLot();this.#switch('workspace');});
@@ -971,7 +1031,7 @@ class CollaborationAccountPanel{
             else await this.#loadLot(lot,this.#contributionCursor);
         }));
         if(this.#lotRefreshPending){this.#p(body,this.#t('writeRefresh'),'notice');return;}
-        if(ctx.permissions.contribute&&ctx.permissions.read_own){this.#button(body,'newContribution',()=>this.#newEditor(),true);if(this.#clinicalUI?.personalSelection)this.#button(body,'transferPrepare',()=>void this.#run(()=>this.#openTransferPreview()));}
+        if(ctx.permissions.contribute&&ctx.permissions.read_own){this.#button(body,'newContribution',()=>this.#newEditor(),true);if(this.#clinicalUI?.personalSelection)this.#button(body,'transferPrepare',()=>void this.#run(()=>this.#openTransferPreview()));this.#recoveryForm(body,true);}
         if(!this.#contributions.length)this.#p(body,this.#t('empty'),'hint');
         for(const row of this.#contributions){
             const section=this.#el('section','','card');section.append(this.#el('strong',this.#t(row.status)+' · '+this.#t('revision')+' '+row.revision));
@@ -1056,7 +1116,7 @@ class CollaborationAccountPanel{
         const close=this.#button(top,'close',()=>{if(!this.#busy&&!this.#enrollment&&this.#mayLeaveClinical())d.close();});close.textContent='×';close.classList.add('collab-close');close.setAttribute('aria-label',this.#t('close'));close.disabled=this.#busy||!!this.#enrollment;d.append(top);
         const body=this.#el('div','','dialog-body collab-body');d.append(body);
         const warning=this.#el('details','','collab-pilot');warning.append(this.#el('summary',this.#t('pilotShort')),this.#el('p',this.#t('warning')));body.append(warning);
-        const status=this.#p(body,this.#message?this.#t(this.#message):'','collab-status');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');if(this.#message&&!['sent','created','quotaSaved','changed','memberSaved','inviteSent','inviteAccepted','inviteRevoked','inviteCopied','ownerOffered','ownerAccepted','ownerCancelled','clinicalSaved','lotCreated','savedContribution','actionSaved','writeRefresh','writeAccessChanged'].includes(this.#message))status.classList.add('is-error');
+        const status=this.#p(body,this.#message?this.#t(this.#message):'','collab-status');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');if(this.#message&&!['sent','created','quotaSaved','changed','memberSaved','inviteSent','inviteAccepted','inviteRevoked','inviteCopied','ownerOffered','ownerAccepted','ownerCancelled','clinicalSaved','lotCreated','savedContribution','actionSaved','writeRefresh','writeAccessChanged','recoveryPrepared','recoveryLoaded'].includes(this.#message))status.classList.add('is-error');
         const state=this.#client.state;
         if(state.phase!=='ready'||(this.#workspace&&state.accountId!==this.#workspace.scope.accountId))this.#clearWorkspace();
         if(state.phase==='signed_out')this.#signedOut(body);

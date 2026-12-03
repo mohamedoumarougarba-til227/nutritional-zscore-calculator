@@ -228,6 +228,46 @@ function validatedRpc(name,args){
     // Snapshot caller-owned scalar observation fields and permissions before any await.
     return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):args[k]]));
 }
+// A recovery capsule is NOT a service backup or a personal archive.
+// Initially only create operations are supported: the create RPC binds the lot
+// on the server, whereas a change RPC currently identifies only the service and record.
+const recoveryMagic='ZSCORECOLLABREC1\n',recoveryMaxBytes=65536;
+function recoveryItem(scope,lot,item){
+    assert(scope?.kind==='organization'&&[scope.accountId,scope.organizationId,scope.serviceId,lot].every(uuid),'forbidden');
+    assert(item&&typeof item==='object'&&!Array.isArray(item)&&Object.keys(item).length===6&&['account','org','service','lot','name','payload'].every(k=>Object.hasOwn(item,k)));
+    assert(item.account===scope.accountId&&item.org===scope.organizationId&&item.service===scope.serviceId&&item.lot===lot,'forbidden');
+    assert(item.name==='collab_create_shared_contribution');
+    const payload=validatedRpc(item.name,item.payload);
+    assert(payload.target_org===scope.organizationId&&payload.target_service===scope.serviceId&&payload.target_lot===lot,'forbidden');
+    Object.freeze(payload.observation);
+    return Object.freeze({account:item.account,org:item.org,service:item.service,lot:item.lot,name:item.name,payload:Object.freeze(payload)});
+}
+function recoveryCrypto(){
+    const implementation=typeof module!=='undefined'&&module.exports?require('./encrypted-backup.js').EncryptedBackup:globalThis.EncryptedBackup;
+    assert(implementation&&typeof implementation.encrypt==='function'&&typeof implementation.decrypt==='function','recovery_invalid');
+    return implementation;
+}
+async function sealClinicalRecovery(scope,lot,item,password){
+    const checked=recoveryItem(scope,lot,item);
+    const body=JSON.stringify(canonicalEvidence({format:'zscore-clinical-create-recovery',version:1,item:checked}));
+    assert(new TextEncoder().encode(body).byteLength<recoveryMaxBytes-4096);
+    let encrypted;
+    try{encrypted=await recoveryCrypto().encrypt(new Blob([body]),password);}catch(_){throw fail('recovery_invalid');}
+    assert(encrypted.size+recoveryMagic.length<=recoveryMaxBytes,'recovery_invalid');
+    return new Blob([recoveryMagic,encrypted],{type:'application/octet-stream'});
+}
+async function openClinicalRecovery(scope,lot,file,password){
+    assert(file instanceof Blob&&file.size>recoveryMagic.length&&file.size<=recoveryMaxBytes,'recovery_invalid');
+    assert(await file.slice(0,recoveryMagic.length).text()===recoveryMagic,'recovery_invalid');
+    let body;
+    try{
+        const plain=await recoveryCrypto().decrypt(file.slice(recoveryMagic.length),password);
+        assert(plain.size<recoveryMaxBytes);
+        body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await plain.arrayBuffer()));
+    }catch(_){throw fail('recovery_invalid');}
+    assert(body&&Object.keys(body).length===3&&body.format==='zscore-clinical-create-recovery'&&body.version===1&&Object.hasOwn(body,'item'),'recovery_invalid');
+    return recoveryItem(scope,lot,body.item);
+}
 class CollaborationClient {
     #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;
     constructor({createClient,publishableKey}={}){
@@ -408,7 +448,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery});}
 
 })();
