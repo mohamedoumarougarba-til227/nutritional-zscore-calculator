@@ -261,6 +261,7 @@ class RequestKeys{
 }
 // A confirmed mutation is never reported as failed because its read-back fails.
 async function confirmedWriteRefresh(refresh,current){
+    if(!current())return 'scope_changed';
     try{await refresh();return current()?'fresh':'scope_changed';}
     catch(e){return !current()||['forbidden','mfa_required','unverified_session','invalid_factor'].includes(e?.code)?'scope_changed':'refresh_required';}
 }
@@ -736,6 +737,11 @@ class CollaborationAccountPanel{
         const invalidate=()=>{e.computed=null;resultBox.replaceChildren();save.disabled=true;};
         const change=event=>{
             event.stopPropagation();const field=event.target;
+            if(field.matches('[data-calendar-native]')){
+                const text=field.closest('.calendar-control').querySelector('[data-calendar-date]'),value=ui.calendarValue(field.value,text.dataset.calendarDate);
+                if(value!==null){text.value=value;text.dispatchEvent(new Event('input',{bubbles:true}));text.dispatchEvent(new Event('change',{bubbles:true}));}
+                return;
+            }
             if(['weightUnit','heightUnit'].includes(field.name)){
                 const key=field.name==='weightUnit'?'weight':'height',input=form.elements.namedItem(key),old=e.raw[field.name]||(key==='weight'?'g':'cm'),next=field.value;
                 if(old!==next&&input.value.trim()){
@@ -755,6 +761,7 @@ class CollaborationAccountPanel{
         form.addEventListener('input',event=>{event.stopPropagation();if(!['weightUnit','heightUnit'].includes(event.target.name)){capture();invalidate();}});
         form.addEventListener('change',change);
         holder.addEventListener('click',event=>{
+            const calendar=event.target.closest('[data-calendar-open]');if(calendar){event.preventDefault();event.stopPropagation();ui.openCalendar(calendar);return;}
             const b=event.target.closest('[data-action]');if(!b)return;
             event.preventDefault();event.stopPropagation();
             if(b.dataset.action==='show-info'){

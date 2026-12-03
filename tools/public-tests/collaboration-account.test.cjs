@@ -182,3 +182,16 @@ test('confirmed writes remain acknowledged independently of read-back; lost scop
     assert.equal((src.match(/#refreshConfirmedContribution\(lot,'actionSaved'\)/g)||[]).length,2);
     assert.match(src,/if\(this\.#lotRefreshPending\)\{this\.#p\(body,this\.#t\('writeRefresh'\),'notice'\);return;\}/);
 });
+
+test('embedded calendar retains native picker in clinical fragment and isolates its events',()=>{
+    const fs=require('node:fs'),path=require('node:path');
+    const read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8');
+    const w=read('src/js/workspace-app.js'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+    assert.match(w,/data-calendar-open[^\n]+<svg viewBox=/);
+    assert.match(w,/data-calendar-native'&&\(tag!=='input'/);
+    assert.match(s,/field\.matches\('\[data-calendar-native\]'\)/);
+    assert.match(s,/event\.stopPropagation\(\);ui\.openCalendar\(calendar\)/);
+    assert.match(c,/\.calendar-control>\[data-calendar-date\]\{[^}]+padding-right:42px/);
+    assert.match(c,/\.calendar-control>\.calendar-toggle\{position:absolute/);
+    assert.match(c,/\.calendar-fallback>\.calendar-native\{position:static/);
+});
