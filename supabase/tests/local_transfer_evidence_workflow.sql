@@ -45,14 +45,18 @@ end$$;
 set local role authenticated;
 select set_config('zscore_test.lot',public.collab_create_shared_lot(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,'Synthetic lot',gen_random_uuid())::text,true);
 -- Author submits a request, without publishing a contribution.
+-- The first request contains two visits for a later partial decision.
+
 do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;l uuid:=current_setting('zscore_test.lot')::uuid;v jsonb:=current_setting('zscore_test.observation')::jsonb;items jsonb;k uuid:=gen_random_uuid();r jsonb;tid uuid;begin
- items:=jsonb_build_array(jsonb_build_object('subject_key','81000000-0000-8000-8000-000000000011','visit_key','81000000-0000-8000-8000-000000000012','observation',v));
+ items:=jsonb_build_array(jsonb_build_object('subject_key','81000000-0000-8000-8000-000000000011','visit_key','81000000-0000-8000-8000-000000000012','observation',v),jsonb_build_object('subject_key','81000000-0000-8000-8000-000000000011','visit_key','81000000-0000-8000-8000-000000000013','observation',v));
  r:=public.collab_submit_personal_transfer(o,s,l,items,k);tid:=(r->>'id')::uuid;
- if r->>'status'<>'pending' or (r->>'item_count')::int<>1 or r<>public.collab_submit_personal_transfer(o,s,l,items,k) then raise exception 'transfer replay';end if;
+ if r->>'status'<>'pending' or (r->>'item_count')::int<>2 or r<>public.collab_submit_personal_transfer(o,s,l,items,k) then raise exception 'transfer replay';end if;
  begin perform public.collab_submit_personal_transfer(o,s,l,jsonb_set(items,'{0,observation,weight}','13000'),k);raise exception 'changed replay accepted';exception when unique_violation then null;end;
  begin perform public.collab_submit_personal_transfer(o,s,l,items,gen_random_uuid());raise exception 'duplicate pending visit';exception when unique_violation then null;end;
  if (select count(*) from public.collab_list_personal_transfers(o,s,l,null,25))<>1 or not exists(select 1 from public.collab_list_personal_transfers(o,s,l,null,25) t where t.submitted_by=auth.uid() and t.source_author='unverified') then raise exception 'own transfer list';end if;
- if (select count(*) from public.collab_read_personal_transfer(o,s,l,tid))<>1 then raise exception 'own transfer read';end if;
+ if (select count(*) from public.collab_read_personal_transfer(o,s,l,tid))<>2 then raise exception 'own transfer read';end;
+ begin perform public.collab_create_shared_contribution(o,s,l,'81000000-0000-8000-8000-000000000011','81000000-0000-8000-8000-000000000012',v,gen_random_uuid());raise exception 'reserved visit consumed';exception when unique_violation then null;end;
+ begin perform public.collab_review_personal_transfer(o,s,l,tid,array[1],'Self review',gen_random_uuid());raise exception 'self review accepted';exception when insufficient_privilege then null;end if;
  if (select count(*) from public.collab_list_shared_contributions(o,s,l,null,25))<>0 then raise exception 'premature materialization';end if;
  perform set_config('zscore_test.transfer',tid::text,true);
 end$$;
@@ -74,9 +78,19 @@ do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_se
 end$$;
 select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000003","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000003","aal":"aal2"}',true);
 do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;l uuid:=current_setting('zscore_test.lot')::uuid;tid uuid:=current_setting('zscore_test.transfer')::uuid;cid uuid:=current_setting('zscore_test.evidenced')::uuid;begin
- if (select count(*) from public.collab_read_personal_transfer(o,s,l,tid))<>1 then raise exception 'reviewer cannot inspect pending transfer';end if;
+ if (select count(*) from public.collab_read_personal_transfer(o,s,l,tid))<>2 then raise exception 'reviewer cannot inspect pending transfer';end if;
  begin perform public.collab_read_scientific_evidence(o,s,l,cid,1);raise exception 'foreign draft evidence';exception when insufficient_privilege then null;end;
  begin perform public.collab_read_personal_transfer(o,s,gen_random_uuid(),tid);raise exception 'wrong lot read';exception when insufficient_privilege then null;end;
+end$$;
+
+do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;l uuid:=current_setting('zscore_test.lot')::uuid;tid uuid:=current_setting('zscore_test.transfer')::uuid;k uuid:=gen_random_uuid();r jsonb;receipt jsonb;begin
+ r:=public.collab_review_personal_transfer(o,s,l,tid,array[2],'Synthetic partial decision',k);
+ if r->>'status'<>'partial' or (r->>'accepted_count')::int<>1 or (r->>'refused_count')::int<>1 or r<>public.collab_review_personal_transfer(o,s,l,tid,array[2],'Synthetic partial decision',k) then raise exception 'review replay';end if;
+ receipt:=public.collab_personal_transfer_receipt(o,s,l,tid);
+ if receipt->>'reviewer_id'<>auth.uid()::text or receipt->>'source_author'<>'unverified' or receipt->'accepted'->0->>'ordinal'<>'2' then raise exception 'receipt provenance';end if;
+ if not exists(select 1 from public.collab_list_personal_transfers(o,s,l,null,25) x where x.id=tid and x.status='partial') then raise exception 'stale transfer status';end if;
+ begin perform public.collab_review_personal_transfer(o,s,l,tid,array[1],'Changed selection',k);raise exception 'changed replay';exception when unique_violation then null;end;
+ begin perform public.collab_review_personal_transfer(o,s,l,tid,array[2],'Second review',gen_random_uuid());raise exception 'second decision';exception when unique_violation then null;end;
 end$$;
 select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000004","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000004","aal":"aal2"}',true);
 do $$begin
@@ -84,7 +98,8 @@ do $$begin
 end$$;
 reset role;
 do $$begin
- if (select count(*) from zscore_private.personal_transfer_requests)<>1 or (select count(*) from zscore_private.personal_transfer_items)<>1 or (select count(*) from zscore_private.shared_contributions)<>1 or (select count(*) from zscore_private.shared_scientific_evidence)<>2 then raise exception 'unexpected fixture rows';end if;
+ if (select count(*) from zscore_private.personal_transfer_requests)<>1 or (select count(*) from zscore_private.personal_transfer_items)<>2 or (select count(*) from zscore_private.shared_contributions)<>2 or (select count(*) from zscore_private.shared_scientific_evidence)<>2 or (select count(*) from zscore_private.personal_transfer_decisions)<>1 or (select count(*) from zscore_private.personal_transfer_materializations)<>1 then raise exception 'unexpected fixture rows';end if;
+ if not exists(select 1 from zscore_private.personal_transfer_materializations m join zscore_private.shared_contributions c on c.id=m.contribution_id join zscore_private.shared_contribution_events e on e.contribution_id=c.id and e.revision=1 where m.ordinal=2 and c.status='draft' and c.created_by='81000000-0000-4000-8000-000000000002' and e.actor_id='81000000-0000-4000-8000-000000000003') then raise exception 'import custody or actor mismatch';end if;
 end$$;
-select 'PASS: local transfer/evidence positive workflow, replay, scope and provenance' as outcome;
+select 'PASS: local transfer/evidence positive workflow, partial review, replay, scope and provenance' as outcome;
 rollback;

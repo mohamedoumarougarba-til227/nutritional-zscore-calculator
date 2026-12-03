@@ -56,6 +56,8 @@ const rpcFields=Object.freeze({
     collab_submit_personal_transfer:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',items:'transferItems',request_key:'uuid'},
     collab_list_personal_transfers:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',after_id:'uuid?',page_size:'page50'},
     collab_read_personal_transfer:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_transfer:'uuid'},
+    collab_review_personal_transfer:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_transfer:'uuid',accepted_ordinals:'transferOrdinals',reason:'text500',request_key:'uuid'},
+    collab_personal_transfer_receipt:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_transfer:'uuid'},
     collab_write_evidenced_observation:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_contribution:'uuid?',subject_key:'uuid?',visit_key:'uuid?',observation:'observation',expected_revision:'revision',reason:'text500?',evidence_text:'evidenceText',evidence_digest:'hex',request_key:'uuid'},
     collab_read_scientific_evidence:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_contribution:'uuid',target_revision:'positiveRevision'},
     collab_platform_is_admin:{},
@@ -256,6 +258,7 @@ function validateField(type,value){
     case 'contributionAction':return ['edit','submit','request_correction','validate','refuse','archive'].includes(value);
     case 'observation':return observationShape(value);
     case 'transferItems':return transferItemsShape(value);
+    case 'transferOrdinals':return Array.isArray(value)&&value.length<=25&&value.every(v=>Number.isInteger(v)&&v>=1&&v<=25)&&new Set(value).size===value.length;
     case 'evidenceText':return evidenceTextShape(value);
     case 'quota':return Number.isInteger(value)&&value>=1&&value<=10000;
     case 'orgRole':return ['admin','member'].includes(value);
@@ -281,7 +284,7 @@ function validatedRpc(name,args){
         exactEvidence(args.observation,args.evidence_text);
     }
     // Snapshot caller-owned observations, transfer items and permissions before any await.
-    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):spec[k]==='transferItems'?args[k].map(item=>({subject_key:item.subject_key,visit_key:item.visit_key,observation:{...item.observation}})):args[k]]));
+    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):spec[k]==='transferItems'?args[k].map(item=>({subject_key:item.subject_key,visit_key:item.visit_key,observation:{...item.observation}})):spec[k]==='transferOrdinals'?[...args[k]].sort((a,b)=>a-b):args[k]]));
 }
 // A recovery capsule is NOT a service backup or a personal archive.
 // Initially only create operations are supported: the create RPC binds the lot

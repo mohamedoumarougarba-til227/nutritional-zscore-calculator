@@ -260,3 +260,11 @@ test('evidenced writes validate canonical bytes and distinguish create/edit with
     await client.rpc('collab_write_evidenced_observation',args);
     assert.equal(calls.filter(c=>c[0]==='rpc').length,before+1);
 });
+
+test('terminal personal transfer review captures exact selection with reason and permits explicit full refusal',()=>{
+    const args={target_org:factor,target_service:challenge,target_lot:id,target_transfer:factor,accepted_ordinals:[3,1],reason:'Synthetic review',request_key:challenge};
+    const snap=validatedRpc('collab_review_personal_transfer',args);
+    assert.deepEqual(snap.accepted_ordinals,[1,3]);args.accepted_ordinals.push(2);assert.deepEqual(snap.accepted_ordinals,[1,3]);
+    assert.deepEqual(validatedRpc('collab_review_personal_transfer',{...args,accepted_ordinals:[]}).accepted_ordinals,[]);
+    for(const bad of [{accepted_ordinals:[1,1]},{accepted_ordinals:[0]},{accepted_ordinals:[26]},{accepted_ordinals:[null]},{accepted_ordinals:[[1]]},{reason:' '},{reviewer_id:id}])assert.throws(()=>validatedRpc('collab_review_personal_transfer',{...args,...bad}),{code:'invalid_input'});
+});
