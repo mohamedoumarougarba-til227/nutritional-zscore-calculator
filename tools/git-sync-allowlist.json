@@ -280,6 +280,8 @@
     "supabase/tests/shared_lots.sql",
     "supabase/migrations/20261201182845_collaboration_shared_contributions.sql",
     "supabase/tests/shared_contributions.sql",
+    "supabase/migrations/20261203192406_collaboration_personal_transfer_intake.sql",
+    "supabase/tests/personal_transfer_intake_closed.sql",
     "src/js/components/collaboration-account.js",
     "tools/public-tests/collaboration-account.test.cjs",
     "docs/maintenance/COLLABORATION_AUTH_EMAILS.md",
