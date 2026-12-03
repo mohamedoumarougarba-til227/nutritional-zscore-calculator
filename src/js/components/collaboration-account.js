@@ -48,9 +48,9 @@ const workspaceLabels={
 };
 for(const lang of Object.keys(workspaceLabels))Object.assign(labels[lang],workspaceLabels[lang]);
 const contributionLabels={
-fr:{openLot:'Ouvrir le lot',contributions:'Contributions',newContribution:'Nouvelle contribution',newSubject:'Nouveau sujet fictif',subject:'Sujet (UUID)',visit:'Visite (UUID)',author:'Auteur',revision:'Révision',draft:'Brouillon',submitted:'Soumis',correction:'À corriger',validated:'Validé',refused:'Refusé',archived:'Archivé',edit:'Corriger la saisie',submit:'Soumettre',request_correction:'Demander une correction',validate:'Valider la contribution',refuse:'Refuser',archive:'Archiver',history:'Historique',create:'Création',previewCalculation:'Calculer / vérifier',saveContribution:'Enregistrer le brouillon',savedContribution:'Contribution enregistrée.',actionSaved:'Décision enregistrée.',newCalculation:'Calcul local avec les références actuellement chargées ; résultat non enregistré au serveur.',draftUnsaved:'Quitter et abandonner les modifications non enregistrées ?',noSubjectMatch:'Choisir le sujet parmi les contributions visibles de cette page ou créer un sujet fictif.',checkContribution:'Confirmer cette action sur la révision affichée ?',contributionError:'Vérifier les mesures et le profil choisis.',showObservation:'Afficher les mesures et le calcul',backLots:'Retour aux lots',eventActor:'Intervenant',historyNotice:'Versions et décisions enregistrées ; seuls les changements de mesure contiennent une observation.'},
-en:{openLot:'Open lot',contributions:'Contributions',newContribution:'New contribution',newSubject:'New synthetic subject',subject:'Subject (UUID)',visit:'Visit (UUID)',author:'Author',revision:'Revision',draft:'Draft',submitted:'Submitted',correction:'Needs correction',validated:'Validated',refused:'Refused',archived:'Archived',edit:'Edit observation',submit:'Submit',request_correction:'Request correction',validate:'Validate contribution',refuse:'Refuse',archive:'Archive',history:'History',create:'Created',previewCalculation:'Calculate / check',saveContribution:'Save draft',savedContribution:'Contribution saved.',actionSaved:'Decision saved.',newCalculation:'Local calculation using currently loaded references; result not stored on the server.',draftUnsaved:'Leave and discard unsaved changes?',noSubjectMatch:'Choose a subject from visible contributions on this page or create a synthetic subject.',checkContribution:'Confirm this action on the displayed revision?',contributionError:'Check the measurements and selected profile.',showObservation:'Show observation and calculation',backLots:'Back to lots',eventActor:'Actor',historyNotice:'Recorded versions and decisions; only measurement changes carry an observation.'},
-ar:{openLot:'فتح الدفعة',contributions:'المساهمات',newContribution:'مساهمة جديدة',newSubject:'موضوع اصطناعي جديد',subject:'معرّف الموضوع',visit:'معرّف الزيارة',author:'المؤلف',revision:'المراجعة',draft:'مسودة',submitted:'مرسلة',correction:'تحتاج إلى تصحيح',validated:'معتمدة',refused:'مرفوضة',archived:'مؤرشفة',edit:'تصحيح القياسات',submit:'إرسال',request_correction:'طلب تصحيح',validate:'اعتماد المساهمة',refuse:'رفض',archive:'أرشفة',history:'السجل',create:'إنشاء',previewCalculation:'حساب / تحقق',saveContribution:'حفظ المسودة',savedContribution:'تم حفظ المساهمة.',actionSaved:'تم حفظ القرار.',newCalculation:'حساب محلي بالمراجع المحملة حالياً؛ النتيجة غير محفوظة على الخادم.',draftUnsaved:'هل تريد المغادرة وتجاهل التعديلات غير المحفوظة؟',noSubjectMatch:'اختر موضوعاً من المساهمات الظاهرة أو أنشئ موضوعاً اصطناعياً.',checkContribution:'تأكيد الإجراء على المراجعة المعروضة؟',contributionError:'تحقق من القياسات والمرجع المختار.',showObservation:'عرض القياسات والحساب',backLots:'العودة إلى الدفعات',eventActor:'الفاعل',historyNotice:'المراجعات والقرارات المسجلة؛ القياسات محفوظة فقط عند تغييرها.'}
+fr:{openLot:'Ouvrir le lot',contributions:'Contributions',newContribution:'Nouvelle contribution',newSubject:'Nouveau sujet fictif',subject:'Sujet (UUID)',visit:'Visite (UUID)',author:'Auteur',revision:'Révision',draft:'Brouillon',submitted:'Soumis',correction:'À corriger',validated:'Validé',refused:'Refusé',archived:'Archivé',edit:'Corriger la saisie',submit:'Soumettre',request_correction:'Demander une correction',validate:'Valider la contribution',refuse:'Refuser',archive:'Archiver',history:'Historique',create:'Création',previewCalculation:'Calculer / vérifier',saveContribution:'Enregistrer le brouillon',savedContribution:'Contribution enregistrée.',writeRefresh:'Écriture confirmée. La liste n’a pas pu être actualisée. Actualisez le lot avant toute nouvelle saisie.',writeAccessChanged:'Écriture confirmée. L’accès au lot doit être vérifié de nouveau. Ne ressaisissez pas cette contribution.',actionSaved:'Décision enregistrée.',newCalculation:'Calcul local avec les références actuellement chargées ; résultat non enregistré au serveur.',draftUnsaved:'Quitter et abandonner les modifications non enregistrées ?',noSubjectMatch:'Choisir le sujet parmi les contributions visibles de cette page ou créer un sujet fictif.',checkContribution:'Confirmer cette action sur la révision affichée ?',contributionError:'Vérifier les mesures et le profil choisis.',showObservation:'Afficher les mesures et le calcul',backLots:'Retour aux lots',eventActor:'Intervenant',historyNotice:'Versions et décisions enregistrées ; seuls les changements de mesure contiennent une observation.'},
+en:{openLot:'Open lot',contributions:'Contributions',newContribution:'New contribution',newSubject:'New synthetic subject',subject:'Subject (UUID)',visit:'Visit (UUID)',author:'Author',revision:'Revision',draft:'Draft',submitted:'Submitted',correction:'Needs correction',validated:'Validated',refused:'Refused',archived:'Archived',edit:'Edit observation',submit:'Submit',request_correction:'Request correction',validate:'Validate contribution',refuse:'Refuse',archive:'Archive',history:'History',create:'Created',previewCalculation:'Calculate / check',saveContribution:'Save draft',savedContribution:'Contribution saved.',writeRefresh:'Write confirmed. The list could not be refreshed. Refresh the lot before entering another contribution.',writeAccessChanged:'Write confirmed. Lot access must be checked again. Do not re-enter this contribution.',actionSaved:'Decision saved.',newCalculation:'Local calculation using currently loaded references; result not stored on the server.',draftUnsaved:'Leave and discard unsaved changes?',noSubjectMatch:'Choose a subject from visible contributions on this page or create a synthetic subject.',checkContribution:'Confirm this action on the displayed revision?',contributionError:'Check the measurements and selected profile.',showObservation:'Show observation and calculation',backLots:'Back to lots',eventActor:'Actor',historyNotice:'Recorded versions and decisions; only measurement changes carry an observation.'},
+ar:{openLot:'فتح الدفعة',contributions:'المساهمات',newContribution:'مساهمة جديدة',newSubject:'موضوع اصطناعي جديد',subject:'معرّف الموضوع',visit:'معرّف الزيارة',author:'المؤلف',revision:'المراجعة',draft:'مسودة',submitted:'مرسلة',correction:'تحتاج إلى تصحيح',validated:'معتمدة',refused:'مرفوضة',archived:'مؤرشفة',edit:'تصحيح القياسات',submit:'إرسال',request_correction:'طلب تصحيح',validate:'اعتماد المساهمة',refuse:'رفض',archive:'أرشفة',history:'السجل',create:'إنشاء',previewCalculation:'حساب / تحقق',saveContribution:'حفظ المسودة',savedContribution:'تم حفظ المساهمة.',writeRefresh:'تم تأكيد الحفظ. تعذر تحديث القائمة. حدّث الدفعة قبل إدخال مساهمة أخرى.',writeAccessChanged:'تم تأكيد الحفظ. يجب التحقق من الوصول إلى الدفعة مجدداً. لا تعد إدخال هذه المساهمة.',actionSaved:'تم حفظ القرار.',newCalculation:'حساب محلي بالمراجع المحملة حالياً؛ النتيجة غير محفوظة على الخادم.',draftUnsaved:'هل تريد المغادرة وتجاهل التعديلات غير المحفوظة؟',noSubjectMatch:'اختر موضوعاً من المساهمات الظاهرة أو أنشئ موضوعاً اصطناعياً.',checkContribution:'تأكيد الإجراء على المراجعة المعروضة؟',contributionError:'تحقق من القياسات والمرجع المختار.',showObservation:'عرض القياسات والحساب',backLots:'العودة إلى الدفعات',eventActor:'الفاعل',historyNotice:'المراجعات والقرارات المسجلة؛ القياسات محفوظة فقط عند تغييرها.'}
 };
 for(const lang of Object.keys(contributionLabels))Object.assign(labels[lang],contributionLabels[lang]);
 const locale=lang=>Object.hasOwn(labels,lang)?lang:'en';
@@ -259,6 +259,11 @@ class RequestKeys{
     complete(scope){this.#pending.delete(scope);}
     clear(){this.#pending.clear();}
 }
+// A confirmed mutation is never reported as failed because its read-back fails.
+async function confirmedWriteRefresh(refresh,current){
+    try{await refresh();return current()?'fresh':'scope_changed';}
+    catch(e){return !current()||['forbidden','mfa_required','unverified_session','invalid_factor'].includes(e?.code)?'scope_changed':'refresh_required';}
+}
 class CollaborationAccountPanel{
     #dialog;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
     #members=[];#memberCursor=null;#memberTarget=null;#membersOpen=false;#memberService=null;
@@ -266,7 +271,7 @@ class CollaborationAccountPanel{
     #ownershipOffers=[];#ownershipOpen=false;
     #clinicalTarget=null;#clinicalContext=null;
     #workspace=null;#workspaceContext=null;#lots=[];#lotCursor=null;
-    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new RequestKeys();
+    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new RequestKeys();#lotRefreshPending=false;
     #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog,clinicalUI=null){
@@ -330,7 +335,7 @@ class CollaborationAccountPanel{
     #clearMembers(){this.#clearClinical();this.#members=[];this.#memberCursor=null;this.#memberTarget=null;this.#membersOpen=false;this.#memberService=null;}
     #clearInvitations(){this.#invitations=[];this.#inviteCursor=null;this.#inviteOpen=false;this.#inviteDelivery=null;}
     #clearOwnership(){this.#ownershipOffers=[];this.#ownershipOpen=false;}
-    #clearLot(){this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
+    #clearLot(){this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
     #clearWorkspace(){this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#lots=[];this.#lotCursor=null;}
     #clearSpaces(){this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
     #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
@@ -674,9 +679,24 @@ class CollaborationAccountPanel{
         this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#contributions=[];this.#view='workspace';
         await this.#freshContext();
         const rows=safeContributions(await this.#client.rpc('collab_list_shared_contributions',{...this.#params(),target_lot:lot.id,after_id:after,page_size:PAGE}),after,window.CollaborationObservation.shape);
-        this.#lot=lot;this.#contributionCursor=after;this.#contributions=rows;this.#view='contributions';
+        this.#lot=lot;this.#contributionCursor=after;this.#contributions=rows;this.#lotRefreshPending=false;this.#view='contributions';
+    }
+    async #refreshConfirmedContribution(lot,success){
+        const scope=this.#workspace?.scope;
+        const current=()=>!!scope&&this.#workspace?.scope===scope&&this.#lot===lot&&this.#client.state.phase==='ready'&&this.#client.state.accountId===scope.accountId;
+        this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#contributions=[];this.#lotRefreshPending=true;
+        const state=await confirmedWriteRefresh(()=>this.#loadLot(lot),current);
+        if(state==='fresh'){this.#message=success;return;}
+        if(state==='refresh_required'){
+            this.#view='contributions';this.#lotRefreshPending=true;this.#message='writeRefresh';return;
+        }
+        this.#clearWorkspace();
+        if(this.#client.state.phase==='signed_out')this.#afterSignout();
+        else this.#view='spaces';
+        this.#message='writeAccessChanged';
     }
     #newEditor(row=null){
+        if(this.#lotRefreshPending)throw coded('forbidden');
         const ctx=this.#workspaceContext,actor=this.#workspace.scope.accountId;
         if(!ctx.synthetic||!ctx.permissions.contribute||row&&!contributionControls(ctx,actor,row).includes('edit'))throw coded('forbidden');
         this.#preview=null;this.#contributionHistory=null;
@@ -761,7 +781,7 @@ class CollaborationAccountPanel{
                 if(!current.permissions.contribute||this.#editor!==e||this.#lot!==lot)throw coded('forbidden');
                 if(e.row)await this.#writeContribution(e.row,'edit',payload,e.reason.trim());
                 else {const created=await this.#clinicalMutation('collab_create_shared_contribution',{...this.#params(),target_lot:lot.id,subject_key:e.subject,visit_key:e.visit,observation:payload},'create:'+e.visit);if(created.revision!==1||created.status!=='draft')throw coded('invalid_response');}
-                this.#editor=null;this.#message='savedContribution';await this.#loadLot(lot);
+                await this.#refreshConfirmedContribution(lot,'savedContribution');
             });
         },true);
         save.disabled=!e.computed;
@@ -796,7 +816,11 @@ class CollaborationAccountPanel{
         this.#p(body,this.#workspace.org.name+' — '+this.#workspace.service.name+' — '+lot.name,'hint');
         if(this.#editor){this.#contributionEditor(body);return;}
         this.#button(body,'backLots',()=>{this.#clearLot();this.#switch('workspace');});
-        this.#button(body,'refresh',()=>void this.#run(()=>this.#loadLot(lot,this.#contributionCursor)));
+        this.#button(body,'refresh',()=>void this.#run(async()=>{
+            if(this.#lotRefreshPending)await this.#refreshConfirmedContribution(lot,'savedContribution');
+            else await this.#loadLot(lot,this.#contributionCursor);
+        }));
+        if(this.#lotRefreshPending){this.#p(body,this.#t('writeRefresh'),'notice');return;}
         if(ctx.permissions.contribute&&ctx.permissions.read_own)this.#button(body,'newContribution',()=>this.#newEditor(),true);
         if(!this.#contributions.length)this.#p(body,this.#t('empty'),'hint');
         for(const row of this.#contributions){
@@ -813,11 +837,11 @@ class CollaborationAccountPanel{
             this.#button(section,'history',()=>void this.#run(()=>this.#loadContributionHistory(row)));
             const controls=contributionControls(ctx,this.#workspace.scope.accountId,row);
             if(controls.includes('edit'))this.#button(section,'edit',()=>void this.#run(async()=>{await this.#freshContext();if(!contributionControls(this.#workspaceContext,this.#workspace.scope.accountId,row).includes('edit'))throw coded('forbidden');const current=safeContributions(await this.#client.rpc('collab_list_shared_contributions',{...this.#params(),target_lot:lot.id,after_id:this.#contributionCursor,page_size:PAGE}),this.#contributionCursor,window.CollaborationObservation.shape).find(x=>x.id===row.id&&x.revision===row.revision);if(!current)throw coded('revision_conflict');this.#newEditor(row);}));
-            if(controls.includes('submit'))this.#button(section,'submit',()=>{if(window.confirm(this.#t('checkContribution')))void this.#run(async()=>{await this.#writeContribution(row,'submit',null,null);this.#message='actionSaved';await this.#loadLot(lot);});},true);
+            if(controls.includes('submit'))this.#button(section,'submit',()=>{if(window.confirm(this.#t('checkContribution')))void this.#run(async()=>{await this.#writeContribution(row,'submit',null,null);await this.#refreshConfirmedContribution(lot,'actionSaved');});},true);
             const decisions=controls.filter(k=>!['edit','submit'].includes(k));
             if(decisions.length){
                 const form=this.#el('form','','collab-form'),reason=this.#field(form,'reason','text','',true,500);reason.id='collab-reason-'+row.id;form.querySelector('label').htmlFor=reason.id;
-                for(const op of decisions)this.#button(form,op,()=>{if(reason.reportValidity()&&window.confirm(this.#t('checkContribution')))void this.#run(async()=>{await this.#writeContribution(row,op,null,reason.value.trim());this.#message='actionSaved';await this.#loadLot(lot);});},op==='validate');
+                for(const op of decisions)this.#button(form,op,()=>{if(reason.reportValidity()&&window.confirm(this.#t('checkContribution')))void this.#run(async()=>{await this.#writeContribution(row,op,null,reason.value.trim());await this.#refreshConfirmedContribution(lot,'actionSaved');});},op==='validate');
                 form.addEventListener('submit',event=>event.preventDefault());section.append(form);
             }
             if(this.#preview?.id===row.id)this.#showClinical(section,this.#preview.entry);
@@ -882,7 +906,7 @@ class CollaborationAccountPanel{
         const close=this.#button(top,'close',()=>{if(!this.#busy&&!this.#enrollment&&(!this.#editor||window.confirm(this.#t('draftUnsaved'))))d.close();});close.textContent='×';close.classList.add('collab-close');close.setAttribute('aria-label',this.#t('close'));close.disabled=this.#busy||!!this.#enrollment;d.append(top);
         const body=this.#el('div','','dialog-body collab-body');d.append(body);
         const warning=this.#el('details','','collab-pilot');warning.append(this.#el('summary',this.#t('pilotShort')),this.#el('p',this.#t('warning')));body.append(warning);
-        const status=this.#p(body,this.#message?this.#t(this.#message):'','collab-status');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');if(this.#message&&!['sent','created','quotaSaved','changed','memberSaved','inviteSent','inviteAccepted','inviteRevoked','inviteCopied','ownerOffered','ownerAccepted','ownerCancelled','clinicalSaved','lotCreated','savedContribution','actionSaved'].includes(this.#message))status.classList.add('is-error');
+        const status=this.#p(body,this.#message?this.#t(this.#message):'','collab-status');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');if(this.#message&&!['sent','created','quotaSaved','changed','memberSaved','inviteSent','inviteAccepted','inviteRevoked','inviteCopied','ownerOffered','ownerAccepted','ownerCancelled','clinicalSaved','lotCreated','savedContribution','actionSaved','writeRefresh','writeAccessChanged'].includes(this.#message))status.classList.add('is-error');
         const state=this.#client.state;
         if(state.phase==='signed_out')this.#signedOut(body);
         else{
@@ -899,6 +923,6 @@ class CollaborationAccountPanel{
         }
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch};
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh};
 else window.CollaborationAccountPanel=CollaborationAccountPanel;
 })();

@@ -164,3 +164,21 @@ test('clinical fragment reconstruction preserves text and controls but rejects e
     assert.equal(safe.children[0].children[2].text,raw);
     for(const bad of [el('script'),el('img',{src:'https://example.invalid'}),el('iframe'),el('form',{action:'https://example.invalid'}),el('input',{form:'single-form'}),el('input',{type:'file'}),el('button',{onclick:'alert(1)'}),el('button',{'data-action':'save'}),el('a',{href:'javascript:alert(1)'}),el('svg',{fill:'url(https://example.invalid)'},[],svg),el('foreignObject',{},[],svg)])assert.throws(()=>copy(bad),/invalid_response/);
 });
+
+test('confirmed writes remain acknowledged independently of read-back; lost scope is never refreshed as another account',async()=>{
+    const {confirmedWriteRefresh}=require('../../src/js/components/collaboration-account.js');
+    let writes=0,reads=0,active=true;
+    const write=async()=>{writes++;return {id,revision:1,status:'draft'};};
+    const ack=await write();
+    const read=async()=>{reads++;throw Object.assign(Error('offline'),{code:'request_failed'});};
+    assert.equal(await confirmedWriteRefresh(read,()=>active),'refresh_required');
+    assert.equal(writes,1);assert.equal(ack.revision,1);
+    assert.equal(await confirmedWriteRefresh(async()=>{reads++;},()=>active),'fresh');
+    assert.equal(writes,1);assert.equal(reads,2);
+    assert.equal(await confirmedWriteRefresh(async()=>{throw Object.assign(Error('forbidden'),{code:'forbidden'});},()=>active),'scope_changed');
+    assert.equal(await confirmedWriteRefresh(async()=>{active=false;},()=>active),'scope_changed');
+    const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    assert.match(src,/#refreshConfirmedContribution\(lot,'savedContribution'\)/);
+    assert.equal((src.match(/#refreshConfirmedContribution\(lot,'actionSaved'\)/g)||[]).length,2);
+    assert.match(src,/if\(this\.#lotRefreshPending\)\{this\.#p\(body,this\.#t\('writeRefresh'\),'notice'\);return;\}/);
+});
