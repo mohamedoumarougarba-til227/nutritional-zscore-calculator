@@ -309,3 +309,17 @@ test('session expiry recovery preserves encrypted creation only in the exact ori
     await assert.rejects(()=>sealed.open(scope,id,recoveryItem),{code:'forbidden'});
     sealed.clear();
 });
+
+test('activity periods use UTC calendar boundaries and reject malformed or foreign response data',()=>{
+    const {activityPeriod,activityBounds,safeActivity}=require('../../src/js/components/collaboration-account.js');
+    const now=new Date('2026-12-04T13:00:00Z');
+    assert.deepEqual(activityPeriod('week',now),{from:'2026-11-30',to:'2026-12-04'});
+    assert.deepEqual(activityPeriod('quarter',now),{from:'2026-10-01',to:'2026-12-04'});
+    assert.deepEqual(activityBounds('2026-12-04','2026-12-04'),{from_date:'2026-12-04',to_date:'2026-12-05'});
+    for(const args of [['2026-02-30','2026-03-01'],['2026-12-04','2026-12-03'],['2024-01-01','2026-01-01']])assert.throws(()=>activityBounds(...args),{code:'invalid_input'});
+    const params={...activityBounds('2026-12-01','2026-12-04'),page_size:25,page_offset:0};
+    const result={scope:'self',from_date:params.from_date,to_date:params.to_date,timezone:'UTC',eligible:1,zero:1,first_submissions:0,submissions:0,validations:0,refusals:0,correction_requests:0,rows:[{user_id:id,display_name:'Synthetic',first_submissions:0,submissions:0}]};
+    assert.equal(safeActivity(result,params,id,false).zero,1);
+    const other='81000000-0000-4000-8000-000000000002';
+    for(const bad of [{scope:'service'},{zero:2},{first_submissions:1},{rows:[{...result.rows[0],user_id:other}]},{rows:[{...result.rows[0],observation:{}}]}])assert.throws(()=>safeActivity({...result,...bad},params,id,false),{code:'invalid_response'});
+});

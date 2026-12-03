@@ -60,6 +60,7 @@ const rpcFields=Object.freeze({
     collab_personal_transfer_receipt:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_transfer:'uuid'},
     collab_write_evidenced_observation:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_contribution:'uuid?',subject_key:'uuid?',visit_key:'uuid?',observation:'observation',expected_revision:'revision',reason:'text500?',evidence_text:'evidenceText',evidence_digest:'hex',request_key:'uuid'},
     collab_read_scientific_evidence:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_contribution:'uuid',target_revision:'positiveRevision'},
+    collab_service_activity:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_offset:'activityOffset',page_size:'page50'},
     collab_platform_is_admin:{},
     collab_platform_set_quota:{target:'uuid',org_limit:'quota?',service_limit:'quota?',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_platform_list_accounts:{after_user:'uuid?',page_size:'page100'},
@@ -253,6 +254,8 @@ function validateField(type,value){
     case 'uuid':return uuid(value);
     case 'email':return emailValue(value);
     case 'hex':return typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
+    case 'isoDate':return validISODate(value);
+    case 'activityOffset':return Number.isInteger(value)&&value>=0&&value<=10000;
     case 'revision':return Number.isSafeInteger(value)&&value>=0;
     case 'positiveRevision':return Number.isSafeInteger(value)&&value>=1;
     case 'contributionAction':return ['edit','submit','request_correction','validate','refuse','archive'].includes(value);
@@ -274,6 +277,7 @@ function validatedRpc(name,args){
     assert(args!==null&&typeof args==='object'&&!Array.isArray(args));
     const spec=rpcFields[name],keys=Object.keys(spec);
     assert(Object.keys(args).length===keys.length&&keys.every(k=>Object.hasOwn(args,k)&&validateField(spec[k],args[k])));
+    if(name==='collab_service_activity'){const days=(Date.parse(args.to_date)-Date.parse(args.from_date))/86400000;assert(days>0&&days<=366);}
     if(name==='collab_change_shared_contribution'){
         assert(args.operation==='edit'?args.new_observation!==null:args.new_observation===null);
         assert(args.operation==='submit'?args.reason===null:args.reason!==null);

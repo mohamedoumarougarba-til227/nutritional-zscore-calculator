@@ -268,3 +268,9 @@ test('terminal personal transfer review captures exact selection with reason and
     assert.deepEqual(validatedRpc('collab_review_personal_transfer',{...args,accepted_ordinals:[]}).accepted_ordinals,[]);
     for(const bad of [{accepted_ordinals:[1,1]},{accepted_ordinals:[0]},{accepted_ordinals:[26]},{accepted_ordinals:[null]},{accepted_ordinals:[[1]]},{reason:' '},{reviewer_id:id}])assert.throws(()=>validatedRpc('collab_review_personal_transfer',{...args,...bad}),{code:'invalid_input'});
 });
+
+test('service activity request accepts exact bounded calendar interval and page only',()=>{
+    const args={target_org:id,target_service:factor,from_date:'2026-12-01',to_date:'2026-12-05',page_offset:0,page_size:25};
+    assert.deepEqual(validatedRpc('collab_service_activity',args),args);
+    for(const bad of [{from_date:'2026-02-30'},{to_date:'2028-01-01'},{to_date:'2026-12-01'},{page_offset:-1},{page_size:51},{actor_id:id}])assert.throws(()=>validatedRpc('collab_service_activity',{...args,...bad}),{code:'invalid_input'});
+});
