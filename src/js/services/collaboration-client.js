@@ -95,6 +95,40 @@ function projectSharedObservation(raw,core){
     assert(observationShape(v));
     return Object.freeze(v);
 }
+// Versioned local evidence contract. It is a reproducibility fingerprint, not a
+// signature, server attestation or evidence of clinical approval.
+const evidenceData=['data/who-manifest.json','data/who-official.json','data/who-2007-manifest.json','data/who-2007.json','data/who-additional-manifest.json','data/who-additional.json','data/cdc-growth-manifest.json','data/cdc-growth.json'];
+const evidenceScripts=['pcima-niger','pcima-niger-2025','nutrition-assessment','supplementary-growth','growth-profile','clinical-engine','reference-2007','reference-cdc','reference-intergrowth','intergrowth-visit','intergrowth-result','growth-engine','collaboration-client'].map(n=>'js/services/'+n+'.js').concat(['js/workspace-app.js','js/workspace-bootstrap.js']);
+function exactPins(pins,keys,pattern){
+    assert(pins&&typeof pins==='object'&&!Array.isArray(pins)&&Object.keys(pins).length===keys.length&&keys.every(k=>Object.hasOwn(pins,k)&&typeof pins[k]==='string'&&pattern.test(pins[k])));
+    return Object.fromEntries(keys.map(k=>[k,pins[k]]));
+}
+function canonicalEvidence(value,depth=0){
+    assert(depth<=20);
+    if(value===null||typeof value==='string'||typeof value==='boolean')return value;
+    if(typeof value==='number'){assert(Number.isFinite(value));return value===0?0:value;}
+    if(Array.isArray(value))return value.map(v=>canonicalEvidence(v,depth+1));
+    assert(value&&typeof value==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(value)));
+    return Object.fromEntries(Object.keys(value).filter(k=>value[k]!==undefined).sort().map(k=>[k,canonicalEvidence(value[k],depth+1)]));
+}
+function scientificSnapshot(observation,result,provenance){
+    assert(observationShape(observation)&&result&&typeof result==='object'&&provenance&&typeof provenance.appVersion==='string'&&/^\d+\.\d+\.\d+$/.test(provenance.appVersion));
+    for(const k of ['engineVersion','referenceFamily','referenceVersion'])assert(typeof result[k]==='string'&&result[k].length>0&&result[k].length<=160);
+    assert(result.schemaVersion===4&&result.percentileVersion===1&&result.nutrition&&typeof result.nutrition.reference==='string');
+    const fields=['schemaVersion','percentileVersion','engineVersion','referenceFamily','referenceVersion','ageInMonths','applicableIndicators','profileContext','weightForAge','heightForAge','weightForHeight','bmiForAge','bmi','correctedHeight','warnings','status','nutrition','additionalGrowth'];
+    const science=Object.fromEntries(fields.filter(k=>Object.hasOwn(result,k)).map(k=>[k,result[k]]));
+    if(result.intergrowthContext){
+        const {calculatedAt,...stable}=result.intergrowthContext;science.intergrowthContext=stable;
+    }
+    const body=canonicalEvidence({schemaVersion:1,observation,science,provenance:{appVersion:provenance.appVersion,data:exactPins(provenance.data,evidenceData,/^[0-9a-f]{64}$/),scripts:exactPins(provenance.scripts,evidenceScripts,/^sha256-[A-Za-z0-9+/]{43}=$/)}});
+    const serialized=JSON.stringify(body);assert(new TextEncoder().encode(serialized).byteLength<=65536);
+    return serialized;
+}
+async function scientificDigest(serialized){
+    assert(typeof serialized==='string'&&serialized.length<=65536);
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(serialized));
+    return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
 function validateField(type,value){
     if(type.endsWith('?'))return value===null||validateField(type.slice(0,-1),value);
     if(type.startsWith('text'))return safeText(value,Number(type.slice(4)));
@@ -308,7 +342,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts])});}
 
 })();

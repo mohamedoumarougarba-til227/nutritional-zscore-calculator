@@ -58,6 +58,11 @@ fr:{writeUnknown:'Réponse d’enregistrement non confirmée. La donnée peut d�
 en:{writeUnknown:'The write response is unconfirmed. The record may already be saved. Do not create another contribution.',writeRetry:'Retry the same operation',writeExit:'Discard recovery of this operation? It may already have been saved. Check the lot before entering it again. The in-memory recovery will be lost.',writeMemory:'Recovery is available only in this open session; no clinical data is copied into personal storage.'},
 ar:{writeUnknown:'لم يتم تأكيد استجابة الحفظ. قد يكون السجل محفوظاً بالفعل. لا تنشئ مساهمة أخرى.',writeRetry:'إعادة محاولة العملية نفسها',writeExit:'هل تريد إلغاء استعادة هذه العملية؟ ربما تم حفظها بالفعل. تحقق من الدفعة قبل إعادة الإدخال. ستفقد الاستعادة في الذاكرة.',writeMemory:'الاستعادة متاحة في هذه الجلسة المفتوحة فقط؛ لا تُنسخ البيانات السريرية إلى التخزين الشخصي.'}
 };for(const lang of Object.keys(pendingWriteLabels))Object.assign(labels[lang],pendingWriteLabels[lang]);
+const evidenceLabels={
+fr:{storedObservation:'Mesures enregistrées dans cette révision',noHistoricalResult:'Aucun résultat scientifique historique figé n’est encore enregistré. Les mesures ci-dessous sont les valeurs conservées, pas un nouveau calcul.',currentEvidence:'Empreinte SHA-256 du calcul local actuel (non enregistrée au serveur)',evidenceUnavailable:'Empreinte locale indisponible ; ne pas considérer ce calcul comme une preuve reproductible.'},
+en:{storedObservation:'Observations stored in this revision',noHistoricalResult:'No frozen historical scientific result is stored yet. The values below are the recorded inputs, not a new calculation.',currentEvidence:'SHA-256 fingerprint of the current local calculation (not stored on server)',evidenceUnavailable:'Local fingerprint unavailable; do not treat this calculation as reproducibility evidence.'},
+ar:{storedObservation:'القياسات المحفوظة في هذه المراجعة',noHistoricalResult:'لا توجد نتيجة علمية تاريخية ثابتة محفوظة بعد. القيم أدناه هي المدخلات المسجلة وليست حساباً جديداً.',currentEvidence:'بصمة SHA-256 للحساب المحلي الحالي (غير محفوظة على الخادم)',evidenceUnavailable:'البصمة المحلية غير متاحة؛ لا تعتبر هذا الحساب دليلاً على إمكانية إعادة الإنتاج.'}
+};for(const lang of Object.keys(evidenceLabels))Object.assign(labels[lang],evidenceLabels[lang]);
 const locale=lang=>Object.hasOwn(labels,lang)?lang:'en';
 const isUuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const coded=code=>Object.assign(new Error(code),{code});
@@ -748,13 +753,27 @@ class CollaborationAccountPanel{
         this.#editor={row,raw,subject:row?.subject??crypto.randomUUID(),visit:row?.visit??crypto.randomUUID(),newSubject:!row,reason:'',computed:null};
         if(!this.#busy)this.#render();
     }
-    #showClinical(parent,entry){
+    #showStoredObservation(parent,observation){
+        this.#p(parent,this.#t('noHistoricalResult'),'notice');
+        const details=this.#el('details'),summary=this.#el('summary',this.#t('storedObservation')),list=this.#el('dl');details.append(summary,list);
+        const units={weight:'g',height:'cm',muac:'mm',headCircumference:'cm',tricepsSkinfold:'mm',subscapularSkinfold:'mm'};
+        for(const [key,value] of Object.entries(observation)){
+            const label=this.#el('dt',key+(units[key]?' ('+units[key]+')':'')),item=this.#el('dd',String(value));item.dir='auto';list.append(label,item);
+        }
+        parent.append(details);
+    }
+    #showClinical(parent,entry,observation){
         this.#p(parent,this.#t('newCalculation'),'notice');
         const target=this.#el('div');target.append(this.#clinicalUI.result(entry));
         // Use static help text rather than routing controls to personal-workspace handlers.
         for(const b of target.querySelectorAll('[data-action]')){const key=b.dataset.info;if(key){const details=this.#el('details'),summary=this.#el('summary',b.getAttribute('aria-label')||this.#clinicalUI.label(key));details.append(summary,this.#el('p',this.#clinicalUI.label(key)));b.replaceWith(details);}else b.remove();}
         for(const el of target.querySelectorAll('[id]'))el.removeAttribute('id');
         parent.append(target);
+        const scope=this.#workspace?.scope,account=this.#client.state.accountId,proof=this.#p(parent,'','hint');
+        const current=()=>proof.isConnected&&this.#workspace?.scope===scope&&this.#client.state.phase==='ready'&&this.#client.state.accountId===account;
+        Promise.resolve().then(()=>this.#clinicalUI.proof(observation,entry)).then(hash=>{
+            if(current())proof.textContent=this.#t('currentEvidence')+' : '+hash;
+        }).catch(()=>{if(current())proof.textContent=this.#t('evidenceUnavailable');});
     }
     #contributionEditor(body){
         const e=this.#editor,ui=this.#clinicalUI,lot=this.#lot,ctx=this.#workspaceContext;
@@ -817,7 +836,7 @@ class CollaborationAccountPanel{
         const resultBox=this.#el('div');body.append(resultBox);
         const calculate=()=>{
             capture();invalidate();error.hidden=true;
-            try{const observation=ui.project(ui.read(form)),entry=ui.calculate(observation);e.computed=Object.freeze({observation,entry});this.#showClinical(resultBox,entry);save.disabled=false;}
+            try{const observation=ui.project(ui.read(form)),entry=ui.calculate(observation);e.computed=Object.freeze({observation,entry});this.#showClinical(resultBox,entry,observation);save.disabled=false;}
             catch(err){error.hidden=false;error.textContent=ui.label(err?.message||'calculationInvalid');}
         };
         form.addEventListener('submit',event=>{event.preventDefault();event.stopPropagation();calculate();});
@@ -835,7 +854,7 @@ class CollaborationAccountPanel{
             });
         },true);
         save.disabled=!e.computed;
-        if(e.computed)this.#showClinical(resultBox,e.computed.entry);
+        if(e.computed)this.#showClinical(resultBox,e.computed.entry,e.computed.observation);
         this.#button(body,'cancel',()=>{if(window.confirm(this.#t('draftUnsaved'))){this.#editor=null;this.#render();}});
     }
     async #clinicalMutation(name,args){
@@ -895,7 +914,7 @@ class CollaborationAccountPanel{
                 // Read the current row again before showing measurements, even if its revision changed.
                 const found=safeContributions(await this.#client.rpc('collab_list_shared_contributions',{...this.#params(),target_lot:lot.id,after_id:this.#contributionCursor,page_size:PAGE}),this.#contributionCursor,window.CollaborationObservation.shape).find(x=>x.id===row.id&&x.revision===row.revision);
                 if(!found)throw coded('revision_conflict');
-                this.#preview={id:row.id,entry:this.#clinicalUI.calculate(found.observation)};
+                this.#preview={id:row.id,observation:found.observation,entry:this.#clinicalUI.calculate(found.observation)};
             }));
             this.#button(section,'history',()=>void this.#run(()=>this.#loadContributionHistory(row)));
             const controls=contributionControls(ctx,this.#workspace.scope.accountId,row);
@@ -907,13 +926,13 @@ class CollaborationAccountPanel{
                 for(const op of decisions)this.#button(form,op,()=>{if(reason.reportValidity()&&window.confirm(this.#t('checkContribution')))void this.#run(async()=>{await this.#writeContribution(row,op,null,reason.value.trim());await this.#refreshConfirmedContribution(lot,'actionSaved');});},op==='validate');
                 form.addEventListener('submit',event=>event.preventDefault());section.append(form);
             }
-            if(this.#preview?.id===row.id)this.#showClinical(section,this.#preview.entry);
+            if(this.#preview?.id===row.id)this.#showClinical(section,this.#preview.entry,this.#preview.observation);
             if(this.#contributionHistory?.row===row){
                 const h=this.#contributionHistory;this.#p(section,this.#t('historyNotice'),'hint');
                 for(const ev of h.rows){
                     const entry=this.#el('details'),summary=this.#el('summary',this.#t('revision')+' '+ev.revision+' · '+this.#t(ev.action));entry.append(summary);
                     this.#p(entry,this.#t('eventActor')+' : '+ev.actor,'hint');this.#p(entry,new Date(ev.createdAt).toLocaleString(this.#lang),'hint');if(ev.reason)this.#p(entry,ev.reason);
-                    if(ev.observation)try{this.#showClinical(entry,this.#clinicalUI.calculate(ev.observation));}catch(_){this.#p(entry,this.#t('contributionError'),'notice');}
+                    if(ev.observation)this.#showStoredObservation(entry,ev.observation);
                     section.append(entry);
                 }
                 if(h.after)this.#button(section,'first',()=>void this.#run(()=>this.#loadContributionHistory(row,0)));

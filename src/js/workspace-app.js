@@ -123,6 +123,7 @@ class WorkspaceApp {
             const additionalManifest=JSON.parse(texts[5]);if(hashes[6]!==additionalManifest.sha256)throw Error('referenceInvalid');
             const cdcManifest=JSON.parse(texts[7]);if(hashes[8]!==cdcManifest.sha256)throw Error('referenceInvalid');
             this.engine = new GrowthEngine(JSON.parse(text),JSON.parse(texts[4]),JSON.parse(texts[6]),JSON.parse(texts[8])); this.manifest = manifest;this.olderManifest=olderManifest;this.cdcManifest=cdcManifest;
+            this.collaborationReferenceHashes=Object.freeze(Object.fromEntries(paths.map((path,i)=>[path,hashes[i]])));
             await this.storage.initialize(); this.sessions = await this.history.catalog();
             if(ReleaseGuard.failed)throw new Error('releaseInvalid');
             this.applyPreferences(); this.render(); this.events();
@@ -1857,7 +1858,19 @@ class WorkspaceApp {
                 decimal:v=>ClinicalEngine.decimal(v,'measureUnitInvalid'),
                 convert:(v,places)=>ClinicalEngine.shiftDecimal(v,places),
                 project:d=>window.CollaborationObservation.project(d,ClinicalEngine),
-                calculate:o=>{if(!this.engine)throw Error('referenceInvalid');return this.engine.calculate(o);},
+                calculate:o=>{if(!this.engine||ReleaseGuard.failed)throw Error('referenceInvalid');return this.engine.calculate(o);},
+                proof:async(o,entry)=>{
+                    if(!this.engine||ReleaseGuard.failed)throw Error('referenceInvalid');
+                    const evidence=window.CollaborationObservation;
+                    const data=Object.fromEntries(evidence.evidenceData.map(path=>[path,this.collaborationReferenceHashes?.[path]]));
+                    const scripts=Object.fromEntries(evidence.evidenceScripts.map(path=>{
+                        const nodes=Array.from(document.querySelectorAll('script[src]')).filter(node=>node.getAttribute('src')===path);
+                        if(nodes.length!==1||!ReleaseGuard.isReleaseResource(nodes[0]))throw Error('releaseInvalid');
+                        return [path,nodes[0].getAttribute('integrity')];
+                    }));
+                    const serialized=evidence.snapshot(o,entry.result,{appVersion:WorkspaceApp.version,data,scripts});
+                    return evidence.digest(serialized);
+                },
                 result:e=>WorkspaceApp.collaborationFragment(this.resultsHTML(e,false,true)),
                 label:k=>this.t(k)
             }));

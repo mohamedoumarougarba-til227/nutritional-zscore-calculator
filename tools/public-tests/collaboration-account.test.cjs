@@ -223,3 +223,10 @@ test('pending clinical writes take precedence over editors and require explicit 
     assert.match(src,/#clinicalRequests\.accept\(item,await this\.#client\.rpc\(item\.name,item\.payload\)\)/);
     assert.match(src,/#clearLot\(\)\{[^\n]+#clinicalRequests\.clear\(\)/);
 });
+
+test('historical observations remain recorded inputs and are not silently recalculated',()=>{
+    const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    assert.match(src,/if\(ev\.observation\)this\.#showStoredObservation\(entry,ev\.observation\)/);
+    assert.doesNotMatch(src,/calculate\(ev\.observation\)/);
+    assert.match(src,/proof\.isConnected&&this\.#workspace\?\.scope===scope/);
+});

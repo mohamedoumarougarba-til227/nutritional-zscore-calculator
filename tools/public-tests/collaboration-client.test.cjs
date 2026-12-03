@@ -141,3 +141,25 @@ test('professional observation projects active age only, canonical units and no 
     assert.equal(ig.postmenstrualDays,224);for(const k of ['gestationalAgeWeeks','gestationalAgeDays','ageYears','ageDays'])assert.equal(Object.hasOwn(ig,k),false);
     assert.throws(()=>projectSharedObservation({...raw,measurementDate:'2026-02-30'},ClinicalEngine),{code:'invalid_input'});
 });
+
+test('scientific evidence is stable across random result identifiers and calculation timestamps for WHO, CDC and INTERGROWTH',async()=>{
+    const fs=require('node:fs'),path=require('node:path'),{GrowthEngine}=require('../../src/js/services/growth-engine.js');
+    const {scientificSnapshot,scientificDigest,evidenceData,evidenceScripts}=require('../../src/js/services/collaboration-client.js');
+    const read=name=>JSON.parse(fs.readFileSync(path.join(__dirname,'../../src/data',name),'utf8'));
+    const engine=new GrowthEngine(read('who-official.json'),read('who-2007.json'),read('who-additional.json'),read('cdc-growth.json'));
+    const provenance={appVersion:'5.15.0',data:Object.fromEntries(evidenceData.map(k=>[k,'a'.repeat(64)])),scripts:Object.fromEntries(evidenceScripts.map(k=>[k,'sha256-'+'A'.repeat(43)+'=']))};
+    const obs={schemaVersion:1,growthProfile:'who',ageMode:'months',ageYears:3,ageMonths:0,measurementDate:'2026-10-26',gender:'F',position:'H',oedema:'n',weight:14000,height:95};
+    const ig={schemaVersion:1,growthProfile:'intergrowth',ageMode:'pma',measurementDate:'2026-10-26',gender:'F',position:'L',oedema:'n',postmenstrualDays:224,weight:1500,height:41};
+    for(const o of [obs,{...obs,growthProfile:'us'},{...obs,ageYears:8},ig]){
+        const a=engine.calculate(o).result,b=engine.calculate(o).result;
+        const first=scientificSnapshot(o,a,provenance),second=scientificSnapshot(Object.fromEntries(Object.entries(o).reverse()),b,provenance);
+        assert.equal(first,second);assert.equal(await scientificDigest(first),await scientificDigest(second));
+        const parsed=JSON.parse(first);assert.equal(parsed.science.engineVersion, a.engineVersion);assert.equal(parsed.science.referenceVersion,a.referenceVersion);
+        assert.ok(!Object.hasOwn(parsed.science,'calculatedAt')&&!Object.hasOwn(parsed.science,'id')&&!Object.hasOwn(parsed.science,'childId'));
+        if(parsed.science.intergrowthContext)assert.ok(!Object.hasOwn(parsed.science.intergrowthContext,'calculatedAt'));
+        const changed=structuredClone(provenance);changed.data[evidenceData[0]]='b'.repeat(64);
+        assert.notEqual(await scientificDigest(scientificSnapshot(o,a,changed)),await scientificDigest(first));
+        const bad=structuredClone(provenance);delete bad.scripts[evidenceScripts[0]];
+        assert.throws(()=>scientificSnapshot(o,a,bad),{code:'invalid_input'});
+    }
+});
