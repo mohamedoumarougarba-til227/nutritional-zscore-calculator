@@ -54,9 +54,9 @@ do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_se
  begin perform public.collab_submit_personal_transfer(o,s,l,jsonb_set(items,'{0,observation,weight}','13000'),k);raise exception 'changed replay accepted';exception when unique_violation then null;end;
  begin perform public.collab_submit_personal_transfer(o,s,l,items,gen_random_uuid());raise exception 'duplicate pending visit';exception when unique_violation then null;end;
  if (select count(*) from public.collab_list_personal_transfers(o,s,l,null,25))<>1 or not exists(select 1 from public.collab_list_personal_transfers(o,s,l,null,25) t where t.submitted_by=auth.uid() and t.source_author='unverified') then raise exception 'own transfer list';end if;
- if (select count(*) from public.collab_read_personal_transfer(o,s,l,tid))<>2 then raise exception 'own transfer read';end;
+ if (select count(*) from public.collab_read_personal_transfer(o,s,l,tid))<>2 then raise exception 'own transfer read';end if;
  begin perform public.collab_create_shared_contribution(o,s,l,'81000000-0000-8000-8000-000000000011','81000000-0000-8000-8000-000000000012',v,gen_random_uuid());raise exception 'reserved visit consumed';exception when unique_violation then null;end;
- begin perform public.collab_review_personal_transfer(o,s,l,tid,array[1],'Self review',gen_random_uuid());raise exception 'self review accepted';exception when insufficient_privilege then null;end if;
+ begin perform public.collab_review_personal_transfer(o,s,l,tid,array[1],'Self review',gen_random_uuid());raise exception 'self review accepted';exception when insufficient_privilege then null;end;
  if (select count(*) from public.collab_list_shared_contributions(o,s,l,null,25))<>0 then raise exception 'premature materialization';end if;
  perform set_config('zscore_test.transfer',tid::text,true);
 end$$;

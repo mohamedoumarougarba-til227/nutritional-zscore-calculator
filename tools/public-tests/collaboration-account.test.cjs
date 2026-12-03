@@ -254,3 +254,26 @@ test('recovering a pending creation retains the original UUID and cannot overwri
     const block=src.slice(src.indexOf('    async #restoreClinicalRecovery('),src.indexOf('    #contributionView(body){'));
     assert.match(block,/#clinicalRequests\.restore\(/);assert.doesNotMatch(block,/\.rpc\(|#retryClinicalWrite\(|localStorage|indexedDB/);
 });
+
+test('transfer inbox checks ownership, exact item ordering and terminal receipt consistency',()=>{
+    const {safeTransferRows,safeTransferItems,safeTransferReceipt}=require('../../src/js/components/collaboration-account.js');
+    const other='81000000-0000-4000-8000-000000000002',date='2026-12-03T00:00:00Z';
+    const raw={id,submitted_by:other,created_at:date,item_count:2,source_kind:'personal_local',source_author:'unverified',status:'partial'};
+    assert.throws(()=>safeTransferRows([raw],null,id,false),{code:'invalid_response'});
+    const row=safeTransferRows([raw],null,id,true)[0];assert.equal(row.count,2);
+    assert.throws(()=>safeTransferRows([raw,raw],null,id,true),{code:'invalid_response'});
+    assert.throws(()=>safeTransferRows([{...raw,source_author:'verified'}],null,id,true),{code:'invalid_response'});
+    const receipt={id,status:'partial',submitted_by:other,reviewer_id:id,source_author:'unverified',reason:'Synthetic',created_at:date,item_count:2,accepted:[{ordinal:2,contribution_id:id}]};
+    assert.equal(safeTransferReceipt(receipt,row).accepted[0].ordinal,2);
+    assert.throws(()=>safeTransferReceipt({...receipt,accepted:[]},row),{code:'invalid_response'});
+    assert.throws(()=>safeTransferReceipt({...receipt,reviewer_id:other},row),{code:'invalid_response'});
+    assert.throws(()=>safeTransferReceipt(null,row),{code:'revision_conflict'});
+    assert.equal(safeTransferReceipt(null,{...row,status:'pending'}),null);
+    const items=[{ordinal:1,subject_id:id,visit_id:id,observation:{weight:12000}},{ordinal:2,subject_id:id,visit_id:other,observation:{weight:13000}}];
+    assert.equal(safeTransferItems(items,row,o=>Number.isFinite(o.weight)).length,2);
+    assert.throws(()=>safeTransferItems(items.slice().reverse(),row,()=>true),{code:'invalid_response'});
+    assert.throws(()=>safeTransferItems([items[0],{...items[1],visit_id:id}],row,()=>true),{code:'invalid_response'});
+    const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const block=src.slice(src.indexOf('    async #loadTransferInbox('),src.indexOf('    #contributionView(body){'));
+    assert.match(block,/#freshContext\(\)/);assert.doesNotMatch(block,/collab_review_personal_transfer|collab_submit_personal_transfer|localStorage|indexedDB/);
+});
