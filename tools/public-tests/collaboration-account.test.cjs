@@ -277,3 +277,18 @@ test('transfer inbox checks ownership, exact item ordering and terminal receipt 
     const block=src.slice(src.indexOf('    async #loadTransferInbox('),src.indexOf('    async #openTransferPreview('));
     assert.match(block,/#freshContext\(\)/);assert.doesNotMatch(block,/collab_review_personal_transfer|collab_submit_personal_transfer|localStorage|indexedDB/);
 });
+
+test('transfer writes preserve request and exact selection until validated acknowledgement',()=>{
+    const {PendingTransferWrite}=require('../../src/js/components/collaboration-account.js');
+    const scope={accountId:id,organizationId:id,serviceId:id},base={target_org:id,target_service:id,target_lot:id,request_key:id};
+    const pending=new PendingTransferWrite(),args={...base,items:[{subject_key:id,visit_key:id,observation:{weight:12000}}]};
+    const item=pending.begin(scope,id,'collab_submit_personal_transfer',args,1);
+    args.items[0].observation.weight=13000;assert.equal(item.payload.items[0].observation.weight,12000);
+    assert.ok(Object.isFrozen(item.payload.items[0].observation));assert.equal(pending.forScope(scope,id),item);
+    assert.throws(()=>pending.accept(item,{id,status:'pending',item_count:2}),{code:'invalid_response'});
+    assert.ok(pending.active);pending.accept(item,{id,status:'pending',item_count:1});assert.ok(!pending.active);
+    const review=pending.begin(scope,id,'collab_review_personal_transfer',{...base,target_transfer:id,accepted_ordinals:[2],reason:'Synthetic'},2);
+    assert.throws(()=>pending.accept(review,{id,status:'accepted',accepted_count:1,refused_count:1}),{code:'invalid_response'});
+    assert.throws(()=>pending.forScope({...scope,accountId:'81000000-0000-4000-8000-000000000002'},id),{code:'forbidden'});
+    assert.deepEqual(pending.accept(review,{id,status:'partial',accepted_count:1,refused_count:1}),{id,status:'partial',accepted_count:1,refused_count:1});
+});

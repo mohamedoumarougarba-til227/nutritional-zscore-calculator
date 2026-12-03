@@ -78,6 +78,11 @@ fr:{transferInbox:'Transferts reçus et envoyés',transferPending:'En attente',t
 en:{transferInbox:'Received and sent transfers',transferPending:'Pending',transferAccepted:'Accepted in full',transferPartial:'Partially accepted',transferRefused:'Refused',transferSubmitter:'Submitter',transferReviewer:'Transfer reviewer',transferCount:'Visit count',transferRead:'View request',transferReviewReason:'Decision reason',transferImportedDraft:'Accepted visit: imported draft',transferRejectedVisit:'Refused visit',transferOriginalUnknown:'Original author unverified',transferReceipt:'Intake decision (not clinical validation)',transferInboxReadOnly:'Read only; submission and decisions will be enabled after qualification.',transferCustodian:'Submitter / contribution custodian'},
 ar:{transferInbox:'عمليات النقل الواردة والصادرة',transferPending:'قيد الانتظار',transferAccepted:'مقبول بالكامل',transferPartial:'مقبول جزئياً',transferRefused:'مرفوض',transferSubmitter:'مقدم الطلب',transferReviewer:'مراجع النقل',transferCount:'عدد الزيارات',transferRead:'عرض الطلب',transferReviewReason:'سبب القرار',transferImportedDraft:'زيارة مقبولة: مسودة مستوردة',transferRejectedVisit:'زيارة مرفوضة',transferOriginalUnknown:'المؤلف الأصلي غير متحقق منه',transferReceipt:'قرار الاستلام (ليس اعتماداً سريرياً)',transferInboxReadOnly:'للقراءة فقط؛ سيتم تفعيل الإرسال والقرارات بعد التأهيل.',transferCustodian:'مقدم الطلب / مسؤول المساهمة'}
 };for(const lang of Object.keys(transferInboxLabels))Object.assign(labels[lang],transferInboxLabels[lang]);
+const transferActionLabels={
+fr:{transferLocal:'Aperçu local. Utilisez exclusivement des données fictives. Aucun envoi sans confirmation.',transferInboxReadOnly:'Réception et décisions sur données fictives uniquement.',transferSend:'Envoyer au service',transferSendConfirm:'Envoyer uniquement ces visites fictives au service et au lot affichés ?',transferReview:'Enregistrer la décision de réception',transferPick:'Cocher les visites à accepter. Aucune case cochée = refus total.',transferReviewConfirm:'Confirmer cette décision définitive de réception ? Les visites acceptées deviennent des brouillons, pas des résultats validés.',transferSent:'Demande de transfert enregistrée.',transferDecided:'Décision de réception enregistrée.',transferUnknown:'Réponse du transfert non confirmée. Relancez exactement la même opération, sans créer une nouvelle demande.',transferExit:'Abandonner la reprise en mémoire ? Le serveur peut déjà avoir enregistré l’opération. Consultez les transferts après reconnexion.',transferRefresh:'Écriture confirmée. Actualisez le lot pour consulter les transferts.'},
+en:{transferLocal:'Local preview. Synthetic data only. Nothing is sent without confirmation.',transferInboxReadOnly:'Synthetic intake and decisions only.',transferSend:'Send to service',transferSendConfirm:'Send only these synthetic visits to the displayed service and lot?',transferReview:'Save intake decision',transferPick:'Check visits to accept. No checked visits means full refusal.',transferReviewConfirm:'Confirm this final intake decision? Accepted visits become drafts, not validated results.',transferSent:'Transfer request saved.',transferDecided:'Intake decision saved.',transferUnknown:'Transfer response unconfirmed. Retry exactly the same operation instead of creating a new request.',transferExit:'Discard in-memory recovery? The server may already have saved the operation. Check transfers after signing in again.',transferRefresh:'Write confirmed. Refresh the lot to view transfers.'},
+ar:{transferLocal:'معاينة محلية. بيانات اصطناعية فقط. لا إرسال دون تأكيد.',transferInboxReadOnly:'الاستلام والقرارات للبيانات الاصطناعية فقط.',transferSend:'إرسال إلى الخدمة',transferSendConfirm:'إرسال هذه الزيارات الاصطناعية فقط إلى الخدمة والدفعة المعروضتين؟',transferReview:'حفظ قرار الاستلام',transferPick:'حدد الزيارات المقبولة. عدم التحديد يعني الرفض الكلي.',transferReviewConfirm:'تأكيد قرار الاستلام النهائي؟ تصبح الزيارات المقبولة مسودات وليست نتائج معتمدة.',transferSent:'تم حفظ طلب النقل.',transferDecided:'تم حفظ قرار الاستلام.',transferUnknown:'لم يتم تأكيد الاستجابة. أعد العملية نفسها دون إنشاء طلب جديد.',transferExit:'إلغاء الاستعادة في الذاكرة؟ ربما حفظ الخادم العملية. تحقق من عمليات النقل بعد تسجيل الدخول.',transferRefresh:'تم تأكيد الحفظ. حدّث الدفعة لعرض عمليات النقل.'}
+};for(const lang of Object.keys(transferActionLabels))Object.assign(labels[lang],transferActionLabels[lang]);
 const locale=lang=>Object.hasOwn(labels,lang)?lang:'en';
 const isUuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const coded=code=>Object.assign(new Error(code),{code});
@@ -317,6 +322,39 @@ class RequestKeys{
 }
 // A single unconfirmed clinical write lives in memory only. Never replace its payload,
  // destination or request UUID after a lost response.
+class PendingTransferWrite{
+    #item=null;
+    get active(){return this.#item!==null;}
+    begin(scope,lot,name,payload,count){
+        if(this.#item)throw coded('pending_request');
+        if(!scope||![scope.accountId,scope.organizationId,scope.serviceId,lot,payload?.request_key].every(isUuid)||payload.target_org!==scope.organizationId||payload.target_service!==scope.serviceId||payload.target_lot!==lot||!Number.isInteger(count)||count<1||count>25)throw coded('forbidden');
+        const p=JSON.parse(JSON.stringify(payload));
+        if(name==='collab_submit_personal_transfer'){
+            if(!Array.isArray(p.items)||p.items.length!==count)throw coded('invalid_input');
+            for(const item of p.items){Object.freeze(item.observation);Object.freeze(item);}Object.freeze(p.items);
+        }else if(name==='collab_review_personal_transfer'){
+            if(!isUuid(p.target_transfer)||!Array.isArray(p.accepted_ordinals)||p.accepted_ordinals.length>count||new Set(p.accepted_ordinals).size!==p.accepted_ordinals.length||!p.accepted_ordinals.every(n=>Number.isInteger(n)&&n>=1&&n<=count)||typeof p.reason!=='string'||!p.reason.trim()||p.reason.length>500)throw coded('invalid_input');
+            Object.freeze(p.accepted_ordinals);
+        }else throw coded('invalid_input');
+        this.#item=Object.freeze({account:scope.accountId,org:scope.organizationId,service:scope.serviceId,lot,name,count,payload:Object.freeze(p)});return this.#item;
+    }
+    forScope(scope,lot){
+        const x=this.#item;
+        if(!x||!scope||x.account!==scope.accountId||x.org!==scope.organizationId||x.service!==scope.serviceId||x.lot!==lot)throw coded('forbidden');
+        return x;
+    }
+    accept(item,out){
+        if(item!==this.#item||!out||!isUuid(out.id))throw coded('invalid_response');
+        if(item.name==='collab_submit_personal_transfer'){
+            if(out.status!=='pending'||out.item_count!==item.count)throw coded('invalid_response');
+        }else{
+            const n=item.payload.accepted_ordinals.length;
+            if(out.id!==item.payload.target_transfer||out.accepted_count!==n||out.refused_count!==item.count-n||out.status!==(n===0?'refused':n===item.count?'accepted':'partial'))throw coded('invalid_response');
+        }
+        this.clear();return out;
+    }
+    clear(){this.#item=null;}
+}
 class PendingClinicalWrite{
     #item=null;
     get active(){return this.#item!==null;}
@@ -371,7 +409,7 @@ class CollaborationAccountPanel{
     #ownershipOffers=[];#ownershipOpen=false;
     #clinicalTarget=null;#clinicalContext=null;
     #workspace=null;#workspaceContext=null;#lots=[];#lotCursor=null;
-    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;#transferPreview=null;#transferInbox=null;
+    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;#transferPreview=null;#transferInbox=null;#transferWrite=new PendingTransferWrite();
     #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog,clinicalUI=null){
@@ -430,13 +468,13 @@ class CollaborationAccountPanel{
         update();if(this.#resendUntil>Date.now())this.#resendTimer=setInterval(update,1000);
     }
     #alternate(body,lead,key,fn){const row=this.#el('div','','collab-alternate');if(lead)row.append(this.#el('span',this.#t(lead)));this.#link(row,key,fn);body.append(row);}
-    #mayLeaveClinical(){return this.#clinicalRequests.active?window.confirm(this.#t('writeExit')):!this.#editor||window.confirm(this.#t('draftUnsaved'));}
+    #mayLeaveClinical(){return this.#clinicalRequests.active?window.confirm(this.#t('writeExit')):this.#transferWrite.active?window.confirm(this.#t('transferExit')):!this.#editor||window.confirm(this.#t('draftUnsaved'));}
     #switch(view){this.#view=view;this.#message='';this.#render();this.#dialog.querySelector('.collab-heading')?.focus({preventScroll:true});}
      #clearClinical(){this.#clinicalTarget=null;this.#clinicalContext=null;}
     #clearMembers(){this.#clearClinical();this.#members=[];this.#memberCursor=null;this.#memberTarget=null;this.#membersOpen=false;this.#memberService=null;}
     #clearInvitations(){this.#invitations=[];this.#inviteCursor=null;this.#inviteOpen=false;this.#inviteDelivery=null;}
     #clearOwnership(){this.#ownershipOffers=[];this.#ownershipOpen=false;}
-    #clearLot(){this.#transferPreview=null;this.#transferInbox=null;this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
+    #clearLot(){this.#transferPreview=null;this.#transferInbox=null;this.#transferWrite.clear();this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
     #clearWorkspace(){this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#lots=[];this.#lotCursor=null;}
     #clearSpaces(){this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
     #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
@@ -456,7 +494,7 @@ class CollaborationAccountPanel{
         const status=this.#dialog.querySelector('[data-collab-status]');if(status)status.textContent=this.#t('busy');
         try{await fn();}
         catch(e){this.#message=this.#error(e);if(['workspace','contributions'].includes(this.#view)&&['forbidden','mfa_required','unverified_session'].includes(e?.code)){this.#clearWorkspace();this.#view='spaces';}if(this.#client.state.phase==='signed_out'){const view=this.#view,email=this.#email,cooldown=this.#resendUntil;this.#afterSignout();this.#resendUntil=cooldown;if(['login','signup','recover','verifySignup','verifyRecovery'].includes(view)){this.#view=view;this.#email=email;}}}
-        finally{if(this.#clinicalRequests.active&&!['recoveryPrepared','recoveryLoaded','recoveryInvalid'].includes(this.#message))this.#message='writeUnknown';this.#busy=false;if(this.#dialog.open){this.#render();const status=this.#dialog.querySelector('[data-collab-status]');if(this.#message&&status){status.tabIndex=-1;status.focus({preventScroll:true});}}}
+        finally{if(this.#transferWrite.active)this.#message='transferUnknown';if(this.#clinicalRequests.active&&!['recoveryPrepared','recoveryLoaded','recoveryInvalid'].includes(this.#message))this.#message='writeUnknown';this.#busy=false;if(this.#dialog.open){this.#render();const status=this.#dialog.querySelector('[data-collab-status]');if(this.#message&&status){status.tabIndex=-1;status.focus({preventScroll:true});}}}
     }
     async #afterAuth(){
         this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#clearSpaces();
@@ -946,6 +984,34 @@ class CollaborationAccountPanel{
         const rows=safeContributionHistory(await this.#client.rpc('collab_list_shared_contribution_history',{...this.#params(),target_contribution:row.id,after_revision:after,page_size:PAGE}),after,window.CollaborationObservation.shape);
         this.#contributionHistory={row,after,rows};
     }
+    async #sendTransfer(){
+        const state=this.#transferPreview;
+        if(!state?.plan||this.#transferWrite.active||this.#clinicalRequests.active||!window.confirm(this.#t('transferSendConfirm')))return;
+        const ctx=await this.#freshContext();
+        if(this.#transferPreview!==state||this.#workspace?.scope!==state.scope||this.#lot!==state.lot||!ctx.permissions.contribute||!ctx.permissions.read_own)throw coded('forbidden');
+        const payload=await window.CollaborationObservation.transferSubmission(state.scope,state.lot.id,state.plan,crypto.randomUUID());
+        if(this.#transferPreview!==state||this.#workspace?.scope!==state.scope||this.#lot!==state.lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==state.scope.accountId)throw coded('forbidden');
+        this.#transferWrite.begin(state.scope,state.lot.id,'collab_submit_personal_transfer',payload,state.plan.items.length);
+        await this.#retryTransferWrite();
+    }
+    async #decideTransfer(box,row,ordinals,reason){
+        if(this.#transferInbox!==box||box.detail?.row!==row||row.status!=='pending'||row.submitter===box.scope.accountId||this.#transferWrite.active||this.#clinicalRequests.active)throw coded('forbidden');
+        if(!reason.trim()||reason.length>500)throw coded('invalid_input');
+        if(!window.confirm(this.#t('transferReviewConfirm')))return;
+        const ctx=await this.#freshContext();
+        if(this.#transferInbox!==box||this.#workspace?.scope!==box.scope||this.#lot!==box.lot||!ctx.permissions.review||!ctx.permissions.read_all)throw coded('forbidden');
+        this.#transferWrite.begin(box.scope,box.lot.id,'collab_review_personal_transfer',{...this.#params(),target_lot:box.lot.id,target_transfer:row.id,accepted_ordinals:[...ordinals].sort((a,b)=>a-b),reason:reason.trim(),request_key:crypto.randomUUID()},row.count);
+        await this.#retryTransferWrite();
+    }
+    async #retryTransferWrite(){
+        const scope=this.#workspace?.scope,lot=this.#lot,item=this.#transferWrite.forScope(scope,lot?.id);
+        const ctx=await this.#freshContext(),sending=item.name==='collab_submit_personal_transfer';
+        if(this.#workspace?.scope!==scope||this.#lot!==lot||!(sending?ctx.permissions.contribute&&ctx.permissions.read_own:ctx.permissions.review&&ctx.permissions.read_all))throw coded('forbidden');
+        this.#transferWrite.accept(item,await this.#client.rpc(item.name,item.payload));
+        // Acknowledgement is independent of subsequent reads. Never resend on refresh.
+        this.#transferPreview=null;this.#transferInbox=null;
+        await this.#refreshConfirmedContribution(lot,sending?'transferSent':'transferDecided');
+    }
     async #loadTransferInbox(after=null){
         const scope=this.#workspace?.scope,lot=this.#lot;
         this.#transferInbox=null;this.#preview=null;this.#contributionHistory=null;
@@ -990,12 +1056,21 @@ class CollaborationAccountPanel{
                     this.#p(section,this.#t('transferReviewer')+' : '+receipt.reviewer,'hint');
                     this.#p(section,this.#t('transferReviewReason')+' : '+receipt.reason);
                 }
+                const reviewing=!receipt&&row.status==='pending'&&row.submitter!==box.scope.accountId&&ctx.permissions.review&&ctx.permissions.read_all;
+                const choices=new Map();
                 for(const item of items){
                     const detail=this.#el('section','','card');
                     const accepted=receipt?.accepted.find(a=>a.ordinal===item.ordinal);
                     detail.append(this.#el('strong',this.#t('visit')+' '+item.ordinal+(receipt?' · '+this.#t(accepted?'transferImportedDraft':'transferRejectedVisit'):'')));
+                    if(reviewing){const label=this.#el('label',this.#t('visit')+' '+item.ordinal),check=this.#el('input');check.type='checkbox';check.disabled=this.#busy;label.prepend(check);detail.append(label);choices.set(item.ordinal,check);}
                     if(accepted)this.#p(detail,accepted.contribution,'hint');
                     this.#observationValues(detail,item.observation);section.append(detail);
+                }
+                if(reviewing){
+                    this.#p(section,this.#t('transferPick'),'notice');
+                    const form=this.#el('form','','collab-form'),reason=this.#field(form,'transferReviewReason','text','',true,500);
+                    const button=this.#el('button',this.#t('transferReview'),'btn primary');button.type='submit';button.disabled=this.#busy;form.append(button);
+                    form.addEventListener('submit',e=>{e.preventDefault();if(this.#busy)return;const accepted=[...choices].filter(([,c])=>c.checked).map(([n])=>n);void this.#run(()=>this.#decideTransfer(box,row,accepted,reason.value));});section.append(form);
                 }
             }
             body.append(section);
@@ -1037,7 +1112,7 @@ class CollaborationAccountPanel{
                 section.append(this.#el('strong',this.#t('visit')+' '+(i+1)));
                 this.#p(section,item.visit_key,'hint');this.#observationValues(section,item.observation);body.append(section);
             });
-            this.#p(body,this.#t('transferNoSend'),'notice');return;
+            this.#button(body,'transferSend',()=>void this.#run(()=>this.#sendTransfer()),true);return;
         }
         if(!state.page.total){this.#p(body,this.#t('transferEmpty'),'hint');return;}
         this.#p(body,this.#t('transferPageHelp'),'hint');
@@ -1115,6 +1190,7 @@ class CollaborationAccountPanel{
             }
             this.#button(body,'writeRetry',()=>void this.#run(()=>this.#retryClinicalWrite()),true);return;
         }
+        if(this.#transferWrite.active){this.#p(body,this.#t('transferUnknown'),'notice');this.#button(body,'writeRetry',()=>void this.#run(()=>this.#retryTransferWrite()),true);return;}
         if(this.#editor){this.#contributionEditor(body);return;}
         if(this.#transferPreview){this.#personalTransferView(body);return;}
         if(this.#transferInbox){this.#transferInboxView(body);return;}
@@ -1210,7 +1286,7 @@ class CollaborationAccountPanel{
         const close=this.#button(top,'close',()=>{if(!this.#busy&&!this.#enrollment&&this.#mayLeaveClinical())d.close();});close.textContent='×';close.classList.add('collab-close');close.setAttribute('aria-label',this.#t('close'));close.disabled=this.#busy||!!this.#enrollment;d.append(top);
         const body=this.#el('div','','dialog-body collab-body');d.append(body);
         const warning=this.#el('details','','collab-pilot');warning.append(this.#el('summary',this.#t('pilotShort')),this.#el('p',this.#t('warning')));body.append(warning);
-        const status=this.#p(body,this.#message?this.#t(this.#message):'','collab-status');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');if(this.#message&&!['sent','created','quotaSaved','changed','memberSaved','inviteSent','inviteAccepted','inviteRevoked','inviteCopied','ownerOffered','ownerAccepted','ownerCancelled','clinicalSaved','lotCreated','savedContribution','actionSaved','writeRefresh','writeAccessChanged','recoveryPrepared','recoveryLoaded'].includes(this.#message))status.classList.add('is-error');
+        const status=this.#p(body,this.#message?this.#t(this.#message):'','collab-status');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');if(this.#message&&!['sent','created','quotaSaved','changed','memberSaved','inviteSent','inviteAccepted','inviteRevoked','inviteCopied','ownerOffered','ownerAccepted','ownerCancelled','clinicalSaved','lotCreated','savedContribution','actionSaved','writeRefresh','writeAccessChanged','recoveryPrepared','recoveryLoaded','transferSent','transferDecided','transferRefresh'].includes(this.#message))status.classList.add('is-error');
         const state=this.#client.state;
         if(state.phase!=='ready'||(this.#workspace&&state.accountId!==this.#workspace.scope.accountId))this.#clearWorkspace();
         if(state.phase==='signed_out')this.#signedOut(body);
@@ -1228,6 +1304,6 @@ class CollaborationAccountPanel{
         }
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,safeTransferRows,safeTransferItems,safeTransferReceipt};
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,safeTransferRows,safeTransferItems,safeTransferReceipt};
 else window.CollaborationAccountPanel=CollaborationAccountPanel;
 })();
