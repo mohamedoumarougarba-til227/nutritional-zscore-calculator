@@ -129,6 +129,43 @@ async function scientificDigest(serialized){
     const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(serialized));
     return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
 }
+const transferUuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const boundedSourceId=v=>typeof v==='string'&&v.length>0&&v.length<=200;
+function transferKeyFromDigest(hash){
+    assert(typeof hash==='string'&&/^[a-f0-9]{64}$/.test(hash));
+    const raw=hash.slice(0,12)+'8'+hash.slice(13,16)+(8+(parseInt(hash[16],16)&3)).toString(16)+hash.slice(17,32);
+    return [raw.slice(0,8),raw.slice(8,12),raw.slice(12,16),raw.slice(16,20),raw.slice(20)].join('-');
+}
+async function preparePersonalTransfer(sourceScope,destinationScope,lotId,selected,core){
+    // Neither a storage reader nor an RPC client is accepted here. The caller must
+    // explicitly select and supply local entries. No source names or original IDs travel.
+    assert(sourceScope?.kind==='personal'&&sourceScope.key==='personal'&&!sourceScope.accountId&&!sourceScope.organizationId&&!sourceScope.serviceId);
+    assert(destinationScope?.kind==='organization'&&[destinationScope.accountId,destinationScope.organizationId,destinationScope.serviceId,lotId].every(v=>typeof v==='string'&&transferUuid.test(v)));
+    assert(Array.isArray(selected)&&selected.length>0&&selected.length<=50);
+    const destination=Object.freeze({account_id:destinationScope.accountId.toLowerCase(),organization_id:destinationScope.organizationId.toLowerCase(),service_id:destinationScope.serviceId.toLowerCase(),lot_id:lotId.toLowerCase()});
+    const sourceIds=new Set();
+    const captured=selected.map(entry=>{
+        const child=entry?.child;
+        assert(child&&boundedSourceId(child.id)&&boundedSourceId(child.visitId)&&!sourceIds.has(child.visitId));
+        sourceIds.add(child.visitId);
+        // Persisted child measures are already canonical g/cm, even if display
+        // preferences retain kg/m from the source form. Never convert twice.
+        const observation=projectSharedObservation({...child,weightUnit:'g',heightUnit:'cm'},core);
+        return {subject:child.id,visit:child.visitId,observation};
+    });
+    const namespace=[destination.account_id,destination.organization_id,destination.service_id];
+    const derived=(kind,id)=>scientificDigest(JSON.stringify(['zscore-personal-transfer-v1',namespace,kind,id])).then(transferKeyFromDigest);
+    const items=await Promise.all(captured.map(async item=>Object.freeze({
+        subject_key:await derived('subject',item.subject),visit_key:await derived('visit',item.visit),
+        observation:item.observation
+    })));
+    const body={format:'zscore-personal-transfer-plan',version:1,source:'personal_local',source_author:'unverified',destination,items};
+    const serialized=JSON.stringify(canonicalEvidence(body));
+    assert(new TextEncoder().encode(serialized).byteLength<=131072);
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(serialized));
+    const fingerprint=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+    return Object.freeze({...body,items:Object.freeze(items),fingerprint});
+}
 function validateField(type,value){
     if(type.endsWith('?'))return value===null||validateField(type.slice(0,-1),value);
     if(type.startsWith('text'))return safeText(value,Number(type.slice(4)));
@@ -342,7 +379,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts])});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer});}
 
 })();

@@ -163,3 +163,26 @@ test('scientific evidence is stable across random result identifiers and calcula
         assert.throws(()=>scientificSnapshot(o,a,bad),{code:'invalid_input'});
     }
 });
+
+test('personal transfer preparation is explicit, destination-bound, minimal and leaves the original untouched',async()=>{
+    const {WorkspaceScope}=require('../../src/js/services/storage-manager.js'),{ClinicalEngine}=require('../../src/js/services/clinical-engine.js');
+    const {preparePersonalTransfer}=require('../../src/js/services/collaboration-client.js');
+    const source=WorkspaceScope.personal(),dest=WorkspaceScope.organization(id,factor,challenge);
+    const first={child:{id:'private-child',visitId:'private-visit-1',name:'Never send this name',caseId:'private-case',ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12500,height:88,weightUnit:'kg',heightUnit:'m'},result:{id:'private-result',referenceVersion:'old-reference'}};
+    const second=structuredClone(first);second.child.visitId='private-visit-2';second.child.weight=13000;
+    const before=JSON.stringify([first,second]);
+    const a=await preparePersonalTransfer(source,dest,id,[first,second],ClinicalEngine);
+    const b=await preparePersonalTransfer(source,dest,id,[first,second],ClinicalEngine);
+    assert.equal(a.fingerprint,b.fingerprint);assert.equal(a.items[0].subject_key,a.items[1].subject_key);assert.notEqual(a.items[0].visit_key,a.items[1].visit_key);
+    assert.equal(a.items[0].observation.weight,12500);assert.equal(a.items[0].observation.height,88);
+    assert.equal(a.source_author,'unverified');assert.equal(JSON.stringify([first,second]),before);assert.ok(Object.isFrozen(a.items[0].observation)&&Object.isFrozen(a.items)&&Object.isFrozen(a.destination));
+    for(const secret of ['private-child','private-visit','Never send','private-case','private-result','old-reference'])assert.ok(!JSON.stringify(a).includes(secret));
+    const different=await preparePersonalTransfer(source,WorkspaceScope.organization(id,factor,id),id,[first],ClinicalEngine);
+    assert.notEqual(different.items[0].visit_key,a.items[0].visit_key);
+    const otherLot=await preparePersonalTransfer(source,dest,factor,[first,second],ClinicalEngine);
+    assert.equal(otherLot.items[0].visit_key,a.items[0].visit_key);assert.notEqual(otherLot.fingerprint,a.fingerprint);
+    await assert.rejects(()=>preparePersonalTransfer(dest,dest,id,[first],ClinicalEngine),{code:'invalid_input'});
+    await assert.rejects(()=>preparePersonalTransfer(source,dest,id,[first,first],ClinicalEngine),{code:'invalid_input'});
+    await assert.rejects(()=>preparePersonalTransfer(source,dest,id,[],ClinicalEngine),{code:'invalid_input'});
+    await assert.rejects(()=>preparePersonalTransfer(source,dest,id,Array(51).fill(first),ClinicalEngine),{code:'invalid_input'});
+});
