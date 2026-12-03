@@ -53,6 +53,11 @@ en:{openLot:'Open lot',contributions:'Contributions',newContribution:'New contri
 ar:{openLot:'فتح الدفعة',contributions:'المساهمات',newContribution:'مساهمة جديدة',newSubject:'موضوع اصطناعي جديد',subject:'معرّف الموضوع',visit:'معرّف الزيارة',author:'المؤلف',revision:'المراجعة',draft:'مسودة',submitted:'مرسلة',correction:'تحتاج إلى تصحيح',validated:'معتمدة',refused:'مرفوضة',archived:'مؤرشفة',edit:'تصحيح القياسات',submit:'إرسال',request_correction:'طلب تصحيح',validate:'اعتماد المساهمة',refuse:'رفض',archive:'أرشفة',history:'السجل',create:'إنشاء',previewCalculation:'حساب / تحقق',saveContribution:'حفظ المسودة',savedContribution:'تم حفظ المساهمة.',writeRefresh:'تم تأكيد الحفظ. تعذر تحديث القائمة. حدّث الدفعة قبل إدخال مساهمة أخرى.',writeAccessChanged:'تم تأكيد الحفظ. يجب التحقق من الوصول إلى الدفعة مجدداً. لا تعد إدخال هذه المساهمة.',actionSaved:'تم حفظ القرار.',newCalculation:'حساب محلي بالمراجع المحملة حالياً؛ النتيجة غير محفوظة على الخادم.',draftUnsaved:'هل تريد المغادرة وتجاهل التعديلات غير المحفوظة؟',noSubjectMatch:'اختر موضوعاً من المساهمات الظاهرة أو أنشئ موضوعاً اصطناعياً.',checkContribution:'تأكيد الإجراء على المراجعة المعروضة؟',contributionError:'تحقق من القياسات والمرجع المختار.',showObservation:'عرض القياسات والحساب',backLots:'العودة إلى الدفعات',eventActor:'الفاعل',historyNotice:'المراجعات والقرارات المسجلة؛ القياسات محفوظة فقط عند تغييرها.'}
 };
 for(const lang of Object.keys(contributionLabels))Object.assign(labels[lang],contributionLabels[lang]);
+const pendingWriteLabels={
+fr:{writeUnknown:'Réponse d’enregistrement non confirmée. La donnée peut déjà être enregistrée. Ne créez pas une nouvelle contribution.',writeRetry:'Réessayer la même opération',writeExit:'Abandonner la reprise de cette opération ? Elle peut déjà avoir été enregistrée. Vérifiez le lot avant toute nouvelle saisie. La reprise en mémoire sera perdue.',writeMemory:'Reprise disponible uniquement dans cette session ouverte ; aucune donnée clinique n’est copiée dans le stockage personnel.'},
+en:{writeUnknown:'The write response is unconfirmed. The record may already be saved. Do not create another contribution.',writeRetry:'Retry the same operation',writeExit:'Discard recovery of this operation? It may already have been saved. Check the lot before entering it again. The in-memory recovery will be lost.',writeMemory:'Recovery is available only in this open session; no clinical data is copied into personal storage.'},
+ar:{writeUnknown:'لم يتم تأكيد استجابة الحفظ. قد يكون السجل محفوظاً بالفعل. لا تنشئ مساهمة أخرى.',writeRetry:'إعادة محاولة العملية نفسها',writeExit:'هل تريد إلغاء استعادة هذه العملية؟ ربما تم حفظها بالفعل. تحقق من الدفعة قبل إعادة الإدخال. ستفقد الاستعادة في الذاكرة.',writeMemory:'الاستعادة متاحة في هذه الجلسة المفتوحة فقط؛ لا تُنسخ البيانات السريرية إلى التخزين الشخصي.'}
+};for(const lang of Object.keys(pendingWriteLabels))Object.assign(labels[lang],pendingWriteLabels[lang]);
 const locale=lang=>Object.hasOwn(labels,lang)?lang:'en';
 const isUuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const coded=code=>Object.assign(new Error(code),{code});
@@ -259,6 +264,43 @@ class RequestKeys{
     complete(scope){this.#pending.delete(scope);}
     clear(){this.#pending.clear();}
 }
+// A single unconfirmed clinical write lives in memory only. Never replace its payload,
+ // destination or request UUID after a lost response.
+class PendingClinicalWrite{
+    #item=null;
+    get active(){return this.#item!==null;}
+    begin(scope,lot,name,args){
+        if(!scope||!isUuid(scope.accountId)||!isUuid(scope.organizationId)||!isUuid(scope.serviceId)||!isUuid(lot)||
+           args.target_org!==scope.organizationId||args.target_service!==scope.serviceId||
+           !['collab_create_shared_contribution','collab_change_shared_contribution'].includes(name)||
+           (name==='collab_create_shared_contribution'&&args.target_lot!==lot))throw coded('forbidden');
+        if(this.#item)throw coded('pending_request');
+        const payload=JSON.parse(JSON.stringify(args));
+        if(Object.hasOwn(payload,'request_key'))throw coded('invalid_input');
+        if(payload.observation)Object.freeze(payload.observation);
+        if(payload.new_observation)Object.freeze(payload.new_observation);
+        payload.request_key=crypto.randomUUID();
+        this.#item=Object.freeze({account:scope.accountId,org:scope.organizationId,service:scope.serviceId,lot,name,payload:Object.freeze(payload)});
+        return this.#item;
+    }
+    forScope(scope,lot){
+        const x=this.#item;
+        if(!x||!scope||x.account!==scope.accountId||x.org!==scope.organizationId||x.service!==scope.serviceId||x.lot!==lot)throw coded('forbidden');
+        return x;
+    }
+    accept(item,out){
+        if(item!==this.#item||!out||!isUuid(out.id)||!Number.isSafeInteger(out.revision)||out.revision<1||!contributionStates.includes(out.status))throw coded('invalid_response');
+        const a=item.payload;
+        if(item.name==='collab_create_shared_contribution'){
+            if(out.revision!==1||out.status!=='draft')throw coded('invalid_response');
+        }else{
+            const expected={submit:'submitted',request_correction:'correction',validate:'validated',refuse:'refused',archive:'archived'}[a.operation];
+            if(out.id!==a.target_contribution||out.revision!==a.expected_revision+1||(a.operation==='edit'?!['draft','correction'].includes(out.status):out.status!==expected))throw coded('invalid_response');
+        }
+        this.clear();return out;
+    }
+    clear(){this.#item=null;}
+}
 // A confirmed mutation is never reported as failed because its read-back fails.
 async function confirmedWriteRefresh(refresh,current){
     if(!current())return 'scope_changed';
@@ -272,12 +314,12 @@ class CollaborationAccountPanel{
     #ownershipOffers=[];#ownershipOpen=false;
     #clinicalTarget=null;#clinicalContext=null;
     #workspace=null;#workspaceContext=null;#lots=[];#lotCursor=null;
-    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new RequestKeys();#lotRefreshPending=false;
+    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;
     #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog,clinicalUI=null){
         this.#dialog=dialog;this.#clinicalUI=clinicalUI;
-        dialog.addEventListener('cancel',e=>{if(this.#busy||this.#enrollment||(this.#editor&&!window.confirm(this.#t('draftUnsaved'))))e.preventDefault();});
+        dialog.addEventListener('cancel',e=>{if(this.#busy||this.#enrollment||!this.#mayLeaveClinical())e.preventDefault();});
         dialog.addEventListener('close',()=>{if(dialog.open)return;dialog.replaceChildren();this.#clearWorkspace();if(['workspace','contributions'].includes(this.#view))this.#view='spaces';this.#inviteDelivery=null;this.#message='';clearInterval(this.#resendTimer);this.#resendTimer=null;this.#opener?.focus({preventScroll:true});});
     }
     open(lang,opener){
@@ -331,6 +373,7 @@ class CollaborationAccountPanel{
         update();if(this.#resendUntil>Date.now())this.#resendTimer=setInterval(update,1000);
     }
     #alternate(body,lead,key,fn){const row=this.#el('div','','collab-alternate');if(lead)row.append(this.#el('span',this.#t(lead)));this.#link(row,key,fn);body.append(row);}
+    #mayLeaveClinical(){return this.#clinicalRequests.active?window.confirm(this.#t('writeExit')):!this.#editor||window.confirm(this.#t('draftUnsaved'));}
     #switch(view){this.#view=view;this.#message='';this.#render();this.#dialog.querySelector('.collab-heading')?.focus({preventScroll:true});}
      #clearClinical(){this.#clinicalTarget=null;this.#clinicalContext=null;}
     #clearMembers(){this.#clearClinical();this.#members=[];this.#memberCursor=null;this.#memberTarget=null;this.#membersOpen=false;this.#memberService=null;}
@@ -355,7 +398,7 @@ class CollaborationAccountPanel{
         const status=this.#dialog.querySelector('[data-collab-status]');if(status)status.textContent=this.#t('busy');
         try{await fn();}
         catch(e){this.#message=this.#error(e);if(['workspace','contributions'].includes(this.#view)&&['forbidden','mfa_required','unverified_session'].includes(e?.code)){this.#clearWorkspace();this.#view='spaces';}if(this.#client.state.phase==='signed_out'){const view=this.#view,email=this.#email,cooldown=this.#resendUntil;this.#afterSignout();this.#resendUntil=cooldown;if(['login','signup','recover','verifySignup','verifyRecovery'].includes(view)){this.#view=view;this.#email=email;}}}
-        finally{this.#busy=false;if(this.#dialog.open){this.#render();const status=this.#dialog.querySelector('[data-collab-status]');if(this.#message&&status){status.tabIndex=-1;status.focus({preventScroll:true});}}}
+        finally{if(this.#clinicalRequests.active)this.#message='writeUnknown';this.#busy=false;if(this.#dialog.open){this.#render();const status=this.#dialog.querySelector('[data-collab-status]');if(this.#message&&status){status.tabIndex=-1;status.focus({preventScroll:true});}}}
     }
     async #afterAuth(){
         this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#clearSpaces();
@@ -697,7 +740,7 @@ class CollaborationAccountPanel{
         this.#message='writeAccessChanged';
     }
     #newEditor(row=null){
-        if(this.#lotRefreshPending)throw coded('forbidden');
+        if(this.#lotRefreshPending||this.#clinicalRequests.active)throw coded('forbidden');
         const ctx=this.#workspaceContext,actor=this.#workspace.scope.accountId;
         if(!ctx.synthetic||!ctx.permissions.contribute||row&&!contributionControls(ctx,actor,row).includes('edit'))throw coded('forbidden');
         this.#preview=null;this.#contributionHistory=null;
@@ -795,13 +838,25 @@ class CollaborationAccountPanel{
         if(e.computed)this.#showClinical(resultBox,e.computed.entry);
         this.#button(body,'cancel',()=>{if(window.confirm(this.#t('draftUnsaved'))){this.#editor=null;this.#render();}});
     }
-    async #clinicalMutation(name,args,key){
-        const scope=this.#workspace.scope.key+':'+key,request=this.#clinicalRequests.get(scope,args);
-        try{
-            const out=await this.#client.rpc(name,{...args,request_key:request});
-            if(!out||!isUuid(out.id)||!Number.isSafeInteger(out.revision)||out.revision<1||!contributionStates.includes(out.status))throw coded('invalid_response');
-            this.#clinicalRequests.complete(scope);return out;
-        }catch(e){if(['invalid_input','forbidden','quota_or_rate_limit','revision_conflict','request_conflict'].includes(e?.code))this.#clinicalRequests.complete(scope);throw e;}
+    async #clinicalMutation(name,args){
+        const scope=this.#workspace.scope,lot=this.#lot.id,item=this.#clinicalRequests.begin(scope,lot,name,args);
+        try{return this.#clinicalRequests.accept(item,await this.#client.rpc(item.name,item.payload));}
+        catch(e){
+            // Only an explicit rejection of the first attempt may discard its request identity.
+            if(['invalid_input','forbidden','quota_or_rate_limit','revision_conflict','request_conflict'].includes(e?.code))this.#clinicalRequests.clear();
+            throw e;
+        }
+    }
+    async #retryClinicalWrite(){
+        const scope=this.#workspace.scope,lot=this.#lot,item=this.#clinicalRequests.forScope(scope,lot.id);
+        const ctx=await this.#freshContext();
+        if(this.#workspace?.scope!==scope||this.#lot!==lot)throw coded('forbidden');
+        const op=item.payload.operation,allowed=item.name==='collab_create_shared_contribution'||['edit','submit'].includes(op)?ctx.permissions.contribute:ctx.permissions.review&&ctx.permissions.read_all;
+        if(!allowed)throw coded('forbidden');
+        // Server performs the original revision/role checks and returns the original
+        // acknowledgement for an identical request that already committed.
+        this.#clinicalRequests.accept(item,await this.#client.rpc(item.name,item.payload));
+        await this.#refreshConfirmedContribution(lot,item.name==='collab_create_shared_contribution'||op==='edit'?'savedContribution':'actionSaved');
     }
     async #writeContribution(row,operation,observation,reason){
         const ctx=await this.#freshContext();
@@ -821,6 +876,7 @@ class CollaborationAccountPanel{
         if(!lot||!ctx?.synthetic||this.#workspace?.scope.accountId!==this.#client.state.accountId){this.#clearWorkspace();this.#view='spaces';this.#spaces(body);return;}
         this.#heading(body,'contributions','workspaceSynthetic');
         this.#p(body,this.#workspace.org.name+' — '+this.#workspace.service.name+' — '+lot.name,'hint');
+        if(this.#clinicalRequests.active){this.#p(body,this.#t('writeUnknown'),'notice');this.#p(body,this.#t('writeMemory'),'hint');this.#button(body,'writeRetry',()=>void this.#run(()=>this.#retryClinicalWrite()),true);return;}
         if(this.#editor){this.#contributionEditor(body);return;}
         this.#button(body,'backLots',()=>{this.#clearLot();this.#switch('workspace');});
         this.#button(body,'refresh',()=>void this.#run(async()=>{
@@ -910,11 +966,12 @@ class CollaborationAccountPanel{
     #render(){
         const d=this.#dialog;clearInterval(this.#resendTimer);this.#resendTimer=null;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';d.classList.toggle('collab-auth-compact',this.#client.state.phase!=='ready'||this.#view==='password');
         const top=this.#el('div','','dialog-top collab-top'),brand=this.#el('div','','collab-brand'),mark=this.#el('span','Z','brand-mark collab-mark'),name=this.#el('div'),h=this.#el('h2','Z-Score Niger');h.id='collaboration-dialog-title';mark.setAttribute('aria-hidden','true');name.append(h,this.#el('small',this.#t('brandSub')));brand.append(mark,name);top.append(brand);
-        const close=this.#button(top,'close',()=>{if(!this.#busy&&!this.#enrollment&&(!this.#editor||window.confirm(this.#t('draftUnsaved'))))d.close();});close.textContent='×';close.classList.add('collab-close');close.setAttribute('aria-label',this.#t('close'));close.disabled=this.#busy||!!this.#enrollment;d.append(top);
+        const close=this.#button(top,'close',()=>{if(!this.#busy&&!this.#enrollment&&this.#mayLeaveClinical())d.close();});close.textContent='×';close.classList.add('collab-close');close.setAttribute('aria-label',this.#t('close'));close.disabled=this.#busy||!!this.#enrollment;d.append(top);
         const body=this.#el('div','','dialog-body collab-body');d.append(body);
         const warning=this.#el('details','','collab-pilot');warning.append(this.#el('summary',this.#t('pilotShort')),this.#el('p',this.#t('warning')));body.append(warning);
         const status=this.#p(body,this.#message?this.#t(this.#message):'','collab-status');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');if(this.#message&&!['sent','created','quotaSaved','changed','memberSaved','inviteSent','inviteAccepted','inviteRevoked','inviteCopied','ownerOffered','ownerAccepted','ownerCancelled','clinicalSaved','lotCreated','savedContribution','actionSaved','writeRefresh','writeAccessChanged'].includes(this.#message))status.classList.add('is-error');
         const state=this.#client.state;
+        if(state.phase!=='ready'||(this.#workspace&&state.accountId!==this.#workspace.scope.accountId))this.#clearWorkspace();
         if(state.phase==='signed_out')this.#signedOut(body);
         else{
             if(state.phase!=='ready')this.#mfa(body,state);
@@ -925,11 +982,11 @@ class CollaborationAccountPanel{
             else if(this.#view==='platform'&&this.#platform)this.#admin(body);
             else this.#spaces(body);
             const foot=this.#el('div','','toolbar');d.append(foot);
-            this.#button(foot,'logout',()=>{if(this.#editor&&!window.confirm(this.#t('draftUnsaved')))return;void this.#run(async()=>{if(this.#enrollment)await this.#client.cancelEnrollment();try{await this.#client.signOut();}finally{this.#afterSignout();}});});
-            this.#button(foot,'logoutAll',()=>{if((!this.#editor||window.confirm(this.#t('draftUnsaved')))&&window.confirm(this.#t('logoutConfirm')))void this.#run(async()=>{if(this.#enrollment)await this.#client.cancelEnrollment();try{await this.#client.signOut({allDevices:true});}finally{this.#afterSignout();}});});
+            this.#button(foot,'logout',()=>{if(!this.#mayLeaveClinical())return;void this.#run(async()=>{if(this.#enrollment)await this.#client.cancelEnrollment();try{await this.#client.signOut();}finally{this.#afterSignout();}});});
+            this.#button(foot,'logoutAll',()=>{if(this.#mayLeaveClinical()&&window.confirm(this.#t('logoutConfirm')))void this.#run(async()=>{if(this.#enrollment)await this.#client.cancelEnrollment();try{await this.#client.signOut({allDevices:true});}finally{this.#afterSignout();}});});
         }
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh};
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite};
 else window.CollaborationAccountPanel=CollaborationAccountPanel;
 })();

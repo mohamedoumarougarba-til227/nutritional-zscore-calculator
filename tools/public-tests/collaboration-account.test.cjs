@@ -195,3 +195,31 @@ test('embedded calendar retains native picker in clinical fragment and isolates 
     assert.match(c,/\.calendar-control>\.calendar-toggle\{position:absolute/);
     assert.match(c,/\.calendar-fallback>\.calendar-native\{position:static/);
 });
+
+test('uncertain clinical write is frozen and retries only within exact account, organization, service and lot',()=>{
+    const {PendingClinicalWrite}=require('../../src/js/components/collaboration-account.js');
+    const other='81000000-0000-4000-8000-000000000002',lot='81000000-0000-4000-8000-000000000003';
+    const scope={accountId:id,organizationId:other,serviceId:id};
+    const args={target_org:other,target_service:id,target_lot:lot,subject_key:id,visit_key:other,observation:{weight:12000}};
+    const pending=new PendingClinicalWrite(),item=pending.begin(scope,lot,'collab_create_shared_contribution',args);
+    args.observation.weight=15000;
+    assert.equal(item.payload.observation.weight,12000);assert.ok(Object.isFrozen(item.payload.observation));assert.ok(Object.isFrozen(item.payload));
+    assert.equal(pending.forScope({...scope},lot),item);
+    for(const bad of [{accountId:other},{organizationId:id},{serviceId:other}])assert.throws(()=>pending.forScope({...scope,...bad},lot),{code:'forbidden'});
+    assert.throws(()=>pending.forScope(scope,other),{code:'forbidden'});
+    assert.throws(()=>pending.begin(scope,lot,'collab_create_shared_contribution',args),{code:'pending_request'});
+    for(const bad of [{id,revision:2,status:'draft'},{id,revision:1,status:'validated'}])assert.throws(()=>pending.accept(item,bad),{code:'invalid_response'});
+    assert.ok(pending.active);
+    assert.deepEqual(pending.accept(item,{id,revision:1,status:'draft'}),{id,revision:1,status:'draft'});assert.equal(pending.active,false);
+    const second=pending.begin(scope,lot,'collab_change_shared_contribution',{target_org:other,target_service:id,target_contribution:other,operation:'validate',expected_revision:2,new_observation:null,reason:'Synthetic'});
+    assert.throws(()=>pending.accept(second,{id,revision:3,status:'validated'}),{code:'invalid_response'});
+    assert.throws(()=>pending.accept(second,{id:other,revision:3,status:'refused'}),{code:'invalid_response'});
+    pending.clear();assert.throws(()=>pending.forScope(scope,lot),{code:'forbidden'});
+});
+test('pending clinical writes take precedence over editors and require explicit leave warning',()=>{
+    const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    assert.match(src,/#mayLeaveClinical\(\)\{return this\.#clinicalRequests\.active\?window\.confirm/);
+    assert.match(src,/if\(this\.#clinicalRequests\.active\)\{this\.#p\(body,this\.#t\('writeUnknown'\)/);
+    assert.match(src,/#clinicalRequests\.accept\(item,await this\.#client\.rpc\(item\.name,item\.payload\)\)/);
+    assert.match(src,/#clearLot\(\)\{[^\n]+#clinicalRequests\.clear\(\)/);
+});
