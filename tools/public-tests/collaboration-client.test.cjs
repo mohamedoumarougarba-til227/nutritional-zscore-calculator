@@ -186,3 +186,21 @@ test('personal transfer preparation is explicit, destination-bound, minimal and 
     await assert.rejects(()=>preparePersonalTransfer(source,dest,id,[],ClinicalEngine),{code:'invalid_input'});
     await assert.rejects(()=>preparePersonalTransfer(source,dest,id,Array(51).fill(first),ClinicalEngine),{code:'invalid_input'});
 });
+
+test('personal selection pages bind explicit visits to unchanged source, without moving names into plan',async()=>{
+    const {WorkspaceScope}=require('../../src/js/services/storage-manager.js'),{ClinicalEngine}=require('../../src/js/services/clinical-engine.js');
+    const {personalTransferSelection}=require('../../src/js/services/collaboration-client.js');
+    const source=WorkspaceScope.personal(),dest=WorkspaceScope.organization(id,factor,challenge);
+    const record=i=>({child:{id:'source-child-'+i,visitId:'source-visit-'+i,name:'Private '+i,caseId:'Case '+i,ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12500,height:88},result:{id:'local-result-'+i}});
+    const workspace={single:record(99),batch:Array.from({length:30},(_,i)=>record(i))};let current=true;
+    const page=personalTransferSelection(source,workspace,0,()=>current,ClinicalEngine);
+    assert.equal(page.rows.length,25);assert.equal(page.total,31);assert.equal(page.rows[0].kind,'single');
+    const plan=await page.prepare(dest,id,[0,2]);assert.equal(plan.items.length,2);assert.ok(!JSON.stringify(plan).includes('Private'));
+    await assert.rejects(()=>page.prepare(dest,id,[25]),{code:'invalid_input'});
+    await assert.rejects(()=>page.prepare(dest,id,[0,0]),{code:'invalid_input'});
+    const next=personalTransferSelection(source,workspace,25,()=>current,ClinicalEngine);assert.equal(next.rows.length,6);
+    workspace.batch[1].child.weight=13000;await assert.rejects(()=>page.prepare(dest,id,[2]),{code:'invalid_input'});
+    const excluded=personalTransferSelection(source,workspace,0,()=>current,ClinicalEngine,false);assert.equal(excluded.total,30);assert.equal(excluded.rows[0].kind,'batch');
+    current=false;await assert.rejects(()=>next.prepare(dest,id,[25]),{code:'invalid_input'});
+    assert.throws(()=>personalTransferSelection(dest,workspace,0,()=>true,ClinicalEngine),{code:'invalid_input'});
+});

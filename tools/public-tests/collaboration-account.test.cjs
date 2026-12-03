@@ -230,3 +230,12 @@ test('historical observations remain recorded inputs and are not silently recalc
     assert.doesNotMatch(src,/calculate\(ev\.observation\)/);
     assert.match(src,/proof\.isConnected&&this\.#workspace\?\.scope===scope/);
 });
+
+test('personal transfer preview is local-only and cleared at workspace changes',()=>{
+    const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const block=src.slice(src.indexOf('    async #openTransferPreview('),src.indexOf('    #contributionView(body){'));
+    assert.match(block,/#freshContext\(\)/);assert.match(block,/state\.page\.prepare\(state\.scope,state\.lot\.id/);
+    assert.match(block,/this\.#transferPreview!==state\|\|this\.#workspace\?\.scope!==state\.scope/);
+    assert.doesNotMatch(block,/\.rpc\(|localStorage|indexedDB|#clinicalMutation\(/);
+    assert.match(src,/#clearLot\(\)\{this\.#transferPreview=null/);
+});

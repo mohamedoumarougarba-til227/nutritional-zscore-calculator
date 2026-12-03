@@ -1858,6 +1858,11 @@ class WorkspaceApp {
                 decimal:v=>ClinicalEngine.decimal(v,'measureUnitInvalid'),
                 convert:(v,places)=>ClinicalEngine.shiftDecimal(v,places),
                 project:d=>window.CollaborationObservation.project(d,ClinicalEngine),
+                personalSelection:offset=>{
+                    const state=this.state,storage=this.storage,includeSingle=!this.singleEditing&&!state.stale;
+                    if(!this.engine||ReleaseGuard.failed||storage.scope?.kind!=='personal')throw Error('referenceInvalid');
+                    return window.CollaborationObservation.personalTransferSelection(storage.scope,state,offset,()=>this.state===state&&this.storage===storage&&storage.scope.kind==='personal'&&!ReleaseGuard.failed,ClinicalEngine,includeSingle);
+                },
                 calculate:o=>{if(!this.engine||ReleaseGuard.failed)throw Error('referenceInvalid');return this.engine.calculate(o);},
                 proof:async(o,entry)=>{
                     if(!this.engine||ReleaseGuard.failed)throw Error('referenceInvalid');

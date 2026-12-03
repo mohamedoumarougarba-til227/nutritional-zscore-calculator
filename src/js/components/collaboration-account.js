@@ -63,6 +63,11 @@ fr:{storedObservation:'Mesures enregistrées dans cette révision',noHistoricalR
 en:{storedObservation:'Observations stored in this revision',noHistoricalResult:'No frozen historical scientific result is stored yet. The values below are the recorded inputs, not a new calculation.',currentEvidence:'SHA-256 fingerprint of the current local calculation (not stored on server)',evidenceUnavailable:'Local fingerprint unavailable; do not treat this calculation as reproducibility evidence.'},
 ar:{storedObservation:'القياسات المحفوظة في هذه المراجعة',noHistoricalResult:'لا توجد نتيجة علمية تاريخية ثابتة محفوظة بعد. القيم أدناه هي المدخلات المسجلة وليست حساباً جديداً.',currentEvidence:'بصمة SHA-256 للحساب المحلي الحالي (غير محفوظة على الخادم)',evidenceUnavailable:'البصمة المحلية غير متاحة؛ لا تعتبر هذا الحساب دليلاً على إمكانية إعادة الإنتاج.'}
 };for(const lang of Object.keys(evidenceLabels))Object.assign(labels[lang],evidenceLabels[lang]);
+const transferPreviewLabels={
+fr:{transferPrepare:'Préparer un transfert personnel',transferChoose:'Choisir les visites personnelles',transferSource:'Source : travail personnel actuellement ouvert (uniquement les résultats calculés).',transferLocal:'Aperçu local uniquement. Utilisez exclusivement des données fictives. Rien ne sera envoyé ni enregistré dans ce service.',transferSelected:'Visites sélectionnées',transferPreview:'Vérifier la sélection',transferPlan:'Aperçu du transfert préparé',transferMinimized:'Les noms, références de dossier et résultats calculés locaux sont exclus du contenu préparé. L’auteur d’origine n’est pas vérifié. Les originaux restent intacts.',transferNoSend:'La soumission et la revue serveur ne sont pas encore disponibles.',transferPage:'Page de la sélection personnelle',transferPageHelp:'Changer de page efface la sélection. Jusqu’à 25 visites par préparation.',transferFingerprint:'Empreinte du contenu et de la destination',transferReturn:'Retour au lot',transferEmpty:'Aucun résultat personnel disponible dans le travail ouvert.',transferFromSingle:'Calcul individuel',transferFromBatch:'Traitement par lots',transferPrevious:'Page précédente',transferNext:'Page suivante'},
+en:{transferPrepare:'Prepare a personal transfer',transferChoose:'Choose personal visits',transferSource:'Source: currently open personal work (calculated results only).',transferLocal:'Local preview only. Use synthetic data only. Nothing will be sent or saved in this service.',transferSelected:'Selected visits',transferPreview:'Review selection',transferPlan:'Prepared transfer preview',transferMinimized:'Local names, case identifiers and calculated results are excluded from the prepared content. The original author is unverified. Originals remain intact.',transferNoSend:'Server submission and review are not available yet.',transferPage:'Personal selection page',transferPageHelp:'Changing page clears selection. Up to 25 visits per preparation.',transferFingerprint:'Payload and destination fingerprint',transferReturn:'Return to lot',transferEmpty:'No personal result in the open work.',transferFromSingle:'Individual calculation',transferFromBatch:'Batch processing',transferPrevious:'Previous page',transferNext:'Next page'},
+ar:{transferPrepare:'تحضير نقل شخصي',transferChoose:'اختيار الزيارات الشخصية',transferSource:'المصدر: العمل الشخصي المفتوح حالياً (النتائج المحسوبة فقط).',transferLocal:'معاينة محلية فقط. استخدم بيانات اصطناعية حصراً. لن يتم إرسال أو حفظ أي شيء في هذه الخدمة.',transferSelected:'الزيارات المحددة',transferPreview:'مراجعة الاختيار',transferPlan:'معاينة النقل المحضر',transferMinimized:'تُستبعد الأسماء ومعرفات الملفات والنتائج المحسوبة المحلية. المؤلف الأصلي غير متحقق منه. تبقى البيانات الأصلية كما هي.',transferNoSend:'الإرسال والمراجعة على الخادم غير متاحين بعد.',transferPage:'صفحة الاختيار الشخصي',transferPageHelp:'تغيير الصفحة يمسح الاختيار. حتى 25 زيارة لكل تحضير.',transferFingerprint:'بصمة المحتوى والوجهة',transferReturn:'العودة إلى الدفعة',transferEmpty:'لا توجد نتائج شخصية في العمل المفتوح.',transferFromSingle:'حساب فردي',transferFromBatch:'معالجة دفعات',transferPrevious:'الصفحة السابقة',transferNext:'الصفحة التالية'}
+};for(const lang of Object.keys(transferPreviewLabels))Object.assign(labels[lang],transferPreviewLabels[lang]);
 const locale=lang=>Object.hasOwn(labels,lang)?lang:'en';
 const isUuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const coded=code=>Object.assign(new Error(code),{code});
@@ -319,7 +324,7 @@ class CollaborationAccountPanel{
     #ownershipOffers=[];#ownershipOpen=false;
     #clinicalTarget=null;#clinicalContext=null;
     #workspace=null;#workspaceContext=null;#lots=[];#lotCursor=null;
-    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;
+    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;#transferPreview=null;
     #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog,clinicalUI=null){
@@ -384,7 +389,7 @@ class CollaborationAccountPanel{
     #clearMembers(){this.#clearClinical();this.#members=[];this.#memberCursor=null;this.#memberTarget=null;this.#membersOpen=false;this.#memberService=null;}
     #clearInvitations(){this.#invitations=[];this.#inviteCursor=null;this.#inviteOpen=false;this.#inviteDelivery=null;}
     #clearOwnership(){this.#ownershipOffers=[];this.#ownershipOpen=false;}
-    #clearLot(){this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
+    #clearLot(){this.#transferPreview=null;this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
     #clearWorkspace(){this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#lots=[];this.#lotCursor=null;}
     #clearSpaces(){this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
     #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
@@ -725,7 +730,7 @@ class CollaborationAccountPanel{
         if(!this.#lots.some(x=>x.id===lot.id))throw coded('forbidden');
         // Clear displayed data before fetching; preserve live replay keys only for the same lot.
         if(this.#lot?.id!==lot.id)this.#clearLot();
-        this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#contributions=[];this.#view='workspace';
+        this.#transferPreview=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#contributions=[];this.#view='workspace';
         await this.#freshContext();
         const rows=safeContributions(await this.#client.rpc('collab_list_shared_contributions',{...this.#params(),target_lot:lot.id,after_id:after,page_size:PAGE}),after,window.CollaborationObservation.shape);
         this.#lot=lot;this.#contributionCursor=after;this.#contributions=rows;this.#lotRefreshPending=false;this.#view='contributions';
@@ -755,6 +760,9 @@ class CollaborationAccountPanel{
     }
     #showStoredObservation(parent,observation){
         this.#p(parent,this.#t('noHistoricalResult'),'notice');
+        this.#observationValues(parent,observation);
+    }
+    #observationValues(parent,observation){
         const details=this.#el('details'),summary=this.#el('summary',this.#t('storedObservation')),list=this.#el('dl');details.append(summary,list);
         const units={weight:'g',height:'cm',muac:'mm',headCircumference:'cm',tricepsSkinfold:'mm',subscapularSkinfold:'mm'};
         for(const [key,value] of Object.entries(observation)){
@@ -890,6 +898,65 @@ class CollaborationAccountPanel{
         const rows=safeContributionHistory(await this.#client.rpc('collab_list_shared_contribution_history',{...this.#params(),target_contribution:row.id,after_revision:after,page_size:PAGE}),after,window.CollaborationObservation.shape);
         this.#contributionHistory={row,after,rows};
     }
+    async #openTransferPreview(offset=0){
+        const scope=this.#workspace?.scope,lot=this.#lot;
+        if(!lot||this.#editor||this.#clinicalRequests.active||this.#lotRefreshPending||typeof this.#clinicalUI?.personalSelection!=='function')throw coded('forbidden');
+        const ctx=await this.#freshContext();
+        if(this.#workspace?.scope!==scope||this.#lot!==lot||!ctx.permissions.contribute||!ctx.permissions.read_own)throw coded('forbidden');
+        this.#preview=null;this.#contributionHistory=null;
+        const page=this.#clinicalUI.personalSelection(offset);
+        this.#transferPreview={scope,lot,page,selected:new Set(),plan:null};
+    }
+    async #prepareTransferPreview(){
+        const state=this.#transferPreview;
+        if(!state||!state.selected.size||state.plan)throw coded('invalid_input');
+        const ctx=await this.#freshContext();
+        if(this.#transferPreview!==state||this.#workspace?.scope!==state.scope||this.#lot!==state.lot||!ctx.permissions.contribute||!ctx.permissions.read_own)throw coded('forbidden');
+        const plan=await state.page.prepare(state.scope,state.lot.id,[...state.selected].sort((a,b)=>a-b));
+        if(this.#transferPreview!==state||this.#workspace?.scope!==state.scope||this.#lot!==state.lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==state.scope.accountId)throw coded('forbidden');
+        state.plan=plan;state.selected.clear();
+    }
+    #personalTransferView(body){
+        const state=this.#transferPreview;
+        if(!state||state.scope!==this.#workspace?.scope||state.lot!==this.#lot||!this.#workspaceContext?.synthetic||!this.#workspaceContext.permissions.contribute||!this.#workspaceContext.permissions.read_own){
+            this.#transferPreview=null;return;
+        }
+        this.#heading(body,state.plan?'transferPlan':'transferChoose','transferLocal');
+        this.#p(body,this.#t('transferSource'),'hint');
+        this.#button(body,'transferReturn',()=>{this.#transferPreview=null;this.#render();});
+        if(state.plan){
+            this.#p(body,this.#t('transferMinimized'),'notice');
+            this.#p(body,this.#t('transferSelected')+' : '+state.plan.items.length,'hint');
+            this.#p(body,this.#t('transferFingerprint')+' : '+state.plan.fingerprint,'hint');
+            state.plan.items.forEach((item,i)=>{
+                const section=this.#el('section','','card');
+                section.append(this.#el('strong',this.#t('visit')+' '+(i+1)));
+                this.#p(section,item.visit_key,'hint');this.#observationValues(section,item.observation);body.append(section);
+            });
+            this.#p(body,this.#t('transferNoSend'),'notice');return;
+        }
+        if(!state.page.total){this.#p(body,this.#t('transferEmpty'),'hint');return;}
+        this.#p(body,this.#t('transferPageHelp'),'hint');
+        const count=this.#p(body,this.#t('transferSelected')+' : '+state.selected.size,'hint');
+        const list=this.#el('div','','collab-form');
+        const confirm=this.#button(body,'transferPreview',()=>void this.#run(()=>this.#prepareTransferPreview()),true);
+        confirm.disabled=this.#busy||!state.selected.size;
+        for(const row of state.page.rows){
+            const label=this.#el('label','','collab-list-row'),check=this.#el('input');check.type='checkbox';check.checked=state.selected.has(row.index);check.disabled=this.#busy;
+            const descriptor=[this.#t(row.kind==='single'?'transferFromSingle':'transferFromBatch')+' #'+(row.index+1),row.caseId,row.name,row.date].filter(Boolean).join(' · ');
+            const name=this.#el('span',descriptor);name.dir='auto';
+            check.addEventListener('change',()=>{
+                if(this.#transferPreview!==state||this.#busy)return;
+                if(check.checked)state.selected.add(row.index);else state.selected.delete(row.index);
+                count.textContent=this.#t('transferSelected')+' : '+state.selected.size;confirm.disabled=!state.selected.size;
+            });
+            label.append(check,name);list.append(label);
+        }
+        body.insertBefore(list,confirm);
+        this.#p(body,this.#t('transferPage')+' : '+(state.page.offset+1)+'–'+(state.page.offset+state.page.rows.length)+' / '+state.page.total,'hint');
+        if(state.page.offset>0)this.#button(body,'transferPrevious',()=>void this.#run(()=>this.#openTransferPreview(Math.max(0,state.page.offset-25))));
+        if(state.page.offset+state.page.rows.length<state.page.total)this.#button(body,'transferNext',()=>void this.#run(()=>this.#openTransferPreview(state.page.offset+25)));
+    }
     #contributionView(body){
         const lot=this.#lot,ctx=this.#workspaceContext;
         if(!lot||!ctx?.synthetic||this.#workspace?.scope.accountId!==this.#client.state.accountId){this.#clearWorkspace();this.#view='spaces';this.#spaces(body);return;}
@@ -897,13 +964,14 @@ class CollaborationAccountPanel{
         this.#p(body,this.#workspace.org.name+' — '+this.#workspace.service.name+' — '+lot.name,'hint');
         if(this.#clinicalRequests.active){this.#p(body,this.#t('writeUnknown'),'notice');this.#p(body,this.#t('writeMemory'),'hint');this.#button(body,'writeRetry',()=>void this.#run(()=>this.#retryClinicalWrite()),true);return;}
         if(this.#editor){this.#contributionEditor(body);return;}
+        if(this.#transferPreview){this.#personalTransferView(body);return;}
         this.#button(body,'backLots',()=>{this.#clearLot();this.#switch('workspace');});
         this.#button(body,'refresh',()=>void this.#run(async()=>{
             if(this.#lotRefreshPending)await this.#refreshConfirmedContribution(lot,'savedContribution');
             else await this.#loadLot(lot,this.#contributionCursor);
         }));
         if(this.#lotRefreshPending){this.#p(body,this.#t('writeRefresh'),'notice');return;}
-        if(ctx.permissions.contribute&&ctx.permissions.read_own)this.#button(body,'newContribution',()=>this.#newEditor(),true);
+        if(ctx.permissions.contribute&&ctx.permissions.read_own){this.#button(body,'newContribution',()=>this.#newEditor(),true);if(this.#clinicalUI?.personalSelection)this.#button(body,'transferPrepare',()=>void this.#run(()=>this.#openTransferPreview()));}
         if(!this.#contributions.length)this.#p(body,this.#t('empty'),'hint');
         for(const row of this.#contributions){
             const section=this.#el('section','','card');section.append(this.#el('strong',this.#t(row.status)+' · '+this.#t('revision')+' '+row.revision));

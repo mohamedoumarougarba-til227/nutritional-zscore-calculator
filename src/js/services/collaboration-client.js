@@ -166,6 +166,35 @@ async function preparePersonalTransfer(sourceScope,destinationScope,lotId,select
     const fingerprint=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
     return Object.freeze({...body,items:Object.freeze(items),fingerprint});
 }
+// A personal source is opened only by an explicit selection action. Each page
+// retains at most 25 references and local descriptors, never the entire archive.
+function personalTransferSelection(source,workspace,offset,isCurrent,core,includeSingle=true){
+    assert(source?.kind==='personal'&&source.key==='personal'&&workspace&&Array.isArray(workspace.batch)&&typeof isCurrent==='function'&&isCurrent()&&Number.isSafeInteger(offset)&&offset>=0);
+    const single=includeSingle&&workspace.single?.result?workspace.single:null,total=workspace.batch.length+(single?1:0);
+    assert(offset===0||offset<total);
+    const at=index=>single?(index===0?single:workspace.batch[index-1]):workspace.batch[index];
+    const entries=[],rows=[];
+    for(let index=offset;index<Math.min(total,offset+25);index++){
+        const entry=at(index),child=entry?.child;
+        assert(child&&entry.result&&boundedSourceId(child.id)&&boundedSourceId(child.visitId));
+        // Freeze the identity/content shown during selection. If an underlying
+        // entry is edited, reordered or replaced, require a fresh selection.
+        const signature=JSON.stringify(child);
+        entries.push({index,entry,signature});
+        rows.push(Object.freeze({index,kind:single&&index===0?'single':'batch',name:typeof child.name==='string'?child.name.slice(0,100):'',caseId:typeof child.caseId==='string'?child.caseId.slice(0,100):'',date:typeof child.measurementDate==='string'?child.measurementDate.slice(0,10):''}));
+    }
+    return Object.freeze({offset,total,rows:Object.freeze(rows),async prepare(destination,lot,indices){
+        assert(isCurrent()&&Array.isArray(indices)&&indices.length>0&&indices.length<=25&&new Set(indices).size===indices.length);
+        const chosen=indices.map(index=>{
+            const selected=entries.find(e=>e.index===index);
+            assert(selected&&at(index)===selected.entry&&JSON.stringify(selected.entry.child)===selected.signature);
+            return selected.entry;
+        });
+        const plan=await preparePersonalTransfer(source,destination,lot,chosen,core);
+        assert(isCurrent()&&indices.every(index=>{const e=entries.find(r=>r.index===index);return at(index)===e.entry&&JSON.stringify(e.entry.child)===e.signature;}));
+        return plan;
+    }});
+}
 function validateField(type,value){
     if(type.endsWith('?'))return value===null||validateField(type.slice(0,-1),value);
     if(type.startsWith('text'))return safeText(value,Number(type.slice(4)));
@@ -379,7 +408,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection});}
 
 })();
