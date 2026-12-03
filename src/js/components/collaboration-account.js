@@ -686,9 +686,10 @@ class CollaborationAccountPanel{
     }
     #showClinical(parent,entry){
         this.#p(parent,this.#t('newCalculation'),'notice');
-        const target=this.#el('div');target.innerHTML=this.#clinicalUI.result(entry);
+        const target=this.#el('div');target.append(this.#clinicalUI.result(entry));
         // Use static help text rather than routing controls to personal-workspace handlers.
         for(const b of target.querySelectorAll('[data-action]')){const key=b.dataset.info;if(key){const details=this.#el('details'),summary=this.#el('summary',b.getAttribute('aria-label')||this.#clinicalUI.label(key));details.append(summary,this.#el('p',this.#clinicalUI.label(key)));b.replaceWith(details);}else b.remove();}
+        for(const el of target.querySelectorAll('[id]'))el.removeAttribute('id');
         parent.append(target);
     }
     #contributionEditor(body){
@@ -708,7 +709,7 @@ class CollaborationAccountPanel{
         }
         this.#p(body,this.#t('visit')+' : '+e.visit,'hint');
         if(e.row)this.#p(body,this.#t('revision')+' '+e.row.revision,'hint');
-        const holder=this.#el('div','','collab-clinical-entry');holder.innerHTML=ui.form(e.raw);
+        const holder=this.#el('div','','collab-clinical-entry');holder.append(ui.form(e.raw));
         const form=holder.querySelector('form');if(!form||form.id!=='collab-entry-form')throw coded('invalid_response');
         // All input events belong to this ephemeral editor, not the individual workspace.
         const capture=()=>{e.raw={...e.raw,...ui.read(form)};};

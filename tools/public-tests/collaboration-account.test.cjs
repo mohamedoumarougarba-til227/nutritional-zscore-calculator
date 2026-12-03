@@ -149,3 +149,18 @@ test('contribution action presentation follows explicit rights, state and author
     const ctx={synthetic:true,permissions:{contribute:true,review:true,read_all:true}},other='81000000-0000-4000-8000-000000000002';
     assert.deepEqual(contributionControls(ctx,id,{author:id,status:'draft'}),['edit','submit']);assert.deepEqual(contributionControls(ctx,id,{author:id,status:'submitted'}),[]);assert.deepEqual(contributionControls(ctx,id,{author:other,status:'submitted'}),['request_correction','validate','refuse']);assert.deepEqual(contributionControls(ctx,id,{author:other,status:'validated'}),['archive']);assert.deepEqual(contributionControls({...ctx,synthetic:false},id,{author:other,status:'submitted'}),[]);
 });
+
+test('clinical fragment reconstruction preserves text and controls but rejects executable or cross-workspace markup',()=>{
+    const {WorkspaceApp}=require('../../src/js/workspace-app.js');
+    const html='http://www.w3.org/1999/xhtml',svg='http://www.w3.org/2000/svg';
+    const el=(localName,attrs={},children=[],namespaceURI=html)=>({nodeType:1,localName,namespaceURI,attributes:Object.entries(attrs).map(([name,value])=>({name,value,namespaceURI:null})),childNodes:children});
+    const text=value=>({nodeType:3,textContent:value});
+    const output=tag=>({tag,attrs:{},children:[],setAttribute(k,v){this.attrs[k]=v;},append(v){this.children.push(v);}});
+    const doc={createElement:output,createElementNS:(ns,tag)=>output(tag),createTextNode:value=>({text:value}),createDocumentFragment:()=>output('fragment')};
+    const copy=(...childNodes)=>WorkspaceApp.copyClinicalNodes({childNodes},doc);
+    const raw='<img src=x onerror=alert(1)>';
+    const safe=copy(el('form',{id:'collab-entry-form',novalidate:''},[el('input',{type:'text',name:'weight',value:raw}),el('button',{'data-action':'show-info',type:'button'},[el('svg',{viewBox:'0 0 24 24',fill:'none'},[el('path',{d:'M1 1'},[],svg)],svg)]),text(raw)]));
+    assert.equal(safe.children[0].children[0].attrs.value,raw);
+    assert.equal(safe.children[0].children[2].text,raw);
+    for(const bad of [el('script'),el('img',{src:'https://example.invalid'}),el('iframe'),el('form',{action:'https://example.invalid'}),el('input',{form:'single-form'}),el('input',{type:'file'}),el('button',{onclick:'alert(1)'}),el('button',{'data-action':'save'}),el('a',{href:'javascript:alert(1)'}),el('svg',{fill:'url(https://example.invalid)'},[],svg),el('foreignObject',{},[],svg)])assert.throws(()=>copy(bad),/invalid_response/);
+});

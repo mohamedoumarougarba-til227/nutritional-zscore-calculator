@@ -970,6 +970,52 @@ class WorkspaceApp {
         const clear=ig?`<button type="button" class="btn" data-action="clear-unsupported-skinfolds" data-prefix="${prefix}">${this.t('clearUnsupportedSkinfolds')}</button>`:'';
         return `<details class="additional-fields"${open?' open':''}>${WorkspaceApp.compactEntryForm(prefix)?this.formSectionSummary(prefix,summaryKey,ig?'intergrowthUnsupportedMeasures':'additionalMeasureHelp',ig?'intergrowthUnsupportedMeasures':''):`<summary>${this.t(summaryKey)}</summary><p class="hint">${this.t(ig?'intergrowthUnsupportedMeasures':'additionalMeasureHelp')}</p>`}<div class="form-grid">${fields}</div>${clear}</details>`;
     }
+    // This bridge receives only markup from the existing clinical renderers. Parse into an
+    // inert template, then reconstruct allowed nodes; never attach the parsed tree itself.
+    static collaborationFragment(markup,doc=document){
+        const template=doc.createElement('template');
+        template.innerHTML=markup;
+        return WorkspaceApp.copyClinicalNodes(template.content,doc);
+    }
+    static copyClinicalNodes(source,doc){
+        const html='http://www.w3.org/1999/xhtml',svg='http://www.w3.org/2000/svg';
+        const tags=new Set('form div label small input select option p h2 h3 h4 details summary button strong span section bdi b em i ul ol li dl dt dd a'.split(' '));
+        const icons=new Set('svg path circle rect line polyline polygon g'.split(' '));
+        const common=new Set('class id title role dir lang tabindex hidden'.split(' '));
+        const attributes={form:['novalidate'],label:['for'],input:['type','name','value','inputmode','autocomplete','maxlength','min','max','step','placeholder','disabled','required'],select:['name','disabled','required'],option:['value','selected','disabled'],details:['open'],button:['type','disabled'],a:['href','target','rel']};
+        const svgAttrs=new Set('viewBox fill stroke stroke-width stroke-linecap stroke-linejoin focusable d cx cy r x y width height rx ry x1 x2 y1 y2 points'.split(' '));
+        const dataAttrs=new Set(['data-field','data-calendar-date','data-age','data-gestation','data-action','data-info','data-prefix','data-title-choice','data-choice-prefix','data-choice-birth-label','data-stale-notice']);
+        const links=new Set(['https://www.who.int/publications/i/item/9789240082830','https://www.who.int/publications/i/item/9789240122840','https://reliefweb.int/report/niger/protocole-national-de-prise-en-charge-integree-de-la-malnutrition-aigue-janvier-2023','https://github.com/mohamedoumarougarba-til227/nutritional-zscore-calculator/blob/main/docs/references/PCIMA_NIGER_2025.md']);
+        const fail=()=>{throw Error('invalid_response');};
+        let count=0;
+        const copy=(node,depth)=>{
+            if(++count>12000||depth>48)fail();
+            if(node.nodeType===3)return doc.createTextNode(node.textContent);
+            if(node.nodeType!==1)fail();
+            const tag=node.localName,isSvg=node.namespaceURI===svg;
+            if(isSvg?!icons.has(tag):node.namespaceURI!==html||!tags.has(tag))fail();
+            const out=isSvg?doc.createElementNS(svg,tag):doc.createElement(tag);
+            for(const a of Array.from(node.attributes)){
+                const key=a.name,value=a.value;
+                if(a.namespaceURI||!(common.has(key)||/^aria-[a-z-]+$/.test(key)||(isSvg?svgAttrs.has(key):dataAttrs.has(key)||(attributes[tag]||[]).includes(key))))fail();
+                if(key==='href'&&(!links.has(value)||tag!=='a'))fail();
+                if(key==='target'&&value!=='_blank')fail();
+                if(key==='rel'&&value!=='noopener noreferrer')fail();
+                if(key==='type'&&(tag==='input'?!['text','number','date'].includes(value):tag==='button'?value!=='button':true))fail();
+                if(key==='data-action'&&!['show-info','clear-unsupported-skinfolds'].includes(value))fail();
+                if(key==='data-prefix'&&value!=='collab-entry')fail();
+                if(isSvg&&['fill','stroke'].includes(key)&&! /^(none|currentColor|#[0-9a-fA-F]{3,8})$/.test(value))fail();
+                out.setAttribute(key,value);
+            }
+            if(tag==='a'){out.setAttribute('target','_blank');out.setAttribute('rel','noopener noreferrer');}
+            if(tag==='button')out.setAttribute('type','button');
+            for(const child of Array.from(node.childNodes))out.append(copy(child,depth+1));
+            return out;
+        };
+        const fragment=doc.createDocumentFragment();
+        for(const node of Array.from(source.childNodes))fragment.append(copy(node,0));
+        return fragment;
+    }
     formHTML(prefix, data, batch = false) {
         const shared=prefix==='collab-entry';
         const ig=data.growthProfile==='intergrowth',compact=WorkspaceApp.compactEntryForm(prefix);
@@ -1773,7 +1819,7 @@ class WorkspaceApp {
             button.closest?.('dialog')?.close();
             this.accountPanel??=new globalThis.CollaborationAccountPanel(dialog,Object.freeze({
                 empty:()=>({...this.emptyDraft('who'),careProtocol:''}),
-                form:d=>this.formHTML('collab-entry',d),
+                form:d=>WorkspaceApp.collaborationFragment(this.formHTML('collab-entry',d)),
                 read:f=>WorkspaceApp.readFormFields(f),
                 profile:(d,p)=>WorkspaceApp.draftForProfile(d,p),
                 age:(d,m)=>WorkspaceApp.draftForAgeMode(d,m),
@@ -1781,7 +1827,7 @@ class WorkspaceApp {
                 convert:(v,places)=>ClinicalEngine.shiftDecimal(v,places),
                 project:d=>window.CollaborationObservation.project(d,ClinicalEngine),
                 calculate:o=>{if(!this.engine)throw Error('referenceInvalid');return this.engine.calculate(o);},
-                result:e=>this.resultsHTML(e,false,true),
+                result:e=>WorkspaceApp.collaborationFragment(this.resultsHTML(e,false,true)),
                 label:k=>this.t(k)
             }));
             this.accountPanel.open(this.prefs.language,button.isConnected?button:document.getElementById('menu-button'));return;
