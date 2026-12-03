@@ -292,3 +292,20 @@ test('transfer writes preserve request and exact selection until validated ackno
     assert.throws(()=>pending.forScope({...scope,accountId:'81000000-0000-4000-8000-000000000002'},id),{code:'forbidden'});
     assert.deepEqual(pending.accept(review,{id,status:'partial',accepted_count:1,refused_count:1}),{id,status:'partial',accepted_count:1,refused_count:1});
 });
+
+test('session expiry recovery preserves encrypted creation only in the exact originating scope',async()=>{
+    const {SessionCreationRecovery,PendingClinicalWrite}=require('../../src/js/components/collaboration-account.js'),{recoveryItem}=require('../../src/js/services/collaboration-client.js');
+    const other='81000000-0000-4000-8000-000000000002',scope={kind:'organization',accountId:id,organizationId:id,serviceId:other};
+    const obs={schemaVersion:1,growthProfile:'who',ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12500,height:88};
+    const pending=new PendingClinicalWrite(),item=pending.begin(scope,id,'collab_create_shared_contribution',{target_org:id,target_service:other,target_lot:id,subject_key:id,visit_key:other,observation:obs});
+    const sealed=new SessionCreationRecovery();
+    await sealed.seal(scope,id,item,recoveryItem);pending.clear();
+    assert.ok(sealed.matches(scope,id));assert.ok(!sealed.matches(scope,other));assert.ok(!JSON.stringify(sealed).includes('12500'));
+    await assert.rejects(()=>sealed.open({...scope,accountId:other},id,recoveryItem),{code:'forbidden'});
+    await assert.rejects(()=>sealed.open(scope,other,recoveryItem),{code:'forbidden'});
+    const restored=await sealed.open(scope,id,recoveryItem);assert.deepEqual(restored,item);
+    assert.equal(restored.payload.request_key,item.payload.request_key);
+    sealed.discardOtherAccount(other);assert.ok(!sealed.forAccount(id));
+    await assert.rejects(()=>sealed.open(scope,id,recoveryItem),{code:'forbidden'});
+    sealed.clear();
+});
