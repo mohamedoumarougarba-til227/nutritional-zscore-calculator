@@ -2,6 +2,24 @@
 class ReleaseGuard {
     static failed = false;
     static installPrompt = null;
+    static captureInstallOffer(event,notify) {
+        // Do not cancel the browser's native installation promotion.
+        // Keep the optional in-app route while this offer is available.
+        this.installPrompt=event;
+        notify();
+        if(event.userChoice&&typeof event.userChoice.then==='function'){
+            const clear=()=>{if(this.installPrompt===event){this.installPrompt=null;notify();}};
+            event.userChoice.then(clear,clear);
+        }
+    }
+    static preferredLanguage(saved,legacy) {
+        const supported=['fr','en','ar'];
+        for(const choice of [saved,legacy])if(supported.includes(choice))return choice;
+        return 'en';
+    }
+    static preferredTheme(saved) {
+        return ['light','dark','system'].includes(saved)?saved:'light';
+    }
     static isReleaseResource(target,baseURI=document.baseURI) {
         const script=target?.tagName==='SCRIPT',style=target?.tagName==='LINK'&&target.getAttribute('rel')==='stylesheet';
         if((!script&&!style)||!/^sha256-[A-Za-z0-9+/]{43}=$/.test(target.getAttribute('integrity')||''))return false;
@@ -68,13 +86,15 @@ class ReleaseGuard {
 if(typeof module!=='undefined'&&module.exports)module.exports={ReleaseGuard};
 else {window.ReleaseGuard=ReleaseGuard;
 (() => {
-    let prefs = {};
-    try { prefs = JSON.parse(localStorage.getItem('zscore-ui-v2') || '{}'); } catch (_) { /* Settings are optional. */ }
-    const dark = prefs.theme === 'dark' || (!prefs.theme || prefs.theme === 'system') && matchMedia('(prefers-color-scheme: dark)').matches;
+    let prefs = {},legacy='';
+    try { prefs = JSON.parse(localStorage.getItem('zscore-ui-v2') || '{}')||{}; } catch (_) { /* Settings are optional. */ }
+    try { legacy=localStorage.getItem('zscore-app-language'); } catch (_) { /* Settings are optional. */ }
+    const theme=ReleaseGuard.preferredTheme(prefs.theme);
+    const dark = theme === 'dark' || theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    document.documentElement.lang = ['fr', 'en', 'ar'].includes(prefs.language) ? prefs.language : 'fr';
+    document.documentElement.lang = ReleaseGuard.preferredLanguage(prefs.language,legacy);
     document.documentElement.dir = document.documentElement.lang === 'ar' ? 'rtl' : 'ltr';
-    window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();ReleaseGuard.installPrompt=event;window.dispatchEvent(new Event('zscore-install-ready'));});
+    window.addEventListener('beforeinstallprompt',event=>ReleaseGuard.captureInstallOffer(event,()=>window.dispatchEvent(new Event('zscore-install-ready'))));
     window.addEventListener('appinstalled',()=>{ReleaseGuard.installPrompt=null;window.dispatchEvent(new Event('zscore-install-ready'));});
     window.addEventListener('error',event=>{
         if(ReleaseGuard.isReleaseResource(event.target))ReleaseGuard.fail();

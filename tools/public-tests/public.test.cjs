@@ -77,10 +77,13 @@ test('feedback links route FR EN AR on every view without embedding local record
                 for(const method of ['updateHTML','singleHTML','batchHTML','historyHTML','referencesHTML','settingsHTML','toolButton','icon'])app[method]=()=>'';
                 app.render();
                 const github=root.innerHTML.match(/<a class="github-footer-link"([^>]*)>([^<]*)<\/a>/);assert(github);assert.equal(github[2],translations[language].githubProject);assert(github[1].includes('href="https://github.com/mohamedoumarougarba-til227/nutritional-zscore-calculator"'));assert(github[1].includes('rel="noopener noreferrer"'));assert(!github[0].includes('FICTIF-NOT-FOR-TALLY'));
-                const links=[...root.innerHTML.matchAll(/<a class="feedback-footer-link"([^>]*)>([^<]*)<\/a>/g)];assert.equal(links.length,1);
-                const [markup,attributes,text]=links[0];assert.equal(text,label);assert.ok(attributes.includes(`href="https://tally.so/r/${id}"`));assert.ok(attributes.includes('target="_blank"'));assert.ok(attributes.includes('rel="noopener noreferrer"'));assert.ok(attributes.includes('title="'));
+                const links=[...root.innerHTML.matchAll(/<a class="feedback-footer-link"([^>]*)><span class="mobile-label-wide">([^<]*)<\/span><span class="mobile-label-short">([^<]*)<\/span><\/a>/g)];assert.equal(links.length,1);
+                const [markup,attributes,text,short]=links[0];assert.equal(text,label);assert.equal(short,translations[language].mobileFeedbackShort);assert.ok(attributes.includes(`href="https://tally.so/r/${id}"`));assert.ok(attributes.includes('target="_blank"'));assert.ok(attributes.includes('rel="noopener noreferrer"'));assert.ok(attributes.includes('title="'));
                 assert.ok(!markup.includes('FICTIF-NOT-FOR-TALLY'));assert.ok(!/[?&]|onclick=|data-action=/.test(markup));assert.equal(JSON.stringify(state),before);
                 assert.ok(!/<(?:iframe|script)[^>]+tally\.so/i.test(root.innerHTML));
+                assert.ok(root.innerHTML.includes('<span class="mobile-label-short">'+translations[language].mobileLegal+'</span>'));
+                assert.ok(root.innerHTML.includes('<span class="footer-version">v'+WorkspaceApp.version+'</span>'));
+                assert.ok(root.innerHTML.includes('data-mobile-offline-status'));
             }
         }
     }finally{if(previous===undefined)delete global.document;else global.document=previous;}
@@ -458,4 +461,235 @@ test('reference help keeps all fourteen sources and verification metadata withou
   const app=Object.assign(Object.create(WorkspaceApp.prototype),{translations,prefs:{language},engine,manifest:{referenceVersion:'test-version',sha256:'test-sha'}});
   const html=app.referencesHTML();assert.ok(!html.includes('id="reference-search"'));assert.ok(html.includes('quick-guide-grid'));assert.equal((html.match(/class="source-group"/g)||[]).length,4);assert.equal((html.match(/target="_blank"/g)||[]).length,14);assert.ok(html.includes('test-sha'));assert.ok(html.includes('reference-integrity'));
  }
+});
+
+test('about dialog includes the real application version in all languages and mobile status retains retry guidance',()=>{
+    const previous=global.document,dialog={dataset:{},classList:{add(){},remove(){}},showModal(){}},wide={},mobile={};
+    global.document={getElementById:id=>id==='header-dialog'?dialog:null,querySelectorAll:s=>s==='[data-mobile-offline-status]'?[mobile]:[wide]};
+    try{
+        for(const language of ['fr','en','ar']){
+            const app=Object.assign(Object.create(WorkspaceApp.prototype),{prefs:{language},translations,offlineState:'offlineFailed',closeInfo(){},closeChoice(){},toolButton(){return '';},updateInstallStatus(){}});
+            app.showInfo('appInfo','app-info-button');
+            assert.ok(dialog.innerHTML.includes(translations[language].appVersionLabel+' : v'+WorkspaceApp.version));
+            assert.ok(dialog.innerHTML.includes(translations[language].aboutShort));
+            app.updateOfflineStatus();
+            assert.equal(wide.textContent,translations[language].offlineFailed);
+            assert.equal(mobile.textContent,translations[language].mobileOfflineFailed);
+            app.offlineState='offlineUpdate';app.updateOfflineStatus();
+            assert.equal(mobile.textContent,translations[language].offlineUpdate);
+        }
+    }finally{if(previous===undefined)delete global.document;else global.document=previous;}
+});
+
+
+test('floating mobile navigation relocates work actions and keeps navigation and status available without a close button',()=>{
+    const previous=global.document,dialog={dataset:{},classList:{add(){},remove(){}},showModal(){this.open=true;},querySelector(){return null;}},opener={setAttribute(){}};
+    global.document={getElementById:id=>id==='header-dialog'?dialog:id==='menu-button'?opener:null};
+    try{
+        for(const language of ['fr','en','ar'])for(const page of ['single','batch','history','references','settings']){
+            const app=Object.assign(Object.create(WorkspaceApp.prototype),{prefs:{language},translations,page,closeInfo(){},closeChoice(){},updateConnection(){},updateSaveStatus(){},icon(){return ''; }});
+            app.openHeaderPanel('menu');
+            assert.equal(dialog.dataset.opener,'menu-button');
+            assert.equal((dialog.innerHTML.match(/data-action="header-page"/g)||[]).length,5);
+            assert.equal((dialog.innerHTML.match(/aria-current="page"/g)||[]).length,1);
+            assert.ok(!dialog.innerHTML.includes('data-action="close-header"'));
+            assert.ok(dialog.innerHTML.includes('id="menu-connection"'));
+            assert.ok(!dialog.innerHTML.includes('mobile-menu-context'));
+            assert.ok(dialog.innerHTML.includes('id="header-dialog-title" class="sr-only"'));
+            const work=['single','batch'].includes(page);
+            assert.equal(dialog.innerHTML.includes('data-save-state'),work);
+            assert.equal(dialog.innerHTML.includes('data-action="new"'),work);
+            assert.equal(dialog.innerHTML.includes('data-history-pane="versions"'),work);
+            if(work)assert.ok(dialog.innerHTML.indexOf('data-action="new"')<dialog.innerHTML.indexOf('data-history-pane="versions"'));
+        }
+    }finally{if(previous===undefined)delete global.document;else global.document=previous;}
+});
+
+
+test('floating menu anchors stay inside the viewport and switch direction based on available space',()=>{
+    const view={left:0,top:0,width:360,height:800};
+    const b=WorkspaceApp.floatingBounds(view,44,60);
+    assert.deepEqual(b,{left:8,top:8,right:308,bottom:688});
+    assert.deepEqual(WorkspaceApp.floatingAnchor(b,{side:'right',ratio:1}),{x:308,y:688});
+    assert.deepEqual(WorkspaceApp.floatingSnap(b,220,999),{side:'right',ratio:1});
+    assert.deepEqual(WorkspaceApp.floatingSnap(b,8,-10),{side:'left',ratio:0});
+    for(const side of ['left','right'])for(const ratio of [0,0.45,1]){
+        const {x,y}=WorkspaceApp.floatingAnchor(b,{side,ratio});
+        const a={left:x,right:x+44,top:y,bottom:y+44,width:44};
+        const m=WorkspaceApp.floatingDialogLayout(view,a,340,355);
+        assert.ok(m.x>=8&&m.x+340<=352);
+        assert.ok(m.y>=8&&m.y+Math.min(355,m.maxHeight)<=792);
+        if(ratio===0)assert.equal(m.direction,'down');
+        if(ratio===1)assert.equal(m.direction,'up');
+        assert.ok(m.direction==='down'?m.y>=a.bottom:m.y+Math.min(355,m.maxHeight)<=a.top);
+    }
+    const short={left:12,top:30,width:320,height:280};
+    const bounds=WorkspaceApp.floatingBounds(short,44,70);
+    const point=WorkspaceApp.floatingAnchor(bounds,{side:'right',ratio:1});
+    const m=WorkspaceApp.floatingDialogLayout(short,{left:point.x,right:point.x+44,top:point.y,bottom:point.y+44,width:44},300,355);
+    assert.ok(m.maxHeight<355);assert.ok(m.x>=20&&m.x+300<=324);assert.ok(m.y>=38);
+});
+
+
+test('first visit defaults to English and light irrespective of device and preserves saved preferences',()=>{
+    const {ReleaseGuard}=require('../../src/js/workspace-bootstrap.js');
+    for(const [saved,legacy,languages,language,expected] of [
+        ['ar','fr',['en-US'],'en-US','ar'],
+        [null,'fr',['en-US'],'en-US','fr'],
+        [null,null,['ar-NE','fr-FR'],'ar-NE','en'],
+        [null,null,['en-GB'],'en-GB','en'],
+        [null,null,['de-DE','en-US'],'de-DE','en'],
+        ['invalid',null,['es-ES'],'es-ES','en'],
+        [null,null,[],'fr-NE','en'],
+        [null,null,[],'','en']
+    ])assert.equal(ReleaseGuard.preferredLanguage(saved,legacy,languages,language),expected);
+    for(const [saved,expected] of [[null,'light'],[undefined,'light'],['invalid','light'],['dark','dark'],['system','system'],['light','light']])assert.equal(ReleaseGuard.preferredTheme(saved),expected);
+});
+test('floating menu defaults to upper right and retains saved device position',()=>{
+    const previous=global.localStorage;
+    try{
+        for(const language of ['fr','en','ar']){
+            global.localStorage={getItem:()=>null};
+            const app=Object.assign(Object.create(WorkspaceApp.prototype),{prefs:{language}});
+            assert.deepEqual(app.floatingPosition(),{side:'right',ratio:0});
+            global.localStorage={getItem:()=>JSON.stringify({side:'left',ratio:.72})};
+            delete app.floatingMenuPosition;
+            assert.deepEqual(app.floatingPosition(),{side:'left',ratio:.72});
+        }
+    }finally{if(previous===undefined)delete global.localStorage;else global.localStorage=previous;}
+});
+
+
+test('contextual tour routes differ by device, are translated, and stay within the viewport',()=>{
+    const tr=json('src/data/interface-translations.json');
+    const desktop=WorkspaceApp.contextTourRoute(false),mobile=WorkspaceApp.contextTourRoute(true);
+    assert.ok(desktop.length>45&&mobile.length>45);
+    assert.ok(desktop.some(s=>s.target==='#sidebar-button')&&!mobile.some(s=>s.target==='#sidebar-button'));
+    assert.ok(mobile.some(s=>s.target==='#menu-button')&&!desktop.some(s=>s.target==='#menu-button'));
+    assert.ok(mobile.some(s=>s.mode==='mobile-moved')&&mobile.some(s=>s.mode==='mobile-dock'));
+    assert.ok(!desktop.some(s=>s.mode==='mobile-moved'||s.mode==='mobile-dock'));
+    for(const s of WorkspaceApp.contextTourSteps)for(const l of ['fr','en','ar']){
+        assert.ok(tr[l][s.key+'Title']&&tr[l][s.key+'Text']&&tr[l]['tourCh'+s.chapter]);
+    }
+    for(const [w,h] of [[320,568],[360,800],[1440,900]])for(const y of [5,h/2,h-50]){
+        const p=WorkspaceApp.contextTourPlacement({width:w,height:h},{left:8,right:52,top:y,bottom:y+44,width:44,height:44},Math.min(320,w-16),220);
+        assert.ok(p.x>=8&&p.y>=8&&p.x+Math.min(320,w-16)<=w-8&&p.y+220<=h-8);
+    }
+});
+test('contextual demo uses separate fictitious records without storage or clinical workspace mutations',()=>{
+    globalThis.LotAnalysis=LotAnalysis;
+    globalThis.GrowthChart=require('../../src/js/components/growth-chart.js').GrowthChart;
+    globalThis.CSVManager=CSVManager;
+    const engine=new GrowthEngine(json('src/data/who-official.json'),json('src/data/who-2007.json'),json('src/data/who-additional.json'),json('src/data/cdc-growth.json'));
+    const app=Object.assign(Object.create(WorkspaceApp.prototype),{prefs:{language:'fr',theme:'system',dateFormat:'auto',timeZone:'system'},translations:json('src/data/interface-translations.json'),engine,manifest:json('src/data/who-manifest.json'),olderManifest:json('src/data/who-2007-manifest.json'),cdcManifest:json('src/data/cdc-growth-manifest.json'),state:{draft:{name:'PRIVATE'},batch:[]},history:{},offlineState:'offlineReady'});
+    const before=JSON.stringify(app.state);
+    for(const l of ['fr','en','ar']){
+        const demo=app.contextTourDemo(l);
+        assert.notEqual(demo.state,app.state);assert.notEqual(demo.history,app.history);assert.equal(demo.storage,undefined);
+        assert.equal(demo.state.batch.length,10);assert.ok(demo.tourExample.result);
+        for(const page of ['single','batch','history','settings','references']){
+            demo.page=page;demo.batchPane='statistics';demo.historyPane='versions';
+            const html=demo.workspaceHTML();assert.ok(html.includes('id="main-nav"'));assert.ok(!html.includes('PRIVATE'));
+        }
+    }
+    assert.equal(JSON.stringify(app.state),before);
+});
+
+test('contextual tour controls advance desktop and mobile and persist only chosen interface preferences',()=>{
+    const tr=json('src/data/interface-translations.json');
+    const names=['document','matchMedia','localStorage','ResizeObserver'],old=names.map(k=>Object.getOwnPropertyDescriptor(globalThis,k));
+    const run=(width,firstKey,startAt='Welcome')=>{
+        const eventNode=()=>({events:{},dataset:{},style:{},setAttribute(){},addEventListener(k,fn){this.events[k]=fn;},removeEventListener(k,fn){if(this.events[k]===fn)delete this.events[k];},fire(k,e={}){this.events[k]?.(e);}});
+        const focus={focus(){}},tip=Object.assign(eventNode(),{offsetWidth:300,offsetHeight:220,classList:{toggle(){}},contains:()=>true,querySelector:()=>focus});
+        const spot=eventNode(),arrow=eventNode(),shield=eventNode(),choice=Object.assign(eventNode(),{innerHTML:''});
+        const overlay={'#tour-tip':tip,'#tour-spot':spot,'#tour-spot-extra':eventNode(),'#tour-hole':eventNode(),'#tour-hole-extra':eventNode(),'#tour-arrow':arrow,'#tour-shield':shield};
+        const dialog=Object.assign(eventNode(),{querySelector:k=>overlay[k],prepend(){},showModal(){this.open=true;},close(){this.open=false;},remove(){}});
+        const demoDoc={documentElement:{clientWidth:width,clientHeight:800,dataset:{}},getElementById:k=>k==='tour-demo-choice'?choice:null};
+        const view=Object.assign(eventNode(),{scrollTo(){}});
+        const frame=Object.assign(eventNode(),{clientWidth:width,contentDocument:demoDoc,contentWindow:view});
+        const media=Object.assign(eventNode(),{matches:false});
+        const saved=[];
+        Object.assign(globalThis,{document:{activeElement:{isConnected:true,focus(){}},querySelector:()=>null,createElement:k=>k==='dialog'?dialog:frame,body:{append(){}}},matchMedia:()=>media,localStorage:{setItem:(k,v)=>saved.push([k,v])},ResizeObserver:undefined});
+        const clinical={draft:{name:'PRIVATE'},batch:[]};
+        let persisted=0,rendered=0;
+        const app=Object.assign(Object.create(WorkspaceApp.prototype),{
+            prefs:{language:'fr',theme:'system'},state:clinical,t:k=>tr.fr[k]||k,
+            contextTourDemo(language){return {prefs:{language},esc:s=>s,t:k=>tr[language][k]||k,number:n=>String(n),contextTourRender(_demo,step){return step.target?{getBoundingClientRect:()=>({left:8,right:52,top:8,bottom:52,width:44,height:44}),scrollIntoView(){}}:null;}};},
+            readForms(){},persistPreferences(){persisted++;},applyPreferences(){},render(){rendered++;}
+        });
+        app.startContextTour();frame.fire('load');
+        assert.ok(dialog.open&&app.contextTourActive);
+        assert.ok(tip.innerHTML.includes(tr.fr.tour0Title));
+        assert.ok(!frame.srcdoc.includes('id="tour-tip"'));
+        const click=cmd=>dialog.fire('click',{target:{closest:()=>({dataset:{tour:cmd}})},preventDefault(){},stopPropagation(){}});
+        const select=(name,value)=>dialog.fire('change',{target:{value,matches:k=>k==='[data-tour-'+name+']'}});
+        const configHidden=()=>tip.innerHTML.includes('aria-label="'+(dialog.lang==='ar'?tr.ar.tourConfiguration:tr.fr.tourConfiguration)+'" hidden');
+        assert.ok(!configHidden());assert.ok(tip.innerHTML.includes(tr.fr.tourStartChapter));
+        if(startAt!=='Welcome'){select('chapter',startAt);assert.ok(tip.innerHTML.includes(tr.fr.tour0Title));assert.ok(tip.innerHTML.includes('value="'+startAt+'" selected'));}
+        click('next');assert.ok(tip.innerHTML.includes(tr.fr[firstKey+'Title']));assert.ok(configHidden());
+        assert.ok(tip.innerHTML.includes('data-tour-config-toggle'));
+        select('theme','dark');assert.equal(dialog.dataset.theme,'light');
+        click('configure');assert.ok(!configHidden());
+        select('theme','dark');assert.equal(dialog.dataset.theme,'dark');assert.equal(demoDoc.documentElement.dataset.theme,'dark');
+        assert.ok(tip.innerHTML.includes(tr.fr[firstKey+'Title']));assert.equal(app.prefs.theme,'system');assert.equal(persisted,0);
+        select('language','ar');assert.equal(dialog.dir,'rtl');assert.ok(tip.innerHTML.includes(tr.ar[firstKey+'Title']));
+        select('theme','system');media.matches=true;media.fire('change');assert.equal(dialog.dataset.theme,'dark');
+        select('theme','light');assert.equal(dialog.dataset.theme,'light');
+        click('configure');assert.ok(configHidden());
+        click('configure');select('chapter','Welcome');assert.ok(configHidden());assert.ok(tip.innerHTML.includes(tr.ar.tour0Title));
+        click('next');assert.ok(configHidden());
+        click('prev');assert.ok(tip.innerHTML.includes(tr.ar.tour0Title));assert.ok(configHidden());click('skip');
+        assert.equal(app.prefs.theme,'light');assert.equal(app.prefs.language,'ar');assert.equal(persisted,1);assert.equal(rendered,1);
+        assert.equal(app.state,clinical);assert.equal(app.state.draft.name,'PRIVATE');assert.equal(app.contextTourActive,false);
+        assert.equal(saved.length,1);assert.equal(media.events.change,undefined);
+    };
+    try{run(1440,'tour1');run(390,'tour3');const start=WorkspaceApp.contextTourRoute(false).find(s=>s.chapter==='Batch');run(1440,start.key,'Batch');}finally{names.forEach((k,i)=>old[i]?Object.defineProperty(globalThis,k,old[i]):delete globalThis[k]);}
+});
+
+test('contextual tour highlights only real status children and separate dropdown rectangles',()=>{
+    const nodes={connection:{id:'desktop-connection'},save:{id:'desktop-save'},mobileConnection:{id:'mobile-connection'},mobileSave:{id:'mobile-save'}};
+    const selectors={'.workspace-status-line .connection-badge':nodes.connection,'.workspace-status-line [data-save-state]':nodes.save,'.mobile-menu-status .connection-badge':nodes.mobileConnection,'.mobile-menu-status [data-save-state]':nodes.mobileSave};
+    const doc={querySelector:s=>selectors[s]||null};
+    assert.deepEqual(WorkspaceApp.contextTourStatusTargets(doc,false),[nodes.connection,nodes.save]);
+    assert.deepEqual(WorkspaceApp.contextTourStatusTargets(doc,true),[nodes.mobileConnection,nodes.mobileSave]);
+    const field={left:240,top:400,right:840,bottom:438},popup={left:240,top:442,right:440,bottom:620};
+    const holes=WorkspaceApp.contextTourHighlight([field,popup],1440,900);
+    assert.equal(holes.length,2);
+    const inside=(x,y)=>holes.some(r=>x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom);
+    assert.ok(inside(300,420)&&inside(300,500));assert.equal(inside(650,500),false);
+    assert.ok(WorkspaceApp.contextTourBounds(holes).right>640);
+    for(const [w,h] of [[320,568],[390,844],[1440,900]])for(const rtl of [false,true]){
+        const rect={left:12,right:w-12,top:h*.45,bottom:h*.45+40,width:w-24};
+        const p=WorkspaceApp.contextTourChoicePlacement(rect,w,h,220,rtl,260);
+        assert.ok(p.left>=8&&p.left+p.width<=w-8);
+        assert.ok(p.top>=8&&p.top+Math.min(p.maxHeight,220)<=h-8);
+        assert.ok(p.top>=rect.bottom||p.top+Math.min(p.maxHeight,220)<=rect.top);
+    }
+});
+
+test('calendar input follows selected display format without changing the stored date',()=>{
+    const iso='2026-11-30';
+    for(const [format,visible] of [['iso','2026-11-30'],['dmy','30/11/2026'],['mdy','11/30/2026']]){
+        assert.equal(WorkspaceApp.displayCalendarInput(iso,format),visible);
+        assert.equal(WorkspaceApp.parseCalendarInput(visible,format),iso);
+        assert.equal(WorkspaceApp.parseCalendarInput(visible.replace(/[-\/]/g,''),format),iso);
+        assert.equal(WorkspaceApp.parseCalendarInput(iso,format),iso);
+        assert.equal(WorkspaceApp.parseCalendarInput('',format),'');
+    }
+    assert.equal(WorkspaceApp.calendarInputFormat('fr','auto'),'dmy');
+    assert.equal(WorkspaceApp.calendarInputFormat('en','auto'),'iso');
+    assert.equal(WorkspaceApp.calendarInputFormat('ar','auto'),'iso');
+    assert.equal(WorkspaceApp.calendarInputFormat('ar','mdy'),'mdy');
+    assert.equal(WorkspaceApp.parseCalendarInput('01/02/2026','dmy'),'2026-02-01');
+    assert.equal(WorkspaceApp.parseCalendarInput('01/02/2026','mdy'),'2026-01-02');
+    assert.equal(WorkspaceApp.parseCalendarInput('٢٩/٠٢/٢٠٢٤','dmy'),'2024-02-29');
+    assert.equal(WorkspaceApp.parseCalendarInput('29/02/2026','dmy'),'29/02/2026');
+    assert.equal(WorkspaceApp.parseCalendarInput('31/11/2026','dmy'),'31/11/2026');
+    assert.equal(WorkspaceApp.parseCalendarInput('30/','dmy'),'30/');
+    assert.equal(WorkspaceApp.validCalendarInput('2026-02-29'),false);
+    assert.equal(WorkspaceApp.validCalendarInput('2024-02-29'),true);
+    const app=Object.assign(Object.create(WorkspaceApp.prototype),{prefs:{language:'fr',dateFormat:'dmy'}});
+    assert.match(app.calendarInputAttrs(iso),/data-calendar-date="dmy"/);
+    assert.match(app.calendarInputAttrs(iso),/value="30\/11\/2026"/);
+    assert.equal(WorkspaceApp.readCalendarInput({value:'11/30/2026',dataset:{calendarDate:'mdy'}}),iso);
 });
