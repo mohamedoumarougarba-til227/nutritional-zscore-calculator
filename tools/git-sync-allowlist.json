@@ -287,6 +287,8 @@
     "supabase/tests/local_transfer_evidence_workflow.sql",
     "supabase/migrations/20261203194513_collaboration_personal_transfer_review.sql",
     "supabase/tests/personal_transfer_review_closed.sql",
+    "supabase/migrations/20261203235732_collaboration_service_activity.sql",
+    "supabase/tests/service_activity_closed.sql",
     "src/js/components/collaboration-account.js",
     "tools/public-tests/collaboration-account.test.cjs",
     "docs/maintenance/COLLABORATION_AUTH_EMAILS.md",
