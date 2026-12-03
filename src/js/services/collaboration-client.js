@@ -53,6 +53,11 @@ const rpcFields=Object.freeze({
     collab_change_shared_contribution:{target_org:'uuid',target_service:'uuid',target_contribution:'uuid',operation:'contributionAction',expected_revision:'positiveRevision',new_observation:'observation?',reason:'text500?',request_key:'uuid'},
     collab_list_shared_contributions:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',after_id:'uuid?',page_size:'page50'},
     collab_list_shared_contribution_history:{target_org:'uuid',target_service:'uuid',target_contribution:'uuid',after_revision:'revision',page_size:'page50'},
+    collab_submit_personal_transfer:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',items:'transferItems',request_key:'uuid'},
+    collab_list_personal_transfers:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',after_id:'uuid?',page_size:'page50'},
+    collab_read_personal_transfer:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_transfer:'uuid'},
+    collab_write_evidenced_observation:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_contribution:'uuid?',subject_key:'uuid?',visit_key:'uuid?',observation:'observation',expected_revision:'revision',reason:'text500?',evidence_text:'evidenceText',evidence_digest:'hex',request_key:'uuid'},
+    collab_read_scientific_evidence:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_contribution:'uuid',target_revision:'positiveRevision'},
     collab_platform_is_admin:{},
     collab_platform_set_quota:{target:'uuid',org_limit:'quota?',service_limit:'quota?',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_platform_list_accounts:{after_user:'uuid?',page_size:'page100'},
@@ -195,6 +200,49 @@ function personalTransferSelection(source,workspace,offset,isCurrent,core,includ
         return plan;
     }});
 }
+const transferUuidV8=/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+function transferItemsShape(items){
+    if(!Array.isArray(items)||items.length<1||items.length>25)return false;
+    const visits=new Set();
+    for(const item of items){
+        if(!item||typeof item!=='object'||Array.isArray(item)||Object.keys(item).length!==3||
+           !['subject_key','visit_key','observation'].every(k=>Object.hasOwn(item,k))||
+           typeof item.subject_key!=='string'||!transferUuidV8.test(item.subject_key)||
+           typeof item.visit_key!=='string'||!transferUuidV8.test(item.visit_key)||
+           visits.has(item.visit_key)||!observationShape(item.observation))return false;
+        visits.add(item.visit_key);
+    }
+    return new TextEncoder().encode(JSON.stringify(items)).byteLength<=131072;
+}
+function evidenceTextShape(value){
+    return typeof value==='string'&&value.length>0&&value.length<=65536&&new TextEncoder().encode(value).byteLength<=65536;
+}
+function exactEvidence(observation,serialized){
+    assert(evidenceTextShape(serialized));
+    let value;try{value=JSON.parse(serialized);}catch(_){throw fail('invalid_input');}
+    assert(value&&typeof value==='object'&&!Array.isArray(value));
+    // Reproject the same observed inputs and scientific fields; exact canonical
+    // bytes must match, rejecting extra fields, stale inputs and duplicate keys.
+    assert(scientificSnapshot(observation,value.science,value.provenance)===serialized);
+    return serialized;
+}
+async function transferSubmission(scope,lot,plan,requestKey){
+    assert(scope?.kind==='organization'&&uuid(scope.accountId)&&uuid(scope.organizationId)&&uuid(scope.serviceId)&&uuid(lot)&&uuid(requestKey),'forbidden');
+    assert(plan&&plan.format==='zscore-personal-transfer-plan'&&plan.version===1&&plan.source==='personal_local'&&plan.source_author==='unverified'&&Object.keys(plan).length===7);
+    const dest=plan.destination;
+    assert(dest&&Object.keys(dest).length===4&&dest.account_id===scope.accountId&&dest.organization_id===scope.organizationId&&dest.service_id===scope.serviceId&&dest.lot_id===lot,'forbidden');
+    const payload=validatedRpc('collab_submit_personal_transfer',{target_org:dest.organization_id,target_service:dest.service_id,target_lot:lot,items:plan.items,request_key:requestKey});
+    const body={format:plan.format,version:plan.version,source:plan.source,source_author:plan.source_author,destination:{...dest},items:payload.items};
+    const fingerprint=plan.fingerprint;
+    assert(typeof fingerprint==='string'&&/^[0-9a-f]{64}$/.test(fingerprint));
+    const bytes=new TextEncoder().encode(JSON.stringify(canonicalEvidence(body)));
+    assert(bytes.byteLength<=131072);
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    assert(digest===fingerprint);
+    for(const item of payload.items){Object.freeze(item.observation);Object.freeze(item);}
+    Object.freeze(payload.items);
+    return Object.freeze(payload);
+}
 function validateField(type,value){
     if(type.endsWith('?'))return value===null||validateField(type.slice(0,-1),value);
     if(type.startsWith('text'))return safeText(value,Number(type.slice(4)));
@@ -207,6 +255,8 @@ function validateField(type,value){
     case 'positiveRevision':return Number.isSafeInteger(value)&&value>=1;
     case 'contributionAction':return ['edit','submit','request_correction','validate','refuse','archive'].includes(value);
     case 'observation':return observationShape(value);
+    case 'transferItems':return transferItemsShape(value);
+    case 'evidenceText':return evidenceTextShape(value);
     case 'quota':return Number.isInteger(value)&&value>=1&&value<=10000;
     case 'orgRole':return ['admin','member'].includes(value);
     case 'serviceRole':return ['manager','contributor','reader'].includes(value);
@@ -225,8 +275,13 @@ function validatedRpc(name,args){
         assert(args.operation==='edit'?args.new_observation!==null:args.new_observation===null);
         assert(args.operation==='submit'?args.reason===null:args.reason!==null);
     }
-    // Snapshot caller-owned scalar observation fields and permissions before any await.
-    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):args[k]]));
+    if(name==='collab_write_evidenced_observation'){
+        const create=args.target_contribution===null;
+        assert(create?args.expected_revision===0&&args.subject_key!==null&&args.visit_key!==null&&args.reason===null:args.expected_revision>=1&&args.subject_key===null&&args.visit_key===null&&args.reason!==null);
+        exactEvidence(args.observation,args.evidence_text);
+    }
+    // Snapshot caller-owned observations, transfer items and permissions before any await.
+    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):spec[k]==='transferItems'?args[k].map(item=>({subject_key:item.subject_key,visit_key:item.visit_key,observation:{...item.observation}})):args[k]]));
 }
 // A recovery capsule is NOT a service backup or a personal archive.
 // Initially only create operations are supported: the create RPC binds the lot
@@ -439,7 +494,9 @@ class CollaborationClient {
         const payload=validatedRpc(name,args);
         return this.#exclusive(async()=>{
             assert(this.#state.phase==='ready','mfa_required');
-            const account=this.#state.accountId,state=await this.#inspect();
+            const account=this.#state.accountId;
+            if(name==='collab_write_evidenced_observation')assert(await scientificDigest(payload.evidence_text)===payload.evidence_digest);
+            const state=await this.#inspect();
             assert(state.accountId===account&&state.phase==='ready','mfa_required');
             let result;try{result=await this.#client().rpc(name,payload);}catch(_){throw fail('request_failed');}
             if(result?.error)throw rpcError(result.error);
@@ -448,7 +505,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence});}
 
 })();

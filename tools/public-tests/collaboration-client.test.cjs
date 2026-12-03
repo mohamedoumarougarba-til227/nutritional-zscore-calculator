@@ -225,3 +225,38 @@ test('encrypted creation recovery is authenticated, scoped, and incompatible wit
     assert.throws(()=>recoveryItem(scope,id,{...item,name:'collab_change_shared_contribution'}),{code:'invalid_input'});
     assert.throws(()=>recoveryItem(scope,id,{...item,payload:{...item.payload,observation:{...observation,name:'do not include'}}}),{code:'invalid_input'});
 });
+
+test('pending transfer RPC captures minimal exact items and binds the prepared fingerprint to its destination',async()=>{
+    const {WorkspaceScope}=require('../../src/js/services/storage-manager.js'),{ClinicalEngine}=require('../../src/js/services/clinical-engine.js');
+    const {preparePersonalTransfer,transferSubmission}=require('../../src/js/services/collaboration-client.js');
+    const scope=WorkspaceScope.organization(id,factor,challenge);
+    const child={id:'local-subject',visitId:'local-visit',name:'Local only',ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12000,height:88};
+    const plan=await preparePersonalTransfer(WorkspaceScope.personal(),scope,id,[{child,result:{}}],ClinicalEngine);
+    const payload=await transferSubmission(scope,id,plan,challenge);
+    assert.ok(Object.isFrozen(payload.items)&&Object.isFrozen(payload.items[0].observation));
+    assert.equal(payload.request_key,challenge);assert.ok(!JSON.stringify(payload).includes('Local only'));
+    await assert.rejects(()=>transferSubmission(scope,factor,plan,challenge),{code:'forbidden'});
+    await assert.rejects(()=>transferSubmission(scope,id,{...plan,fingerprint:'a'.repeat(64)},challenge),{code:'invalid_input'});
+    const mutable=structuredClone(payload),snap=validatedRpc('collab_submit_personal_transfer',mutable);
+    mutable.items[0].observation.weight=13000;assert.equal(snap.items[0].observation.weight,12000);
+    for(const bad of [{items:[]},{items:[...snap.items,...snap.items]},{items:[{...snap.items[0],name:'not allowed'}]},{items:[{...snap.items[0],visit_key:id}]},{actor_id:id}])assert.throws(()=>validatedRpc('collab_submit_personal_transfer',{...snap,...bad}),{code:'invalid_input'});
+    assert.throws(()=>validatedRpc('collab_list_personal_transfers',{target_org:factor,target_service:challenge,target_lot:id,after_id:null,page_size:51}),{code:'invalid_input'});
+});
+test('evidenced writes validate canonical bytes and distinguish create/edit without allowing input mismatch',async()=>{
+    const {scientificSnapshot,scientificDigest,evidenceData,evidenceScripts}=require('../../src/js/services/collaboration-client.js');
+    const observation={schemaVersion:1,growthProfile:'who',ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12000,height:88};
+    const science={schemaVersion:4,percentileVersion:1,engineVersion:'fixture',referenceFamily:'WHO2006',referenceVersion:'fixture',nutrition:{reference:'fixture'}};
+    const provenance={appVersion:'5.15.0',data:Object.fromEntries(evidenceData.map(k=>[k,'a'.repeat(64)])),scripts:Object.fromEntries(evidenceScripts.map(k=>[k,'sha256-'+'A'.repeat(43)+'=']))};
+    const evidence_text=scientificSnapshot(observation,science,provenance),evidence_digest=await scientificDigest(evidence_text);
+    const args={target_org:factor,target_service:challenge,target_lot:id,target_contribution:null,subject_key:id,visit_key:factor,observation,expected_revision:0,reason:null,evidence_text,evidence_digest,request_key:challenge};
+    assert.deepEqual(validatedRpc('collab_write_evidenced_observation',args),args);
+    assert.doesNotThrow(()=>validatedRpc('collab_write_evidenced_observation',{...args,target_contribution:id,subject_key:null,visit_key:null,expected_revision:1,reason:'Synthetic'}));
+    for(const bad of [{expected_revision:1},{target_contribution:id},{observation:{...observation,weight:13000}},{evidence_text:' '+evidence_text},{evidence_text:JSON.stringify({...JSON.parse(evidence_text),extra:'not allowed'})},{evidence_digest:'bad'}])assert.throws(()=>validatedRpc('collab_write_evidenced_observation',{...args,...bad}),{code:'invalid_input'});
+    const {client,calls}=fixture({aal:'aal2'});
+    await client.signIn('test@example.invalid','Synthetic-password-123');
+    const before=calls.filter(c=>c[0]==='rpc').length;
+    await assert.rejects(()=>client.rpc('collab_write_evidenced_observation',{...args,evidence_digest:'b'.repeat(64)}),{code:'invalid_input'});
+    assert.equal(calls.filter(c=>c[0]==='rpc').length,before);
+    await client.rpc('collab_write_evidenced_observation',args);
+    assert.equal(calls.filter(c=>c[0]==='rpc').length,before+1);
+});

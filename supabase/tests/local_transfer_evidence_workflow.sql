@@ -1,0 +1,90 @@
+-- LOCAL ISOLATED POSTGRES/SUPABASE ONLY. Not a remote migration or remote test.
+-- psql -v ON_ERROR_STOP=1 -v zscore_local_fixture=true -f supabase/tests/local_transfer_evidence_workflow.sql
+\if :{?zscore_local_fixture}
+\else
+\echo 'Refusing: use an explicitly isolated local synthetic fixture.'
+\quit
+\endif
+begin;
+insert into auth.users(id,email,email_confirmed_at) values
+('81000000-0000-4000-8000-000000000001','workflow-owner@example.invalid',now()),
+('81000000-0000-4000-8000-000000000002','workflow-author@example.invalid',now()),
+('81000000-0000-4000-8000-000000000003','workflow-reviewer@example.invalid',now()),
+('81000000-0000-4000-8000-000000000004','workflow-outsider@example.invalid',now());
+insert into auth.sessions(id,user_id,aal) select ('82000000-0000-4000-8000-'||right(id::text,12))::uuid,id,'aal2' from auth.users where id in ('81000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-000000000003','81000000-0000-4000-8000-000000000004');
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000001","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
+select set_config('zscore_test.org',public.collab_create_organization('Synthetic workflow','Owner',gen_random_uuid())::text,true);
+select set_config('zscore_test.service',public.collab_create_service(current_setting('zscore_test.org')::uuid,'Synthetic service',gen_random_uuid())::text,true);
+select set_config('zscore_test.other_service',public.collab_create_service(current_setting('zscore_test.org')::uuid,'Other service',gen_random_uuid())::text,true);
+reset role;
+insert into public.collab_org_memberships(organization_id,user_id,role) values
+(current_setting('zscore_test.org')::uuid,'81000000-0000-4000-8000-000000000002','member'),
+(current_setting('zscore_test.org')::uuid,'81000000-0000-4000-8000-000000000003','member');
+set local role authenticated;
+do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;a uuid:='81000000-0000-4000-8000-000000000002';r uuid:='81000000-0000-4000-8000-000000000003';begin
+ perform public.collab_change_service_member(o,s,a,'contributor','active',0,'synthetic',gen_random_uuid());
+ perform public.collab_change_service_member(o,s,r,'manager','active',0,'synthetic',gen_random_uuid());
+ perform public.collab_set_clinical_authorization_checked(o,s,a,'{"read_own":true,"read_all":false,"contribute":true,"review":false,"export":false,"restore":false}',0,1,1,'synthetic',gen_random_uuid());
+ perform public.collab_set_clinical_authorization_checked(o,s,r,'{"read_own":true,"read_all":true,"contribute":true,"review":true,"export":false,"restore":false}',0,1,1,'synthetic',gen_random_uuid());
+end$$;
+select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000002","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000002","aal":"aal2"}',true);
+do $$begin begin perform public.collab_create_shared_contribution(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'{}',gen_random_uuid());raise exception 'closed write';exception when insufficient_privilege then null;end;end$$;
+reset role;
+update zscore_private.clinical_gate set synthetic_enabled=true where singleton;
+do $$declare v jsonb:='{"schemaVersion":1,"growthProfile":"who","ageMode":"months","measurementDate":"2026-11-01","ageYears":2,"ageMonths":3,"gender":"F","position":"H","oedema":"n","weight":12000,"height":88,"muac":130,"careProtocol":"niger2025","maternalRisk":"n"}';b jsonb;begin
+ perform zscore_private.validate_shared_observation(v);
+ perform zscore_private.validate_shared_observation('{"schemaVersion":1,"growthProfile":"us","ageMode":"dates","measurementDate":"2026-11-01","birthDate":"2020-11-01","gender":"M","position":"H","oedema":"","weight":20000,"height":115}');
+ perform zscore_private.validate_shared_observation('{"schemaVersion":1,"growthProfile":"intergrowth","ageMode":"pma","measurementDate":"2026-11-01","postmenstrualDays":224,"gender":"M","position":"L","oedema":"n","height":41}');
+ perform zscore_private.validate_shared_observation('{"schemaVersion":1,"growthProfile":"intergrowth","ageMode":"days","measurementDate":"2026-11-01","ageDays":14,"gestationalAgeWeeks":30,"gestationalAgeDays":0,"gender":"F","position":"L","oedema":"n","weight":1500}');
+ foreach b in array array[v||'{"name":"Not allowed"}',v||'{"weight":"12000"}',v||'{"measurementDate":"2026-02-30"}',v||'{"ageDays":30}',v||'{"ageMonths":12}',v||'{"oedemaGrade":"3"}',v||'{"careProtocol":"unknown"}',v||'{"schemaVersion":2}',v||'{"result":{"value":0}}'] loop
+  begin perform zscore_private.validate_shared_observation(b);raise exception 'invalid observation accepted';exception when invalid_parameter_value then null;end;
+ end loop;
+ perform set_config('zscore_test.observation',v::text,true);
+end$$;
+set local role authenticated;
+select set_config('zscore_test.lot',public.collab_create_shared_lot(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,'Synthetic lot',gen_random_uuid())::text,true);
+-- Author submits a request, without publishing a contribution.
+do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;l uuid:=current_setting('zscore_test.lot')::uuid;v jsonb:=current_setting('zscore_test.observation')::jsonb;items jsonb;k uuid:=gen_random_uuid();r jsonb;tid uuid;begin
+ items:=jsonb_build_array(jsonb_build_object('subject_key','81000000-0000-8000-8000-000000000011','visit_key','81000000-0000-8000-8000-000000000012','observation',v));
+ r:=public.collab_submit_personal_transfer(o,s,l,items,k);tid:=(r->>'id')::uuid;
+ if r->>'status'<>'pending' or (r->>'item_count')::int<>1 or r<>public.collab_submit_personal_transfer(o,s,l,items,k) then raise exception 'transfer replay';end if;
+ begin perform public.collab_submit_personal_transfer(o,s,l,jsonb_set(items,'{0,observation,weight}','13000'),k);raise exception 'changed replay accepted';exception when unique_violation then null;end;
+ begin perform public.collab_submit_personal_transfer(o,s,l,items,gen_random_uuid());raise exception 'duplicate pending visit';exception when unique_violation then null;end;
+ if (select count(*) from public.collab_list_personal_transfers(o,s,l,null,25))<>1 or not exists(select 1 from public.collab_list_personal_transfers(o,s,l,null,25) t where t.submitted_by=auth.uid() and t.source_author='unverified') then raise exception 'own transfer list';end if;
+ if (select count(*) from public.collab_read_personal_transfer(o,s,l,tid))<>1 then raise exception 'own transfer read';end if;
+ if (select count(*) from public.collab_list_shared_contributions(o,s,l,null,25))<>0 then raise exception 'premature materialization';end if;
+ perform set_config('zscore_test.transfer',tid::text,true);
+end$$;
+-- Evidence is recorded together with content, not retroactively.
+do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;l uuid:=current_setting('zscore_test.lot')::uuid;v jsonb:=current_setting('zscore_test.observation')::jsonb;body jsonb;raw text;digest text;k uuid:=gen_random_uuid();subject uuid:=gen_random_uuid();visit uuid:=gen_random_uuid();r jsonb;cid uuid;old_digest text;edit_key uuid:=gen_random_uuid();begin
+ body:=jsonb_build_object('schemaVersion',1,'observation',v,'science','{"schemaVersion":4,"percentileVersion":1,"engineVersion":"synthetic-contract-only","referenceFamily":"WHO2006","referenceVersion":"synthetic-not-an-attestation","nutrition":{"reference":"synthetic"}}'::jsonb,'provenance','{"appVersion":"5.15.0","data":{"data/who-manifest.json":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","data/who-official.json":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","data/who-2007-manifest.json":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","data/who-2007.json":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","data/who-additional-manifest.json":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","data/who-additional.json":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","data/cdc-growth-manifest.json":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","data/cdc-growth.json":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"scripts":{"js/services/pcima-niger.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/services/pcima-niger-2025.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/services/nutrition-assessment.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/services/supplementary-growth.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/services/growth-profile.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/services/clinical-engine.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/services/reference-2007.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/services/reference-cdc.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/services/reference-intergrowth.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/services/intergrowth-visit.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/services/intergrowth-result.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/services/growth-engine.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/services/collaboration-client.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/workspace-app.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","js/workspace-bootstrap.js":"sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}}'::jsonb);
+ raw:=body::text;digest:=encode(sha256(convert_to(raw,'UTF8')),'hex');old_digest:=digest;
+ r:=public.collab_write_evidenced_observation(o,s,l,null,subject,visit,v,0,null,raw,digest,k);cid:=(r->>'id')::uuid;
+ if r->>'verification'<>'client_unverified' or r->>'evidence_digest'<>digest or r<>public.collab_write_evidenced_observation(o,s,l,null,subject,visit,v,0,null,raw,digest,k) then raise exception 'evidenced replay';end if;
+ if public.collab_read_scientific_evidence(o,s,l,cid,1)->>'evidence_digest'<>digest then raise exception 'evidence read';end if;
+ body:=jsonb_set(body,'{science,referenceVersion}','"changed"');raw:=body::text;digest:=encode(sha256(convert_to(raw,'UTF8')),'hex');
+ begin perform public.collab_write_evidenced_observation(o,s,l,null,subject,visit,v,0,null,raw,digest,k);raise exception 'evidence changed on replay';exception when unique_violation then null;end;
+ v:=v||'{"weight":12500}'::jsonb;body:=jsonb_set(body,'{observation}',v);raw:=body::text;digest:=encode(sha256(convert_to(raw,'UTF8')),'hex');
+ r:=public.collab_write_evidenced_observation(o,s,l,cid,null,null,v,1,'Synthetic correction',raw,digest,edit_key);
+ if (r->>'revision')::int<>2 or r<>public.collab_write_evidenced_observation(o,s,l,cid,null,null,v,1,'Synthetic correction',raw,digest,edit_key) then raise exception 'edit replay';end if;
+ if public.collab_read_scientific_evidence(o,s,l,cid,1)->>'evidence_digest'<>old_digest or public.collab_read_scientific_evidence(o,s,l,cid,2)->>'evidence_digest'<>digest then raise exception 'old evidence lost';end if;
+ begin perform public.collab_write_evidenced_observation(o,s,gen_random_uuid(),cid,null,null,v,2,'Wrong lot',raw,digest,gen_random_uuid());raise exception 'cross-lot edit';exception when insufficient_privilege then null;end;
+ perform set_config('zscore_test.evidenced',cid::text,true);
+end$$;
+select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000003","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000003","aal":"aal2"}',true);
+do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;l uuid:=current_setting('zscore_test.lot')::uuid;tid uuid:=current_setting('zscore_test.transfer')::uuid;cid uuid:=current_setting('zscore_test.evidenced')::uuid;begin
+ if (select count(*) from public.collab_read_personal_transfer(o,s,l,tid))<>1 then raise exception 'reviewer cannot inspect pending transfer';end if;
+ begin perform public.collab_read_scientific_evidence(o,s,l,cid,1);raise exception 'foreign draft evidence';exception when insufficient_privilege then null;end;
+ begin perform public.collab_read_personal_transfer(o,s,gen_random_uuid(),tid);raise exception 'wrong lot read';exception when insufficient_privilege then null;end;
+end$$;
+select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000004","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000004","aal":"aal2"}',true);
+do $$begin
+ begin perform public.collab_read_personal_transfer(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,current_setting('zscore_test.lot')::uuid,current_setting('zscore_test.transfer')::uuid);raise exception 'outsider transfer';exception when insufficient_privilege then null;end;
+end$$;
+reset role;
+do $$begin
+ if (select count(*) from zscore_private.personal_transfer_requests)<>1 or (select count(*) from zscore_private.personal_transfer_items)<>1 or (select count(*) from zscore_private.shared_contributions)<>1 or (select count(*) from zscore_private.shared_scientific_evidence)<>2 then raise exception 'unexpected fixture rows';end if;
+end$$;
+select 'PASS: local transfer/evidence positive workflow, replay, scope and provenance' as outcome;
+rollback;

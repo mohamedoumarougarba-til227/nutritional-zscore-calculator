@@ -284,6 +284,7 @@
     "supabase/tests/personal_transfer_intake_closed.sql",
     "supabase/migrations/20261203192742_collaboration_scientific_evidence.sql",
     "supabase/tests/scientific_evidence_closed.sql",
+    "supabase/tests/local_transfer_evidence_workflow.sql",
     "src/js/components/collaboration-account.js",
     "tools/public-tests/collaboration-account.test.cjs",
     "docs/maintenance/COLLABORATION_AUTH_EMAILS.md",
