@@ -775,3 +775,18 @@ test('CSV staging resumes a verified prefix without replacing the original norma
     await assert.rejects(CSVManager.stageFile(new Blob([await file.text(),'365,8501,75,M,L,n\n']),id,store,{}, {blockRows:2}),/source or config changed/);
     assert.throws(()=>PersonalCSVStage.finished(job,{blocks:4,rows:8,lastDigest:job.lastDigest}),/csvStageConflict/);
 });
+
+
+test('large staged CSV inspection uses bounded file slices and preserves header mapping',async()=>{
+    const file=new Blob(['nom;ageDays;weight;height;gender;position;oedema\nÉva;365;8500;75;F;L;n\n','A;365;8500;75;F;L;n\n'.repeat(80000)]);
+    const {info}=await CSVManager.inspectFile({size:file.size,slice:(a,b)=>{assert.ok(b-a<=65536);return file.slice(a,b);}});
+    assert.equal(info.mapping.name,'nom');assert.equal(info.needsMapping,true);assert.equal(info.sample.length,3);
+});
+test('large staged CSV export emits one header and bounded blocks, rejects unfinished work',async()=>{
+    const child=ClinicalEngine.normalize({ageMode:'days',ageDays:365,weight:8500,height:75,gender:'F',position:'L',oedema:'n'});
+    const chunks=[],result={childId:child.id},job={status:'verified',blocks:2,rows:2,calculatedBlocks:2,calculatedRows:2};
+    const store={job:async()=>job,readBlock:async()=>({entries:[child],results:[result]})};
+    assert.equal(await CSVManager.writeStageCSV(store,'synthetic',{write:async b=>chunks.push(new TextDecoder().decode(b))}),2);
+    assert.equal(chunks.length,3);assert.equal(chunks.join('').trim().split('\r\n').length,3);
+    job.calculatedRows=1;await assert.rejects(CSVManager.writeStageCSV(store,'synthetic',{write:async()=>assert.fail()}),/csvStageConflict/);
+});

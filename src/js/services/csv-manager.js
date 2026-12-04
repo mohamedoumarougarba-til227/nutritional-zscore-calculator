@@ -165,6 +165,56 @@ class CSVManager {
         }
         return store.finish(jobId,{blocks,rows,lastDigest});
     }
+    static async inspectFile(file,cancelled=()=>false){
+        const sample=[];
+        for await(const record of this.streamRecords(file,{cancelled})){
+            sample.push(record);if(sample.length===4)break;
+        }
+        const text=sample.join('\n');
+        return {text,info:this.inspect(text)};
+    }
+    // Bounded local calculation. Each block and its checkpoint are committed
+    // together. Original normalized observations are retained, not regenerated.
+    static async calculateStage(store,jobId,provenance,calculate,{cancelled=()=>false,progress=()=>{}}={}){
+        if(typeof provenance!=='string'||!provenance||provenance.length>8192||typeof calculate!=='function')throw Error('csvStageConflict');
+        let job=await store.beginCalculation(jobId,provenance);
+        for(let ordinal=job.calculatedBlocks;ordinal<job.blocks;ordinal++){
+            if(cancelled())throw Error('csvCancelled');
+            const block=await store.readBlock(jobId,ordinal),results=[];
+            for(const child of block.entries){
+                if(cancelled())throw Error('csvCancelled');
+                const entry=calculate(child);
+                if(entry.child.id!==child.id||entry.child.visitId!==child.visitId||entry.result.childId!==child.id)throw Error('csvStageConflict');
+                HistoryManager.checkChild(entry.child);HistoryManager.checkResult(entry.result,new Set([child.id]));HistoryManager.checkPair(entry.child,entry.result);
+                results.push(entry.result);
+                if(results.length%100===0)await new Promise(r=>setTimeout(r,0));
+            }
+            job=await store.saveCalculation(jobId,ordinal,provenance,results);
+            progress(job.calculatedRows);
+        }
+        return job;
+    }
+    // CSV export consumes one persisted block at a time, without accumulating
+    // all output bytes in a Blob. Header emitted once, even across blocks.
+    static async writeStageCSV(store,jobId,sink,{cancelled=()=>false,progress=()=>{}}={}){
+        const job=await store.job(jobId);
+        if(job?.status!=='verified'||job.calculatedBlocks!==job.blocks||job.calculatedRows!==job.rows)throw Error('csvStageConflict');
+        const encoder=new TextEncoder();
+        let header=null,rows=0;
+        for(let ordinal=0;ordinal<job.blocks;ordinal++){
+            if(cancelled())throw Error('csvCancelled');
+            const block=await store.readBlock(jobId,ordinal);
+            if(!Array.isArray(block.results)||block.results.length!==block.entries.length)throw Error('csvStageConflict');
+            const csv=this.results(block.entries.map((child,i)=>({child,result:block.results[i]})));
+            const split=csv.indexOf('\r\n'),current=csv.slice(0,split);
+            if(split<0||header!==null&&header!==current)throw Error('csvStageConflict');
+            if(header===null){header=current;await sink.write(encoder.encode(header+'\r\n'));}
+            await sink.write(encoder.encode(csv.slice(split+2)+'\r\n'));
+            rows+=block.entries.length;progress(rows);
+        }
+        if(rows!==job.rows)throw Error('csvStageConflict');
+        return rows;
+    }
     static summary(model) {
         return '\uFEFF'+LotAnalysis.csvRows(model).map(row=>row.map(CSVManager.cell).join(',')).join('\r\n');
     }
@@ -267,6 +317,35 @@ class PersonalCSVStage {
         }));
     }
     job(jobId){return this.#tx(['jobs'],'readonly',(_,read,done)=>read('jobs',jobId,done));}
+    listJobs(after=null){
+        return new Promise((resolve,reject)=>{
+            const tx=this.db.transaction(['jobs'],'readonly'),rows=[];
+            const req=tx.objectStore('jobs').openCursor(after?IDBKeyRange.lowerBound(after,true):null);
+            req.onsuccess=()=>{const cursor=req.result;if(cursor&&rows.length<21){rows.push(cursor.value);if(rows.length<21)cursor.continue();}};
+            tx.oncomplete=()=>resolve({jobs:rows.slice(0,20),next:rows.length>20?rows[19].jobId:null});
+            tx.onabort=tx.onerror=()=>reject(tx.error||Error('csvStageStorage'));
+        });
+    }
+    beginCalculation(jobId,provenance){
+        return this.#tx(['jobs'],'readwrite',(tx,read,done)=>read('jobs',jobId,job=>{
+            if(job?.status!=='verified'||job.calculationProvenance!==undefined&&job.calculationProvenance!==provenance)throw Error('csvStageConflict');
+            if(job.calculationProvenance===provenance){done(job);return;}
+            const next={...job,calculationProvenance:provenance,calculatedBlocks:0,calculatedRows:0};
+            tx.objectStore('jobs').put(next);done(next);
+        }));
+    }
+    saveCalculation(jobId,ordinal,provenance,results){
+        return this.#tx(['jobs','blocks'],'readwrite',(tx,read,done)=>read('jobs',jobId,job=>{
+            if(job?.status!=='verified'||job.calculationProvenance!==provenance||!Number.isSafeInteger(ordinal)||ordinal<0||ordinal>=job.blocks||ordinal>job.calculatedBlocks)throw Error('csvStageConflict');
+            read('blocks',[jobId,ordinal],block=>{
+                if(!block||!Array.isArray(results)||results.length!==block.entries.length)throw Error('csvStageConflict');
+                if(ordinal<job.calculatedBlocks){if(!Array.isArray(block.results)||block.results.length!==results.length)throw Error('csvStageConflict');done(job);return;}
+                if(block.first!==job.calculatedRows+1||block.results!==undefined||results.some((r,i)=>r?.childId!==block.entries[i].id))throw Error('csvStageConflict');
+                const next={...job,calculatedBlocks:ordinal+1,calculatedRows:block.last};
+                tx.objectStore('blocks').put({...block,results});tx.objectStore('jobs').put(next);done(next);
+            });
+        }));
+    }
     readBlock(jobId,ordinal){
         return this.#tx(['jobs','blocks'],'readonly',(_,read,done)=>read('jobs',jobId,job=>{
             if(job?.status!=='verified'||!Number.isSafeInteger(ordinal)||ordinal<0||ordinal>=job.blocks)throw Error('csvStageConflict');
