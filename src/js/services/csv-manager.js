@@ -12,9 +12,9 @@ class CSVManager {
         for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'){if(quoted&&text[i+1]==='"')i++;else quoted=!quoted;}else if(!quoted){if(c==='\r'||c==='\n')break;if(Object.hasOwn(counts,c))counts[c]++;}}
         return Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
     }
-    static *rows(text) {
+    static *rows(text, fixedSeparator=null) {
         text=String(text).replace(/^\uFEFF/,'');
-        const separator=this.separator(text);
+        const separator=fixedSeparator??this.separator(text);
         let row=[],field='',quoted=false,afterQuote=false;
         for(let i=0;i<=text.length;i++){
             const c=text[i];
@@ -61,6 +61,74 @@ class CSVManager {
             if(!raw.ageMode)raw.ageMode=raw.growthProfile==='intergrowth'&&raw.postmenstrualDays!==undefined?'pma':raw.birthDate?'dates':raw.ageDays!==undefined?'days':raw.ageTotalMonths!==undefined?'totalMonths':'months';
             return ClinicalEngine.normalize(raw,{extended:!!options.extended});
         }catch(error){error.csvLine=line;throw error;}
+    }
+    // Bounded UTF-8 source reader: never reads the entire file or accumulates
+    // logical rows. Quoted newlines and doubled quotes may cross byte slices.
+    // Record cap protects parsing of one malformed/oversized record, not a file.
+    static async *streamRecords(file,{chunkBytes=65536,cancelled=()=>false}={}){
+        if(!file||!Number.isSafeInteger(file.size)||file.size<1||typeof file.slice!=='function'||!Number.isInteger(chunkBytes)||chunkBytes<1||chunkBytes>1048576)throw Error('csvInvalid');
+        const decoder=new TextDecoder('utf-8',{fatal:true});
+        let raw='',quoted=false,skipLF=false;
+        for(let offset=0;offset<file.size;offset+=chunkBytes){
+            if(cancelled())throw Error('csvCancelled');
+            const text=decoder.decode(await file.slice(offset,Math.min(file.size,offset+chunkBytes)).arrayBuffer(),{stream:true});
+            for(const ch of text){
+                if(skipLF){skipLF=false;if(ch==='\n')continue;}
+                if(ch==='"')quoted=!quoted;
+                if(!quoted&&(ch==='\n'||ch==='\r')){
+                    if(raw.trim())yield raw;
+                    raw='';skipLF=ch==='\r';
+                }else{
+                    raw+=ch;
+                    if(raw.length>262144)throw Error('csvRecordTooLarge');
+                }
+            }
+        }
+        // The final decoder call rejects an incomplete UTF-8 sequence.
+        const tail=decoder.decode();
+        if(tail)raw+=tail;
+        if(cancelled())throw Error('csvCancelled');
+        if(quoted)throw Error('csvInvalid');
+        if(raw.trim())yield raw;
+    }
+    // Source digests intentionally cover input records, not generated IDs.
+    // A durable consumer must stage and verify a complete file before publishing.
+    // Replaying a prefix requires matching the import/config and these digests.
+    static async *streamBlocks(file,config={},limits={}){
+        const {blockRows=500,blockChars=262144,chunkBytes=65536}=limits;
+        if(!Number.isInteger(blockRows)||blockRows<1||blockRows>5000||!Number.isInteger(blockChars)||blockChars<262144||blockChars>1048576)throw Error('csvInvalid');
+        const digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)))),x=>x.toString(16).padStart(2,'0')).join('');
+        let header=null,separator=null,options=null,previous=null,ordinal=0,total=0,chars=0,records=[],entries=[];
+        const emit=async()=>{
+            const sourceDigest=await digest([previous,records]);
+            const block={ordinal:ordinal++,first:total-entries.length+1,last:total,sourceDigest,previousDigest:previous,entries};
+            previous=sourceDigest;records=[];entries=[];chars=0;
+            return block;
+        };
+        for await(const raw of this.streamRecords(file,{chunkBytes,cancelled:config.cancelled})){
+            if(header===null){
+                separator=this.separator(raw);
+                const h=[...this.rows(raw,separator)];
+                if(!h.length)continue;
+                header=raw;continue;
+            }
+            const parsed=[...this.rows(raw,separator)];
+            if(!parsed.length)continue;
+            if(parsed.length!==1)throw Error('csvInvalid');
+            if(options===null){
+                options=this.options(header+'\n'+raw,config);
+                previous=await digest(['zscore-csv-stream-v1',header,options.headers,Object.entries(options.mapping).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),options.weightUnit,options.heightUnit,options.muacUnit,options.dateFormat,options.oedemaCodes,options.growthProfile||'who',!!options.extended]);
+            }
+            if(entries.length&&(entries.length>=blockRows||chars+raw.length>blockChars)){
+                yield await emit();
+                if(config.cancelled?.())throw Error('csvCancelled');
+            }
+            const child=this.child(parsed[0],options,total+2);
+            records.push(raw);entries.push(child);chars+=raw.length;total++;
+        }
+        if(!total)throw Error('csvInvalid');
+        if(config.cancelled?.())throw Error('csvCancelled');
+        if(entries.length)yield await emit();
     }
     static summary(model) {
         return '\uFEFF'+LotAnalysis.csvRows(model).map(row=>row.map(CSVManager.cell).join(',')).join('\r\n');

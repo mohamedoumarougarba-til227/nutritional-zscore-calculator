@@ -728,3 +728,30 @@ test('calendar input follows selected display format without changing the stored
     assert.match(app.calendarInputAttrs(iso),/value="30\/11\/2026"/);
     assert.equal(WorkspaceApp.readCalendarInput({value:'11/30/2026',dataset:{calendarDate:'mdy'}}),iso);
 });
+
+
+test('progressive CSV blocks preserve quoted fields, UTF-8, CRLF and source digests across byte boundaries',async()=>{
+    const raw='\uFEFFname,ageDays,weight,height,gender,position,oedema\r\n"Éva ""A""",365,8500,75,F,L,n\r\n"Deux\nlignes",365,8500,75,M,L,n\r\n';
+    const file=new Blob([raw]),read=async chunkBytes=>{const blocks=[];for await(const b of CSVManager.streamBlocks(file,{}, {chunkBytes,blockRows:1}))blocks.push(b);return blocks;};
+    const a=await read(1),b=await read(31);
+    assert.equal(a.length,2);
+    assert.deepEqual(a.map(x=>x.sourceDigest),b.map(x=>x.sourceDigest));
+    assert.equal(a[1].previousDigest,a[0].sourceDigest);
+    assert.equal(a[0].entries[0].name,'Éva "A"');
+    assert.equal(a[1].entries[0].name,'Deux\nlignes');
+    assert.deepEqual(a.map(x=>[x.first,x.last]),[[1,1],[2,2]]);
+    await assert.rejects(async()=>{for await(const x of CSVManager.streamBlocks(new Blob([raw+'"bad']))){}},/csvInvalid/);
+});
+
+test('progressive CSV exceeds the old total row cap without a full-file read',async()=>{
+    const count=50001,row='365,8500,75,M,L,n\n',file=new Blob(['ageDays,weight,height,gender,position,oedema\n',row.repeat(count)]);
+    let total=0,prior=null,max=0;
+    const source={size:file.size,slice:(a,b)=>{assert.ok(b-a<=65536);return file.slice(a,b);}};
+    for await(const b of CSVManager.streamBlocks(source)){
+        assert.equal(b.first,total+1);assert.equal(b.last,b.first+b.entries.length-1);
+        assert.equal(b.ordinal,Math.floor(total/500));
+        if(prior)assert.equal(b.previousDigest,prior);
+        prior=b.sourceDigest;total+=b.entries.length;max=Math.max(max,b.entries.length);
+    }
+    assert.equal(total,count);assert.ok(max<=500);
+});
