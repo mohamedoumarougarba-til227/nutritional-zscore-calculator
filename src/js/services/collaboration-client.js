@@ -234,6 +234,15 @@ async function safeBackupEnvelope(v,scope){
     assert(digest===v.digest,'invalid_response');
     return Object.freeze({...v,counts:Object.freeze({...v.counts})});
 }
+async function verifySafetyBackup(file,expected,scope){
+    assert(file instanceof Blob&&file.size>0&&file.size<=1550000,'invalid_input');
+    let raw;try{raw=JSON.parse(await file.text());}catch(_){throw fail('invalid_input');}
+    const actual=await safeBackupEnvelope(raw,scope);
+    // The caller must supply the exact envelope just captured by the server.
+    // A different archive for the same service is not a safety copy.
+    assert(['format','version','backup_id','organization_id','service_id','created_at','ciphertext','mac','digest'].every(k=>actual[k]===expected[k])&&backupFields.every(k=>actual.counts[k]===expected.counts[k]),'invalid_input');
+    return actual;
+}
 function safeBackupPlan(v,envelope,scope){
     assert(backupExact(v,['format','version','backup_id','organization_id','service_id','created_at','tables','missing','conflicts','current_state_digest','plan_digest'])&&v.format==='zscore-service-backup-plan'&&v.version===1&&backupScope(v,scope)&&v.backup_id===envelope.backup_id&&backupDate(v.created_at)&&Date.parse(v.created_at)===Date.parse(envelope.created_at)&&backupExact(v.tables,backupFields)&&backupHex(v.current_state_digest)&&backupHex(v.plan_digest),'invalid_response');
     let missing=0,conflicts=0;const tables={};
@@ -583,7 +592,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,safeBackupPlan,safeBackupReceipt};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,safeBackupPlan,safeBackupReceipt});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt});}
 
 })();

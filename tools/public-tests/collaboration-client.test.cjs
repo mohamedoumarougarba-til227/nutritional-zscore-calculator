@@ -354,3 +354,17 @@ test('operation recovery v2 supports transfers and remains able to read the orig
         await assert.rejects(()=>openClinicalRecovery({...scope,accountId:factor},id,file,password),{code:'forbidden'});
     }
 });
+
+
+test('safety backup verification requires re-reading the exact captured envelope',async()=>{
+    const {verifySafetyBackup}=require('../../src/js/services/collaboration-client.js');
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge};
+    const keys=['lots','contributions','events','evidence','requests','items','decisions','materializations'],counts=Object.fromEntries(keys.map(k=>[k,0]));
+    const original={format:'zscore-service-backup',version:1,backup_id:id,organization_id:factor,service_id:challenge,created_at:'2026-12-04T01:00:00Z',counts,ciphertext:'YWJj',mac:'a'.repeat(64),digest:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'};
+    const blob=v=>new Blob([JSON.stringify(v)]);
+    assert.deepEqual(await verifySafetyBackup(blob(original),original,scope),original);
+    await assert.rejects(verifySafetyBackup(blob({...original,backup_id:factor}),original,scope),{code:'invalid_input'});
+    await assert.rejects(verifySafetyBackup(blob({...original,mac:'b'.repeat(64)}),original,scope),{code:'invalid_input'});
+    await assert.rejects(verifySafetyBackup(blob({...original,counts:{...counts,lots:1}}),original,scope),{code:'invalid_input'});
+    await assert.rejects(verifySafetyBackup(new Blob(['invalid']),original,scope),{code:'invalid_input'});
+});
