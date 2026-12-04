@@ -2184,6 +2184,14 @@ class WorkspaceApp {
                 if(info.needsMapping){this.csvMappingDialog(text,info,{file,profile,jobId});return;}
                 await this.massCSVStage(store,file,profile,jobId,{});return;
             }
+            if(action==='mass-csv-search'||action==='mass-csv-search-next'){
+                const jobId=button.dataset.job;
+                const field=action==='mass-csv-search-next'?this.massCSVSearch?.field:document.getElementById('mass-csv-search-field')?.value;
+                const query=action==='mass-csv-search-next'?this.massCSVSearch?.query:document.getElementById('mass-csv-search-query')?.value;
+                const after=action==='mass-csv-search-next'?this.massCSVSearch?.after:null;
+                if(action==='mass-csv-search-next'&&this.massCSVSearch?.jobId!==jobId)throw Error('csvStageConflict');
+                await this.massCSVFind(store,jobId,field,query,after);return;
+            }
             if(action==='mass-csv-view'||action==='mass-csv-page'){
                 await this.massCSVView(store,button.dataset.job,Number(button.dataset.block||0),Number(button.dataset.page||0));return;
             }
@@ -2240,6 +2248,18 @@ class WorkspaceApp {
         const html=jobs.map(job=>'<section class="card"><p><bdi dir="ltr">'+this.esc(job.jobId)+'</bdi></p><p>'+this.esc(this.t(job.status==='verified'?'massCsvVerified':'massCsvIncomplete'))+' · '+this.number(job.rows,0)+' · '+this.esc(this.t('massCsvComputed'))+' : '+this.number(job.calculatedRows||0,0)+'</p><div class="toolbar">'+(job.status==='verified'?btn('mass-csv-view',job,'massCsvBrowse')+(job.calculatedRows===job.rows?btn('mass-csv-export',job,'massCsvExport'):btn('mass-csv-compute',job,'massCsvCompute')):btn('mass-csv-resume',job,'massCsvResume'))+'</div></section>').join('');
         this.dialog('massCsvTitle','<p class="notice">'+this.esc(this.t('massCsvHelp'))+'</p><p>'+this.esc(this.t('massCsvCapacity'))+' : '+capacity+'</p><p class="hint">'+this.esc(this.t('massCsvExportHelp'))+'</p><h3>'+this.esc(this.t('massCsvJobs'))+'</h3>'+html,'<button class="btn primary" data-action="mass-csv-new">'+this.esc(this.t('massCsvNew'))+'</button>'+(after?'<button class="btn" data-action="mass-csv-list">'+this.esc(this.t('massCsvBack'))+'</button>':'')+(next?'<button class="btn" data-action="mass-csv-next" data-after="'+this.esc(next)+'">'+this.esc(this.t('massCsvNext'))+'</button>':''));
     }
+    massCSVSearchHTML(jobId,field='caseId',query=''){
+        const option=(v,k)=>'<option value="'+v+'"'+(v===field?' selected':'')+'>'+this.esc(this.t(k))+'</option>';
+        return '<div class="form-grid"><div class="field"><label for="mass-csv-search-field">'+this.esc(this.t('massCsvSearch'))+'</label><select id="mass-csv-search-field">'+option('caseId','caseId')+option('name','name')+'</select></div><div class="field"><label for="mass-csv-search-query">'+this.esc(this.t('massCsvPrefix'))+'</label><input id="mass-csv-search-query" type="search" maxlength="200" value="'+this.esc(query)+'" autocomplete="off"></div></div><button class="btn" data-action="mass-csv-search" data-job="'+this.esc(jobId)+'">'+this.esc(this.t('massCsvSearch'))+'</button>';
+    }
+    async massCSVFind(store,jobId,field,query,after=null){
+        const found=await store.search(jobId,field,query,after);
+        this.massCSVSearch={jobId,field,query,after:found.next};
+        const rows=found.entries.map(x=>({child:x.child,result:x.result}));
+        const html=rows.length?'<div class="table-scroll">'+this.tableHTML(rows)+'</div>':'<p>'+this.esc(this.t('massCsvNoMatches'))+'</p>';
+        const nav='<button class="btn" data-action="mass-csv-view" data-job="'+this.esc(jobId)+'">'+this.esc(this.t('massCsvBrowse'))+'</button>'+(found.next?'<button class="btn" data-action="mass-csv-search-next" data-job="'+this.esc(jobId)+'">'+this.esc(this.t('massCsvNextMatches'))+'</button>':'')+'<button class="btn" data-action="mass-csv-list">'+this.esc(this.t('massCsvBack'))+'</button>';
+        this.dialog('massCsvTitle',this.massCSVSearchHTML(jobId,field,query)+html,nav);
+    }
     async massCSVView(store,jobId,ordinal,page){
         const job=await store.job(jobId),block=await store.readBlock(jobId,ordinal);
         const pages=Math.ceil(block.entries.length/8);
@@ -2248,7 +2268,7 @@ class WorkspaceApp {
         const nav=(o,p,label)=>'<button class="btn" data-action="mass-csv-page" data-job="'+this.esc(jobId)+'" data-block="'+o+'" data-page="'+p+'">'+this.esc(label)+'</button>';
         let previous=page?nav(ordinal,page-1,'‹'):ordinal?nav(ordinal-1,0,'‹ '+this.t('massCsvBlock')):'';
         const next=page+1<pages?nav(ordinal,page+1,'›'):ordinal+1<job.blocks?nav(ordinal+1,0,this.t('massCsvBlock')+' ›'):'';
-        this.dialog('massCsvTitle','<p>'+this.number(job.rows,0)+' · '+this.esc(this.t('massCsvBlock'))+' '+this.number(ordinal+1,0)+' / '+this.number(job.blocks,0)+'</p><p>'+this.number(block.first+page*8,0)+'–'+this.number(block.first+page*8+entries.length-1,0)+'</p><div class="table-scroll">'+this.tableHTML(entries,{offset:block.first+page*8-1})+'</div>',previous+next+'<button class="btn" data-action="mass-csv-list">'+this.esc(this.t('massCsvBack'))+'</button>');
+        this.dialog('massCsvTitle',this.massCSVSearchHTML(jobId)+'<p>'+this.number(job.rows,0)+' · '+this.esc(this.t('massCsvBlock'))+' '+this.number(ordinal+1,0)+' / '+this.number(job.blocks,0)+'</p><p>'+this.number(block.first+page*8,0)+'–'+this.number(block.first+page*8+entries.length-1,0)+'</p><div class="table-scroll">'+this.tableHTML(entries,{offset:block.first+page*8-1})+'</div>',previous+next+'<button class="btn" data-action="mass-csv-list">'+this.esc(this.t('massCsvBack'))+'</button>');
     }
     async massCSVExport(button){
         if(this.massCSVRun||this.massCSVOpening||this.storage.scope?.kind!=='personal')return;

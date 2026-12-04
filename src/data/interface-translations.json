@@ -1067,7 +1067,11 @@
     "massCsvBack": "Retour aux imports",
     "massCsvStop": "Interrompre",
     "massCsvExportHelp": "L’export CSV contient les résultats, pas une sauvegarde complète restaurable.",
-    "massCsvInvalid": "CSV invalide ou incompatible. Aucun import incomplet n’est publié."
+    "massCsvInvalid": "CSV invalide ou incompatible. Aucun import incomplet n’est publié.",
+    "massCsvSearch": "Rechercher dans cet import",
+    "massCsvPrefix": "Début du nom ou de l’identifiant",
+    "massCsvNoMatches": "Aucune mesure correspondante.",
+    "massCsvNextMatches": "Résultats suivants"
   },
   "en": {
     "pdfOedemaSuspended": "Withheld (oedema)",
@@ -2137,7 +2141,11 @@
     "massCsvBack": "Back to imports",
     "massCsvStop": "Stop",
     "massCsvExportHelp": "CSV export contains results, not a complete restorable backup.",
-    "massCsvInvalid": "Invalid or incompatible CSV. Incomplete imports are not published."
+    "massCsvInvalid": "Invalid or incompatible CSV. Incomplete imports are not published.",
+    "massCsvSearch": "Search this import",
+    "massCsvPrefix": "Start of name or case identifier",
+    "massCsvNoMatches": "No matching measurements.",
+    "massCsvNextMatches": "Next matches"
   },
   "ar": {
     "pdfOedemaSuspended": "معلّق (الوذمة)",
@@ -3207,6 +3215,10 @@
     "massCsvBack": "العودة إلى الاستيراد",
     "massCsvStop": "إيقاف",
     "massCsvExportHelp": "يتضمن CSV النتائج وليس نسخة احتياطية كاملة قابلة للاستعادة.",
-    "massCsvInvalid": "ملف CSV غير صالح أو غير متوافق. لا يتم نشر الاستيراد غير المكتمل."
+    "massCsvInvalid": "ملف CSV غير صالح أو غير متوافق. لا يتم نشر الاستيراد غير المكتمل.",
+    "massCsvSearch": "البحث في هذا الاستيراد",
+    "massCsvPrefix": "بداية الاسم أو معرّف الملف",
+    "massCsvNoMatches": "لا توجد قياسات مطابقة.",
+    "massCsvNextMatches": "النتائج التالية"
   }
 }

@@ -815,3 +815,16 @@ test('progressive staged calculation preserves identities and completed results 
     for(const b of blocks)for(let i=0;i<b.entries.length;i++){assert.equal(b.results[i].childId,b.entries[i].id);assert.ok(Number.isFinite(b.results[i].weightForAge.zscore));}
     await assert.rejects(CSVManager.calculateStage(store,'synthetic','different',calculate),/csvStageConflict/);
 });
+
+
+test('staged CSV search indexes only scoped normalized identity prefixes with stable cursor coordinates',()=>{
+    const {PersonalCSVStage}=require('../../src/js/services/csv-manager.js'),job='81000000-0000-4000-8000-000000000010';
+    const rows=PersonalCSVStage.lookupRows(job,{ordinal:3,entries:[{name:' Éva ',caseId:'TEST-001'},{name:'إبراهيم',caseId:'TEST-001'},{name:'',caseId:''}]});
+    assert.equal(rows.length,4);assert.ok(rows.every(r=>r.jobId===job&&r.ordinal===3));
+    assert.equal(rows.find(r=>r.field==='name'&&r.offset===0).key,'eva');
+    assert.equal(rows.filter(r=>r.field==='caseId'&&r.key==='test-001').length,2);
+    const cursor=[job,'name','eva',3,0];
+    assert.deepEqual(PersonalCSVStage.searchRequest(job,'name','ÉV',cursor),{key:'ev',start:cursor,exclusive:true});
+    assert.throws(()=>PersonalCSVStage.searchRequest(job,'caseId','test',cursor),/csvStageConflict/);
+    assert.throws(()=>PersonalCSVStage.searchRequest(job,'name','',null),/csvInvalid/);
+});

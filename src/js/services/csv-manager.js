@@ -263,14 +263,76 @@ class PersonalCSVStage {
     constructor(db){this.db=db;}
     static open(){
         return new Promise((resolve,reject)=>{
-            const req=indexedDB.open(this.dbName,1);
-            req.onupgradeneeded=()=>{const db=req.result;db.createObjectStore('jobs',{keyPath:'jobId'});db.createObjectStore('blocks',{keyPath:['jobId','ordinal']});};
+            const req=indexedDB.open(this.dbName,2);
+            req.onupgradeneeded=e=>{
+                const db=req.result,tx=req.transaction;
+                if(e.oldVersion<1){db.createObjectStore('jobs',{keyPath:'jobId'});db.createObjectStore('blocks',{keyPath:['jobId','ordinal']});}
+                if(e.oldVersion<2){
+                    const lookup=db.createObjectStore('lookup',{keyPath:['jobId','field','key','ordinal','offset']});
+                    // Upgrade only this separate pilot DB, not ZScoreNiger-v5.
+                    // Older staged blocks survive unchanged; abort the upgrade
+                    // if the index cannot be built, rather than lose records.
+                    if(e.oldVersion===1){
+                        const scan=tx.objectStore('blocks').openCursor();
+                        scan.onsuccess=()=>{const cursor=scan.result;if(!cursor)return;
+                            try{for(const item of PersonalCSVStage.lookupRows(cursor.value.jobId,cursor.value))lookup.add(item);cursor.continue();}
+                            catch(_){tx.abort();}
+                        };
+                    }
+                }
+            };
             req.onerror=()=>reject(Error('csvStageStorage'));
             req.onblocked=()=>reject(Error('csvStageStorage'));
             req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(new PersonalCSVStage(db));};
         });
     }
     close(){this.db.close();}
+    static searchKey(value){
+        return typeof value==='string'?value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim():'';
+    }
+    static lookupRows(jobId,block){
+        const rows=[];
+        if(typeof jobId!=='string'||!Number.isSafeInteger(block.ordinal)||!Array.isArray(block.entries))throw Error('csvStageConflict');
+        for(let offset=0;offset<block.entries.length;offset++){
+            const child=block.entries[offset];
+            for(const field of ['caseId','name']){
+                const key=this.searchKey(child[field]);
+                if(key)rows.push({jobId,field,key,ordinal:block.ordinal,offset});
+            }
+        }
+        return rows;
+    }
+    static searchRequest(jobId,field,query,after=null){
+        const key=this.searchKey(query);
+        if(typeof jobId!=='string'||!['caseId','name'].includes(field)||!key||key.length>256)throw Error('csvInvalid');
+        if(after!==null&&(!Array.isArray(after)||after.length!==5||after[0]!==jobId||after[1]!==field||typeof after[2]!=='string'||!after[2].startsWith(key)||!Number.isSafeInteger(after[3])||after[3]<0||!Number.isSafeInteger(after[4])||after[4]<0))throw Error('csvStageConflict');
+        return {key,start:after||[jobId,field,key],exclusive:after!==null};
+    }
+    async search(jobId,field,query,after=null){
+        const spec=PersonalCSVStage.searchRequest(jobId,field,query,after);
+        const job=await this.job(jobId);
+        if(job?.status!=='verified')throw Error('csvStageConflict');
+        const page=await new Promise((resolve,reject)=>{
+            const tx=this.db.transaction(['lookup'],'readonly'),rows=[];
+            const req=tx.objectStore('lookup').openCursor(IDBKeyRange.lowerBound(spec.start,spec.exclusive));
+            req.onsuccess=()=>{
+                const cursor=req.result;if(!cursor)return;
+                const v=cursor.value;
+                if(v.jobId!==jobId||v.field!==field||!v.key.startsWith(spec.key))return;
+                rows.push(v);if(rows.length<9)cursor.continue();
+            };
+            tx.oncomplete=()=>resolve({rows:rows.slice(0,8),next:rows.length>8?[jobId,field,rows[7].key,rows[7].ordinal,rows[7].offset]:null});
+            tx.onabort=tx.onerror=()=>reject(tx.error||Error('csvStageStorage'));
+        });
+        const cache=new Map(),entries=[];
+        for(const hit of page.rows){
+            if(!cache.has(hit.ordinal))cache.set(hit.ordinal,await this.readBlock(jobId,hit.ordinal));
+            const block=cache.get(hit.ordinal),child=block.entries[hit.offset];
+            if(!child||PersonalCSVStage.searchKey(child[field])!==hit.key)throw Error('csvStageConflict');
+            entries.push({ordinal:block.first+hit.offset,child,result:block.results?.[hit.offset]||null});
+        }
+        return {entries,next:page.next};
+    }
     static sameSpec(a,b){return ['jobId','version','fingerprint','bytes','configDigest','blockRows','blockChars'].every(k=>a[k]===b[k]);}
     static matchesBlock(a,b){return a&&['ordinal','first','last','sourceDigest','previousDigest'].every(k=>a[k]===b[k]);}
     static next(job,b){
@@ -301,7 +363,7 @@ class PersonalCSVStage {
         }));
     }
     append(jobId,block){
-        return this.#tx(['jobs','blocks'],'readwrite',(tx,read,done)=>read('jobs',jobId,job=>{
+        return this.#tx(['jobs','blocks','lookup'],'readwrite',(tx,read,done)=>read('jobs',jobId,job=>{
             if(!job)throw Error('csvStageConflict');
             if(block.ordinal<job.blocks){
                 read('blocks',[jobId,block.ordinal],old=>{
@@ -311,6 +373,7 @@ class PersonalCSVStage {
             }
             const next=PersonalCSVStage.next(job,block);
             tx.objectStore('blocks').add({...block,jobId});
+            for(const item of PersonalCSVStage.lookupRows(jobId,block))tx.objectStore('lookup').add(item);
             tx.objectStore('jobs').put(next);done(next);
         }));
     }
