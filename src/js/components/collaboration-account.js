@@ -74,9 +74,9 @@ en:{transferPrepare:'Prepare a personal transfer',transferChoose:'Choose persona
 ar:{transferPrepare:'تحضير نقل شخصي',transferChoose:'اختيار الزيارات الشخصية',transferSource:'المصدر: العمل الشخصي المفتوح حالياً (النتائج المحسوبة فقط).',transferLocal:'معاينة محلية فقط. استخدم بيانات اصطناعية حصراً. لن يتم إرسال أو حفظ أي شيء في هذه الخدمة.',transferSelected:'الزيارات المحددة',transferPreview:'مراجعة الاختيار',transferPlan:'معاينة النقل المحضر',transferMinimized:'تُستبعد الأسماء ومعرفات الملفات والنتائج المحسوبة المحلية. المؤلف الأصلي غير متحقق منه. تبقى البيانات الأصلية كما هي.',transferNoSend:'الإرسال والمراجعة على الخادم غير متاحين بعد.',transferPage:'صفحة الاختيار الشخصي',transferPageHelp:'تغيير الصفحة يمسح الاختيار. حتى 25 زيارة لكل تحضير.',transferFingerprint:'بصمة المحتوى والوجهة',transferReturn:'العودة إلى الدفعة',transferEmpty:'لا توجد نتائج شخصية في العمل المفتوح.',transferFromSingle:'حساب فردي',transferFromBatch:'معالجة دفعات',transferPrevious:'الصفحة السابقة',transferNext:'الصفحة التالية'}
 };for(const lang of Object.keys(transferPreviewLabels))Object.assign(labels[lang],transferPreviewLabels[lang]);
 const recoveryLabels={
-fr:{recoverySeal:'Préparer un fichier de reprise chiffré',recoveryOpen:'Reprendre une création depuis un fichier',recoveryPassword:'Mot de passe du fichier (12 caractères minimum)',recoveryConfirm:'Confirmer le mot de passe du fichier',recoveryFile:'Fichier .zscore-recovery.enc',recoveryInspect:'Déchiffrer et vérifier le périmètre',recoveryInvalid:'Fichier ou mot de passe invalide. Vérifiez le format et le périmètre.',recoveryNote:'Fichier sensible, distinct des sauvegardes personnelles. Conservez-le en lieu sûr. Uniquement la création non confirmée ; aucun envoi automatique.',recoveryPrepared:'Fichier chiffré préparé. Vérifiez son enregistrement par le navigateur.',recoveryLoaded:'Opération récupérée. Vérifiez les valeurs et relancez explicitement la même création.',recoveryScope:'Le fichier est lié au compte, à l’organisation, au service et au lot d’origine. Une autorisation valide est nécessaire pour reprendre.'},
-en:{recoverySeal:'Prepare encrypted recovery file',recoveryOpen:'Recover a creation from a file',recoveryPassword:'File password (at least 12 characters)',recoveryConfirm:'Confirm file password',recoveryFile:'.zscore-recovery.enc file',recoveryInspect:'Decrypt and check destination',recoveryInvalid:'Invalid file or password. Check format and destination.',recoveryNote:'Sensitive file, separate from personal backups. Keep it secure. Only an unconfirmed creation; no automatic submission.',recoveryPrepared:'Encrypted file prepared. Verify that your browser saved it.',recoveryLoaded:'Operation recovered. Check the values and explicitly retry the same creation.',recoveryScope:'The file is bound to its original account, organization, service and lot. Valid authorization is required to resume.'},
-ar:{recoverySeal:'تحضير ملف استعادة مشفر',recoveryOpen:'استعادة إنشاء من ملف',recoveryPassword:'كلمة مرور الملف (12 حرفاً على الأقل)',recoveryConfirm:'تأكيد كلمة مرور الملف',recoveryFile:'ملف .zscore-recovery.enc',recoveryInspect:'فك التشفير والتحقق من الوجهة',recoveryInvalid:'ملف أو كلمة مرور غير صالحة. تحقق من الصيغة والوجهة.',recoveryNote:'ملف حساس منفصل عن النسخ الشخصية. احفظه بأمان. للإنشاء غير المؤكد فقط؛ لا إرسال تلقائي.',recoveryPrepared:'تم تحضير الملف المشفر. تحقق من حفظه في المتصفح.',recoveryLoaded:'تم استعادة العملية. تحقق من القيم وأعد محاولة الإنشاء نفسه صراحةً.',recoveryScope:'الملف مرتبط بالحساب والمؤسسة والخدمة والدفعة الأصلية. يلزم تصريح صالح للاستعادة.'}
+fr:{recoverySeal:'Préparer un fichier de reprise chiffré',recoveryOpen:'Reprendre une opération depuis un fichier',recoveryPassword:'Mot de passe du fichier (12 caractères minimum)',recoveryConfirm:'Confirmer le mot de passe du fichier',recoveryFile:'Fichier .zscore-recovery.enc',recoveryInspect:'Déchiffrer et vérifier le périmètre',recoveryInvalid:'Fichier ou mot de passe invalide. Vérifiez le format et le périmètre.',recoveryNote:'Fichier sensible, distinct des sauvegardes personnelles. Conservez-le en lieu sûr. Création, correction avec preuve ou transfert non confirmé ; aucun envoi automatique.',recoveryPrepared:'Fichier chiffré préparé. Vérifiez son enregistrement par le navigateur.',recoveryLoaded:'Opération récupérée. Vérifiez les valeurs et relancez explicitement la même opération.',recoveryScope:'Le fichier est lié au compte, à l’organisation, au service et au lot d’origine. Une autorisation valide est nécessaire pour reprendre.'},
+en:{recoverySeal:'Prepare encrypted recovery file',recoveryOpen:'Recover an operation from a file',recoveryPassword:'File password (at least 12 characters)',recoveryConfirm:'Confirm file password',recoveryFile:'.zscore-recovery.enc file',recoveryInspect:'Decrypt and check destination',recoveryInvalid:'Invalid file or password. Check format and destination.',recoveryNote:'Sensitive file, separate from personal backups. Keep it secure. Unconfirmed creation, evidenced correction or transfer; no automatic submission.',recoveryPrepared:'Encrypted file prepared. Verify that your browser saved it.',recoveryLoaded:'Operation recovered. Check the values and explicitly retry the same operation.',recoveryScope:'The file is bound to its original account, organization, service and lot. Valid authorization is required to resume.'},
+ar:{recoverySeal:'تحضير ملف استعادة مشفر',recoveryOpen:'استعادة عملية من ملف',recoveryPassword:'كلمة مرور الملف (12 حرفاً على الأقل)',recoveryConfirm:'تأكيد كلمة مرور الملف',recoveryFile:'ملف .zscore-recovery.enc',recoveryInspect:'فك التشفير والتحقق من الوجهة',recoveryInvalid:'ملف أو كلمة مرور غير صالحة. تحقق من الصيغة والوجهة.',recoveryNote:'ملف حساس منفصل عن النسخ الشخصية. احفظه بأمان. للإنشاء أو التصحيح الموثق أو النقل غير المؤكد؛ لا إرسال تلقائي.',recoveryPrepared:'تم تحضير الملف المشفر. تحقق من حفظه في المتصفح.',recoveryLoaded:'تم استعادة العملية. تحقق من القيم وأعد محاولة العملية نفسها صراحةً.',recoveryScope:'الملف مرتبط بالحساب والمؤسسة والخدمة والدفعة الأصلية. يلزم تصريح صالح للاستعادة.'}
 };for(const lang of Object.keys(recoveryLabels))Object.assign(labels[lang],recoveryLabels[lang]);
 const transferInboxLabels={
 fr:{transferInbox:'Transferts reçus et envoyés',transferPending:'En attente',transferAccepted:'Accepté intégralement',transferPartial:'Accepté partiellement',transferRefused:'Refusé',transferSubmitter:'Déposant',transferReviewer:'Réviseur du transfert',transferCount:'Nombre de visites',transferRead:'Consulter la demande',transferReviewReason:'Motif de la décision',transferImportedDraft:'Visite acceptée : brouillon importé',transferRejectedVisit:'Visite refusée',transferOriginalUnknown:'Auteur d’origine non vérifié',transferReceipt:'Décision de réception (pas une validation clinique)',transferInboxReadOnly:'Consultation uniquement ; la soumission et les décisions seront activées après qualification.',transferCustodian:'Déposant / responsable de la contribution'},
@@ -591,7 +591,7 @@ class CollaborationAccountPanel{
         const status=this.#dialog.querySelector('[data-collab-status]');if(status)status.textContent=this.#t('busy');
         try{await fn();}
         catch(e){this.#message=this.#error(e);if(['workspace','contributions'].includes(this.#view)&&['forbidden','mfa_required','unverified_session'].includes(e?.code)){this.#clearWorkspace();this.#view='spaces';}if(this.#client.state.phase==='signed_out'){const view=this.#view,email=this.#email,cooldown=this.#resendUntil;this.#afterSignout();this.#resendUntil=cooldown;if(['login','signup','recover','verifySignup','verifyRecovery'].includes(view)){this.#view=view;this.#email=email;}}}
-        finally{if(this.#transferWrite.active&&this.#message!=='sessionRecoveryLoaded')this.#message='transferUnknown';if(this.#clinicalRequests.active&&!['recoveryPrepared','recoveryLoaded','recoveryInvalid','sessionRecoveryLoaded'].includes(this.#message))this.#message='writeUnknown';this.#busy=false;if(this.#dialog.open){this.#render();const status=this.#dialog.querySelector('[data-collab-status]');if(this.#message&&status){status.tabIndex=-1;status.focus({preventScroll:true});}}}
+        finally{if(this.#transferWrite.active&&!['sessionRecoveryLoaded','recoveryPrepared','recoveryLoaded','recoveryInvalid'].includes(this.#message))this.#message='transferUnknown';if(this.#clinicalRequests.active&&!['recoveryPrepared','recoveryLoaded','recoveryInvalid','sessionRecoveryLoaded'].includes(this.#message))this.#message='writeUnknown';this.#busy=false;if(this.#dialog.open){this.#render();const status=this.#dialog.querySelector('[data-collab-status]');if(this.#message&&status){status.tabIndex=-1;status.focus({preventScroll:true});}}}
     }
     async #afterAuth(){
         this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#clearSpaces();
@@ -1404,24 +1404,30 @@ class CollaborationAccountPanel{
         const details=this.#el('details'),summary=this.#el('summary',this.#t(opening?'recoveryOpen':'recoverySeal'));details.append(summary,form);parent.append(details);
     }
     async #saveClinicalRecovery(password){
-        const scope=this.#workspace?.scope,lot=this.#lot,item=this.#clinicalRequests.forScope(scope,lot.id);
-        if(!this.#workspaceContext?.synthetic||!this.#workspaceContext.permissions.contribute||!isCreationWrite(item.name,item.payload))throw coded('forbidden');
+        const scope=this.#workspace?.scope,lot=this.#lot;
+        if(!scope||!lot)throw coded('forbidden');
+        const pending=this.#transferWrite.active?this.#transferWrite:this.#clinicalRequests;
+        const item=pending.forScope(scope,lot.id),review=item.name==='collab_review_personal_transfer';
+        const ctx=await this.#freshContext();
+        if(this.#workspace?.scope!==scope||this.#lot!==lot||!(review?ctx.permissions.review&&ctx.permissions.read_all:ctx.permissions.contribute&&ctx.permissions.read_own))throw coded('forbidden');
         const file=await window.CollaborationObservation.sealClinicalRecovery(scope,lot.id,item,password);
-        if(this.#workspace?.scope!==scope||this.#lot!==lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId||this.#clinicalRequests.forScope(scope,lot.id)!==item)throw coded('forbidden');
-        const url=URL.createObjectURL(file),a=this.#el('a');a.href=url;a.download='zscore-creation-recovery.zscore-recovery.enc';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+        if(this.#workspace?.scope!==scope||this.#lot!==lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId||pending.forScope(scope,lot.id)!==item)throw coded('forbidden');
+        const url=URL.createObjectURL(file),a=this.#el('a');a.href=url;a.download='zscore-operation-recovery.zscore-recovery.enc';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
         this.#message='recoveryPrepared';
     }
     async #restoreClinicalRecovery(file,password){
         const scope=this.#workspace?.scope,lot=this.#lot;
-        if(!scope||!lot||this.#editor||this.#transferPreview||this.#clinicalRequests.active||this.#lotRefreshPending)throw coded('forbidden');
+        if(!scope||!lot||this.#editor||this.#transferPreview||this.#clinicalRequests.active||this.#transferWrite.active||this.#lotRefreshPending||this.#sessionRecovery.forAccount(scope.accountId))throw coded('forbidden');
         const first=await this.#freshContext();
-        if(!first.permissions.contribute||!first.permissions.read_own)throw coded('forbidden');
+        if(!(first.permissions.contribute&&first.permissions.read_own||first.permissions.review&&first.permissions.read_all))throw coded('forbidden');
         const item=await window.CollaborationObservation.openClinicalRecovery(scope,lot.id,file,password);
-        const current=await this.#freshContext();
-        if(this.#workspace?.scope!==scope||this.#lot!==lot||!current.permissions.contribute||!current.permissions.read_own||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
-        // Import does not transmit anything. A separate explicit retry is required.
-        this.#clinicalRequests.restore(scope,lot.id,item,window.CollaborationObservation.recoveryItem);
-        this.#preview=null;this.#contributionHistory=null;this.#message='recoveryLoaded';
+        const current=await this.#freshContext(),review=item.name==='collab_review_personal_transfer';
+        if(this.#workspace?.scope!==scope||this.#lot!==lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId||!(review?current.permissions.review&&current.permissions.read_all:current.permissions.contribute&&current.permissions.read_own))throw coded('forbidden');
+        // Import only stages the original operation. A separate explicit retry is required.
+        const validate=window.CollaborationObservation.sessionRecoveryItem;
+        if(['collab_submit_personal_transfer','collab_review_personal_transfer'].includes(item.name))this.#transferWrite.restore(scope,lot.id,item,validate);
+        else this.#clinicalRequests.restore(scope,lot.id,item,validate);
+        this.#preview=null;this.#contributionHistory=null;this.#transferInbox=null;this.#message='recoveryLoaded';
     }
     #contributionView(body){
         const lot=this.#lot,ctx=this.#workspaceContext;
@@ -1436,6 +1442,7 @@ class CollaborationAccountPanel{
                 if(ctx.permissions.contribute)this.#recoveryForm(body,false);
             }else if(pending.name==='collab_write_evidenced_observation'){
                 this.#observationValues(body,pending.payload.observation);this.#p(body,'SHA-256 : '+pending.payload.evidence_digest,'hint');
+                if(ctx.permissions.contribute&&ctx.permissions.read_own)this.#recoveryForm(body,false);
             }
             this.#button(body,'writeRetry',()=>void this.#run(()=>this.#retryClinicalWrite()),true);return;
         }
@@ -1449,6 +1456,7 @@ class CollaborationAccountPanel{
                 this.#p(body,this.#t('sessionTransferReview')+' : '+(p.accepted_ordinals.join(', ')||'0'),'hint');
                 this.#p(body,this.#t('transferReviewReason')+' : '+p.reason);
             }
+            if(item.name==='collab_review_personal_transfer'?ctx.permissions.review&&ctx.permissions.read_all:ctx.permissions.contribute&&ctx.permissions.read_own)this.#recoveryForm(body,false);
             this.#button(body,'writeRetry',()=>void this.#run(()=>this.#retryTransferWrite()),true);return;
         }
         if(this.#sessionRecovery.forAccount(this.#workspace.scope.accountId)){
@@ -1467,7 +1475,8 @@ class CollaborationAccountPanel{
         }));
         if(this.#lotRefreshPending){this.#p(body,this.#t('writeRefresh'),'notice');return;}
         this.#button(body,'transferInbox',()=>void this.#run(()=>this.#loadTransferInbox()));
-        if(ctx.permissions.contribute&&ctx.permissions.read_own){this.#button(body,'newContribution',()=>this.#newEditor(),true);if(this.#clinicalUI?.personalSelection)this.#button(body,'transferPrepare',()=>void this.#run(()=>this.#openTransferPreview()));this.#recoveryForm(body,true);}
+        if(ctx.permissions.contribute&&ctx.permissions.read_own){this.#button(body,'newContribution',()=>this.#newEditor(),true);if(this.#clinicalUI?.personalSelection)this.#button(body,'transferPrepare',()=>void this.#run(()=>this.#openTransferPreview()));}
+        if(ctx.permissions.contribute&&ctx.permissions.read_own||ctx.permissions.review&&ctx.permissions.read_all)this.#recoveryForm(body,true);
         if(!this.#contributions.length)this.#p(body,this.#t('empty'),'hint');
         for(const row of this.#contributions){
             const section=this.#el('section','','card');section.append(this.#el('strong',this.#t(row.status)+' · '+this.#t('revision')+' '+row.revision));

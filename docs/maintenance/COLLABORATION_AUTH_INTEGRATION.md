@@ -117,3 +117,7 @@ Migration 20261204010152 adds a project-bound AES-256 PGP encrypted archive with
 
 ## Scalability P0 — bounded CSV source and block contract (foundation only)
 `CSVManager.streamRecords` decodes bounded UTF-8 slices and preserves quoted logical records across slices. `streamBlocks` reuses the existing normalized clinical input mapping and yields bounded blocks with logical ordinals and chained source digests, without the legacy total CSV row cap. The consumer must use a stable import identity, durable staging, complete source validation, checkpoint and atomic publication before exposing records. Existing CSV UI and archive formats are unchanged; no claim of production mass import, worker integration, persistent staging, or million-row qualification yet.
+
+
+## H24 — portable manual recovery v2
+Password-sealed `.zscore-recovery.enc` now covers creation, evidenced correction, transfer submission and terminal transfer decision using the lot-bound validated contract. V1 creation files remain readable. Version 2 retains original request UUID and scope and stages without transmission after fresh permission checks. This extends the manual recovery option; it does not yet provide automatic persistence across browser closure or server receipt lookup. Native download and browser positive recovery still require qualification. Restore-service and legacy non-lot-bound actions are not included.

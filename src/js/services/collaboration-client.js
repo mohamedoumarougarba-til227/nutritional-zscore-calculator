@@ -334,7 +334,7 @@ function validatedRpc(name,args){
 // A recovery capsule is NOT a service backup or a personal archive.
 // Initially only create operations are supported: the create RPC binds the lot
 // on the server, whereas a change RPC currently identifies only the service and record.
-const recoveryMagic='ZSCORECOLLABREC1\n',recoveryMaxBytes=131072;
+const recoveryMagic='ZSCORECOLLABREC1\n',recoveryMagicV2='ZSCORECOLLABREC2\n',recoveryMaxBytes=262144;
 function recoveryItem(scope,lot,item){
     assert(scope?.kind==='organization'&&[scope.accountId,scope.organizationId,scope.serviceId,lot].every(uuid),'forbidden');
     assert(item&&typeof item==='object'&&!Array.isArray(item)&&Object.keys(item).length===6&&['account','org','service','lot','name','payload'].every(k=>Object.hasOwn(item,k)));
@@ -375,25 +375,31 @@ function recoveryCrypto(){
     return implementation;
 }
 async function sealClinicalRecovery(scope,lot,item,password){
-    const checked=recoveryItem(scope,lot,item);
-    const body=JSON.stringify(canonicalEvidence({format:'zscore-clinical-create-recovery',version:1,item:checked}));
+    const checked=sessionRecoveryItem(scope,lot,item);
+    const body=JSON.stringify(canonicalEvidence({format:'zscore-clinical-operation-recovery',version:2,item:checked}));
     assert(new TextEncoder().encode(body).byteLength<recoveryMaxBytes-4096);
     let encrypted;
     try{encrypted=await recoveryCrypto().encrypt(new Blob([body]),password);}catch(_){throw fail('recovery_invalid');}
-    assert(encrypted.size+recoveryMagic.length<=recoveryMaxBytes,'recovery_invalid');
-    return new Blob([recoveryMagic,encrypted],{type:'application/octet-stream'});
+    assert(encrypted.size+recoveryMagicV2.length<=recoveryMaxBytes,'recovery_invalid');
+    return new Blob([recoveryMagicV2,encrypted],{type:'application/octet-stream'});
 }
 async function openClinicalRecovery(scope,lot,file,password){
     assert(file instanceof Blob&&file.size>recoveryMagic.length&&file.size<=recoveryMaxBytes,'recovery_invalid');
-    assert(await file.slice(0,recoveryMagic.length).text()===recoveryMagic,'recovery_invalid');
+    const magic=await file.slice(0,recoveryMagic.length).text();
+    assert(magic===recoveryMagic||magic===recoveryMagicV2,'recovery_invalid');
     let body;
     try{
         const plain=await recoveryCrypto().decrypt(file.slice(recoveryMagic.length),password);
         assert(plain.size<recoveryMaxBytes);
         body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await plain.arrayBuffer()));
     }catch(_){throw fail('recovery_invalid');}
-    assert(body&&Object.keys(body).length===3&&body.format==='zscore-clinical-create-recovery'&&body.version===1&&Object.hasOwn(body,'item'),'recovery_invalid');
-    return recoveryItem(scope,lot,body.item);
+    assert(body&&Object.keys(body).length===3&&Object.hasOwn(body,'item'),'recovery_invalid');
+    if(magic===recoveryMagic){
+        assert(body.format==='zscore-clinical-create-recovery'&&body.version===1,'recovery_invalid');
+        return recoveryItem(scope,lot,body.item);
+    }
+    assert(body.format==='zscore-clinical-operation-recovery'&&body.version===2,'recovery_invalid');
+    return sessionRecoveryItem(scope,lot,body.item);
 }
 class CollaborationClient {
     #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;

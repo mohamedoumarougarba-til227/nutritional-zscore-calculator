@@ -329,3 +329,28 @@ test('service backup envelope, plan and receipt are scoped and strictly validate
     assert.deepEqual(validatedRpc('collab_restore_service_backup',payload),payload);
     assert.throws(()=>validatedRpc('collab_restore_service_backup',{...payload,ciphertext:'bad!'}),{code:'invalid_input'});
 });
+
+
+test('operation recovery v2 supports transfers and remains able to read the original creation format',async()=>{
+    const {sealClinicalRecovery,openClinicalRecovery,recoveryItem,sessionRecoveryItem}=require('../../src/js/services/collaboration-client.js');
+    const {EncryptedBackup}=require('../../src/js/services/encrypted-backup.js');
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge};
+    const observation={schemaVersion:1,growthProfile:'who',ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12000,height:88};
+    const base={account:id,org:factor,service:challenge,lot:id};
+    const params={target_org:factor,target_service:challenge,target_lot:id,request_key:challenge};
+    const subject='81000000-0000-8000-8000-000000000011',visit='81000000-0000-8000-8000-000000000012';
+    const password='Synthetic-operation-only-123';
+    const creation={...base,name:'collab_create_shared_contribution',payload:{...params,subject_key:subject,visit_key:visit,observation}};
+    const oldBody={format:'zscore-clinical-create-recovery',version:1,item:recoveryItem(scope,id,creation)};
+    const old=new Blob(['ZSCORECOLLABREC1\n',await EncryptedBackup.encrypt(new Blob([JSON.stringify(oldBody)]),password)]);
+    assert.deepEqual(await openClinicalRecovery(scope,id,old,password),recoveryItem(scope,id,creation));
+    for(const item of [
+        {...base,name:'collab_submit_personal_transfer',count:1,payload:{...params,items:[{subject_key:subject,visit_key:visit,observation}]}},
+        {...base,name:'collab_review_personal_transfer',count:2,payload:{...params,target_transfer:factor,accepted_ordinals:[2],reason:'Synthetic decision'}}
+    ]){
+        const file=await sealClinicalRecovery(scope,id,item,password);
+        assert.equal(await file.slice(0,17).text(),'ZSCORECOLLABREC2\n');
+        assert.deepEqual(await openClinicalRecovery(scope,id,file,password),sessionRecoveryItem(scope,id,item));
+        await assert.rejects(()=>openClinicalRecovery({...scope,accountId:factor},id,file,password),{code:'forbidden'});
+    }
+});
