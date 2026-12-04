@@ -316,6 +316,30 @@ function recoveryItem(scope,lot,item){
     Object.freeze(payload.observation);
     return Object.freeze({account:item.account,org:item.org,service:item.service,lot:item.lot,name:item.name,payload:Object.freeze(payload)});
 }
+// Tab-only recovery extends the existing file creation contract; never allow an
+// operation whose server RPC does not bind the original lot.
+function sessionRecoveryItem(scope,lot,item){
+    if(item?.name==='collab_create_shared_contribution'||item?.name==='collab_write_evidenced_observation'&&item.payload?.target_contribution===null)return recoveryItem(scope,lot,item);
+    assert(scope?.kind==='organization'&&[scope.accountId,scope.organizationId,scope.serviceId,lot].every(uuid),'forbidden');
+    assert(item&&typeof item==='object'&&!Array.isArray(item));
+    const transfer=['collab_submit_personal_transfer','collab_review_personal_transfer'].includes(item.name);
+    assert(transfer||item.name==='collab_write_evidenced_observation'&&item.payload?.target_contribution!==null);
+    const fields=['account','org','service','lot','name','payload',...(transfer?['count']:[])];
+    assert(Object.keys(item).length===fields.length&&fields.every(k=>Object.hasOwn(item,k)));
+    assert(item.account===scope.accountId&&item.org===scope.organizationId&&item.service===scope.serviceId&&item.lot===lot,'forbidden');
+    const payload=validatedRpc(item.name,item.payload);
+    assert(payload.target_org===scope.organizationId&&payload.target_service===scope.serviceId&&payload.target_lot===lot,'forbidden');
+    if(transfer){
+        assert(Number.isSafeInteger(item.count)&&item.count>=1&&item.count<=25);
+        if(item.name==='collab_submit_personal_transfer'){
+            assert(payload.items.length===item.count);
+            for(const v of payload.items){Object.freeze(v.observation);Object.freeze(v);}Object.freeze(payload.items);
+        }else{
+            assert(payload.accepted_ordinals.every(n=>n<=item.count));Object.freeze(payload.accepted_ordinals);
+        }
+    }else Object.freeze(payload.observation);
+    return Object.freeze({account:item.account,org:item.org,service:item.service,lot:item.lot,name:item.name,...(transfer?{count:item.count}:{}),payload:Object.freeze(payload)});
+}
 function recoveryCrypto(){
     const implementation=typeof module!=='undefined'&&module.exports?require('./encrypted-backup.js').EncryptedBackup:globalThis.EncryptedBackup;
     assert(implementation&&typeof implementation.encrypt==='function'&&typeof implementation.decrypt==='function','recovery_invalid');
@@ -524,7 +548,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem});}
 
 })();

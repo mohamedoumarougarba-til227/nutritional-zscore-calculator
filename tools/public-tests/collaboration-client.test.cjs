@@ -294,3 +294,18 @@ test('stored evidence binds the original revision, actor, observation and digest
     const restored=await openClinicalRecovery(scope,id,blob,password);assert.deepEqual(restored,checked);
     assert.throws(()=>recoveryItem(scope,id,{...item,payload:{...item.payload,target_contribution:id,subject_key:null,visit_key:null,expected_revision:1,reason:'synthetic'}}),{code:'invalid_input'});
 });
+
+
+test('tab-only recovery extends to lot-bound evidenced corrections and rejects non-lot-bound actions and mismatched transfer counts',async()=>{
+    const {scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,sessionRecoveryItem,recoveryItem}=require('../../src/js/services/collaboration-client.js');
+    const observation={schemaVersion:1,growthProfile:'who',ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12000,height:88};
+    const science={schemaVersion:4,percentileVersion:1,engineVersion:'fixture',referenceFamily:'WHO2006',referenceVersion:'fixture',nutrition:{reference:'fixture'}};
+    const provenance={appVersion:'5.15.0',data:Object.fromEntries(evidenceData.map(k=>[k,'a'.repeat(64)])),scripts:Object.fromEntries(evidenceScripts.map(k=>[k,'sha256-'+'A'.repeat(43)+'=']))};
+    const evidence_text=scientificSnapshot(observation,science,provenance),evidence_digest=await scientificDigest(evidence_text),scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge};
+    const item={account:id,org:factor,service:challenge,lot:id,name:'collab_write_evidenced_observation',payload:{target_org:factor,target_service:challenge,target_lot:id,target_contribution:factor,subject_key:null,visit_key:null,observation,expected_revision:2,reason:'Synthetic',evidence_text,evidence_digest,request_key:challenge}};
+    assert.deepEqual(sessionRecoveryItem(scope,id,item),item);assert.throws(()=>recoveryItem(scope,id,item),{code:'invalid_input'});
+    assert.throws(()=>sessionRecoveryItem(scope,id,{...item,name:'collab_change_shared_contribution'}),{code:'invalid_input'});
+    assert.throws(()=>sessionRecoveryItem(scope,id,{...item,payload:{...item.payload,target_lot:factor}}),{code:'forbidden'});
+    const review={account:id,org:factor,service:challenge,lot:id,name:'collab_review_personal_transfer',count:2,payload:{target_org:factor,target_service:challenge,target_lot:id,target_transfer:factor,accepted_ordinals:[2],reason:'Synthetic',request_key:challenge}};
+    assert.deepEqual(sessionRecoveryItem(scope,id,review),review);assert.throws(()=>sessionRecoveryItem(scope,id,{...review,count:1}),{code:'invalid_input'});
+});

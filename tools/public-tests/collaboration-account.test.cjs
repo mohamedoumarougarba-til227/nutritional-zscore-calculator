@@ -338,3 +338,25 @@ test('evidenced creation and correction acknowledgements must match the frozen d
     assert.throws(()=>p.accept(second,{...ack,revision:3,status:'validated'}),{code:'invalid_response'});
     p.accept(second,{...ack,revision:3,status:'correction'});assert.equal(p.active,false);
 });
+
+
+test('tab recovery preserves transfer submission and review identity without replacing an unresolved capsule',async()=>{
+    const {SessionCreationRecovery,PendingTransferWrite}=require('../../src/js/components/collaboration-account.js'),{sessionRecoveryItem}=require('../../src/js/services/collaboration-client.js');
+    const other='81000000-0000-4000-8000-000000000002',subject='81000000-0000-8000-8000-000000000003',visit='81000000-0000-8000-8000-000000000004';
+    const scope={kind:'organization',accountId:id,organizationId:id,serviceId:other};
+    const obs={schemaVersion:1,growthProfile:'who',ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12500,height:88};
+    const first=new PendingTransferWrite(),sealed=new SessionCreationRecovery();
+    const p=first.begin(scope,id,'collab_submit_personal_transfer',{target_org:id,target_service:other,target_lot:id,request_key:other,items:[{subject_key:subject,visit_key:visit,observation:obs}]},1);
+    await sealed.seal(scope,id,p,sessionRecoveryItem);
+    assert.ok(sealed.matchesItem(scope,id,p));
+    const next=new PendingTransferWrite(),review=next.begin(scope,id,'collab_review_personal_transfer',{target_org:id,target_service:other,target_lot:id,target_transfer:other,accepted_ordinals:[],reason:'Synthetic refusal',request_key:id},1);
+    await assert.rejects(()=>sealed.seal(scope,id,review,sessionRecoveryItem),{code:'pending_request'});
+    first.clear();const restored=first.restore(scope,id,await sealed.open(scope,id,sessionRecoveryItem),sessionRecoveryItem);
+    assert.deepEqual(restored,p);assert.equal(restored.payload.request_key,other);
+    await assert.rejects(()=>sealed.open({...scope,serviceId:id},id,sessionRecoveryItem),{code:'forbidden'});
+    first.accept(restored,{id,status:'pending',item_count:1});sealed.clear();
+    await sealed.seal(scope,id,review,sessionRecoveryItem);next.clear();
+    const resumed=next.restore(scope,id,await sealed.open(scope,id,sessionRecoveryItem),sessionRecoveryItem);
+    assert.deepEqual(resumed,review);assert.throws(()=>next.accept(resumed,{id:other,status:'accepted',accepted_count:1,refused_count:0}),{code:'invalid_response'});
+    next.accept(resumed,{id:other,status:'refused',accepted_count:0,refused_count:1});sealed.clear();
+});
