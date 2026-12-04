@@ -60,6 +60,9 @@ const rpcFields=Object.freeze({
     collab_personal_transfer_receipt:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_transfer:'uuid'},
     collab_write_evidenced_observation:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_contribution:'uuid?',subject_key:'uuid?',visit_key:'uuid?',observation:'observation',expected_revision:'revision',reason:'text500?',evidence_text:'evidenceText',evidence_digest:'hex',request_key:'uuid'},
     collab_read_scientific_evidence:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_contribution:'uuid',target_revision:'positiveRevision'},
+    collab_create_service_backup:{target_org:'uuid',target_service:'uuid'},
+    collab_inspect_service_backup:{target_org:'uuid',target_service:'uuid',ciphertext:'backupCipher',mac:'hex'},
+    collab_restore_service_backup:{target_org:'uuid',target_service:'uuid',ciphertext:'backupCipher',mac:'hex',expected_plan_digest:'hex',safety_backup_id:'uuid',request_key:'uuid'},
     collab_service_activity:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_offset:'activityOffset',page_size:'page50'},
     collab_platform_is_admin:{},
     collab_platform_set_quota:{target:'uuid',org_limit:'quota?',service_limit:'quota?',expected_revision:'revision',reason:'text500',request_key:'uuid'},
@@ -217,6 +220,31 @@ function transferItemsShape(items){
     }
     return new TextEncoder().encode(JSON.stringify(items)).byteLength<=131072;
 }
+const backupFields=Object.freeze(['lots','contributions','events','evidence','requests','items','decisions','materializations']);
+const backupExact=(v,keys)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+const backupCipher=v=>typeof v==='string'&&v.length>=4&&v.length<=1500000&&v.length%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(v);
+const backupHex=v=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
+const backupCount=v=>Number.isSafeInteger(v)&&v>=0&&v<=2048;
+const backupDate=v=>typeof v==='string'&&v.length<=40&&Number.isFinite(Date.parse(v));
+const backupScope=(v,s)=>s?.kind==='organization'&&uuid(s.accountId)&&uuid(s.organizationId)&&uuid(s.serviceId)&&v.organization_id===s.organizationId&&v.service_id===s.serviceId;
+async function safeBackupEnvelope(v,scope){
+    assert(backupExact(v,['format','version','backup_id','organization_id','service_id','created_at','counts','ciphertext','mac','digest'])&&v.format==='zscore-service-backup'&&v.version===1&&uuid(v.backup_id)&&backupScope(v,scope)&&backupDate(v.created_at)&&backupExact(v.counts,backupFields)&&backupFields.every(k=>backupCount(v.counts[k]))&&backupCipher(v.ciphertext)&&backupHex(v.mac)&&backupHex(v.digest),'invalid_response');
+    const bytes=Uint8Array.from(atob(v.ciphertext),c=>c.charCodeAt(0));
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    assert(digest===v.digest,'invalid_response');
+    return Object.freeze({...v,counts:Object.freeze({...v.counts})});
+}
+function safeBackupPlan(v,envelope,scope){
+    assert(backupExact(v,['format','version','backup_id','organization_id','service_id','created_at','tables','missing','conflicts','current_state_digest','plan_digest'])&&v.format==='zscore-service-backup-plan'&&v.version===1&&backupScope(v,scope)&&v.backup_id===envelope.backup_id&&backupDate(v.created_at)&&Date.parse(v.created_at)===Date.parse(envelope.created_at)&&backupExact(v.tables,backupFields)&&backupHex(v.current_state_digest)&&backupHex(v.plan_digest),'invalid_response');
+    let missing=0,conflicts=0;const tables={};
+    for(const k of backupFields){const x=v.tables[k];assert(backupExact(x,['missing','matching','conflicts','additional'])&&Object.values(x).every(backupCount)&&x.missing+x.matching+x.conflicts===envelope.counts[k]&&x.matching+x.conflicts+x.additional<=2048,'invalid_response');missing+=x.missing;conflicts+=x.conflicts;tables[k]=Object.freeze({...x});}
+    assert(v.missing===missing&&v.conflicts===conflicts,'invalid_response');
+    return Object.freeze({...v,tables:Object.freeze(tables)});
+}
+function safeBackupReceipt(v,scope,plan,safety){
+    assert(backupExact(v,['format','version','organization_id','service_id','backup_id','safety_backup_id','plan_digest','inserted','created_at'])&&v.format==='zscore-service-restore-receipt'&&v.version===1&&backupScope(v,scope)&&v.backup_id===plan.backup_id&&v.safety_backup_id===safety.backup_id&&v.plan_digest===plan.plan_digest&&v.inserted===plan.missing&&backupDate(v.created_at),'invalid_response');
+    return Object.freeze({...v});
+}
 function evidenceTextShape(value){
     return typeof value==='string'&&value.length>0&&value.length<=65536&&new TextEncoder().encode(value).byteLength<=65536;
 }
@@ -267,6 +295,7 @@ function validateField(type,value){
     case 'email':return emailValue(value);
     case 'hex':return typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
     case 'isoDate':return validISODate(value);
+    case 'backupCipher':return backupCipher(value);
     case 'activityOffset':return Number.isInteger(value)&&value>=0&&value<=10000;
     case 'revision':return Number.isSafeInteger(value)&&value>=0;
     case 'positiveRevision':return Number.isSafeInteger(value)&&value>=1;
@@ -548,7 +577,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,safeBackupPlan,safeBackupReceipt};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,safeBackupPlan,safeBackupReceipt});}
 
 })();

@@ -103,6 +103,11 @@ fr:{activity:'Tableau de bord d’activité',activityIntro:'Activité des contri
 en:{activity:'Activity dashboard',activityIntro:'Contribution activity, not patient counts or clinical quality. UTC days.',activitySelf:'Your activity',activityService:'Service activity',activityDay:'Today',activityWeek:'This week',activityMonth:'This month',activityQuarter:'This quarter',activityFrom:'From (inclusive)',activityTo:'To (inclusive)',activityApply:'Show period',activityFirst:'First submissions',activityResubmit:'Resubmissions',activityValidate:'Validation events',activityRefuse:'Refusal events',activityCorrection:'Correction requests',activityEligible:'Currently authorized contributors',activityZero:'No first submission in this period',activityRanking:'Currently authorized contributor ranking',activityHistorical:'Totals include historical actors within the allowed scope; ranking includes only currently authorized contributors.',activityPrevious:'Previous page',activityPage:'Contributors shown',activityBack:'Back to lots'},
 ar:{activity:'لوحة النشاط',activityIntro:'نشاط المساهمات وليس عدد المرضى أو جودة الرعاية. الأيام بالتوقيت العالمي UTC.',activitySelf:'نشاطك',activityService:'نشاط الخدمة',activityDay:'اليوم',activityWeek:'هذا الأسبوع',activityMonth:'هذا الشهر',activityQuarter:'هذا الربع',activityFrom:'من (شاملاً)',activityTo:'إلى (شاملاً)',activityApply:'عرض الفترة',activityFirst:'الإرسالات الأولى',activityResubmit:'إعادة الإرسال',activityValidate:'عمليات الاعتماد',activityRefuse:'عمليات الرفض',activityCorrection:'طلبات التصحيح',activityEligible:'المساهمون المصرح لهم حالياً',activityZero:'دون إرسال أول خلال الفترة',activityRanking:'ترتيب المساهمين المصرح لهم حالياً',activityHistorical:'تشمل المجاميع الجهات الفاعلة السابقة ضمن النطاق المسموح؛ ويشمل الترتيب المساهمين المصرح لهم حالياً فقط.',activityPrevious:'الصفحة السابقة',activityPage:'المساهمون المعروضون',activityBack:'العودة إلى الدفعات'}
 };for(const lang of Object.keys(activityLabels))Object.assign(labels[lang],activityLabels[lang]);
+const backupLabels={
+fr:{backupTitle:'Sauvegardes du service',backupIntro:'Archive chiffrée liée à ce projet et à ce service. Les comptes et habilitations ne sont pas restaurés. Limite pilote : 1 Mio de données et 2 048 lignes par table.',backupCreate:'Préparer une sauvegarde',backupDownload:'Télécharger l’archive chiffrée',backupFile:'Archive du service (.zscore-service.enc)',backupInspect:'Vérifier et préparer la restauration',backupMissing:'Éléments manquants',backupConflict:'Conflits',backupSafety:'Préparer la sauvegarde de sécurité',backupSafetyDownload:'Télécharger la sauvegarde de sécurité',backupRestore:'Restaurer les éléments manquants',backupConfirm:'Confirmez avoir enregistré la sauvegarde de sécurité. Aucun élément existant ne sera écrasé.',backupBlocked:'Des conflits empêchent cette restauration. Aucune modification effectuée.',backupUnknown:'Résultat non confirmé : réessayer la même requête ou revérifier l’archive avant une nouvelle tentative.',backupExit:'Quitter ? La requête peut avoir réussi. Revérifiez l’archive avant une nouvelle restauration.',backupRetry:'Réessayer la même restauration',backupDone:'Restauration confirmée — éléments ajoutés :',backupCounts:'Lots / contributions / événements / preuves / demandes / éléments / décisions / matérialisations',backupBack:'Retour au service'},
+en:{backupTitle:'Service backups',backupIntro:'Encrypted archive bound to this project and service. Accounts and permissions are not restored. Pilot limit: 1 MiB of data and 2,048 rows per table.',backupCreate:'Prepare backup',backupDownload:'Download encrypted archive',backupFile:'Service archive (.zscore-service.enc)',backupInspect:'Check and preview restore',backupMissing:'Missing items',backupConflict:'Conflicts',backupSafety:'Prepare safety backup',backupSafetyDownload:'Download safety backup',backupRestore:'Restore missing items',backupConfirm:'Confirm that you saved the safety backup. Existing items will not be overwritten.',backupBlocked:'Conflicts prevent restoration. Nothing has been changed.',backupUnknown:'Outcome unconfirmed: retry the same request or inspect the archive again before a new attempt.',backupExit:'Leave? The request may have succeeded. Inspect the archive before restoring again.',backupRetry:'Retry the same restore',backupDone:'Restore confirmed — items added:',backupCounts:'Lots / contributions / events / evidence / requests / items / decisions / materializations',backupBack:'Back to service'},
+ar:{backupTitle:'النسخ الاحتياطية للخدمة',backupIntro:'أرشيف مشفر مرتبط بهذا المشروع وهذه الخدمة. لا تُستعاد الحسابات والصلاحيات. حد المرحلة التجريبية: 1 ميبي بايت و2048 صفًا لكل جدول.',backupCreate:'إعداد نسخة احتياطية',backupDownload:'تنزيل الأرشيف المشفر',backupFile:'أرشيف الخدمة (.zscore-service.enc)',backupInspect:'فحص ومعاينة الاستعادة',backupMissing:'العناصر المفقودة',backupConflict:'التعارضات',backupSafety:'إعداد نسخة أمان',backupSafetyDownload:'تنزيل نسخة الأمان',backupRestore:'استعادة العناصر المفقودة',backupConfirm:'أكد أنك حفظت نسخة الأمان. لن يتم استبدال العناصر الموجودة.',backupBlocked:'تمنع التعارضات الاستعادة. لم يتغير شيء.',backupUnknown:'النتيجة غير مؤكدة: أعد الطلب نفسه أو افحص الأرشيف قبل محاولة جديدة.',backupExit:'هل تريد الخروج؟ ربما نجح الطلب. افحص الأرشيف قبل استعادة جديدة.',backupRetry:'إعادة طلب الاستعادة نفسه',backupDone:'تم تأكيد الاستعادة — العناصر المضافة:',backupCounts:'الدفعات / المساهمات / الأحداث / الأدلة / الطلبات / العناصر / القرارات / التنفيذ',backupBack:'العودة إلى الخدمة'}
+};for(const lang of Object.keys(backupLabels))if(labels[lang])Object.assign(labels[lang],backupLabels[lang]);
 const locale=lang=>Object.hasOwn(labels,lang)?lang:'en';
 const isUuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const coded=code=>Object.assign(new Error(code),{code});
@@ -501,7 +506,7 @@ class CollaborationAccountPanel{
     #ownershipOffers=[];#ownershipOpen=false;
     #clinicalTarget=null;#clinicalContext=null;
     #workspace=null;#workspaceContext=null;#lots=[];#lotCursor=null;
-    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;#transferPreview=null;#transferInbox=null;#transferWrite=new PendingTransferWrite();#sessionRecovery=new SessionCreationRecovery();#activity=null;
+    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;#transferPreview=null;#transferInbox=null;#transferWrite=new PendingTransferWrite();#sessionRecovery=new SessionCreationRecovery();#activity=null;#backup=null;
     #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog,clinicalUI=null){
@@ -560,14 +565,14 @@ class CollaborationAccountPanel{
         update();if(this.#resendUntil>Date.now())this.#resendTimer=setInterval(update,1000);
     }
     #alternate(body,lead,key,fn){const row=this.#el('div','','collab-alternate');if(lead)row.append(this.#el('span',this.#t(lead)));this.#link(row,key,fn);body.append(row);}
-    #mayLeaveClinical(){return this.#clinicalRequests.active?window.confirm(this.#t('writeExit')):this.#sessionRecovery.forAccount(this.#client?.state.accountId)?window.confirm(this.#t('sessionRecoveryConfirm')):this.#transferWrite.active?window.confirm(this.#t('transferExit')):!this.#editor||window.confirm(this.#t('draftUnsaved'));}
+    #mayLeaveClinical(){return this.#clinicalRequests.active?window.confirm(this.#t('writeExit')):this.#sessionRecovery.forAccount(this.#client?.state.accountId)?window.confirm(this.#t('sessionRecoveryConfirm')):this.#transferWrite.active?window.confirm(this.#t('transferExit')):this.#backup?.pending?window.confirm(this.#t('backupExit')):!this.#editor||window.confirm(this.#t('draftUnsaved'));}
     #switch(view){this.#view=view;this.#message='';this.#render();this.#dialog.querySelector('.collab-heading')?.focus({preventScroll:true});}
      #clearClinical(){this.#clinicalTarget=null;this.#clinicalContext=null;}
     #clearMembers(){this.#clearClinical();this.#members=[];this.#memberCursor=null;this.#memberTarget=null;this.#membersOpen=false;this.#memberService=null;}
     #clearInvitations(){this.#invitations=[];this.#inviteCursor=null;this.#inviteOpen=false;this.#inviteDelivery=null;}
     #clearOwnership(){this.#ownershipOffers=[];this.#ownershipOpen=false;}
     #clearLot(){this.#transferPreview=null;this.#transferInbox=null;this.#transferWrite.clear();this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
-    #clearWorkspace(){this.#activity=null;this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#lots=[];this.#lotCursor=null;}
+    #clearWorkspace(){this.#activity=null;this.#backup=null;this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#lots=[];this.#lotCursor=null;}
     #clearSpaces(){this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
     #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
     #error(e){const key=e?.code;
@@ -864,6 +869,71 @@ class CollaborationAccountPanel{
         if(this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
         this.#workspace=Object.freeze({scope,org,service});this.#workspaceContext=ctx;this.#lots=lots;this.#lotCursor=after;this.#view='workspace';
     }
+    #backupCurrent(b){return !!b&&this.#backup===b&&this.#workspace?.scope===b.scope&&this.#client.state.phase==='ready'&&this.#client.state.accountId===b.scope.accountId;}
+    #backupAllowed(ctx,kind){return ctx?.synthetic&&['owner','admin'].includes(ctx.orgRole)&&ctx.permissions.read_all&&ctx.permissions[kind]===true;}
+    async #openBackup(){
+        const scope=this.#workspace?.scope;
+        if(!scope||this.#lot||this.#sessionRecovery.forAccount(scope.accountId))throw coded('forbidden');
+        const ctx=await this.#freshContext();
+        if(this.#workspace?.scope!==scope||!(this.#backupAllowed(ctx,'export')||this.#backupAllowed(ctx,'restore')))throw coded('forbidden');
+        this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyDownloaded:false,pending:null,receipt:null};
+    }
+    async #captureServiceBackup(safety=false){
+        const b=this.#backup;if(!this.#backupCurrent(b)||b.pending||safety&&(!b.plan||b.plan.conflicts))throw coded('forbidden');
+        const ctx=await this.#freshContext();
+        if(!this.#backupCurrent(b)||!this.#backupAllowed(ctx,'export')||safety&&!this.#backupAllowed(ctx,'restore'))throw coded('forbidden');
+        const file=await window.CollaborationObservation.safeBackupEnvelope(await this.#client.rpc('collab_create_service_backup',this.#params()),b.scope);
+        if(!this.#backupCurrent(b))throw coded('forbidden');
+        if(safety){b.safety=file;b.safetyDownloaded=false;}else b.exportFile=file;
+    }
+    #downloadServiceBackup(b,file,safety=false){
+        if(!this.#backupCurrent(b)||!file||!this.#backupAllowed(this.#workspaceContext,'export'))return;
+        const url=URL.createObjectURL(new Blob([JSON.stringify(file)],{type:'application/octet-stream'}));
+        const link=document.createElement('a');link.href=url;link.download='zscore-'+file.backup_id+'.zscore-service.enc';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+        if(safety){b.safetyDownloaded=true;this.#render();}
+    }
+    async #inspectServiceBackup(file){
+        const b=this.#backup;if(!this.#backupCurrent(b)||b.pending||!file||file.size>1550000)throw coded('invalid_input');
+        b.selected=null;b.plan=null;b.safety=null;b.safetyDownloaded=false;b.receipt=null;
+        const ctx=await this.#freshContext();
+        if(!this.#backupCurrent(b)||!this.#backupAllowed(ctx,'restore'))throw coded('forbidden');
+        let raw;try{raw=JSON.parse(await file.text());}catch(_){throw coded('invalid_input');}
+        const envelope=await window.CollaborationObservation.safeBackupEnvelope(raw,b.scope);
+        if(!this.#backupCurrent(b))throw coded('forbidden');
+        const plan=window.CollaborationObservation.safeBackupPlan(await this.#client.rpc('collab_inspect_service_backup',{...this.#params(),ciphertext:envelope.ciphertext,mac:envelope.mac}),envelope,b.scope);
+        if(!this.#backupCurrent(b))throw coded('forbidden');
+        b.selected=envelope;b.plan=plan;
+    }
+    async #restoreServiceBackup(){
+        const b=this.#backup;if(!this.#backupCurrent(b)||!b.plan||!b.safety||b.plan.conflicts||!b.safetyDownloaded)throw coded('forbidden');
+        const ctx=await this.#freshContext();
+        if(!this.#backupCurrent(b)||!this.#backupAllowed(ctx,'restore')||!this.#backupAllowed(ctx,'export'))throw coded('forbidden');
+        const retry=!!b.pending;
+        if(!retry)b.pending=Object.freeze({...this.#params(),ciphertext:b.selected.ciphertext,mac:b.selected.mac,expected_plan_digest:b.plan.plan_digest,safety_backup_id:b.safety.backup_id,request_key:crypto.randomUUID()});
+        let receipt;try{receipt=window.CollaborationObservation.safeBackupReceipt(await this.#client.rpc('collab_restore_service_backup',b.pending),b.scope,b.plan,b.safety);}
+        catch(e){if(!retry&&['invalid_input','forbidden','quota_or_rate_limit','revision_conflict','request_conflict'].includes(e?.code))b.pending=null;throw e;}
+        if(!this.#backupCurrent(b))throw coded('forbidden');
+        b.receipt=receipt;b.pending=null;b.plan=null;b.safety=null;b.safetyDownloaded=false;b.selected=null;
+    }
+    #backupView(body){
+        const b=this.#backup,ctx=this.#workspaceContext;if(!this.#backupCurrent(b))return;
+        this.#heading(body,'backupTitle','backupIntro');
+        this.#button(body,'backupBack',()=>{if(b.pending&&!window.confirm(this.#t('backupExit')))return;void this.#run(()=>this.#openWorkspace(this.#workspace.org,this.#workspace.service,null));});
+        if(b.pending){this.#p(body,this.#t('backupUnknown'),'notice');this.#button(body,'backupRetry',()=>void this.#run(()=>this.#restoreServiceBackup()),true);return;}
+        if(b.receipt)this.#p(body,this.#t('backupDone')+' '+b.receipt.inserted,'notice');
+        if(this.#backupAllowed(ctx,'export')){
+            this.#button(body,'backupCreate',()=>void this.#run(()=>this.#captureServiceBackup()));
+            if(b.exportFile){this.#p(body,this.#t('backupCounts')+' : '+['lots','contributions','events','evidence','requests','items','decisions','materializations'].map(k=>b.exportFile.counts[k]).join(' / '),'hint');this.#button(body,'backupDownload',()=>this.#downloadServiceBackup(b,b.exportFile));}
+        }
+        if(!this.#backupAllowed(ctx,'restore'))return;
+        const form=this.#el('form','','collab-form'),file=this.#field(form,'backupFile','file');file.accept='.enc';const submit=this.#el('button',this.#t('backupInspect'),'btn primary');submit.type='submit';form.append(submit);form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy)void this.#run(()=>this.#inspectServiceBackup(file.files?.[0]));});body.append(form);
+        if(!b.plan)return;
+        this.#p(body,this.#t('backupMissing')+' : '+b.plan.missing+' · '+this.#t('backupConflict')+' : '+b.plan.conflicts,'notice');
+        if(b.plan.conflicts){this.#p(body,this.#t('backupBlocked'),'notice');return;}
+        if(!this.#backupAllowed(ctx,'export'))return;
+        this.#button(body,'backupSafety',()=>void this.#run(()=>this.#captureServiceBackup(true)));
+        if(b.safety){this.#button(body,'backupSafetyDownload',()=>this.#downloadServiceBackup(b,b.safety,true));const restore=this.#button(body,'backupRestore',()=>{if(window.confirm(this.#t('backupConfirm')))void this.#run(()=>this.#restoreServiceBackup());},true);restore.disabled=!b.safetyDownloaded;}
+    }
     async #loadActivity(period,offset=0){
         const scope=this.#workspace?.scope;
         this.#activity=null;
@@ -908,11 +978,13 @@ class CollaborationAccountPanel{
         this.#p(body,this.#t(ctx.orgRole)+' · '+this.#t(ctx.serviceRole),'hint');
         this.#p(body,this.#t('workspacePersonal'),'hint');
         this.#p(body,this.#t('workspaceSynthetic'),'notice');
+        if(this.#backup){this.#backupView(body);return;}
         this.#button(body,'refresh',()=>void this.#run(()=>this.#openWorkspace(org,service,this.#lotCursor)));
         if(!ctx.synthetic)this.#p(body,this.#t('workspaceClosed'),'notice');
         else if(!canReadLots(ctx))this.#p(body,this.#t('workspaceNoRights'),'notice');
         else{
             if(this.#activity){this.#activityView(body);return;}
+            if(!this.#sessionRecovery.forAccount(scope.accountId)&&(this.#backupAllowed(ctx,'export')||this.#backupAllowed(ctx,'restore')))this.#button(body,'backupTitle',()=>void this.#run(()=>this.#openBackup()));
             if(ctx.permissions.read_own||ctx.permissions.read_all)this.#button(body,'activity',()=>void this.#run(()=>this.#loadActivity(activityPeriod('week'))));
             body.append(this.#el('h3',this.#t('sharedLots')));
             if(!this.#lots.length)this.#p(body,this.#t('empty'),'hint');

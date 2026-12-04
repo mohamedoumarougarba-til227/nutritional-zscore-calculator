@@ -309,3 +309,23 @@ test('tab-only recovery extends to lot-bound evidenced corrections and rejects n
     const review={account:id,org:factor,service:challenge,lot:id,name:'collab_review_personal_transfer',count:2,payload:{target_org:factor,target_service:challenge,target_lot:id,target_transfer:factor,accepted_ordinals:[2],reason:'Synthetic',request_key:challenge}};
     assert.deepEqual(sessionRecoveryItem(scope,id,review),review);assert.throws(()=>sessionRecoveryItem(scope,id,{...review,count:1}),{code:'invalid_input'});
 });
+
+test('service backup envelope, plan and receipt are scoped and strictly validated',async()=>{
+    const {safeBackupEnvelope,safeBackupPlan,safeBackupReceipt}=require('../../src/js/services/collaboration-client.js');
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge};
+    const keys=['lots','contributions','events','evidence','requests','items','decisions','materializations'],counts=Object.fromEntries(keys.map(k=>[k,k==='lots'?1:0]));
+    const base={format:'zscore-service-backup',version:1,backup_id:id,organization_id:factor,service_id:challenge,created_at:'2026-12-04T01:00:00Z',counts,ciphertext:'YWJj',mac:'a'.repeat(64),digest:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'};
+    const env=await safeBackupEnvelope(base,scope);
+    assert.equal(env.backup_id,id);assert.ok(Object.isFrozen(env.counts));
+    await assert.rejects(safeBackupEnvelope({...base,digest:'b'.repeat(64)},scope),{code:'invalid_response'});
+    await assert.rejects(safeBackupEnvelope(base,{...scope,serviceId:id}),{code:'invalid_response'});
+    const tables=Object.fromEntries(keys.map(k=>[k,{missing:counts[k],matching:0,conflicts:0,additional:0}]));
+    const plan=safeBackupPlan({format:'zscore-service-backup-plan',version:1,backup_id:id,organization_id:factor,service_id:challenge,created_at:base.created_at,tables,missing:1,conflicts:0,current_state_digest:'b'.repeat(64),plan_digest:'c'.repeat(64)},env,scope);
+    assert.throws(()=>safeBackupPlan({...plan,missing:0},env,scope),{code:'invalid_response'});
+    const receipt={format:'zscore-service-restore-receipt',version:1,organization_id:factor,service_id:challenge,backup_id:id,safety_backup_id:factor,plan_digest:plan.plan_digest,inserted:1,created_at:base.created_at};
+    assert.equal(safeBackupReceipt(receipt,scope,plan,{backup_id:factor}).inserted,1);
+    assert.throws(()=>safeBackupReceipt({...receipt,inserted:2},scope,plan,{backup_id:factor}),{code:'invalid_response'});
+    const payload={target_org:factor,target_service:challenge,ciphertext:base.ciphertext,mac:base.mac,expected_plan_digest:plan.plan_digest,safety_backup_id:factor,request_key:id};
+    assert.deepEqual(validatedRpc('collab_restore_service_backup',payload),payload);
+    assert.throws(()=>validatedRpc('collab_restore_service_backup',{...payload,ciphertext:'bad!'}),{code:'invalid_input'});
+});
