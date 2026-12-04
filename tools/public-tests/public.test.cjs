@@ -790,3 +790,28 @@ test('large staged CSV export emits one header and bounded blocks, rejects unfin
     assert.equal(chunks.length,3);assert.equal(chunks.join('').trim().split('\r\n').length,3);
     job.calculatedRows=1;await assert.rejects(CSVManager.writeStageCSV(store,'synthetic',{write:async()=>assert.fail()}),/csvStageConflict/);
 });
+
+
+test('progressive staged calculation preserves identities and completed results across resume',async()=>{
+    const {PersonalCSVStage}=require('../../src/js/services/csv-manager.js');
+    const eng=new GrowthEngine(json('src/data/who-official.json'),json('src/data/who-2007.json'),json('src/data/who-additional.json'),json('src/data/cdc-growth.json'));
+    const input=new Blob(['ageDays,weight,height,gender,position,oedema\n','365,8500,75,F,L,n\n'.repeat(5)]);
+    let job=null,blocks=[],stop=false,calls=0;
+    const store={
+        async begin(spec){job={...spec,status:'staging',blocks:0,rows:0,lastDigest:spec.configDigest};},
+        async append(id,b){job=PersonalCSVStage.next(job,b);blocks.push(b);},
+        async finish(id,s){job=PersonalCSVStage.finished(job,s);return job;},
+        async beginCalculation(id,p){if(job.calculationProvenance&&job.calculationProvenance!==p)throw Error('csvStageConflict');job={...job,calculationProvenance:p,calculatedBlocks:job.calculatedBlocks||0,calculatedRows:job.calculatedRows||0};return job;},
+        async readBlock(id,o){return blocks[o];},
+        async saveCalculation(id,o,p,results){assert.equal(o,job.calculatedBlocks);blocks[o]={...blocks[o],results};job={...job,calculatedBlocks:o+1,calculatedRows:blocks[o].last};return job;},
+        async job(){return job;}
+    };
+    await CSVManager.stageFile(input,'81000000-0000-4000-8000-000000000010',store,{extended:true},{blockRows:2});
+    const calculate=o=>{calls++;return eng.calculate(o);};
+    await assert.rejects(CSVManager.calculateStage(store,'synthetic','fixture',calculate,{cancelled:()=>stop,progress:n=>{if(n===2)stop=true;}}),/csvCancelled/);
+    assert.equal(job.calculatedRows,2);assert.equal(calls,2);const prior=blocks[0].results;
+    stop=false;await CSVManager.calculateStage(store,'synthetic','fixture',calculate);
+    assert.equal(job.calculatedRows,5);assert.equal(calls,5);assert.equal(blocks[0].results,prior);
+    for(const b of blocks)for(let i=0;i<b.entries.length;i++){assert.equal(b.results[i].childId,b.entries[i].id);assert.ok(Number.isFinite(b.results[i].weightForAge.zscore));}
+    await assert.rejects(CSVManager.calculateStage(store,'synthetic','different',calculate),/csvStageConflict/);
+});

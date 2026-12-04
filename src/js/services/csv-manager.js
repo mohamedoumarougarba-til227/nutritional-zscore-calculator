@@ -155,7 +155,8 @@ class CSVManager {
         let spec=null,blocks=0,rows=0,lastDigest=null;
         for await(const block of this.streamBlocks(file,config,{blockRows,blockChars,chunkBytes:limits.chunkBytes??65536})){
             if(!spec){
-                spec={jobId,version:1,fingerprint,bytes:file.size,configDigest:block.previousDigest,blockRows,blockChars};
+                const configuration={growthProfile:config.growthProfile||'who',extended:!!config.extended,weightUnit:config.weightUnit??'g',heightUnit:config.heightUnit??'cm',muacUnit:config.muacUnit??'mm',dateFormat:config.dateFormat??'iso',oedemaCodes:config.oedemaCodes??'text',...(config.mapping?{mapping:{...config.mapping}}:{})};
+                spec={jobId,version:1,fingerprint,bytes:file.size,configDigest:block.previousDigest,blockRows,blockChars,configuration};
                 await store.begin(spec);
             }
             await store.append(jobId,block);
@@ -185,10 +186,11 @@ class CSVManager {
                 if(cancelled())throw Error('csvCancelled');
                 const entry=calculate(child);
                 if(entry.child.id!==child.id||entry.child.visitId!==child.visitId||entry.result.childId!==child.id)throw Error('csvStageConflict');
-                HistoryManager.checkChild(entry.child);HistoryManager.checkResult(entry.result,new Set([child.id]));HistoryManager.checkPair(entry.child,entry.result);
+                HistoryManager.checkChild(entry.child);HistoryManager.checkResult(entry.result,new Set([child.id]));HistoryManager.checkPair(child,entry.result);
                 results.push(entry.result);
                 if(results.length%100===0)await new Promise(r=>setTimeout(r,0));
             }
+            if(cancelled())throw Error('csvCancelled');
             job=await store.saveCalculation(jobId,ordinal,provenance,results);
             progress(job.calculatedRows);
         }
@@ -212,6 +214,7 @@ class CSVManager {
             await sink.write(encoder.encode(csv.slice(split+2)+'\r\n'));
             rows+=block.entries.length;progress(rows);
         }
+        if(cancelled())throw Error('csvCancelled');
         if(rows!==job.rows)throw Error('csvStageConflict');
         return rows;
     }
