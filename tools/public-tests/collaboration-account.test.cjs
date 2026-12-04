@@ -323,3 +323,18 @@ test('activity periods use UTC calendar boundaries and reject malformed or forei
     const other='81000000-0000-4000-8000-000000000002';
     for(const bad of [{scope:'service'},{zero:2},{first_submissions:1},{rows:[{...result.rows[0],user_id:other}]},{rows:[{...result.rows[0],observation:{}}]}])assert.throws(()=>safeActivity({...result,...bad},params,id,false),{code:'invalid_response'});
 });
+
+
+test('evidenced creation and correction acknowledgements must match the frozen digest and revision',()=>{
+    const {PendingClinicalWrite}=require('../../src/js/components/collaboration-account.js');
+    const other='81000000-0000-4000-8000-000000000002',scope={accountId:id,organizationId:id,serviceId:other},p=new PendingClinicalWrite();
+    const args={target_org:id,target_service:other,target_lot:id,target_contribution:null,subject_key:id,visit_key:other,expected_revision:0,reason:null,observation:{weight:12500},evidence_text:'fixture',evidence_digest:'a'.repeat(64)};
+    assert.throws(()=>p.begin(scope,other,'collab_write_evidenced_observation',args),{code:'forbidden'});
+    const first=p.begin(scope,id,'collab_write_evidenced_observation',args);
+    const ack={id,revision:1,status:'draft',evidence_digest:args.evidence_digest,verification:'client_unverified'};
+    assert.throws(()=>p.accept(first,{...ack,evidence_digest:'b'.repeat(64)}),{code:'invalid_response'});assert.ok(p.active);
+    assert.throws(()=>p.accept(first,{...ack,verification:'verified'}),{code:'invalid_response'});p.accept(first,ack);
+    const second=p.begin(scope,id,'collab_write_evidenced_observation',{...args,target_contribution:id,subject_key:null,visit_key:null,expected_revision:2,reason:'synthetic'});
+    assert.throws(()=>p.accept(second,{...ack,revision:3,status:'validated'}),{code:'invalid_response'});
+    p.accept(second,{...ack,revision:3,status:'correction'});assert.equal(p.active,false);
+});

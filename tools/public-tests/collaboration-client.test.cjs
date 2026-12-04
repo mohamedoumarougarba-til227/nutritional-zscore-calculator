@@ -274,3 +274,23 @@ test('service activity request accepts exact bounded calendar interval and page 
     assert.deepEqual(validatedRpc('collab_service_activity',args),args);
     for(const bad of [{from_date:'2026-02-30'},{to_date:'2028-01-01'},{to_date:'2026-12-01'},{page_offset:-1},{page_size:51},{actor_id:id}])assert.throws(()=>validatedRpc('collab_service_activity',{...args,...bad}),{code:'invalid_input'});
 });
+
+
+test('stored evidence binds the original revision, actor, observation and digest; evidenced creation recovery remains compatible',async()=>{
+    const {scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,safeStoredEvidence,recoveryItem,sealClinicalRecovery,openClinicalRecovery}=require('../../src/js/services/collaboration-client.js');
+    const observation={schemaVersion:1,growthProfile:'who',ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12000,height:88};
+    const science={schemaVersion:4,percentileVersion:1,engineVersion:'fixture',referenceFamily:'WHO2006',referenceVersion:'fixture',nutrition:{reference:'fixture'}};
+    const provenance={appVersion:'5.15.0',data:Object.fromEntries(evidenceData.map(k=>[k,'a'.repeat(64)])),scripts:Object.fromEntries(evidenceScripts.map(k=>[k,'sha256-'+'A'.repeat(43)+'=']))};
+    const evidence_text=scientificSnapshot(observation,science,provenance),evidence_digest=await scientificDigest(evidence_text);
+    const raw={revision:1,evidence_text,evidence_digest,verification:'client_unverified',captured_by:id,created_at:'2026-12-04T00:00:00Z'};
+    assert.equal((await safeStoredEvidence(raw,observation,1,id)).serialized,evidence_text);
+    assert.equal(await safeStoredEvidence(null,observation,1,id),null);
+    for(const bad of [{revision:2},{captured_by:factor},{verification:'verified'},{evidence_digest:'b'.repeat(64)},{evidence_text:' '+evidence_text}])await assert.rejects(()=>safeStoredEvidence({...raw,...bad},observation,1,id),{code:'invalid_response'});
+    await assert.rejects(()=>safeStoredEvidence(raw,{...observation,weight:13000},1,id),{code:'invalid_response'});
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge};
+    const item={account:id,org:factor,service:challenge,lot:id,name:'collab_write_evidenced_observation',payload:{target_org:factor,target_service:challenge,target_lot:id,target_contribution:null,subject_key:id,visit_key:factor,observation,expected_revision:0,reason:null,evidence_text,evidence_digest,request_key:challenge}};
+    const checked=recoveryItem(scope,id,item);assert.equal(checked.payload.evidence_text,evidence_text);
+    const password='Synthetic-recovery-only-123',blob=await sealClinicalRecovery(scope,id,item,password);
+    const restored=await openClinicalRecovery(scope,id,blob,password);assert.deepEqual(restored,checked);
+    assert.throws(()=>recoveryItem(scope,id,{...item,payload:{...item.payload,target_contribution:id,subject_key:null,visit_key:null,expected_revision:1,reason:'synthetic'}}),{code:'invalid_input'});
+});

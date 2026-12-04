@@ -229,6 +229,18 @@ function exactEvidence(observation,serialized){
     assert(scientificSnapshot(observation,value.science,value.provenance)===serialized);
     return serialized;
 }
+async function safeStoredEvidence(value,observation,revision,actor){
+    if(value===null)return null;
+    try{
+        assert(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===6&&['revision','evidence_text','evidence_digest','verification','captured_by','created_at'].every(k=>Object.hasOwn(value,k)));
+        assert(Number.isSafeInteger(revision)&&revision>0&&value.revision===revision&&uuid(actor)&&value.captured_by===actor&&value.verification==='client_unverified'&&typeof value.created_at==='string'&&Number.isFinite(Date.parse(value.created_at)));
+        assert(typeof value.evidence_digest==='string'&&/^[0-9a-f]{64}$/.test(value.evidence_digest));
+        const serialized=exactEvidence(observation,value.evidence_text);
+        assert(await scientificDigest(serialized)===value.evidence_digest);
+        const body=JSON.parse(serialized);
+        return Object.freeze({serialized,digest:value.evidence_digest,appVersion:body.provenance.appVersion,engineVersion:body.science.engineVersion,referenceFamily:body.science.referenceFamily,referenceVersion:body.science.referenceVersion});
+    }catch(_){throw fail('invalid_response');}
+}
 async function transferSubmission(scope,lot,plan,requestKey){
     assert(scope?.kind==='organization'&&uuid(scope.accountId)&&uuid(scope.organizationId)&&uuid(scope.serviceId)&&uuid(lot)&&uuid(requestKey),'forbidden');
     assert(plan&&plan.format==='zscore-personal-transfer-plan'&&plan.version===1&&plan.source==='personal_local'&&plan.source_author==='unverified'&&Object.keys(plan).length===7);
@@ -293,12 +305,12 @@ function validatedRpc(name,args){
 // A recovery capsule is NOT a service backup or a personal archive.
 // Initially only create operations are supported: the create RPC binds the lot
 // on the server, whereas a change RPC currently identifies only the service and record.
-const recoveryMagic='ZSCORECOLLABREC1\n',recoveryMaxBytes=65536;
+const recoveryMagic='ZSCORECOLLABREC1\n',recoveryMaxBytes=131072;
 function recoveryItem(scope,lot,item){
     assert(scope?.kind==='organization'&&[scope.accountId,scope.organizationId,scope.serviceId,lot].every(uuid),'forbidden');
     assert(item&&typeof item==='object'&&!Array.isArray(item)&&Object.keys(item).length===6&&['account','org','service','lot','name','payload'].every(k=>Object.hasOwn(item,k)));
     assert(item.account===scope.accountId&&item.org===scope.organizationId&&item.service===scope.serviceId&&item.lot===lot,'forbidden');
-    assert(item.name==='collab_create_shared_contribution');
+    assert(item.name==='collab_create_shared_contribution'||item.name==='collab_write_evidenced_observation'&&item.payload?.target_contribution===null);
     const payload=validatedRpc(item.name,item.payload);
     assert(payload.target_org===scope.organizationId&&payload.target_service===scope.serviceId&&payload.target_lot===lot,'forbidden');
     Object.freeze(payload.observation);
@@ -512,7 +524,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence});}
 
 })();

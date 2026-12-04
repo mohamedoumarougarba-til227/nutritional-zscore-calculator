@@ -1874,7 +1874,7 @@ class WorkspaceApp {
                         return [path,nodes[0].getAttribute('integrity')];
                     }));
                     const serialized=evidence.snapshot(o,entry.result,{appVersion:WorkspaceApp.version,data,scripts});
-                    return evidence.digest(serialized);
+                    return Object.freeze({serialized,digest:await evidence.digest(serialized)});
                 },
                 result:e=>WorkspaceApp.collaborationFragment(this.resultsHTML(e,false,true)),
                 label:k=>this.t(k)
