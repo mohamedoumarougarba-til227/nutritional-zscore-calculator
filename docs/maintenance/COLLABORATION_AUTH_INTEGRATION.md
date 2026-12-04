@@ -121,3 +121,7 @@ Migration 20261204010152 adds a project-bound AES-256 PGP encrypted archive with
 
 ## H24 — portable manual recovery v2
 Password-sealed `.zscore-recovery.enc` now covers creation, evidenced correction, transfer submission and terminal transfer decision using the lot-bound validated contract. V1 creation files remain readable. Version 2 retains original request UUID and scope and stages without transmission after fresh permission checks. This extends the manual recovery option; it does not yet provide automatic persistence across browser closure or server receipt lookup. Native download and browser positive recovery still require qualification. Restore-service and legacy non-lot-bound actions are not included.
+
+
+## Scalability P0 — durable personal staging foundation
+`CSVManager.stageFile` verifies an immutable Blob's entire byte fingerprint using versioned fixed slices, binds mapping/units and block boundaries, and replays a prefix by digest. `PersonalCSVStage` provides a separate personal-only IndexedDB store, atomic block+checkpoint transactions, immutable replay, conflict rejection and verified-state reads. A canceled run remains staged; reselect the identical source and use the original job ID. The original normalized IDs in committed blocks are preserved. This is not yet integrated into the workspace UI, archive/catalogue or worker calculation; no clinical organization data should use this store. Node contract tests are not physical IDB restart tests. Complete source fingerprint is a versioned chained hash, not standard SHA-256(file).

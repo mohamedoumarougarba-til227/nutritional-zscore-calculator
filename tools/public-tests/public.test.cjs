@@ -755,3 +755,23 @@ test('progressive CSV exceeds the old total row cap without a full-file read',as
     }
     assert.equal(total,count);assert.ok(max<=500);
 });
+
+
+test('CSV staging resumes a verified prefix without replacing the original normalized rows',async()=>{
+    const {PersonalCSVStage}=require('../../src/js/services/csv-manager.js');
+    const id='81000000-0000-4000-8000-000000000001';
+    const file=new Blob(['ageDays,weight,height,gender,position,oedema\n','365,8500,75,M,L,n\n'.repeat(7)]);
+    let job=null,blocks=new Map(),stop=false;
+    const store={
+        async begin(spec){if(job){assert.ok(PersonalCSVStage.sameSpec(job,spec),'source or config changed');return job;}job={...spec,status:'staging',blocks:0,rows:0,lastDigest:spec.configDigest};},
+        async append(jobId,b){assert.equal(jobId,id);if(b.ordinal<job.blocks){assert.ok(PersonalCSVStage.matchesBlock(blocks.get(b.ordinal),b));return;}job=PersonalCSVStage.next(job,b);blocks.set(b.ordinal,b);},
+        async finish(jobId,s){assert.equal(jobId,id);job=PersonalCSVStage.finished(job,s);return job;}
+    };
+    await assert.rejects(CSVManager.stageFile(file,id,store,{cancelled:()=>stop,progress:n=>{if(n>=4)stop=true;}},{blockRows:2}),/csvCancelled/);
+    assert.equal(job.rows,4);assert.equal(job.status,'staging');
+    const before=blocks.get(0);stop=false;
+    const complete=await CSVManager.stageFile(file,id,store,{}, {blockRows:2});
+    assert.equal(complete.rows,7);assert.equal(complete.blocks,4);assert.equal(complete.status,'verified');assert.equal(blocks.get(0),before);
+    await assert.rejects(CSVManager.stageFile(new Blob([await file.text(),'365,8501,75,M,L,n\n']),id,store,{}, {blockRows:2}),/source or config changed/);
+    assert.throws(()=>PersonalCSVStage.finished(job,{blocks:4,rows:8,lastDigest:job.lastDigest}),/csvStageConflict/);
+});

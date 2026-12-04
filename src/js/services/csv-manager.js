@@ -130,6 +130,41 @@ class CSVManager {
         if(config.cancelled?.())throw Error('csvCancelled');
         if(entries.length)yield await emit();
     }
+    // Hash a Blob in fixed-size slices. Domain-separated chained hashes are
+    // not the conventional SHA-256(file); the version and byte size bind the
+    // fingerprint. A reselected file must match ALL its bytes before resume.
+    static async sourceFingerprint(file,cancelled=()=>false){
+        if(!(file instanceof Blob)||!Number.isSafeInteger(file.size)||file.size<1)throw Error('csvInvalid');
+        let previous=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('zscore-csv-source-v1:'+file.size));
+        for(let offset=0;offset<file.size;offset+=1048576){
+            if(cancelled())throw Error('csvCancelled');
+            const slice=new Uint8Array(await file.slice(offset,offset+1048576).arrayBuffer()),input=new Uint8Array(32+slice.length);
+            input.set(new Uint8Array(previous));input.set(slice,32);
+            previous=await crypto.subtle.digest('SHA-256',input);
+        }
+        if(cancelled())throw Error('csvCancelled');
+        return Array.from(new Uint8Array(previous),b=>b.toString(16).padStart(2,'0')).join('');
+    }
+    // A stage is deliberately NOT a published workspace or a patient import.
+    // A storage adapter commits every block and checkpoint in one transaction.
+    // Resume revalidates the complete immutable Blob then replays the prefix.
+    static async stageFile(file,jobId,store,config={},limits={}){
+        if(typeof jobId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(jobId))throw Error('csvInvalid');
+        const blockRows=limits.blockRows??500,blockChars=limits.blockChars??262144;
+        const fingerprint=await this.sourceFingerprint(file,config.cancelled);
+        let spec=null,blocks=0,rows=0,lastDigest=null;
+        for await(const block of this.streamBlocks(file,config,{blockRows,blockChars,chunkBytes:limits.chunkBytes??65536})){
+            if(!spec){
+                spec={jobId,version:1,fingerprint,bytes:file.size,configDigest:block.previousDigest,blockRows,blockChars};
+                await store.begin(spec);
+            }
+            await store.append(jobId,block);
+            blocks++;rows=block.last;lastDigest=block.sourceDigest;
+            config.progress?.(rows);
+            if(config.cancelled?.())throw Error('csvCancelled');
+        }
+        return store.finish(jobId,{blocks,rows,lastDigest});
+    }
     static summary(model) {
         return '\uFEFF'+LotAnalysis.csvRows(model).map(row=>row.map(CSVManager.cell).join(',')).join('\r\n');
     }
@@ -168,5 +203,76 @@ class CSVManager {
         return '\uFEFF' + [header, ...rows].map(row => row.map(CSVManager.cell).join(',')).join('\r\n');
     }
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { CSVManager };
-else window.CSVManager = CSVManager;
+// Isolated PERSONAL staging only. No organization data, auth session,
+// legacy database upgrade, automatic publication or destructive cleanup.
+class PersonalCSVStage {
+    static dbName='ZScoreNiger-personal-csv-staging-v1';
+    constructor(db){this.db=db;}
+    static open(){
+        return new Promise((resolve,reject)=>{
+            const req=indexedDB.open(this.dbName,1);
+            req.onupgradeneeded=()=>{const db=req.result;db.createObjectStore('jobs',{keyPath:'jobId'});db.createObjectStore('blocks',{keyPath:['jobId','ordinal']});};
+            req.onerror=()=>reject(Error('csvStageStorage'));
+            req.onblocked=()=>reject(Error('csvStageStorage'));
+            req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(new PersonalCSVStage(db));};
+        });
+    }
+    close(){this.db.close();}
+    static sameSpec(a,b){return ['jobId','version','fingerprint','bytes','configDigest','blockRows','blockChars'].every(k=>a[k]===b[k]);}
+    static matchesBlock(a,b){return a&&['ordinal','first','last','sourceDigest','previousDigest'].every(k=>a[k]===b[k]);}
+    static next(job,b){
+        const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+        if(!job||job.status!=='staging'||!Number.isSafeInteger(b.ordinal)||b.ordinal!==job.blocks||b.first!==job.rows+1||!Number.isSafeInteger(b.last)||b.last<b.first||!Array.isArray(b.entries)||b.entries.length!==b.last-b.first+1||b.entries.length>job.blockRows||!hex(b.sourceDigest)||b.previousDigest!==job.lastDigest)throw Error('csvStageConflict');
+        return {...job,blocks:job.blocks+1,rows:b.last,lastDigest:b.sourceDigest};
+    }
+    static finished(job,summary){
+        if(!job||!['staging','verified'].includes(job.status)||job.blocks!==summary.blocks||job.rows!==summary.rows||job.lastDigest!==summary.lastDigest||job.rows<1)throw Error('csvStageConflict');
+        return {...job,status:'verified'};
+    }
+    #tx(names,mode,fn){
+        return new Promise((resolve,reject)=>{
+            let tx;try{tx=this.db.transaction(names,mode);}catch(e){reject(e);return;}
+            let result,error;
+            const fail=e=>{error=e;try{tx.abort();}catch(_){reject(e);}};
+            tx.oncomplete=()=>resolve(result);
+            tx.onabort=tx.onerror=()=>reject(error||tx.error||Error('csvStageStorage'));
+            const read=(store,key,cb)=>{const req=tx.objectStore(store).get(key);req.onsuccess=()=>{try{cb(req.result);}catch(e){fail(e);}};};
+            try{fn(tx,read,v=>{result=v;});}catch(e){fail(e);}
+        });
+    }
+    begin(spec){
+        return this.#tx(['jobs'],'readwrite',(tx,read,done)=>read('jobs',spec.jobId,job=>{
+            if(job){if(!PersonalCSVStage.sameSpec(job,spec))throw Error('csvStageConflict');done(job);return;}
+            const next={...spec,status:'staging',blocks:0,rows:0,lastDigest:spec.configDigest};
+            tx.objectStore('jobs').add(next);done(next);
+        }));
+    }
+    append(jobId,block){
+        return this.#tx(['jobs','blocks'],'readwrite',(tx,read,done)=>read('jobs',jobId,job=>{
+            if(!job)throw Error('csvStageConflict');
+            if(block.ordinal<job.blocks){
+                read('blocks',[jobId,block.ordinal],old=>{
+                    if(!PersonalCSVStage.matchesBlock(old,block))throw Error('csvStageConflict');
+                    done(job);
+                });return;
+            }
+            const next=PersonalCSVStage.next(job,block);
+            tx.objectStore('blocks').add({...block,jobId});
+            tx.objectStore('jobs').put(next);done(next);
+        }));
+    }
+    finish(jobId,summary){
+        return this.#tx(['jobs'],'readwrite',(tx,read,done)=>read('jobs',jobId,job=>{
+            const next=PersonalCSVStage.finished(job,summary);tx.objectStore('jobs').put(next);done(next);
+        }));
+    }
+    job(jobId){return this.#tx(['jobs'],'readonly',(_,read,done)=>read('jobs',jobId,done));}
+    readBlock(jobId,ordinal){
+        return this.#tx(['jobs','blocks'],'readonly',(_,read,done)=>read('jobs',jobId,job=>{
+            if(job?.status!=='verified'||!Number.isSafeInteger(ordinal)||ordinal<0||ordinal>=job.blocks)throw Error('csvStageConflict');
+            read('blocks',[jobId,ordinal],block=>{if(!block)throw Error('csvStageConflict');done(block);});
+        }));
+    }
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { CSVManager, PersonalCSVStage };
+else {window.CSVManager = CSVManager;window.PersonalCSVStage=PersonalCSVStage;}
