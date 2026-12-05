@@ -494,3 +494,28 @@ test('segmented service export stops on uncertain RPC or sink failure and never 
     const prefix=new Blob([new TextEncoder().encode(B.magic),B.frameBytes(frames[0])]);
     await assert.rejects(B.write(wrong,scope,{write:async()=>{}},{prefix}),{code:'invalid_response'});
 });
+
+
+test('segmented restore intake authenticates exact EOF, reuses the stage identity and never reports publication',async()=>{
+    const {SegmentedServiceBackup:B}=require('../../src/js/services/collaboration-client.js');
+    const {scope,frames,keys}=syntheticServiceFrames(),chunks=[new TextEncoder().encode(B.magic),...frames.map(f=>B.frameBytes(f))],file=new Blob(chunks);
+    const counts=Object.fromEntries(keys.map(k=>[k,0]));let next=0,state='receiving',last=null,confirmations=0,starts=0;
+    const stageId='82000000-0000-4000-8000-000000000091';
+    const status=()=>({format:'zscore-service-restore-stage',version:2,session_id:stageId,backup_id:challenge,organization_id:factor,service_id:challenge,state,next_sequence:next,last_digest:last.digest,manifest_digest:state==='receiving'?null:last.digest,counts:{...counts},source_created_at:frames[0].created_at});
+    const mock={state:{phase:'ready',accountId:id},async rpc(name,p){
+        if(name==='collab_confirm_segmented_service_restore'){assert.equal(state,'sealed');assert.equal(p.manifest_digest,last.digest);confirmations++;state='staged';return status();}
+        const f=p.envelope;assert.deepEqual(f,frames[f.sequence]);
+        if(name==='collab_begin_segmented_service_restore'){assert.equal(p.request_key,id);starts++;}
+        else{assert.equal(name,'collab_append_segmented_service_restore');assert.equal(p.target_session,stageId);}
+        if(f.sequence>=next){assert.equal(f.sequence,next);next++;last=f;if(f.kind==='segment')counts[f.dataset]+=f.row_count;if(f.kind==='manifest')state='sealed';}
+        return status();
+    }};
+    await assert.rejects(B.stage(mock,scope,new Blob(chunks.slice(0,4)),{requestKey:id}),{code:'invalid_response'});
+    assert.equal(confirmations,0);assert.equal(next,3);
+    await assert.rejects(B.stage(mock,scope,new Blob([file,chunks[1]]),{requestKey:id}),{code:'invalid_response'});
+    assert.equal(state,'sealed');assert.equal(confirmations,0);
+    const result=await B.stage(mock,scope,file,{requestKey:id});
+    assert.equal(result.state,'staged');assert.equal(result.session_id,stageId);assert.equal(confirmations,1);assert.equal(starts,3);
+    assert.deepEqual(result.counts,frames.at(-1).counts);
+    assert.ok(!Object.hasOwn(result,'published'));
+});

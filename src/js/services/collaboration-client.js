@@ -68,6 +68,10 @@ const rpcFields=Object.freeze({
     collab_next_segmented_service_export:{target_org:'uuid',target_service:'uuid',target_backup:'uuid',expected_sequence:'positiveRevision',previous_digest:'hex'},
     collab_cancel_segmented_service_export:{target_org:'uuid',target_service:'uuid',target_backup:'uuid'},
     collab_inspect_segmented_service_frame:{target_org:'uuid',target_service:'uuid',envelope:'serviceSegment'},
+    collab_begin_segmented_service_restore:{target_org:'uuid',target_service:'uuid',request_key:'uuid',envelope:'serviceSegment'},
+    collab_append_segmented_service_restore:{target_org:'uuid',target_service:'uuid',target_session:'uuid',envelope:'serviceSegment'},
+    collab_confirm_segmented_service_restore:{target_org:'uuid',target_service:'uuid',target_session:'uuid',manifest_digest:'hex'},
+    collab_cancel_segmented_service_restore:{target_org:'uuid',target_service:'uuid',target_session:'uuid'},
     collab_service_activity:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_offset:'activityOffset',page_size:'page50'},
     collab_platform_is_admin:{},
     collab_platform_set_quota:{target:'uuid',org_limit:'quota?',service_limit:'quota?',expected_revision:'revision',reason:'text500',request_key:'uuid'},
@@ -331,6 +335,45 @@ class SegmentedServiceBackup {
             const frame=await chain.accept(raw);await this.authenticate(client,chain,frame,cancelled);progress(frame.sequence);
         }
         this.current(client,chain.scope,cancelled);return chain.finish();
+    }
+    // Restore intake is intentionally isolated and not a published restore.
+    // Each reselected prefix frame is authenticated against a persisted server
+    // receipt. Only exact EOF permits the final staged acknowledgement.
+    static stageStatus(raw,chain,frame,session=null){
+        assert(backupExact(raw,['format','version','session_id','backup_id','organization_id','service_id','state','next_sequence','last_digest','manifest_digest','counts','source_created_at'])&&
+            raw.format==='zscore-service-restore-stage'&&raw.version===2&&uuid(raw.session_id)&&(!session||raw.session_id===session)&&
+            raw.backup_id===chain.header.backup_id&&backupScope(raw,chain.scope)&&['receiving','sealed','staged'].includes(raw.state)&&
+            Number.isSafeInteger(raw.next_sequence)&&raw.next_sequence>=frame.sequence+1&&backupHex(raw.last_digest)&&
+            backupExact(raw.counts,backupFields)&&backupFields.every(k=>nonnegative(raw.counts[k]))&&
+            backupDate(raw.source_created_at)&&Date.parse(raw.source_created_at)===Date.parse(chain.header.created_at),'invalid_response');
+        assert(raw.state==='receiving'?raw.manifest_digest===null:backupHex(raw.manifest_digest)&&raw.manifest_digest===raw.last_digest,'invalid_response');
+        if(raw.next_sequence===frame.sequence+1){
+            assert(raw.last_digest===frame.digest&&backupFields.every(k=>raw.counts[k]===chain.counts[k]),'invalid_response');
+        }
+        return Object.freeze({...raw,counts:Object.freeze({...raw.counts})});
+    }
+    static async stage(client,scope,file,{requestKey,cancelled=()=>false,progress=()=>{},checkpoint=()=>{}}={}){
+        assert(uuid(requestKey),'invalid_input');
+        const chain=new ServiceSegmentChain(scope);let status=null;
+        for await(const raw of this.frames(file,{cancelled})){
+            const frame=await chain.accept(raw);this.current(client,chain.scope,cancelled);
+            const params=this.scopeParams(chain.scope),session=status?.session_id??null;
+            const response=frame.kind==='header'?
+                await client.rpc('collab_begin_segmented_service_restore',{...params,request_key:requestKey,envelope:frame}):
+                await client.rpc('collab_append_segmented_service_restore',{...params,target_session:session,envelope:frame});
+            this.current(client,chain.scope,cancelled);
+            status=this.stageStatus(response,chain,frame,session);
+            await checkpoint(Object.freeze({requestKey,sessionId:status.session_id,backupId:status.backup_id,sequence:frame.sequence,serverNext:status.next_sequence,digest:frame.digest}));
+            progress(frame.sequence);
+        }
+        const manifest=chain.finish();
+        assert(status&&['sealed','staged'].includes(status.state)&&status.next_sequence===manifest.sequence+1&&status.manifest_digest===manifest.digest,'invalid_response');
+        this.current(client,chain.scope,cancelled);
+        const result=await client.rpc('collab_confirm_segmented_service_restore',{...this.scopeParams(chain.scope),target_session:status.session_id,manifest_digest:manifest.digest});
+        this.current(client,chain.scope,cancelled);
+        status=this.stageStatus(result,chain,manifest,status.session_id);
+        assert(status.state==='staged'&&status.manifest_digest===manifest.digest,'invalid_response');
+        return status;
     }
     // Sink is caller-owned, abortable, and must not publish until close succeeds.
     // Prefix resume copies a complete, server-authenticated prefix into a NEW

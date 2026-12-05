@@ -106,23 +106,38 @@ select 'PASS: local transfer/evidence positive workflow, partial review, replay,
 -- H23 v2: positive export in this same isolated local fixture only.
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000001","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
-do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;other uuid:=current_setting('zscore_test.other_service')::uuid;u uuid:=auth.uid();req uuid:=gen_random_uuid();b uuid;header jsonb;frame jsonb;prior jsonb;meta jsonb;i bigint;ctx jsonb;begin
+do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;other uuid:=current_setting('zscore_test.other_service')::uuid;u uuid:=auth.uid();req uuid:=gen_random_uuid();b uuid;header jsonb;frame jsonb;prior jsonb;meta jsonb;i bigint;ctx jsonb;archive jsonb:='[]'::jsonb;stage jsonb;stage_id uuid;stage_key uuid:=gen_random_uuid();f jsonb;begin
  perform public.collab_change_service_member(o,s,u,'manager','active',0,'Synthetic export',gen_random_uuid());
  ctx:=public.collab_clinical_authorization_context(o,s,u);
  perform public.collab_set_clinical_authorization_checked(o,s,u,'{"read_own":true,"read_all":true,"contribute":true,"review":true,"export":true,"restore":true}',(ctx->>'authorization_revision')::bigint,(ctx->>'org_revision')::bigint,(ctx->>'service_revision')::bigint,'Synthetic export rights',gen_random_uuid());
  header:=public.collab_begin_segmented_service_export(o,s,req);b:=(header->>'backup_id')::uuid;
  if header->>'kind'<>'header' or header<>public.collab_begin_segmented_service_export(o,s,req) then raise exception 'header replay';end if;
- frame:=header;i:=1;
+ archive:=jsonb_build_array(header);frame:=header;i:=1;
  loop
   prior:=frame;frame:=public.collab_next_segmented_service_export(o,s,b,i,prior->>'digest');
   if frame<>public.collab_next_segmented_service_export(o,s,b,i,prior->>'digest') then raise exception 'lost frame replay';end if;
   meta:=public.collab_inspect_segmented_service_frame(o,s,frame);
   if meta<>(frame-array['ciphertext','mac']) or frame->>'previous_digest'<>prior->>'digest' then raise exception 'frame authentication';end if;
+  archive:=archive||jsonb_build_array(frame);
   exit when frame->>'kind'='manifest';
   i:=i+1;if i>100 then raise exception 'fixture export did not finish';end if;
  end loop;
  if frame->'counts' is distinct from '{"lots":1,"contributions":2,"events":3,"evidence":2,"requests":1,"items":2,"decisions":1,"materializations":1}'::jsonb then raise exception 'fixture manifest totals: %',frame->'counts';end if;
  begin perform public.collab_next_segmented_service_export(o,other,b,i,prior->>'digest');raise exception 'foreign scope accepted';exception when insufficient_privilege then null;end;
+ -- The same archive can be staged without inserting or changing a live row.
+ stage:=public.collab_begin_segmented_service_restore(o,s,stage_key,archive->0);stage_id:=(stage->>'session_id')::uuid;
+ if stage->>'state'<>'receiving' then raise exception 'stage begin';end if;
+ begin perform public.collab_append_segmented_service_restore(o,s,stage_id,archive->2);raise exception 'out of order stage';exception when unique_violation then null;end;
+ begin perform public.collab_confirm_segmented_service_restore(o,s,stage_id,frame->>'digest');raise exception 'premature confirm';exception when insufficient_privilege then null;end;
+ for f in select value from jsonb_array_elements(archive) offset 1 loop
+  stage:=public.collab_append_segmented_service_restore(o,s,stage_id,f);
+  if stage<>public.collab_append_segmented_service_restore(o,s,stage_id,f) then raise exception 'stage replay';end if;
+ end loop;
+ if stage->>'state'<>'sealed' or stage->'counts'<>frame->'counts' then raise exception 'sealed stage';end if;
+ stage:=public.collab_confirm_segmented_service_restore(o,s,stage_id,frame->>'digest');
+ if stage->>'state'<>'staged' or stage<>public.collab_begin_segmented_service_restore(o,s,stage_key,archive->0) then raise exception 'stage reopen';end if;
+ if (select count(*) from public.collab_list_shared_contributions(o,s,current_setting('zscore_test.lot')::uuid,null,25))<>2 then raise exception 'staging changed live rows';end if;
+ if (public.collab_cancel_segmented_service_restore(o,s,stage_id)->>'remaining')::boolean then raise exception 'small stage purge';end if;
  -- An edit AFTER completion does not invalidate the already authenticated archive.
  perform public.collab_create_shared_lot(o,s,'Snapshot mutation',gen_random_uuid());
  if frame<>public.collab_next_segmented_service_export(o,s,b,i,prior->>'digest') then raise exception 'completed manifest changed';end if;

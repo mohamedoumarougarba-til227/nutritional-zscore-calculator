@@ -312,6 +312,8 @@
     "supabase/migrations/20261205003144_collaboration_restore_receipts.sql",
     "tools/scripts/qualify-disaster-recovery.cjs",
     "supabase/migrations/20261205204111_collaboration_segmented_service_export.sql",
-    "supabase/tests/segmented_service_export_closed.sql"
+    "supabase/tests/segmented_service_export_closed.sql",
+    "supabase/migrations/20261205205051_collaboration_segmented_restore_staging.sql",
+    "supabase/tests/segmented_restore_staging_closed.sql"
   ]
 }
