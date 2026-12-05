@@ -861,3 +861,15 @@ test('segmented large import archive preserves original observations/results, au
     const bad=target();await assert.rejects(MassCSVArchive.restore(bad,new Blob([tampered]),password),/encryptedAuthenticationFailed/);assert.equal(bad.finished,false);
     const extra=target();await assert.rejects(MassCSVArchive.restore(extra,new Blob([archive,new Uint8Array([0])]),password),/encryptedInvalid/);assert.equal(extra.finished,false);
 });
+
+
+test('disaster-recovery harness accepts only isolated local synthetic database targets and encrypted output',()=>{
+    const {options,pgArgs,pgEnv}=require('../scripts/qualify-disaster-recovery.cjs');
+    const args=['--source-port','58331','--source-db','zscore_qualification_source','--target-port','58336','--target-db','zscore_qualification_recovery','--recipient','A'.repeat(40),'--out','synthetic.gpg'];
+    const o=options(args);
+    assert.deepEqual(pgArgs(o,'target'),['--host=127.0.0.1','--port=58336','--dbname=zscore_qualification_recovery','--no-password']);
+    assert.equal(pgEnv().PGSERVICE,undefined);
+    for(const [i,v] of [[1,'443'],[3,'postgres'],[5,'58331'],[7,'zscore_qualification_source'],[9,'short'],[11,'plain.sql']]){
+        const changed=[...args];changed[i]=v;assert.throws(()=>options(changed));
+    }
+});

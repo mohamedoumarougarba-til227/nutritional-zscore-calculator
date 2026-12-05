@@ -20,11 +20,11 @@ function options(argv){
 function pgEnv(){
     const env={...process.env};
     for(const k of ['PGHOST','PGHOSTADDR','PGPORT','PGDATABASE','PGSERVICE','PGSERVICEFILE','PGOPTIONS','PGTARGETSESSIONATTRS','PGLOADBALANCEHOSTS','PGREQUIREPEER'])delete env[k];
-    return env;
+    env.PGTZ='UTC';return env;
 }
 function pgArgs(o,which){return ['--host=127.0.0.1','--port='+o[which+'-port'],'--dbname='+o[which+'-db'],'--no-password'];}
 function query(o,which,sql){
-    const result=spawnSync('psql',[...pgArgs(o,which),'--no-psqlrc','--quiet','--tuples-only','--no-align','--set=ON_ERROR_STOP=1','-c',sql],{env:pgEnv(),encoding:'utf8',maxBuffer:1024*1024,windowsHide:true});
+    const result=spawnSync('psql',[...pgArgs(o,which),'--no-psqlrc','--quiet','--tuples-only','--no-align','--set=ON_ERROR_STOP=1','-f','-'],{env:pgEnv(),input:sql+';\n',encoding:'utf8',maxBuffer:2*1024*1024,windowsHide:true});
     if(result.error||result.status!==0)throw Error(which+' SQL check failed (no SQL output printed)');
     return result.stdout.trim();
 }
