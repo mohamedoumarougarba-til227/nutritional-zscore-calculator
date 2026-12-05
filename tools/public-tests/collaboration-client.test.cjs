@@ -519,3 +519,28 @@ test('segmented restore intake authenticates exact EOF, reuses the stage identit
     assert.deepEqual(result.counts,frames.at(-1).counts);
     assert.ok(!Object.hasOwn(result,'published'));
 });
+
+
+test('segmented restore plan preserves additional rows, checks exact totals and revision, and never publishes',async()=>{
+    const {SegmentedServiceBackup:B}=require('../../src/js/services/collaboration-client.js');
+    const {scope,keys,counts,frames}=syntheticServiceFrames();
+    const session='82000000-0000-4000-8000-000000000091',planId='82000000-0000-4000-8000-000000000092';
+    const stage={state:'staged',session_id:session,organization_id:factor,service_id:challenge,manifest_digest:frames.at(-1).digest,counts};
+    const tables=Object.fromEntries(keys.map(k=>[k,{missing:0,matching:0,conflicts:0,additional:0,dependency_errors:0}]));
+    const base={format:'zscore-service-restore-plan',version:2,plan_id:planId,session_id:session,organization_id:factor,service_id:challenge,manifest_digest:stage.manifest_digest,target_revision:id,phase:'stage',next_step:1,previous_digest:null,digest:'a'.repeat(64),tables,missing:0,matching:0,conflicts:0,additional:0,dependency_errors:0,eligible:false};
+    const doneTables=structuredClone(tables);doneTables.lots.matching=64;doneTables.lots.missing=1;doneTables.contributions.matching=2;doneTables.lots.additional=3;
+    const done={...base,phase:'done',next_step:2,previous_digest:base.digest,digest:'b'.repeat(64),tables:doneTables,missing:1,matching:66,additional:3,eligible:true};
+    const seen=[];
+    const mock={state:{phase:'ready',accountId:id},async rpc(name,p){
+        seen.push(name);if(name==='collab_begin_segmented_restore_plan')return base;
+        assert.equal(name,'collab_next_segmented_restore_plan');assert.equal(p.expected_step,1);assert.equal(p.previous_digest,base.digest);return done;
+    }};
+    assert.deepEqual(await B.plan(mock,scope,stage,{requestKey:id}),done);
+    assert.deepEqual(seen,['collab_begin_segmented_restore_plan','collab_next_segmented_restore_plan']);
+    const initial=B.planStatus(base,scope,stage);
+    assert.throws(()=>B.planStatus({...done,target_revision:factor},scope,stage,initial),{code:'invalid_response'});
+    assert.throws(()=>B.planStatus({...done,matching:67},scope,stage,initial),{code:'invalid_response'});
+    assert.throws(()=>B.planStatus({...done,eligible:false},scope,stage,initial),{code:'invalid_response'});
+    const conflict={...done,tables:{...doneTables,lots:{...doneTables.lots,missing:0,conflicts:1}},missing:0,conflicts:1,eligible:false};
+    assert.equal(B.planStatus(conflict,scope,stage,initial).eligible,false);
+});

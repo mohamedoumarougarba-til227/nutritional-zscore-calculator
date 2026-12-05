@@ -106,7 +106,7 @@ select 'PASS: local transfer/evidence positive workflow, partial review, replay,
 -- H23 v2: positive export in this same isolated local fixture only.
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000001","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
-do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;other uuid:=current_setting('zscore_test.other_service')::uuid;u uuid:=auth.uid();req uuid:=gen_random_uuid();b uuid;header jsonb;frame jsonb;prior jsonb;meta jsonb;i bigint;ctx jsonb;archive jsonb:='[]'::jsonb;stage jsonb;stage_id uuid;stage_key uuid:=gen_random_uuid();f jsonb;begin
+do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;other uuid:=current_setting('zscore_test.other_service')::uuid;u uuid:=auth.uid();req uuid:=gen_random_uuid();b uuid;header jsonb;frame jsonb;prior jsonb;meta jsonb;i bigint;ctx jsonb;archive jsonb:='[]'::jsonb;stage jsonb;stage_id uuid;stage_key uuid:=gen_random_uuid();f jsonb;plan jsonb;plan_prev jsonb;plan_id uuid;plan_key uuid:=gen_random_uuid();step bigint;begin
  perform public.collab_change_service_member(o,s,u,'manager','active',0,'Synthetic export',gen_random_uuid());
  ctx:=public.collab_clinical_authorization_context(o,s,u);
  perform public.collab_set_clinical_authorization_checked(o,s,u,'{"read_own":true,"read_all":true,"contribute":true,"review":true,"export":true,"restore":true}',(ctx->>'authorization_revision')::bigint,(ctx->>'org_revision')::bigint,(ctx->>'service_revision')::bigint,'Synthetic export rights',gen_random_uuid());
@@ -137,6 +137,17 @@ do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_se
  stage:=public.collab_confirm_segmented_service_restore(o,s,stage_id,frame->>'digest');
  if stage->>'state'<>'staged' or stage<>public.collab_begin_segmented_service_restore(o,s,stage_key,archive->0) then raise exception 'stage reopen';end if;
  if (select count(*) from public.collab_list_shared_contributions(o,s,current_setting('zscore_test.lot')::uuid,null,25))<>2 then raise exception 'staging changed live rows';end if;
+ plan:=public.collab_begin_segmented_restore_plan(o,s,stage_id,plan_key);plan_id:=(plan->>'plan_id')::uuid;step:=1;
+ if plan<>public.collab_begin_segmented_restore_plan(o,s,stage_id,plan_key) then raise exception 'plan begin replay';end if;
+ while plan->>'phase'<>'done' loop
+  plan_prev:=plan;plan:=public.collab_next_segmented_restore_plan(o,s,stage_id,plan_id,step,plan_prev->>'digest');
+  if plan<>public.collab_next_segmented_restore_plan(o,s,stage_id,plan_id,step,plan_prev->>'digest') then raise exception 'plan step replay';end if;
+  step:=step+1;if step>100 then raise exception 'plan did not finish';end if;
+ end loop;
+ if not (plan->>'eligible')::boolean or (plan->>'matching')::bigint<>13 or (plan->>'missing')::bigint<>0 or (plan->>'additional')::bigint<>0 or (plan->>'conflicts')::bigint<>0 or (plan->>'dependency_errors')::bigint<>0 then raise exception 'matching plan %',plan;end if;
+ plan:=public.collab_begin_segmented_restore_plan(o,s,stage_id,gen_random_uuid());plan_id:=(plan->>'plan_id')::uuid;
+ perform public.collab_create_shared_lot(o,s,'Invalidate comparison',gen_random_uuid());
+ begin perform public.collab_next_segmented_restore_plan(o,s,stage_id,plan_id,1,plan->>'digest');raise exception 'stale plan accepted';exception when serialization_failure then null;end;
  if (public.collab_cancel_segmented_service_restore(o,s,stage_id)->>'remaining')::boolean then raise exception 'small stage purge';end if;
  -- An edit AFTER completion does not invalidate the already authenticated archive.
  perform public.collab_create_shared_lot(o,s,'Snapshot mutation',gen_random_uuid());

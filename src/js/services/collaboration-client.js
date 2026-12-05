@@ -72,6 +72,8 @@ const rpcFields=Object.freeze({
     collab_append_segmented_service_restore:{target_org:'uuid',target_service:'uuid',target_session:'uuid',envelope:'serviceSegment'},
     collab_confirm_segmented_service_restore:{target_org:'uuid',target_service:'uuid',target_session:'uuid',manifest_digest:'hex'},
     collab_cancel_segmented_service_restore:{target_org:'uuid',target_service:'uuid',target_session:'uuid'},
+    collab_begin_segmented_restore_plan:{target_org:'uuid',target_service:'uuid',target_session:'uuid',request_key:'uuid'},
+    collab_next_segmented_restore_plan:{target_org:'uuid',target_service:'uuid',target_session:'uuid',target_plan:'uuid',expected_step:'positiveRevision',previous_digest:'hex'},
     collab_service_activity:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_offset:'activityOffset',page_size:'page50'},
     collab_platform_is_admin:{},
     collab_platform_set_quota:{target:'uuid',org_limit:'quota?',service_limit:'quota?',expected_revision:'revision',reason:'text500',request_key:'uuid'},
@@ -374,6 +376,47 @@ class SegmentedServiceBackup {
         status=this.stageStatus(result,chain,manifest,status.session_id);
         assert(status.state==='staged'&&status.manifest_digest===manifest.digest,'invalid_response');
         return status;
+    }
+    static planStatus(raw,scope,stage,prior=null){
+        const fields=['missing','matching','conflicts','additional','dependency_errors'];
+        assert(backupExact(raw,['format','version','plan_id','session_id','organization_id','service_id','manifest_digest','target_revision','phase','next_step','previous_digest','digest','tables',...fields,'eligible'])&&
+            raw.format==='zscore-service-restore-plan'&&raw.version===2&&uuid(raw.plan_id)&&raw.session_id===stage.session_id&&backupScope(raw,scope)&&
+            raw.manifest_digest===stage.manifest_digest&&uuid(raw.target_revision)&&['stage','live','done'].includes(raw.phase)&&Number.isSafeInteger(raw.next_step)&&raw.next_step>=1&&
+            backupHex(raw.digest)&&(raw.next_step===1?raw.previous_digest===null:backupHex(raw.previous_digest))&&backupExact(raw.tables,backupFields),'invalid_response');
+        const sums=Object.fromEntries(fields.map(k=>[k,0])),tables={};
+        for(const dataset of backupFields){
+            const v=raw.tables[dataset];
+            assert(backupExact(v,fields)&&fields.every(k=>nonnegative(v[k])),'invalid_response');
+            const classified=v.missing+v.matching+v.conflicts;
+            assert(nonnegative(classified)&&classified<=stage.counts[dataset]&&v.dependency_errors<=classified&&
+                (raw.phase==='stage'||classified===stage.counts[dataset]),'invalid_response');
+            if(prior)assert(fields.every(k=>v[k]>=prior.tables[dataset][k]),'invalid_response');
+            for(const k of fields)sums[k]+=v[k];tables[dataset]=Object.freeze({...v});
+        }
+        assert(fields.every(k=>nonnegative(sums[k])&&sums[k]===raw[k])&&typeof raw.eligible==='boolean'&&
+            raw.eligible===(raw.phase==='done'&&raw.conflicts===0&&raw.dependency_errors===0),'invalid_response');
+        if(prior)assert(raw.plan_id===prior.plan_id&&raw.target_revision===prior.target_revision&&raw.next_step===prior.next_step+1&&raw.previous_digest===prior.digest&&
+            ['stage','live','done'].indexOf(raw.phase)>=['stage','live','done'].indexOf(prior.phase),'invalid_response');
+        return Object.freeze({...raw,tables:Object.freeze(tables)});
+    }
+    // Plan is a comparison receipt, not a restoration authorization. Apply
+    // must recheck the target revision, dependencies, permissions and safety copy.
+    static async plan(client,scope,stage,{requestKey,cancelled=()=>false,progress=()=>{},checkpoint=()=>{}}={}){
+        assert(stage?.state==='staged'&&uuid(stage.session_id)&&backupScope(stage,scope)&&backupHex(stage.manifest_digest)&&backupExact(stage.counts,backupFields)&&backupFields.every(k=>nonnegative(stage.counts[k]))&&uuid(requestKey),'invalid_input');
+        const bound=Object.freeze({...scope}),source=Object.freeze({...stage,counts:Object.freeze({...stage.counts})});
+        this.current(client,bound,cancelled);
+        let response=await client.rpc('collab_begin_segmented_restore_plan',{...this.scopeParams(bound),target_session:source.session_id,request_key:requestKey});
+        this.current(client,bound,cancelled);
+        let plan=this.planStatus(response,bound,source);
+        while(plan.phase!=='done'){
+            await checkpoint(Object.freeze({requestKey,planId:plan.plan_id,sessionId:source.session_id,nextStep:plan.next_step,digest:plan.digest}));
+            progress(plan.matching+plan.missing+plan.conflicts);
+            this.current(client,bound,cancelled);
+            response=await client.rpc('collab_next_segmented_restore_plan',{...this.scopeParams(bound),target_session:source.session_id,target_plan:plan.plan_id,expected_step:plan.next_step,previous_digest:plan.digest});
+            this.current(client,bound,cancelled);plan=this.planStatus(response,bound,source,plan);
+        }
+        await checkpoint(Object.freeze({requestKey,planId:plan.plan_id,sessionId:source.session_id,nextStep:plan.next_step,digest:plan.digest}));
+        return plan;
     }
     // Sink is caller-owned, abortable, and must not publish until close succeeds.
     // Prefix resume copies a complete, server-authenticated prefix into a NEW
