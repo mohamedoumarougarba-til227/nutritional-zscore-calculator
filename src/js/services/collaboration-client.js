@@ -410,6 +410,73 @@ async function openClinicalRecovery(scope,lot,file,password){
     assert(body.format==='zscore-clinical-operation-recovery'&&body.version===2,'recovery_invalid');
     return sessionRecoveryItem(scope,lot,body.item);
 }
+// The only persistent data are a hashed scope, a random CAS token and the
+// encrypted operation file. No auth session, password or decryption key.
+class IndexedRecoveryStore {
+    static open(){
+        return new Promise((resolve,reject)=>{
+            if(!globalThis.indexedDB){reject(fail('recovery_storage'));return;}
+            const req=indexedDB.open('ZScoreNiger-encrypted-operation-v1',1);
+            req.onupgradeneeded=()=>req.result.createObjectStore('pending',{keyPath:'slot'});
+            req.onerror=req.onblocked=()=>reject(fail('recovery_storage'));
+            req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(new IndexedRecoveryStore(db));};
+        });
+    }
+    constructor(db){this.db=db;}
+    close(){this.db.close();}
+    #run(slot,mode,operation){
+        return new Promise((resolve,reject)=>{
+            let tx;try{tx=this.db.transaction(['pending'],mode);}catch(_){reject(fail('recovery_storage'));return;}
+            let result,failed=null;
+            const store=tx.objectStore('pending'),req=store.get(slot);
+            req.onsuccess=()=>{try{result=operation(store,req.result??null);}catch(e){failed=e;tx.abort();}};
+            tx.oncomplete=()=>resolve(result);
+            tx.onerror=tx.onabort=()=>reject(failed||fail('recovery_storage'));
+        });
+    }
+    read(slot){return this.#run(slot,'readonly',(_,old)=>old);}
+    insert(record){return this.#run(record.slot,'readwrite',(store,old)=>{if(old)return old;store.add(record);return record;});}
+    remove(slot,token){return this.#run(slot,'readwrite',(store,old)=>{if(!old)return true;if(old.token!==token)return false;store.delete(slot);return true;});}
+}
+class DurableClinicalRecovery {
+    static async slot(scope,lot){
+        assert(scope?.kind==='organization'&&[scope.accountId,scope.organizationId,scope.serviceId,lot].every(uuid),'forbidden');
+        return scientificDigest(JSON.stringify(['zscore-pending-operation-v1',scope.accountId,scope.organizationId,scope.serviceId,lot]));
+    }
+    static async using(fn){const store=await IndexedRecoveryStore.open();try{return await fn(store);}finally{store.close();}}
+    static checkedRecord(record,slot){
+        if(record===null)return null;
+        assert(record&&Object.keys(record).length===3&&record.slot===slot&&uuid(record.token)&&record.blob instanceof Blob&&record.blob.size>0&&record.blob.size<=recoveryMaxBytes,'recovery_invalid');
+        return record;
+    }
+    static async status(store,scope,lot){
+        const slot=await this.slot(scope,lot);
+        return !!this.checkedRecord(await store.read(slot),slot);
+    }
+    static async load(store,scope,lot,password){
+        const slot=await this.slot(scope,lot),record=this.checkedRecord(await store.read(slot),slot);
+        if(!record)return null;
+        return {item:await openClinicalRecovery(scope,lot,record.blob,password),token:record.token};
+    }
+    static async prepare(store,scope,lot,item,password){
+        const slot=await this.slot(scope,lot),checked=sessionRecoveryItem(scope,lot,item);
+        let record=this.checkedRecord(await store.read(slot),slot);
+        if(!record&&password==null)return null;
+        assert(typeof password==='string'&&password.length>=12&&new TextEncoder().encode(password).length<=1024,'pending_request');
+        if(!record){
+            const candidate={slot,token:crypto.randomUUID(),blob:await sealClinicalRecovery(scope,lot,checked,password)};
+            record=this.checkedRecord(await store.insert(candidate),slot);
+            if(record.token===candidate.token)return record.token;
+        }
+        const original=await openClinicalRecovery(scope,lot,record.blob,password);
+        assert(JSON.stringify(canonicalEvidence(original))===JSON.stringify(canonicalEvidence(checked)),'pending_request');
+        return record.token;
+    }
+    static async acknowledge(store,scope,lot,token){
+        assert(uuid(token),'recovery_invalid');
+        return store.remove(await this.slot(scope,lot),token);
+    }
+}
 class CollaborationClient {
     #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;
     constructor({createClient,publishableKey}={}){
@@ -592,7 +659,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,DurableClinicalRecovery};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,DurableClinicalRecovery});}
 
 })();

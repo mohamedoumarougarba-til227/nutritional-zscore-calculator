@@ -368,3 +368,26 @@ test('safety backup verification requires re-reading the exact captured envelope
     await assert.rejects(verifySafetyBackup(blob({...original,counts:{...counts,lots:1}}),original,scope),{code:'invalid_input'});
     await assert.rejects(verifySafetyBackup(new Blob(['invalid']),original,scope),{code:'invalid_input'});
 });
+
+
+test('durable encrypted recovery preserves the exact request across storage reopen, CAS and scope checks',async()=>{
+    const {DurableClinicalRecovery}=require('../../src/js/services/collaboration-client.js');
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge},lot=id,password='Synthetic-persistent-recovery-123';
+    const item={account:id,org:factor,service:challenge,lot,name:'collab_review_personal_transfer',count:2,payload:{target_org:factor,target_service:challenge,target_lot:lot,target_transfer:factor,accepted_ordinals:[2],reason:'Synthetic review',request_key:challenge}};
+    const rows=new Map();
+    const adapter=()=>({read:async k=>rows.get(k)??null,insert:async r=>{if(!rows.has(r.slot))rows.set(r.slot,r);return rows.get(r.slot);},remove:async(k,token)=>{const r=rows.get(k);if(!r)return true;if(r.token!==token)return false;rows.delete(k);return true;}});
+    assert.equal(await DurableClinicalRecovery.prepare(adapter(),scope,lot,item,null),null);
+    const token=await DurableClinicalRecovery.prepare(adapter(),scope,lot,item,password);
+    assert.equal(rows.size,1);
+    const record=[...rows.values()][0];assert.deepEqual(Object.keys(record).sort(),['blob','slot','token']);assert.ok(!(await record.blob.text()).includes('Synthetic review'));
+    assert.deepEqual((await DurableClinicalRecovery.load(adapter(),scope,lot,password)).item,item);
+    assert.equal(await DurableClinicalRecovery.prepare(adapter(),scope,lot,item,password),token);
+    await assert.rejects(DurableClinicalRecovery.prepare(adapter(),scope,lot,item,null),{code:'pending_request'});
+    await assert.rejects(DurableClinicalRecovery.load(adapter(),scope,lot,'Wrong-passphrase-123'),{code:'recovery_invalid'});
+    await assert.rejects(DurableClinicalRecovery.prepare(adapter(),scope,lot,{...item,payload:{...item.payload,reason:'Different review'}},password),{code:'pending_request'});
+    assert.equal(await DurableClinicalRecovery.load(adapter(),{...scope,accountId:factor},lot,password),null);
+    assert.equal(await DurableClinicalRecovery.acknowledge(adapter(),scope,lot,id),false);
+    assert.equal(await DurableClinicalRecovery.status(adapter(),scope,lot),true);
+    assert.equal(await DurableClinicalRecovery.acknowledge(adapter(),scope,lot,token),true);
+    assert.equal(await DurableClinicalRecovery.status(adapter(),scope,lot),false);
+});

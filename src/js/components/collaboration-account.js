@@ -414,6 +414,8 @@ class PendingTransferWrite{
 const isCreationWrite=(name,payload)=>name==='collab_create_shared_contribution'||name==='collab_write_evidenced_observation'&&payload?.target_contribution===null;
 const recoverableClinicalWrite=name=>['collab_create_shared_contribution','collab_write_evidenced_observation'].includes(name);
 // Short-lived, tab-only ciphertext. Never persist the key or plaintext.
+const durableLabels={"fr":{"durableEnable":"Activer la reprise durable dans ce lot","durableEnabled":"Reprise durable activée pour ce lot et cette session.","durablePending":"Une opération locale chiffrée attend confirmation.","durableUnavailable":"Stockage de reprise durable indisponible. Ne comptez pas sur une reprise après fermeture.","durableHelp":"Choisissez une phrase secrète distincte du compte. Les opérations compatibles seront chiffrées avant envoi. La phrase n’est pas enregistrée. Après reconnexion, retrouvez ce même lot et saisissez-la pour vérifier puis rejouer explicitement la requête. Les autres transitions et restaurations ne sont pas encore couvertes.","durablePassword":"Phrase secrète de reprise (12 caractères minimum)","durableConfirm":"Confirmer la phrase secrète de reprise","durableRecover":"Déverrouiller la reprise","durableDiscard":"Abandonner la copie locale","durableDiscardConfirm":"La requête a pu réussir. Vérifiez l’historique du service avant d’abandonner cette copie. Cette action ne supprime aucune donnée du serveur. Confirmer ?","durableDiscarded":"Copie locale abandonnée. Vérifiez l’état distant.","durableCleanup":"Écriture confirmée, mais nettoyage de la copie locale non confirmé. Reprenez ou contrôlez la copie avant une nouvelle opération."},"en":{"durableEnable":"Enable durable recovery for this lot","durableEnabled":"Durable recovery enabled for this lot and session.","durablePending":"An encrypted local operation awaits confirmation.","durableUnavailable":"Durable recovery storage unavailable. Do not rely on recovery after closing the browser.","durableHelp":"Choose a passphrase separate from your account. Supported operations are encrypted before submission. The passphrase is not stored. After sign-in, return to the same lot and enter it to verify and explicitly replay the request. Other transitions and restores are not yet covered.","durablePassword":"Recovery passphrase (at least 12 characters)","durableConfirm":"Confirm recovery passphrase","durableRecover":"Unlock recovery","durableDiscard":"Discard local copy","durableDiscardConfirm":"The request may have succeeded. Check the service history before discarding this copy. This does not delete server data. Confirm?","durableDiscarded":"Local copy discarded. Check remote state.","durableCleanup":"Write confirmed but local copy cleanup is unconfirmed. Recover or check the copy before another operation."},"ar":{"durableEnable":"تفعيل الاستعادة الدائمة لهذه الدفعة","durableEnabled":"تم تفعيل الاستعادة الدائمة لهذه الدفعة والجلسة.","durablePending":"عملية محلية مشفرة بانتظار التأكيد.","durableUnavailable":"تخزين الاستعادة الدائمة غير متاح. لا تعتمد على الاستعادة بعد إغلاق المتصفح.","durableHelp":"اختر عبارة مرور مختلفة عن حسابك. تُشفّر العمليات المدعومة قبل إرسالها. لا تُحفظ العبارة. بعد تسجيل الدخول، عد إلى الدفعة نفسها وأدخلها للتحقق وإعادة الطلب صراحة. لا تشمل باقي الانتقالات والاستعادة بعد.","durablePassword":"عبارة مرور الاستعادة (12 حرفًا على الأقل)","durableConfirm":"تأكيد عبارة مرور الاستعادة","durableRecover":"فتح الاستعادة","durableDiscard":"التخلي عن النسخة المحلية","durableDiscardConfirm":"ربما نجح الطلب. تحقق من سجل الخدمة قبل التخلي عن النسخة. لا يحذف ذلك بيانات الخادم. تأكيد؟","durableDiscarded":"تم التخلي عن النسخة المحلية. تحقق من الحالة البعيدة.","durableCleanup":"تم تأكيد الكتابة ولكن لم يتأكد تنظيف النسخة المحلية. تحقق من النسخة قبل عملية أخرى."}};
+for(const lang of Object.keys(durableLabels))Object.assign(labels[lang],durableLabels[lang]);
 class SessionCreationRecovery{
     #sealed=null;
     #timer=null;
@@ -506,7 +508,7 @@ class CollaborationAccountPanel{
     #ownershipOffers=[];#ownershipOpen=false;
     #clinicalTarget=null;#clinicalContext=null;
     #workspace=null;#workspaceContext=null;#lots=[];#lotCursor=null;
-    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;#transferPreview=null;#transferInbox=null;#transferWrite=new PendingTransferWrite();#sessionRecovery=new SessionCreationRecovery();#activity=null;#backup=null;
+    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;#transferPreview=null;#transferInbox=null;#transferWrite=new PendingTransferWrite();#sessionRecovery=new SessionCreationRecovery();#durablePassword=null;#durablePending=false;#durableAvailable=false;#durableCleanup=false;#activity=null;#backup=null;
     #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog,clinicalUI=null){
@@ -571,13 +573,14 @@ class CollaborationAccountPanel{
     #clearMembers(){this.#clearClinical();this.#members=[];this.#memberCursor=null;this.#memberTarget=null;this.#membersOpen=false;this.#memberService=null;}
     #clearInvitations(){this.#invitations=[];this.#inviteCursor=null;this.#inviteOpen=false;this.#inviteDelivery=null;}
     #clearOwnership(){this.#ownershipOffers=[];this.#ownershipOpen=false;}
-    #clearLot(){this.#transferPreview=null;this.#transferInbox=null;this.#transferWrite.clear();this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
+    #clearLot(){this.#durablePassword=null;this.#durablePending=false;this.#durableAvailable=false;this.#durableCleanup=false;this.#transferPreview=null;this.#transferInbox=null;this.#transferWrite.clear();this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
     #clearWorkspace(){this.#activity=null;this.#backup=null;this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#lots=[];this.#lotCursor=null;}
     #clearSpaces(){this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
     #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
     #error(e){const key=e?.code;
         if(key==='pending_request')return 'retry';
         if(key==='recovery_invalid')return 'recoveryInvalid';
+        if(key==='recovery_storage')return 'durableUnavailable';
         if(['invalid_input','invalid_response','weak_password','invalid_credentials','invalid_public_key'].includes(key))return 'invalid';
         if(['mfa_required','mfa_verification_failed','otp_expired','unverified_session','invalid_factor'].includes(key))return 'mfaError';
         if(['rate_limited','quota_or_rate_limit'].includes(key))return 'rate';
@@ -1059,6 +1062,7 @@ class CollaborationAccountPanel{
         await this.#freshContext();
         const rows=safeContributions(await this.#client.rpc('collab_list_shared_contributions',{...this.#params(),target_lot:lot.id,after_id:after,page_size:PAGE}),after,window.CollaborationObservation.shape);
         this.#lot=lot;this.#contributionCursor=after;this.#contributions=rows;this.#lotRefreshPending=false;this.#view='contributions';
+        await this.#readDurableStatus(this.#workspace.scope,lot.id);
     }
     async #refreshConfirmedContribution(lot,success){
         const scope=this.#workspace?.scope;
@@ -1195,14 +1199,112 @@ class CollaborationAccountPanel{
         if(e.computed)this.#showClinical(resultBox,e.computed.entry,e.computed.observation);
         this.#button(body,'cancel',()=>{if(window.confirm(this.#t('draftUnsaved'))){this.#editor=null;this.#render();}});
     }
+    async #readDurableStatus(scope,lot){
+        const helper=window.CollaborationObservation.DurableClinicalRecovery;
+        try{
+            this.#durablePending=await helper.using(store=>helper.status(store,scope,lot));
+            this.#durableAvailable=true;
+        }catch(_){if(this.#durablePassword!==null)this.#durablePending=true;this.#durableAvailable=false;this.#durablePassword=null;}
+    }
+    async #guardNewDurable(scope,lot){
+        // Re-read immediately before creating a new request, including in a
+        // second tab. A known unresolved operation must never be replaced.
+        if(this.#durableAvailable)await this.#readDurableStatus(scope,lot);
+        if(this.#durablePending)throw coded('pending_request');
+    }
+    async #prepareDurable(scope,lot,item){
+        if(!this.#durableAvailable){
+            if(this.#durablePending||this.#durablePassword!==null)throw coded('recovery_storage');
+            return null;
+        }
+        const helper=window.CollaborationObservation.DurableClinicalRecovery;
+        const token=await helper.using(store=>helper.prepare(store,scope,lot,item,this.#durablePassword));
+        this.#durablePending=token!==null;
+        return token;
+    }
+    async #ackDurable(scope,lot,token){
+        if(!token)return;
+        const helper=window.CollaborationObservation.DurableClinicalRecovery;
+        // Never report a confirmed remote write as failed due to local cleanup.
+        try{this.#durableCleanup=!await helper.using(store=>helper.acknowledge(store,scope,lot,token));}
+        catch(_){this.#durableCleanup=true;}
+        this.#durablePending=this.#durableCleanup;
+    }
+    async #unlockDurable(password,discard=false){
+        const scope=this.#workspace?.scope,lot=this.#lot;
+        if(!scope||!lot||!this.#durableAvailable||typeof password!=='string'||password.length<12||new TextEncoder().encode(password).length>1024)throw coded('recovery_invalid');
+        const allowed=(ctx,review)=>review?ctx.permissions.review&&ctx.permissions.read_all:ctx.permissions.contribute&&ctx.permissions.read_own;
+        const current=()=>this.#workspace?.scope===scope&&this.#lot===lot&&this.#client.state.phase==='ready'&&this.#client.state.accountId===scope.accountId;
+        const ctx=await this.#freshContext();
+        if(!current()||!(allowed(ctx,false)||allowed(ctx,true)))throw coded('forbidden');
+        const helper=window.CollaborationObservation.DurableClinicalRecovery;
+        const saved=await helper.using(store=>helper.load(store,scope,lot.id,password));
+        const latest=await this.#freshContext();
+        if(!current()||!(allowed(latest,false)||allowed(latest,true)))throw coded('forbidden');
+        if(saved){
+            const item=saved.item,review=item.name==='collab_review_personal_transfer';
+            if(!allowed(latest,review))throw coded('forbidden');
+            const active=this.#transferWrite.active?this.#transferWrite:this.#clinicalRequests.active?this.#clinicalRequests:null;
+            const validate=window.CollaborationObservation.sessionRecoveryItem;
+            if(active){
+                const live=active.forScope(scope,lot.id);
+                const same=await helper.using(store=>helper.prepare(store,scope,lot.id,live,password));
+                if(same!==saved.token)throw coded('pending_request');
+            }
+            if(discard){
+                if(active||!window.confirm(this.#t('durableDiscardConfirm')))return;
+                if(!await helper.using(store=>helper.acknowledge(store,scope,lot.id,saved.token)))throw coded('pending_request');
+                this.#durablePending=false;this.#durableCleanup=false;this.#message='durableDiscarded';
+                return;
+            }
+            if(!active){
+                if(['collab_submit_personal_transfer','collab_review_personal_transfer'].includes(item.name))this.#transferWrite.restore(scope,lot.id,item,validate);
+                else this.#clinicalRequests.restore(scope,lot.id,item,validate);
+                this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#transferPreview=null;this.#transferInbox=null;
+            }
+            this.#durablePending=true;this.#message='recoveryLoaded';
+        }else{
+            if(discard)throw coded('recovery_invalid');
+            this.#durablePending=false;this.#message='durableEnabled';
+        }
+        this.#durablePassword=password;
+    }
+    #durableForm(body){
+        if(!this.#durableAvailable){this.#p(body,this.#t('durableUnavailable'),'hint');return;}
+        if(this.#durableCleanup)this.#p(body,this.#t('durableCleanup'),'notice');
+        if(this.#durablePassword!==null&&(!this.#durablePending||this.#clinicalRequests.active||this.#transferWrite.active)){this.#p(body,this.#t('durableEnabled'),'hint');return;}
+        const pending=this.#durablePending;
+        const details=this.#el('details');details.open=pending;
+        details.append(this.#el('summary',this.#t(pending?'durablePending':'durableEnable')));
+        const form=this.#el('form','','collab-form');
+        this.#p(form,this.#t('durableHelp'),'hint');
+        const password=this.#field(form,'durablePassword','password','',true,1024,'new-password');password.minLength=12;
+        const confirm=pending?null:this.#field(form,'durableConfirm','password','',true,1024,'new-password');
+        if(confirm)confirm.minLength=12;
+        const submit=this.#el('button',this.#t(pending?'durableRecover':'durableEnable'),'btn primary');submit.type='submit';form.append(submit);
+        if(pending&&!this.#clinicalRequests.active&&!this.#transferWrite.active){
+            const discard=this.#el('button',this.#t('durableDiscard'),'btn');discard.type='submit';discard.value='discard';form.append(discard);
+        }
+        form.addEventListener('submit',event=>{
+            event.preventDefault();if(this.#busy)return;
+            if(confirm&&password.value!==confirm.value){confirm.setCustomValidity(this.#t('passwordMismatch'));confirm.reportValidity();return;}
+            const secret=password.value,discard=event.submitter?.value==='discard';password.value='';if(confirm)confirm.value='';
+            void this.#run(()=>this.#unlockDurable(secret,discard));
+        });
+        if(confirm)confirm.addEventListener('input',()=>confirm.setCustomValidity(''));
+        details.append(form);body.append(details);
+    }
     async #clinicalMutation(name,args){
         const scope=this.#workspace.scope,lot=this.#lot.id;
         if(this.#sessionRecovery.forAccount(scope.accountId))throw coded('pending_request');
+        await this.#guardNewDurable(scope,lot);
         const item=this.#clinicalRequests.begin(scope,lot,name,args);
         try{
             if(recoverableClinicalWrite(name))await this.#sessionRecovery.seal(scope,lot,item,window.CollaborationObservation.sessionRecoveryItem);
+            const durable=recoverableClinicalWrite(name)?await this.#prepareDurable(scope,lot,item):null;
             if(this.#workspace?.scope!==scope||this.#lot?.id!==lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
             const out=this.#clinicalRequests.accept(item,await this.#client.rpc(item.name,item.payload));
+            await this.#ackDurable(scope,lot,durable);
             if(recoverableClinicalWrite(name))this.#sessionRecovery.clear();
             return out;
         }
@@ -1221,8 +1323,10 @@ class CollaborationAccountPanel{
         // Server performs the original revision/role checks and returns the original
         // acknowledgement for an identical request that already committed.
         if(recoverableClinicalWrite(item.name)&&!this.#sessionRecovery.matchesItem(scope,lot.id,item))await this.#sessionRecovery.seal(scope,lot.id,item,window.CollaborationObservation.sessionRecoveryItem);
+        const durable=recoverableClinicalWrite(item.name)?await this.#prepareDurable(scope,lot.id,item):null;
         if(this.#workspace?.scope!==scope||this.#lot!==lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
         this.#clinicalRequests.accept(item,await this.#client.rpc(item.name,item.payload));
+        await this.#ackDurable(scope,lot.id,durable);
         if(recoverableClinicalWrite(item.name))this.#sessionRecovery.clear();
         await this.#refreshConfirmedContribution(lot,creation||evidenced||op==='edit'?'savedContribution':'actionSaved');
     }
@@ -1273,6 +1377,7 @@ class CollaborationAccountPanel{
         if(this.#transferPreview!==state||this.#workspace?.scope!==state.scope||this.#lot!==state.lot||!ctx.permissions.contribute||!ctx.permissions.read_own)throw coded('forbidden');
         const payload=await window.CollaborationObservation.transferSubmission(state.scope,state.lot.id,state.plan,crypto.randomUUID());
         if(this.#transferPreview!==state||this.#workspace?.scope!==state.scope||this.#lot!==state.lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==state.scope.accountId)throw coded('forbidden');
+        await this.#guardNewDurable(state.scope,state.lot.id);
         this.#transferWrite.begin(state.scope,state.lot.id,'collab_submit_personal_transfer',payload,state.plan.items.length);
         await this.#retryTransferWrite();
     }
@@ -1282,6 +1387,7 @@ class CollaborationAccountPanel{
         if(!window.confirm(this.#t('transferReviewConfirm')))return;
         const ctx=await this.#freshContext();
         if(this.#transferInbox!==box||this.#workspace?.scope!==box.scope||this.#lot!==box.lot||!ctx.permissions.review||!ctx.permissions.read_all)throw coded('forbidden');
+        await this.#guardNewDurable(box.scope,box.lot.id);
         this.#transferWrite.begin(box.scope,box.lot.id,'collab_review_personal_transfer',{...this.#params(),target_lot:box.lot.id,target_transfer:row.id,accepted_ordinals:[...ordinals].sort((a,b)=>a-b),reason:reason.trim(),request_key:crypto.randomUUID()},row.count);
         await this.#retryTransferWrite();
     }
@@ -1290,8 +1396,10 @@ class CollaborationAccountPanel{
         const ctx=await this.#freshContext(),sending=item.name==='collab_submit_personal_transfer';
         if(this.#workspace?.scope!==scope||this.#lot!==lot||!(sending?ctx.permissions.contribute&&ctx.permissions.read_own:ctx.permissions.review&&ctx.permissions.read_all))throw coded('forbidden');
         if(!this.#sessionRecovery.matchesItem(scope,lot.id,item))await this.#sessionRecovery.seal(scope,lot.id,item,window.CollaborationObservation.sessionRecoveryItem);
+        const durable=await this.#prepareDurable(scope,lot.id,item);
         if(this.#workspace?.scope!==scope||this.#lot!==lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
         this.#transferWrite.accept(item,await this.#client.rpc(item.name,item.payload));
+        await this.#ackDurable(scope,lot.id,durable);
         this.#sessionRecovery.clear();
         // Acknowledgement is independent of subsequent reads. Never resend on refresh.
         this.#transferPreview=null;this.#transferInbox=null;
@@ -1472,6 +1580,12 @@ class CollaborationAccountPanel{
         if(!lot||!ctx?.synthetic||this.#workspace?.scope.accountId!==this.#client.state.accountId){this.#clearWorkspace();this.#view='spaces';this.#spaces(body);return;}
         this.#heading(body,'contributions','workspaceSynthetic');
         this.#p(body,this.#workspace.org.name+' — '+this.#workspace.service.name+' — '+lot.name,'hint');
+        const canRecover=ctx.permissions.contribute&&ctx.permissions.read_own||ctx.permissions.review&&ctx.permissions.read_all;
+        if(canRecover&&!this.#editor&&!this.#transferPreview&&!this.#transferInbox)this.#durableForm(body);
+        if(this.#durablePending&&!this.#clinicalRequests.active&&!this.#transferWrite.active){
+            this.#p(body,this.#t('durablePending'),'notice');
+            this.#button(body,'backLots',()=>{this.#clearLot();this.#switch('workspace');});return;
+        }
         if(this.#clinicalRequests.active){
             this.#p(body,this.#t('writeUnknown'),'notice');this.#p(body,this.#t('writeMemory'),'hint');
             const pending=this.#clinicalRequests.forScope(this.#workspace.scope,lot.id);
