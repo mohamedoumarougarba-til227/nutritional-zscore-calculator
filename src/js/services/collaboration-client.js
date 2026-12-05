@@ -63,6 +63,7 @@ const rpcFields=Object.freeze({
     collab_create_service_backup:{target_org:'uuid',target_service:'uuid'},
     collab_inspect_service_backup:{target_org:'uuid',target_service:'uuid',ciphertext:'backupCipher',mac:'hex'},
     collab_restore_service_backup:{target_org:'uuid',target_service:'uuid',ciphertext:'backupCipher',mac:'hex',expected_plan_digest:'hex',safety_backup_id:'uuid',request_key:'uuid'},
+    collab_service_restore_receipts:{target_org:'uuid',target_service:'uuid',target_request:'uuid?',after_request:'uuid?',page_size:'page50'},
     collab_service_activity:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_offset:'activityOffset',page_size:'page50'},
     collab_platform_is_admin:{},
     collab_platform_set_quota:{target:'uuid',org_limit:'quota?',service_limit:'quota?',expected_revision:'revision',reason:'text500',request_key:'uuid'},
@@ -250,9 +251,23 @@ function safeBackupPlan(v,envelope,scope){
     assert(v.missing===missing&&v.conflicts===conflicts,'invalid_response');
     return Object.freeze({...v,tables:Object.freeze(tables)});
 }
-function safeBackupReceipt(v,scope,plan,safety){
-    assert(backupExact(v,['format','version','organization_id','service_id','backup_id','safety_backup_id','plan_digest','inserted','created_at'])&&v.format==='zscore-service-restore-receipt'&&v.version===1&&backupScope(v,scope)&&v.backup_id===plan.backup_id&&v.safety_backup_id===safety.backup_id&&v.plan_digest===plan.plan_digest&&v.inserted===plan.missing&&backupDate(v.created_at),'invalid_response');
+function safeReceipt(v,scope){
+    assert(backupExact(v,['format','version','organization_id','service_id','backup_id','safety_backup_id','plan_digest','inserted','created_at'])&&v.format==='zscore-service-restore-receipt'&&v.version===1&&backupScope(v,scope)&&uuid(v.backup_id)&&uuid(v.safety_backup_id)&&backupHex(v.plan_digest)&&Number.isSafeInteger(v.inserted)&&v.inserted>=0&&v.inserted<=16384&&backupDate(v.created_at),'invalid_response');
     return Object.freeze({...v});
+}
+function safeBackupReceipt(v,scope,plan,safety){
+    const receipt=safeReceipt(v,scope);
+    assert(receipt.backup_id===plan.backup_id&&receipt.safety_backup_id===safety.backup_id&&receipt.plan_digest===plan.plan_digest&&receipt.inserted===plan.missing,'invalid_response');
+    return receipt;
+}
+function safeRestoreReceiptRows(rows,scope,{target_request=null,after_request=null,page_size=20}={}){
+    assert(Array.isArray(rows)&&Number.isSafeInteger(page_size)&&page_size>=1&&page_size<=50&&rows.length<=page_size&&(!target_request||rows.length<=1),'invalid_response');
+    const seen=new Set();
+    return Object.freeze(rows.map(row=>{
+        assert(backupExact(row,['request_key','receipt'])&&uuid(row.request_key)&&row.request_key!==after_request&&!seen.has(row.request_key)&&(!target_request||row.request_key===target_request),'invalid_response');
+        seen.add(row.request_key);
+        return Object.freeze({request_key:row.request_key,receipt:safeReceipt(row.receipt,scope)});
+    }));
 }
 function evidenceTextShape(value){
     return typeof value==='string'&&value.length>0&&value.length<=65536&&new TextEncoder().encode(value).byteLength<=65536;
@@ -327,6 +342,7 @@ function validatedRpc(name,args){
     assert(args!==null&&typeof args==='object'&&!Array.isArray(args));
     const spec=rpcFields[name],keys=Object.keys(spec);
     assert(Object.keys(args).length===keys.length&&keys.every(k=>Object.hasOwn(args,k)&&validateField(spec[k],args[k])));
+    if(name==='collab_service_restore_receipts')assert(args.target_request===null||args.after_request===null);
     if(name==='collab_service_activity'){const days=(Date.parse(args.to_date)-Date.parse(args.from_date))/86400000;assert(days>0&&days<=366);}
     if(name==='collab_change_shared_contribution'){
         assert(args.operation==='edit'?args.new_observation!==null:args.new_observation===null);
@@ -659,7 +675,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,DurableClinicalRecovery};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,DurableClinicalRecovery});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery});}
 
 })();

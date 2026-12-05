@@ -391,3 +391,19 @@ test('durable encrypted recovery preserves the exact request across storage reop
     assert.equal(await DurableClinicalRecovery.acknowledge(adapter(),scope,lot,token),true);
     assert.equal(await DurableClinicalRecovery.status(adapter(),scope,lot),false);
 });
+
+
+test('restore receipt history is scoped, cursor-bound and never treats a missing receipt as failure',()=>{
+    const {safeRestoreReceiptRows,validatedRpc}=require('../../src/js/services/collaboration-client.js');
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge};
+    const params={target_org:factor,target_service:challenge,target_request:id,after_request:null,page_size:20};
+    const receipt={format:'zscore-service-restore-receipt',version:1,organization_id:factor,service_id:challenge,backup_id:factor,safety_backup_id:challenge,plan_digest:'a'.repeat(64),inserted:4,created_at:'2026-12-05T00:31:44Z'};
+    const row={request_key:id,receipt};
+    assert.deepEqual(validatedRpc('collab_service_restore_receipts',params),params);
+    assert.deepEqual(safeRestoreReceiptRows([row],scope,params),[row]);
+    assert.deepEqual(safeRestoreReceiptRows([],scope,params),[]);
+    assert.throws(()=>safeRestoreReceiptRows([{...row,request_key:factor}],scope,params),{code:'invalid_response'});
+    assert.throws(()=>safeRestoreReceiptRows([{...row,receipt:{...receipt,service_id:id}}],scope,params),{code:'invalid_response'});
+    assert.throws(()=>safeRestoreReceiptRows([row,row],scope,{page_size:20}),{code:'invalid_response'});
+    assert.throws(()=>validatedRpc('collab_service_restore_receipts',{...params,after_request:factor}),{code:'invalid_input'});
+});

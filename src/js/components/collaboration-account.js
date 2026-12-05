@@ -416,6 +416,8 @@ const recoverableClinicalWrite=name=>['collab_create_shared_contribution','colla
 // Short-lived, tab-only ciphertext. Never persist the key or plaintext.
 const durableLabels={"fr":{"durableEnable":"Activer la reprise durable dans ce lot","durableEnabled":"Reprise durable activée pour ce lot et cette session.","durablePending":"Une opération locale chiffrée attend confirmation.","durableUnavailable":"Stockage de reprise durable indisponible. Ne comptez pas sur une reprise après fermeture.","durableHelp":"Choisissez une phrase secrète distincte du compte. Les opérations compatibles seront chiffrées avant envoi. La phrase n’est pas enregistrée. Après reconnexion, retrouvez ce même lot et saisissez-la pour vérifier puis rejouer explicitement la requête. Les autres transitions et restaurations ne sont pas encore couvertes.","durablePassword":"Phrase secrète de reprise (12 caractères minimum)","durableConfirm":"Confirmer la phrase secrète de reprise","durableRecover":"Déverrouiller la reprise","durableDiscard":"Abandonner la copie locale","durableDiscardConfirm":"La requête a pu réussir. Vérifiez l’historique du service avant d’abandonner cette copie. Cette action ne supprime aucune donnée du serveur. Confirmer ?","durableDiscarded":"Copie locale abandonnée. Vérifiez l’état distant.","durableCleanup":"Écriture confirmée, mais nettoyage de la copie locale non confirmé. Reprenez ou contrôlez la copie avant une nouvelle opération."},"en":{"durableEnable":"Enable durable recovery for this lot","durableEnabled":"Durable recovery enabled for this lot and session.","durablePending":"An encrypted local operation awaits confirmation.","durableUnavailable":"Durable recovery storage unavailable. Do not rely on recovery after closing the browser.","durableHelp":"Choose a passphrase separate from your account. Supported operations are encrypted before submission. The passphrase is not stored. After sign-in, return to the same lot and enter it to verify and explicitly replay the request. Other transitions and restores are not yet covered.","durablePassword":"Recovery passphrase (at least 12 characters)","durableConfirm":"Confirm recovery passphrase","durableRecover":"Unlock recovery","durableDiscard":"Discard local copy","durableDiscardConfirm":"The request may have succeeded. Check the service history before discarding this copy. This does not delete server data. Confirm?","durableDiscarded":"Local copy discarded. Check remote state.","durableCleanup":"Write confirmed but local copy cleanup is unconfirmed. Recover or check the copy before another operation."},"ar":{"durableEnable":"تفعيل الاستعادة الدائمة لهذه الدفعة","durableEnabled":"تم تفعيل الاستعادة الدائمة لهذه الدفعة والجلسة.","durablePending":"عملية محلية مشفرة بانتظار التأكيد.","durableUnavailable":"تخزين الاستعادة الدائمة غير متاح. لا تعتمد على الاستعادة بعد إغلاق المتصفح.","durableHelp":"اختر عبارة مرور مختلفة عن حسابك. تُشفّر العمليات المدعومة قبل إرسالها. لا تُحفظ العبارة. بعد تسجيل الدخول، عد إلى الدفعة نفسها وأدخلها للتحقق وإعادة الطلب صراحة. لا تشمل باقي الانتقالات والاستعادة بعد.","durablePassword":"عبارة مرور الاستعادة (12 حرفًا على الأقل)","durableConfirm":"تأكيد عبارة مرور الاستعادة","durableRecover":"فتح الاستعادة","durableDiscard":"التخلي عن النسخة المحلية","durableDiscardConfirm":"ربما نجح الطلب. تحقق من سجل الخدمة قبل التخلي عن النسخة. لا يحذف ذلك بيانات الخادم. تأكيد؟","durableDiscarded":"تم التخلي عن النسخة المحلية. تحقق من الحالة البعيدة.","durableCleanup":"تم تأكيد الكتابة ولكن لم يتأكد تنظيف النسخة المحلية. تحقق من النسخة قبل عملية أخرى."}};
 for(const lang of Object.keys(durableLabels))Object.assign(labels[lang],durableLabels[lang]);
+const restoreReceiptLabels={"fr":{"backupReceipts":"Mes reçus de restauration","backupReceiptCheck":"Consulter le reçu de cette requête","backupReceiptAbsent":"Aucun reçu trouvé pour l’instant. Cela ne prouve pas que la requête a échoué."},"en":{"backupReceipts":"My restore receipts","backupReceiptCheck":"Check this request's receipt","backupReceiptAbsent":"No receipt found yet. This does not prove the request failed."},"ar":{"backupReceipts":"إيصالات الاستعادة الخاصة بي","backupReceiptCheck":"التحقق من إيصال هذا الطلب","backupReceiptAbsent":"لم يُعثر على إيصال بعد. لا يثبت ذلك فشل الطلب."}};
+for(const lang of Object.keys(restoreReceiptLabels))Object.assign(labels[lang],restoreReceiptLabels[lang]);
 class SessionCreationRecovery{
     #sealed=null;
     #timer=null;
@@ -879,7 +881,7 @@ class CollaborationAccountPanel{
         if(!scope||this.#lot||this.#sessionRecovery.forAccount(scope.accountId))throw coded('forbidden');
         const ctx=await this.#freshContext();
         if(this.#workspace?.scope!==scope||!(this.#backupAllowed(ctx,'export')||this.#backupAllowed(ctx,'restore')))throw coded('forbidden');
-        this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyVerified:false,pending:null,receipt:null,reviewPlan:null};
+        this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyVerified:false,pending:null,receipt:null,reviewPlan:null,receiptPage:null,receiptChecked:false};
     }
     async #captureServiceBackup(safety=false){
         const b=this.#backup;if(!this.#backupCurrent(b)||b.pending||safety&&(!b.plan||b.plan.conflicts))throw coded('forbidden');
@@ -928,6 +930,24 @@ class CollaborationAccountPanel{
         if(!this.#backupCurrent(b))throw coded('forbidden');
         b.selected=envelope;b.plan=plan;
     }
+    async #readRestoreReceipts(after=null,exact=false){
+        const b=this.#backup,pending=b?.pending;
+        if(!this.#backupCurrent(b)||exact&&!pending)throw coded('forbidden');
+        const ctx=await this.#freshContext();
+        if(!this.#backupCurrent(b)||b.pending!==pending||!this.#backupAllowed(ctx,'restore')||!this.#backupAllowed(ctx,'export'))throw coded('forbidden');
+        const params={...this.#params(),target_request:exact?pending.request_key:null,after_request:after,page_size:PAGE};
+        const rows=window.CollaborationObservation.safeRestoreReceiptRows(await this.#client.rpc('collab_service_restore_receipts',params),b.scope,params);
+        if(!this.#backupCurrent(b)||b.pending!==pending)throw coded('forbidden');
+        if(exact){
+            b.receiptChecked=true;
+            if(!rows.length)return;
+            const receipt=window.CollaborationObservation.safeBackupReceipt(rows[0].receipt,b.scope,b.plan,b.safety);
+            this.#finishBackupReceipt(b,receipt);
+        }else b.receiptPage={rows,after};
+    }
+    #finishBackupReceipt(b,receipt){
+        b.receipt=receipt;b.pending=null;b.plan=null;b.safety=null;b.safetyVerified=false;b.selected=null;b.reviewPlan=null;b.receiptChecked=false;b.receiptPage=null;
+    }
     async #restoreServiceBackup(){
         const b=this.#backup;if(!this.#backupCurrent(b)||!b.plan||!b.safety||b.plan.conflicts||!b.safetyVerified)throw coded('forbidden');
         const ctx=await this.#freshContext();
@@ -937,7 +957,7 @@ class CollaborationAccountPanel{
         let receipt;try{receipt=window.CollaborationObservation.safeBackupReceipt(await this.#client.rpc('collab_restore_service_backup',b.pending),b.scope,b.plan,b.safety);}
         catch(e){if(!retry&&['invalid_input','forbidden','quota_or_rate_limit','revision_conflict','request_conflict'].includes(e?.code))b.pending=null;throw e;}
         if(!this.#backupCurrent(b))throw coded('forbidden');
-        b.receipt=receipt;b.pending=null;b.plan=null;b.safety=null;b.safetyVerified=false;b.selected=null;b.reviewPlan=null;
+        this.#finishBackupReceipt(b,receipt);
     }
     #backupView(body){
         const b=this.#backup,ctx=this.#workspaceContext;if(!this.#backupCurrent(b))return;
@@ -945,6 +965,9 @@ class CollaborationAccountPanel{
         this.#button(body,'backupBack',()=>{if(b.pending&&!window.confirm(this.#t('backupExit')))return;void this.#run(()=>this.#openWorkspace(this.#workspace.org,this.#workspace.service,null));});
         if(b.pending){
             this.#p(body,this.#t('backupUnknown'),'notice');
+            this.#p(body,b.pending.request_key,'hint');
+            this.#button(body,'backupReceiptCheck',()=>void this.#run(()=>this.#readRestoreReceipts(null,true)));
+            if(b.receiptChecked)this.#p(body,this.#t('backupReceiptAbsent'),'hint');
             this.#button(body,'backupRetry',()=>void this.#run(()=>this.#restoreServiceBackup()),true);
             this.#button(body,'backupReinspect',()=>void this.#run(()=>this.#reinspectPendingBackup()));
             if(b.reviewPlan){
@@ -954,6 +977,21 @@ class CollaborationAccountPanel{
             return;
         }
         if(b.receipt)this.#p(body,this.#t('backupDone')+' '+b.receipt.inserted,'notice');
+        if(this.#backupAllowed(ctx,'restore')&&this.#backupAllowed(ctx,'export')){
+            this.#button(body,'backupReceipts',()=>void this.#run(()=>this.#readRestoreReceipts()));
+            if(b.receiptPage){
+                const {rows,after}=b.receiptPage,section=this.#el('section','','card');
+                section.append(this.#el('h3',this.#t('backupReceipts')));
+                if(!rows.length)this.#p(section,this.#t('empty'),'hint');
+                for(const row of rows){
+                    this.#p(section,new Date(row.receipt.created_at).toLocaleString(this.#lang)+' · '+this.#t('backupDone')+' '+row.receipt.inserted);
+                    this.#p(section,row.request_key+' · '+row.receipt.backup_id,'hint');
+                }
+                if(after)this.#button(section,'backupReceipts',()=>void this.#run(()=>this.#readRestoreReceipts()));
+                if(rows.length===PAGE)this.#button(section,'next',()=>void this.#run(()=>this.#readRestoreReceipts(rows.at(-1).request_key)));
+                body.append(section);
+            }
+        }
         if(this.#backupAllowed(ctx,'export')){
             this.#button(body,'backupCreate',()=>void this.#run(()=>this.#captureServiceBackup()));
             if(b.exportFile){this.#p(body,this.#t('backupCounts')+' : '+['lots','contributions','events','evidence','requests','items','decisions','materializations'].map(k=>b.exportFile.counts[k]).join(' / '),'hint');this.#button(body,'backupDownload',()=>this.#downloadServiceBackup(b,b.exportFile));}

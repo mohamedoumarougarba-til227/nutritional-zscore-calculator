@@ -1,5 +1,7 @@
 -- Closed-gate smoke test; no persistent fixture rows or exposed keys.
 do $$declare o uuid:=gen_random_uuid();s uuid:=gen_random_uuid();b jsonb;state jsonb;plan jsonb;k zscore_private.service_backup_keys%rowtype;c bytea;encoded text;mac text;begin
+ begin perform public.collab_service_restore_receipts(o,s,null,null,20);raise exception 'closed receipt lookup accepted';exception when insufficient_privilege then null;end;
+ if has_function_privilege('anon','public.collab_service_restore_receipts(uuid,uuid,uuid,uuid,integer)','EXECUTE') or has_function_privilege('service_role','public.collab_service_restore_receipts(uuid,uuid,uuid,uuid,integer)','EXECUTE') or not has_function_privilege('authenticated','public.collab_service_restore_receipts(uuid,uuid,uuid,uuid,integer)','EXECUTE') then raise exception 'receipt grants';end if;
  begin perform public.collab_create_service_backup(o,s);raise exception 'closed export accepted';exception when insufficient_privilege then null;end;
  begin perform public.collab_inspect_service_backup(o,s,'AAAA',repeat('a',64));raise exception 'closed inspect accepted';exception when insufficient_privilege then null;end;
  begin perform public.collab_restore_service_backup(o,s,'AAAA',repeat('a',64),repeat('a',64),gen_random_uuid(),gen_random_uuid());raise exception 'closed restore accepted';exception when insufficient_privilege then null;end;
