@@ -1043,7 +1043,7 @@
     "manualEmpty": "Aucun travail à sauvegarder.",
     "manualUnchanged": "Travail déjà sauvegardé, aucune modification.",
     "massCsvTitle": "Import volumineux (pilote)",
-    "massCsvHelp": "Qualification locale : données fictives uniquement. Un import logique, conservé séparément des travaux classiques. Ne fait pas encore partie des sauvegardes .zscore : exportez les résultats et conservez le fichier source. Ne supprimez pas les données du site.",
+    "massCsvHelp": "Qualification locale : données fictives uniquement. Un import logique, conservé séparément des travaux classiques. Les archives .zscore classiques n’incluent pas ces imports : créez une archive chiffrée dédiée et conservez le fichier source.",
     "massCsvNew": "Nouvel import",
     "massCsvResume": "Reprendre avec le même CSV",
     "massCsvChoose": "Sélectionner le fichier CSV",
@@ -1071,7 +1071,12 @@
     "massCsvSearch": "Rechercher dans cet import",
     "massCsvPrefix": "Début du nom ou de l’identifiant",
     "massCsvNoMatches": "Aucune mesure correspondante.",
-    "massCsvNextMatches": "Résultats suivants"
+    "massCsvNextMatches": "Résultats suivants",
+    "massCsvArchiveSave": "Sauvegarde chiffrée de cet import",
+    "massCsvArchiveRestore": "Restaurer / reprendre une archive chiffrée",
+    "massCsvArchiveFile": "Archive .zscore-large.enc",
+    "massCsvArchiveHelp": "Archive autonome de cet import, mesures et résultats conservés. Phrase secrète indispensable, à conserver séparément. Une restauration interrompue reste invisible et peut reprendre avec le même fichier. Aucun import existant n’est écrasé.",
+    "segmentTooLarge": "Un bloc technique dépasse la taille autorisée. Les données locales sont conservées."
   },
   "en": {
     "pdfOedemaSuspended": "Withheld (oedema)",
@@ -2117,7 +2122,7 @@
     "manualEmpty": "No work to save.",
     "manualUnchanged": "Work already saved, no changes.",
     "massCsvTitle": "Large import (pilot)",
-    "massCsvHelp": "Local qualification: synthetic data only. One logical import stored separately from classic work. Not yet included in .zscore backups: export results and keep the source file. Do not clear site data.",
+    "massCsvHelp": "Local qualification: synthetic data only. One logical import stored separately from classic work. Classic .zscore backups do not include these imports: create a dedicated encrypted archive and keep the source file.",
     "massCsvNew": "New import",
     "massCsvResume": "Resume with the same CSV",
     "massCsvChoose": "Select CSV file",
@@ -2145,7 +2150,12 @@
     "massCsvSearch": "Search this import",
     "massCsvPrefix": "Start of name or case identifier",
     "massCsvNoMatches": "No matching measurements.",
-    "massCsvNextMatches": "Next matches"
+    "massCsvNextMatches": "Next matches",
+    "massCsvArchiveSave": "Encrypted backup of this import",
+    "massCsvArchiveRestore": "Restore / resume encrypted archive",
+    "massCsvArchiveFile": ".zscore-large.enc archive",
+    "massCsvArchiveHelp": "Independent archive of this import, preserving measurements and results. Keep the required passphrase separately. Interrupted restores stay unpublished and can resume with the same file. Existing imports are not overwritten.",
+    "segmentTooLarge": "A technical block exceeds the allowed size. Local data remains stored."
   },
   "ar": {
     "pdfOedemaSuspended": "معلّق (الوذمة)",
@@ -3191,7 +3201,7 @@
     "manualEmpty": "لا يوجد عمل للحفظ.",
     "manualUnchanged": "العمل محفوظ بالفعل، لا توجد تغييرات.",
     "massCsvTitle": "استيراد كبير (تجريبي)",
-    "massCsvHelp": "اختبار محلي: بيانات اصطناعية فقط. استيراد واحد محفوظ بشكل منفصل عن الأعمال العادية. لا يدخل بعد في نسخ .zscore الاحتياطية: صدّر النتائج واحتفظ بالملف الأصلي. لا تمسح بيانات الموقع.",
+    "massCsvHelp": "اختبار محلي: بيانات اصطناعية فقط. استيراد واحد محفوظ بشكل منفصل عن الأعمال العادية. النسخ العادية .zscore لا تشمل هذه الاستيرادات: أنشئ أرشيفًا مشفرًا مخصصًا واحتفظ بالملف الأصلي.",
     "massCsvNew": "استيراد جديد",
     "massCsvResume": "متابعة باستخدام ملف CSV نفسه",
     "massCsvChoose": "اختر ملف CSV",
@@ -3219,6 +3229,11 @@
     "massCsvSearch": "البحث في هذا الاستيراد",
     "massCsvPrefix": "بداية الاسم أو معرّف الملف",
     "massCsvNoMatches": "لا توجد قياسات مطابقة.",
-    "massCsvNextMatches": "النتائج التالية"
+    "massCsvNextMatches": "النتائج التالية",
+    "massCsvArchiveSave": "نسخة مشفرة لهذا الاستيراد",
+    "massCsvArchiveRestore": "استعادة / متابعة أرشيف مشفر",
+    "massCsvArchiveFile": "أرشيف .zscore-large.enc",
+    "massCsvArchiveHelp": "أرشيف مستقل للاستيراد يحفظ القياسات والنتائج. احتفظ بعبارة المرور بشكل منفصل. تبقى الاستعادة المتوقفة غير منشورة ويمكن متابعتها بالملف نفسه. لا يتم استبدال الاستيرادات الموجودة.",
+    "segmentTooLarge": "تجاوزت كتلة تقنية الحجم المسموح به. البيانات المحلية محفوظة."
   }
 }

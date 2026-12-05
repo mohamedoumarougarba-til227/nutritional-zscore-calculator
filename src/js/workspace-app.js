@@ -1835,6 +1835,7 @@ class WorkspaceApp {
     toast(key,error=false) { this.toastKey=key;this.toastIsError=error;this.updateToast();clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>{this.toastKey=null;this.updateToast();},6500); }
     async action(action,button) {
         if(action==='mass-csv-export'){await this.massCSVExport(button);return;}
+        if(action==='mass-csv-backup-save'){await this.massCSVBackupSave(button);return;}
         if(action.startsWith('mass-csv')){await this.massCSVAction(action,button);return;}
         if(action==='start-context-tour'){this.startContextTour();return;}
         if(action==='dismiss-update-notice'){this.dismissUpdateNotice();return;}
@@ -2165,6 +2166,23 @@ class WorkspaceApp {
             if(action==='mass-csv'||action==='mass-csv-list'||action==='mass-csv-next'){
                 await this.massCSVList(store,action==='mass-csv-next'?button.dataset.after:null);return;
             }
+            if(action==='mass-csv-backup-open'||action==='mass-csv-restore-open'){
+                const restoring=action==='mass-csv-restore-open';
+                const job=restoring?null:await store.job(button.dataset.job);
+                if(!restoring&&job?.status!=='verified')throw Error('csvStageConflict');
+                if(!active())return;
+                const field=(id,k)=>'<div class="field"><label for="'+id+'">'+this.esc(this.t(k))+'</label><input id="'+id+'" type="password" minlength="12" maxlength="1024" autocomplete="'+(restoring?'off':'new-password')+'"></div>';
+                const file=restoring?'<div class="field"><label for="mass-archive-file">'+this.esc(this.t('massCsvArchiveFile'))+'</label><input id="mass-archive-file" type="file" accept=".enc"></div>':'';
+                this.dialog('massCsvTitle','<p class="notice">'+this.esc(this.t('massCsvArchiveHelp'))+'</p>'+file+field('mass-archive-password','backupPassword')+(restoring?'':field('mass-archive-confirm','backupPasswordConfirm'))+'<p id="mass-csv-status" role="status"></p>','<button class="btn primary" data-action="'+(restoring?'mass-csv-restore-run':'mass-csv-backup-save')+'"'+(job?' data-job="'+this.esc(job.jobId)+'"':'')+'>'+this.esc(this.t(restoring?'massCsvArchiveRestore':'massCsvArchiveSave'))+'</button>');
+                return;
+            }
+            if(action==='mass-csv-restore-run'){
+                const file=document.getElementById('mass-archive-file')?.files?.[0],input=document.getElementById('mass-archive-password');
+                const password=input?.value||'';if(input)input.value='';
+                if(!file)throw Error('encryptedInvalid');
+                await this.massCSVTask((cancelled,progress)=>MassCSVArchive.restore(store,file,password,{cancelled,progress}));
+                await this.massCSVList(store);return;
+            }
             if(action==='mass-csv-new'||action==='mass-csv-resume'){
                 const job=action==='mass-csv-resume'?await store.job(button.dataset.job):null;
                 if(action==='mass-csv-resume'&&job?.status!=='staging')throw Error('csvStageConflict');
@@ -2209,7 +2227,7 @@ class WorkspaceApp {
         finally{store?.close();this.massCSVOpening=false;}
     }
     massCSVError(e){
-        const key=e?.name==='QuotaExceededError'||e?.code==='QuotaExceededError'||e?.message==='csvStageStorage'?'massCsvDisk':e?.message==='csvStageConflict'?'massCsvConflict':e?.message==='csvCancelled'?'csvCancelled':'massCsvInvalid';
+        const key=e?.name==='QuotaExceededError'||e?.code==='QuotaExceededError'||e?.message==='csvStageStorage'?'massCsvDisk':e?.message==='csvStageConflict'?'massCsvConflict':e?.message==='csvCancelled'?'csvCancelled':['encryptedInvalid','encryptedAuthenticationFailed','backupPasswordInvalid','backupPasswordMismatch','segmentTooLarge'].includes(e?.message)?e.message:'massCsvInvalid';
         this.toast(key,true);
         const status=document.getElementById('mass-csv-status');if(status)status.textContent=this.t(key)+(e?.csvLine?' — '+this.t('csvErrorLine').replace('{line}',e.csvLine):'');
     }
@@ -2245,8 +2263,8 @@ class WorkspaceApp {
         let capacity='—';
         try{const estimate=await navigator.storage.estimate();if(Number.isFinite(estimate.quota)&&Number.isFinite(estimate.usage))capacity=this.formatBytes(Math.max(0,estimate.quota-estimate.usage));}catch(_){}
         const btn=(action,job,label)=>'<button class="btn" data-action="'+action+'" data-job="'+this.esc(job.jobId)+'">'+this.esc(this.t(label))+'</button>';
-        const html=jobs.map(job=>'<section class="card"><p><bdi dir="ltr">'+this.esc(job.jobId)+'</bdi></p><p>'+this.esc(this.t(job.status==='verified'?'massCsvVerified':'massCsvIncomplete'))+' · '+this.number(job.rows,0)+' · '+this.esc(this.t('massCsvComputed'))+' : '+this.number(job.calculatedRows||0,0)+'</p><div class="toolbar">'+(job.status==='verified'?btn('mass-csv-view',job,'massCsvBrowse')+(job.calculatedRows===job.rows?btn('mass-csv-export',job,'massCsvExport'):btn('mass-csv-compute',job,'massCsvCompute')):btn('mass-csv-resume',job,'massCsvResume'))+'</div></section>').join('');
-        this.dialog('massCsvTitle','<p class="notice">'+this.esc(this.t('massCsvHelp'))+'</p><p>'+this.esc(this.t('massCsvCapacity'))+' : '+capacity+'</p><p class="hint">'+this.esc(this.t('massCsvExportHelp'))+'</p><h3>'+this.esc(this.t('massCsvJobs'))+'</h3>'+html,'<button class="btn primary" data-action="mass-csv-new">'+this.esc(this.t('massCsvNew'))+'</button>'+(after?'<button class="btn" data-action="mass-csv-list">'+this.esc(this.t('massCsvBack'))+'</button>':'')+(next?'<button class="btn" data-action="mass-csv-next" data-after="'+this.esc(next)+'">'+this.esc(this.t('massCsvNext'))+'</button>':''));
+        const html=jobs.map(job=>'<section class="card"><p><bdi dir="ltr">'+this.esc(job.jobId)+'</bdi></p><p>'+this.esc(this.t(job.status==='verified'?'massCsvVerified':'massCsvIncomplete'))+' · '+this.number(job.rows,0)+' · '+this.esc(this.t('massCsvComputed'))+' : '+this.number(job.calculatedRows||0,0)+'</p><div class="toolbar">'+(job.status==='verified'?btn('mass-csv-view',job,'massCsvBrowse')+(job.calculatedRows===job.rows?btn('mass-csv-export',job,'massCsvExport'):btn('mass-csv-compute',job,'massCsvCompute'))+btn('mass-csv-backup-open',job,'massCsvArchiveSave'):job.status==='restoring'?btn('mass-csv-restore-open',job,'massCsvArchiveRestore'):btn('mass-csv-resume',job,'massCsvResume'))+'</div></section>').join('');
+        this.dialog('massCsvTitle','<p class="notice">'+this.esc(this.t('massCsvHelp'))+'</p><p>'+this.esc(this.t('massCsvCapacity'))+' : '+capacity+'</p><p class="hint">'+this.esc(this.t('massCsvExportHelp'))+'</p><h3>'+this.esc(this.t('massCsvJobs'))+'</h3>'+html,'<button class="btn primary" data-action="mass-csv-new">'+this.esc(this.t('massCsvNew'))+'</button><button class="btn" data-action="mass-csv-restore-open">'+this.esc(this.t('massCsvArchiveRestore'))+'</button>'+(after?'<button class="btn" data-action="mass-csv-list">'+this.esc(this.t('massCsvBack'))+'</button>':'')+(next?'<button class="btn" data-action="mass-csv-next" data-after="'+this.esc(next)+'">'+this.esc(this.t('massCsvNext'))+'</button>':''));
     }
     massCSVSearchHTML(jobId,field='caseId',query=''){
         const option=(v,k)=>'<option value="'+v+'"'+(v===field?' selected':'')+'>'+this.esc(this.t(k))+'</option>';
@@ -2269,6 +2287,28 @@ class WorkspaceApp {
         let previous=page?nav(ordinal,page-1,'‹'):ordinal?nav(ordinal-1,0,'‹ '+this.t('massCsvBlock')):'';
         const next=page+1<pages?nav(ordinal,page+1,'›'):ordinal+1<job.blocks?nav(ordinal+1,0,this.t('massCsvBlock')+' ›'):'';
         this.dialog('massCsvTitle',this.massCSVSearchHTML(jobId)+'<p>'+this.number(job.rows,0)+' · '+this.esc(this.t('massCsvBlock'))+' '+this.number(ordinal+1,0)+' / '+this.number(job.blocks,0)+'</p><p>'+this.number(block.first+page*8,0)+'–'+this.number(block.first+page*8+entries.length-1,0)+'</p><div class="table-scroll">'+this.tableHTML(entries,{offset:block.first+page*8-1})+'</div>',previous+next+'<button class="btn" data-action="mass-csv-list">'+this.esc(this.t('massCsvBack'))+'</button>');
+    }
+    async massCSVBackupSave(button){
+        if(this.massCSVRun||this.massCSVOpening||this.storage.scope?.kind!=='personal')return;
+        if(typeof window.showSaveFilePicker!=='function'){this.toast('massCsvUnsupported',true);return;}
+        const input=document.getElementById('mass-archive-password'),confirm=document.getElementById('mass-archive-confirm');
+        const password=input?.value||'';
+        if(password!==confirm?.value){this.massCSVError(Error('backupPasswordMismatch'));return;}
+        if(password.length<12||new TextEncoder().encode(password).length>1024){this.massCSVError(Error('backupPasswordInvalid'));return;}
+        input.value='';confirm.value='';
+        this.massCSVOpening=true;let store,sink;
+        try{
+            const jobId=button.dataset.job;
+            const handle=await window.showSaveFilePicker({suggestedName:'zscore-'+jobId+'.zscore-large.enc',types:[{description:'Z-Score large archive',accept:{'application/octet-stream':['.enc']}}]});
+            store=await PersonalCSVStage.open();sink=await handle.createWritable();
+            await this.massCSVTask(async(cancelled,progress)=>{
+                const meta=await MassCSVArchive.write(store,jobId,sink,password,{cancelled,progress});
+                if(cancelled())throw Error('csvCancelled');
+                await sink.close();sink=null;return meta;
+            });
+            await this.massCSVList(store);
+        }catch(e){try{await sink?.abort();}catch(_){}if(e?.name!=='AbortError')this.massCSVError(e);}
+        finally{store?.close();this.massCSVOpening=false;}
     }
     async massCSVExport(button){
         if(this.massCSVRun||this.massCSVOpening||this.storage.scope?.kind!=='personal')return;

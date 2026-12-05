@@ -828,3 +828,36 @@ test('staged CSV search indexes only scoped normalized identity prefixes with st
     assert.throws(()=>PersonalCSVStage.searchRequest(job,'caseId','test',cursor),/csvStageConflict/);
     assert.throws(()=>PersonalCSVStage.searchRequest(job,'name','',null),/csvInvalid/);
 });
+
+
+test('segmented large import archive preserves original observations/results, authenticates terminal and refuses truncated or wrong-password archives',async()=>{
+    const {MassCSVArchive,PersonalCSVStage}=require('../../src/js/services/csv-manager.js');
+    const eng=new GrowthEngine(json('src/data/who-official.json'),json('src/data/who-2007.json'),json('src/data/who-additional.json'),json('src/data/cdc-growth.json'));
+    const id='81000000-0000-4000-8000-000000000090',password='Synthetic-large-archive-123';
+    const file=new Blob(['ageDays,weight,height,gender,position,oedema\n','365,8500,75,F,L,n\n'.repeat(3)]);
+    let job=null,blocks=[];
+    const src={async begin(spec){job={...spec,status:'staging',blocks:0,rows:0,lastDigest:spec.configDigest};},async append(id,b){job=PersonalCSVStage.next(job,b);blocks.push(b);},async finish(id,s){job=PersonalCSVStage.finished(job,s);return job;},async job(){return job;},async readBlock(id,n){return blocks[n];}};
+    await CSVManager.stageFile(file,id,src,{extended:true},{blockRows:2});
+    blocks[0]={...blocks[0],results:blocks[0].entries.map(c=>eng.calculate(c).result)};
+    job={...job,calculatedBlocks:1,calculatedRows:2,calculationProvenance:'synthetic-engine-v1'};
+    const parts=[],meta=await MassCSVArchive.write(src,id,{write:async b=>parts.push(b)},password),archive=new Blob(parts);
+    assert.equal(meta.rows,3);assert.equal(meta.calculatedRows,2);
+    const target=()=>{let spec,tag,finished=false,saved=[];return {
+        async beginRestore(m,t){if(spec){assert.deepEqual(m,spec);assert.equal(t,tag);}else{spec=m;tag=t;}},
+        async appendRestore(id,b,d,t){assert.equal(t,tag);if(b.ordinal<saved.length){assert.equal(saved[b.ordinal].digest,d);assert.deepEqual(saved[b.ordinal].block,b);}else saved.push({block:b,digest:d});},
+        async finishRestore(m,t){assert.deepEqual(m,spec);assert.equal(t,tag);assert.equal(saved.length,m.blocks);finished=true;return m;},
+        get finished(){return finished;},get saved(){return saved;}
+    };};
+    const dst=target();
+    await assert.rejects(MassCSVArchive.restore(dst,archive.slice(0,-8),password),/encryptedInvalid/);
+    assert.equal(dst.finished,false);assert.equal(dst.saved.length,2);
+    const recovered=await MassCSVArchive.restore(dst,archive,password);
+    assert.deepEqual(recovered,meta);assert.equal(dst.finished,true);
+    assert.deepEqual(dst.saved.map(v=>v.block.entries),blocks.map(b=>b.entries));
+    assert.deepEqual(dst.saved[0].block.results,blocks[0].results);
+    assert.equal(dst.saved[1].block.results,undefined);
+    const wrong=target();await assert.rejects(MassCSVArchive.restore(wrong,archive,'Wrong-passphrase-123'),/encryptedAuthenticationFailed/);assert.equal(wrong.saved.length,0);
+    const tampered=new Uint8Array(await archive.arrayBuffer());tampered[tampered.length-1]^=1;
+    const bad=target();await assert.rejects(MassCSVArchive.restore(bad,new Blob([tampered]),password),/encryptedAuthenticationFailed/);assert.equal(bad.finished,false);
+    const extra=target();await assert.rejects(MassCSVArchive.restore(extra,new Blob([archive,new Uint8Array([0])]),password),/encryptedInvalid/);assert.equal(extra.finished,false);
+});

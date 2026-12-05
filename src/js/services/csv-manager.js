@@ -412,6 +412,51 @@ class PersonalCSVStage {
             });
         }));
     }
+    beginRestore(meta,archiveTag){
+        const spec=MassCSVArchive.metadata(meta);
+        return this.#tx(['jobs'],'readwrite',(tx,read,done)=>read('jobs',spec.jobId,job=>{
+            if(job){
+                if(!['restoring','verified'].includes(job.status)||job.archiveTag!==archiveTag||job.archiveMeta!==JSON.stringify(spec))throw Error('csvStageConflict');
+                done(job);return;
+            }
+            const next={...spec,status:'restoring',archiveTag,archiveMeta:JSON.stringify(spec),blocks:0,rows:0,lastDigest:spec.configDigest,calculatedBlocks:0,calculatedRows:0};
+            tx.objectStore('jobs').add(next);done(next);
+        }));
+    }
+    appendRestore(jobId,block,digest,archiveTag){
+        return this.#tx(['jobs','blocks','lookup'],'readwrite',(tx,read,done)=>read('jobs',jobId,job=>{
+            if(!job||job.archiveTag!==archiveTag||!['restoring','verified'].includes(job.status))throw Error('csvStageConflict');
+            if(block.ordinal<job.blocks){
+                read('blocks',[jobId,block.ordinal],old=>{
+                    if(old?.archiveDigest!==digest||!PersonalCSVStage.matchesBlock(old,block))throw Error('csvStageConflict');
+                    done(job);
+                });return;
+            }
+            if(job.status!=='restoring')throw Error('csvStageConflict');
+            const meta=MassCSVArchive.metadata(JSON.parse(job.archiveMeta));
+            MassCSVArchive.checkBlock(meta,block);
+            const next={...PersonalCSVStage.next({...job,status:'staging'},block),status:'restoring'};
+            if(block.results){next.calculatedBlocks++;next.calculatedRows=block.last;}
+            tx.objectStore('blocks').add({...block,jobId,archiveDigest:digest});
+            const lookup=tx.objectStore('lookup');
+            for(const item of PersonalCSVStage.lookupRows(jobId,block))lookup.add(item);
+            // Fixed ordinal and offset make duplicate IDs within this archive
+            // a unique-key violation across blocks, without a memory-wide Set.
+            for(const child of block.entries)for(const field of ['id','visitId'])lookup.add({jobId,field:'restore-'+field,key:child[field],ordinal:0,offset:0});
+            for(const result of block.results||[])lookup.add({jobId,field:'restore-resultId',key:result.id,ordinal:0,offset:0});
+            tx.objectStore('jobs').put(next);done(next);
+        }));
+    }
+    finishRestore(meta,archiveTag){
+        const spec=MassCSVArchive.metadata(meta);
+        return this.#tx(['jobs'],'readwrite',(tx,read,done)=>read('jobs',spec.jobId,job=>{
+            if(!job||job.archiveTag!==archiveTag||job.archiveMeta!==JSON.stringify(spec)||job.blocks!==spec.blocks||job.rows!==spec.rows||job.lastDigest!==spec.lastDigest)throw Error('csvStageConflict');
+            if(job.status==='verified'){done(job);return;} // exact archive replay, never regress later calculations
+            if(job.status!=='restoring'||job.calculatedBlocks!==spec.calculatedBlocks||job.calculatedRows!==spec.calculatedRows)throw Error('csvStageConflict');
+            const next={...job,status:'verified'};
+            tx.objectStore('jobs').put(next);done(next);
+        }));
+    }
     readBlock(jobId,ordinal){
         return this.#tx(['jobs','blocks'],'readonly',(_,read,done)=>read('jobs',jobId,job=>{
             if(job?.status!=='verified'||!Number.isSafeInteger(ordinal)||ordinal<0||ordinal>=job.blocks)throw Error('csvStageConflict');
@@ -419,5 +464,89 @@ class PersonalCSVStage {
         }));
     }
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { CSVManager, PersonalCSVStage };
-else {window.CSVManager = CSVManager;window.PersonalCSVStage=PersonalCSVStage;}
+// Portable encrypted archive for ONE verified large-import job. This format
+// is independent of classic .zscore archives and service backup keys.
+class MassCSVArchive {
+    static codec(){return typeof module!=='undefined'&&module.exports?require('./encrypted-backup.js').SegmentedBackup:globalThis.SegmentedBackup;}
+    static metadata(job){
+        const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+        const integer=(v,min=0)=>Number.isSafeInteger(v)&&v>=min;
+        if(!job||typeof job.jobId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(job.jobId)||job.version!==1||!hex(job.fingerprint)||!hex(job.configDigest)||!hex(job.lastDigest)||!integer(job.bytes,1)||!integer(job.blocks,1)||!integer(job.rows,job.blocks)||!integer(job.blockRows,1)||job.blockRows>5000||!integer(job.blockChars,262144)||job.blockChars>1048576||job.blocks>=0xfffffffd)throw Error('csvStageConflict');
+        const calculatedBlocks=job.calculatedBlocks??0,calculatedRows=job.calculatedRows??0,provenance=job.calculationProvenance;
+        if(!integer(calculatedBlocks)||calculatedBlocks>job.blocks||!integer(calculatedRows)||calculatedRows>job.rows||(calculatedBlocks===0)!==(calculatedRows===0)||(calculatedBlocks===job.blocks)!==(calculatedRows===job.rows)||calculatedBlocks>calculatedRows||calculatedBlocks>0&&typeof provenance!=='string'||provenance!==undefined&&(typeof provenance!=='string'||!provenance||provenance.length>8192))throw Error('csvStageConflict');
+        let configuration;
+        if(job.configuration!==undefined){
+            const v=job.configuration;
+            if(!v||typeof v!=='object'||Array.isArray(v)||!['who','us','intergrowth'].includes(v.growthProfile)||typeof v.extended!=='boolean'||!['g','kg'].includes(v.weightUnit)||!['cm','m','mm'].includes(v.heightUnit)||!['mm','cm'].includes(v.muacUnit)||!['iso','dmy','mdy'].includes(v.dateFormat)||!['text','who12','zeroone'].includes(v.oedemaCodes))throw Error('csvStageConflict');
+            if(v.mapping!==undefined&&(!v.mapping||typeof v.mapping!=='object'||Array.isArray(v.mapping)||Object.entries(v.mapping).some(([k,h])=>!CSVManager.fields.includes(k)||typeof h!=='string'||h.length>200)))throw Error('csvStageConflict');
+            configuration={growthProfile:v.growthProfile,extended:v.extended,weightUnit:v.weightUnit,heightUnit:v.heightUnit,muacUnit:v.muacUnit,dateFormat:v.dateFormat,oedemaCodes:v.oedemaCodes,...(v.mapping?{mapping:Object.fromEntries(Object.entries(v.mapping).sort(([a],[b])=>a<b?-1:a>b?1:0))}:{})};
+        }
+        return {jobId:job.jobId,version:1,fingerprint:job.fingerprint,bytes:job.bytes,configDigest:job.configDigest,blockRows:job.blockRows,blockChars:job.blockChars,blocks:job.blocks,rows:job.rows,lastDigest:job.lastDigest,calculatedBlocks,calculatedRows,...(provenance===undefined?{}:{calculationProvenance:provenance}),...(configuration?{configuration}:{})};
+    }
+    static checkBlock(meta,block){
+        const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+        if(!block||!Number.isSafeInteger(block.ordinal)||block.ordinal<0||block.ordinal>=meta.blocks||!Number.isSafeInteger(block.first)||block.first<1||!Number.isSafeInteger(block.last)||block.last<block.first||block.last>meta.rows||!hex(block.sourceDigest)||!hex(block.previousDigest)||!Array.isArray(block.entries)||block.entries.length!==block.last-block.first+1||block.entries.length>meta.blockRows)throw Error('csvStageConflict');
+        if(block.ordinal<meta.calculatedBlocks?(!Array.isArray(block.results)||block.results.length!==block.entries.length||block.last>meta.calculatedRows||(block.ordinal===meta.calculatedBlocks-1&&block.last!==meta.calculatedRows)):block.results!==undefined)throw Error('csvStageConflict');
+        const ids=new Set(),visits=new Set(),results=new Set();
+        for(let i=0;i<block.entries.length;i++){
+            const child=block.entries[i];
+            HistoryManager.checkChild(child);
+            if(typeof child.visitId!=='string'||!child.visitId||child.visitId.length>200||ids.has(child.id)||visits.has(child.visitId))throw Error('csvStageConflict');
+            ids.add(child.id);visits.add(child.visitId);
+            if(block.results){
+                const result=block.results[i];
+                HistoryManager.checkResult(result,new Set([child.id]));HistoryManager.checkPair(child,result);
+                if(results.has(result.id))throw Error('csvStageConflict');results.add(result.id);
+            }
+        }
+    }
+    static async write(store,jobId,sink,password,{cancelled=()=>false,progress=()=>{}}={}){
+        const job=await store.job(jobId);
+        if(job?.status!=='verified')throw Error('csvStageConflict');
+        const meta=this.metadata(job),self=this;
+        async function* records(){
+            yield {type:'meta',format:'zscore-large-import',version:1,meta};
+            let rows=0,previous=meta.configDigest;
+            for(let ordinal=0;ordinal<meta.blocks;ordinal++){
+                if(cancelled())throw Error('csvCancelled');
+                const raw=await store.readBlock(jobId,ordinal);
+                const block={ordinal:raw.ordinal,first:raw.first,last:raw.last,sourceDigest:raw.sourceDigest,previousDigest:raw.previousDigest,entries:raw.entries,...(ordinal<meta.calculatedBlocks?{results:raw.results}:{})};
+                self.checkBlock(meta,block);
+                if(block.first!==rows+1||block.ordinal!==ordinal||block.previousDigest!==previous)throw Error('csvStageConflict');
+                rows=block.last;previous=block.sourceDigest;
+                yield {type:'block',block};progress(rows);
+            }
+            if(rows!==meta.rows||previous!==meta.lastDigest)throw Error('csvStageConflict');
+            yield {type:'end',rows,blocks:meta.blocks,lastDigest:previous,calculatedRows:meta.calculatedRows,calculatedBlocks:meta.calculatedBlocks};
+        }
+        await this.codec().write(sink,password,records(),{cancelled});return meta;
+    }
+    static async restore(store,file,password,{cancelled=()=>false,progress=()=>{}}={}){
+        let meta=null,tag=null,rows=0,blocks=0,previous=null,terminal=false;
+        for await(const {value,digest,archiveTag} of this.codec().read(file,password,{cancelled})){
+            if(cancelled())throw Error('csvCancelled');
+            if(terminal||!value||typeof value!=='object')throw Error('encryptedInvalid');
+            if(!meta){
+                if(value.type!=='meta'||value.format!=='zscore-large-import'||value.version!==1)throw Error('encryptedInvalid');
+                meta=this.metadata(value.meta);tag=archiveTag;previous=meta.configDigest;
+                await store.beginRestore(meta,tag);continue;
+            }
+            if(value.type==='block'){
+                const b=value.block;this.checkBlock(meta,b);
+                if(b.ordinal!==blocks||b.first!==rows+1||b.previousDigest!==previous)throw Error('csvStageConflict');
+                // Preserve only the explicit archive block fields.
+                const block={ordinal:b.ordinal,first:b.first,last:b.last,sourceDigest:b.sourceDigest,previousDigest:b.previousDigest,entries:b.entries,...(b.results?{results:b.results}:{})};
+                await store.appendRestore(meta.jobId,block,digest,tag);
+                blocks++;rows=b.last;previous=b.sourceDigest;progress(rows);continue;
+            }
+            if(value.type!=='end'||blocks!==meta.blocks||rows!==meta.rows||previous!==meta.lastDigest||value.rows!==rows||value.blocks!==blocks||value.lastDigest!==previous||value.calculatedRows!==meta.calculatedRows||value.calculatedBlocks!==meta.calculatedBlocks)throw Error('encryptedInvalid');
+            terminal=true;
+        }
+        if(cancelled())throw Error('csvCancelled');
+        if(!terminal)throw Error('encryptedInvalid');
+        // Publication only after authenticated terminal record and exact EOF.
+        return store.finishRestore(meta,tag);
+    }
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = { CSVManager, PersonalCSVStage, MassCSVArchive };
+else {window.CSVManager = CSVManager;window.PersonalCSVStage=PersonalCSVStage;window.MassCSVArchive=MassCSVArchive;}
