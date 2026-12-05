@@ -2183,6 +2183,13 @@ class WorkspaceApp {
                 await this.massCSVTask((cancelled,progress)=>MassCSVArchive.restore(store,file,password,{cancelled,progress}));
                 await this.massCSVList(store);return;
             }
+            if(action==='mass-csv-abandon'){
+                const job=await store.job(button.dataset.job);
+                if(!job||!['staging','restoring'].includes(job.status)||!active())throw Error('csvStageConflict');
+                if(!window.confirm(this.t('massCsvAbandonConfirm').replace('{count}',this.number(job.rows,0))))return;
+                await store.abandon(job.jobId,job);this.toast('massCsvAbandoned');
+                await this.massCSVList(store);return;
+            }
             if(action==='mass-csv-new'||action==='mass-csv-resume'){
                 const job=action==='mass-csv-resume'?await store.job(button.dataset.job):null;
                 if(action==='mass-csv-resume'&&job?.status!=='staging')throw Error('csvStageConflict');
@@ -2227,9 +2234,9 @@ class WorkspaceApp {
         finally{store?.close();this.massCSVOpening=false;}
     }
     massCSVError(e){
-        const key=e?.name==='QuotaExceededError'||e?.code==='QuotaExceededError'||e?.message==='csvStageStorage'?'massCsvDisk':e?.message==='csvStageConflict'?'massCsvConflict':e?.message==='csvCancelled'?'csvCancelled':['encryptedInvalid','encryptedAuthenticationFailed','backupPasswordInvalid','backupPasswordMismatch','segmentTooLarge'].includes(e?.message)?e.message:'massCsvInvalid';
+        const key=e?.name==='QuotaExceededError'||e?.code==='QuotaExceededError'?'massCsvQuota':e?.message==='csvStageIdentityCollision'?'massCsvIdentityCollision':e?.message==='csvStageStorage'?'massCsvDisk':e?.message==='csvStageConflict'?'massCsvConflict':e?.message==='csvCancelled'?'csvCancelled':['encryptedInvalid','encryptedAuthenticationFailed','backupPasswordInvalid','backupPasswordMismatch','segmentTooLarge'].includes(e?.message)?e.message:'massCsvInvalid';
         this.toast(key,true);
-        const status=document.getElementById('mass-csv-status');if(status)status.textContent=this.t(key)+(e?.csvLine?' — '+this.t('csvErrorLine').replace('{line}',e.csvLine):'');
+        const status=document.getElementById('mass-csv-status');if(status)status.textContent=this.t(key)+(e?.csvLine?' — '+this.t('massCsvSourceLine').replace('{line}',e.csvLine):'')+(Number.isSafeInteger(e?.csvCheckpoint)?' — '+this.t('massCsvCheckpoint').replace('{count}',this.number(e.csvCheckpoint,0)):'');
     }
     async massCSVTask(work){
         const dialog=document.getElementById('workspace-dialog'),run={stop:false},page=this.page,workspace=this.state;
@@ -2243,7 +2250,7 @@ class WorkspaceApp {
         }finally{this.massCSVRun=null;}
     }
     async massCSVStage(store,file,profile,jobId,options){
-        await this.massCSVTask((cancelled,progress)=>CSVManager.stageFile(file,jobId,store,{...options,growthProfile:profile,extended:!!this.engine?.older,cancelled,progress}));
+        await this.massCSVTask((cancelled,progress)=>CSVManager.stageFile(file,jobId,store,{...options,growthProfile:profile,extended:!!this.engine?.older,requireExisting:!!this.massCSVResumeConfig,cancelled,progress}));
         this.pendingCSV=null;
         await this.massCSVList(store);
     }
@@ -2262,9 +2269,10 @@ class WorkspaceApp {
         const {jobs,next}=await store.listJobs(after);
         let capacity='—';
         try{const estimate=await navigator.storage.estimate();if(Number.isFinite(estimate.quota)&&Number.isFinite(estimate.usage))capacity=this.formatBytes(Math.max(0,estimate.quota-estimate.usage));}catch(_){}
-        const btn=(action,job,label)=>'<button class="btn" data-action="'+action+'" data-job="'+this.esc(job.jobId)+'">'+this.esc(this.t(label))+'</button>';
-        const html=jobs.map(job=>'<section class="card"><p><bdi dir="ltr">'+this.esc(job.jobId)+'</bdi></p><p>'+this.esc(this.t(job.status==='verified'?'massCsvVerified':'massCsvIncomplete'))+' · '+this.number(job.rows,0)+' · '+this.esc(this.t('massCsvComputed'))+' : '+this.number(job.calculatedRows||0,0)+'</p><div class="toolbar">'+(job.status==='verified'?btn('mass-csv-view',job,'massCsvBrowse')+(job.calculatedRows===job.rows?btn('mass-csv-export',job,'massCsvExport'):btn('mass-csv-compute',job,'massCsvCompute'))+btn('mass-csv-backup-open',job,'massCsvArchiveSave'):job.status==='restoring'?btn('mass-csv-restore-open',job,'massCsvArchiveRestore'):btn('mass-csv-resume',job,'massCsvResume'))+'</div></section>').join('');
-        this.dialog('massCsvTitle','<p class="notice">'+this.esc(this.t('massCsvHelp'))+'</p><p>'+this.esc(this.t('massCsvCapacity'))+' : '+capacity+'</p><p class="hint">'+this.esc(this.t('massCsvExportHelp'))+'</p><h3>'+this.esc(this.t('massCsvJobs'))+'</h3>'+html,'<button class="btn primary" data-action="mass-csv-new">'+this.esc(this.t('massCsvNew'))+'</button><button class="btn" data-action="mass-csv-restore-open">'+this.esc(this.t('massCsvArchiveRestore'))+'</button>'+(after?'<button class="btn" data-action="mass-csv-list">'+this.esc(this.t('massCsvBack'))+'</button>':'')+(next?'<button class="btn" data-action="mass-csv-next" data-after="'+this.esc(next)+'">'+this.esc(this.t('massCsvNext'))+'</button>':''));
+        const nativeSave=typeof window.showSaveFilePicker==='function';
+        const btn=(action,job,label)=>'<button class="btn" data-action="'+action+'" data-job="'+this.esc(job.jobId)+'"'+(!nativeSave&&['mass-csv-export','mass-csv-backup-open'].includes(action)?' disabled':'')+'>'+this.esc(this.t(label))+'</button>';
+        const html=jobs.map(job=>'<section class="card"><p><bdi dir="ltr">'+this.esc(job.jobId)+'</bdi></p><p>'+this.esc(this.t(job.status==='verified'?'massCsvVerified':'massCsvIncomplete'))+' · '+this.number(job.rows,0)+' · '+this.esc(this.t('massCsvComputed'))+' : '+this.number(job.calculatedRows||0,0)+'</p><div class="toolbar">'+(job.status==='verified'?btn('mass-csv-view',job,'massCsvBrowse')+(job.calculatedRows===job.rows?btn('mass-csv-export',job,'massCsvExport'):btn('mass-csv-compute',job,'massCsvCompute'))+btn('mass-csv-backup-open',job,'massCsvArchiveSave'):(job.status==='restoring'?btn('mass-csv-restore-open',job,'massCsvArchiveRestore'):btn('mass-csv-resume',job,'massCsvResume'))+btn('mass-csv-abandon',job,'massCsvAbandon'))+'</div></section>').join('');
+        this.dialog('massCsvTitle','<p class="notice">'+this.esc(this.t('massCsvHelp'))+'</p><p>'+this.esc(this.t('massCsvCapacity'))+' : '+capacity+'</p><p class="hint">'+this.esc(this.t('massCsvExportHelp'))+'</p>'+(!nativeSave?'<p class="notice">'+this.esc(this.t('massCsvUnsupported'))+'</p>':'')+'<h3>'+this.esc(this.t('massCsvJobs'))+'</h3>'+html,'<button class="btn primary" data-action="mass-csv-new">'+this.esc(this.t('massCsvNew'))+'</button><button class="btn" data-action="mass-csv-restore-open">'+this.esc(this.t('massCsvArchiveRestore'))+'</button>'+(after?'<button class="btn" data-action="mass-csv-list">'+this.esc(this.t('massCsvBack'))+'</button>':'')+(next?'<button class="btn" data-action="mass-csv-next" data-after="'+this.esc(next)+'">'+this.esc(this.t('massCsvNext'))+'</button>':''));
     }
     massCSVSearchHTML(jobId,field='caseId',query=''){
         const option=(v,k)=>'<option value="'+v+'"'+(v===field?' selected':'')+'>'+this.esc(this.t(k))+'</option>';

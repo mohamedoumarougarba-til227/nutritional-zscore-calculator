@@ -1076,7 +1076,14 @@
     "massCsvArchiveRestore": "Restaurer / reprendre une archive chiffrée",
     "massCsvArchiveFile": "Archive .zscore-large.enc",
     "massCsvArchiveHelp": "Archive autonome de cet import, mesures et résultats conservés. Phrase secrète indispensable, à conserver séparément. Une restauration interrompue reste invisible et peut reprendre avec le même fichier. Aucun import existant n’est écrasé.",
-    "segmentTooLarge": "Un bloc technique dépasse la taille autorisée. Les données locales sont conservées."
+    "segmentTooLarge": "Un bloc technique dépasse la taille autorisée. Les données locales sont conservées.",
+    "massCsvAbandon": "Abandonner ce travail provisoire",
+    "massCsvAbandonConfirm": "Supprimer définitivement les {count} mesures provisoires de ce travail incomplet ? Les imports vérifiés et le fichier d’origine ne seront pas modifiés.",
+    "massCsvAbandoned": "Travail provisoire supprimé.",
+    "massCsvQuota": "Espace de stockage insuffisant. Libérez de l’espace ou reprenez le même fichier ultérieurement.",
+    "massCsvIdentityCollision": "Identifiant de mesure, de visite ou de résultat en double dans l’archive. Le bloc a été refusé ; les autres travaux restent intacts.",
+    "massCsvSourceLine": "Ligne physique du fichier : {line}",
+    "massCsvCheckpoint": "Dernier point confirmé : {count} mesures"
   },
   "en": {
     "pdfOedemaSuspended": "Withheld (oedema)",
@@ -2155,7 +2162,14 @@
     "massCsvArchiveRestore": "Restore / resume encrypted archive",
     "massCsvArchiveFile": ".zscore-large.enc archive",
     "massCsvArchiveHelp": "Independent archive of this import, preserving measurements and results. Keep the required passphrase separately. Interrupted restores stay unpublished and can resume with the same file. Existing imports are not overwritten.",
-    "segmentTooLarge": "A technical block exceeds the allowed size. Local data remains stored."
+    "segmentTooLarge": "A technical block exceeds the allowed size. Local data remains stored.",
+    "massCsvAbandon": "Discard this provisional job",
+    "massCsvAbandonConfirm": "Permanently delete the {count} provisional measurements of this incomplete job? Verified imports and the original file will not be changed.",
+    "massCsvAbandoned": "Provisional job removed.",
+    "massCsvQuota": "Insufficient storage space. Free space or resume the same file later.",
+    "massCsvIdentityCollision": "Duplicate measurement, visit or result identity in the archive. The block was rejected; other jobs remain unchanged.",
+    "massCsvSourceLine": "Physical source line: {line}",
+    "massCsvCheckpoint": "Last confirmed checkpoint: {count} measurements"
   },
   "ar": {
     "pdfOedemaSuspended": "معلّق (الوذمة)",
@@ -3234,6 +3248,13 @@
     "massCsvArchiveRestore": "استعادة / متابعة أرشيف مشفر",
     "massCsvArchiveFile": "أرشيف .zscore-large.enc",
     "massCsvArchiveHelp": "أرشيف مستقل للاستيراد يحفظ القياسات والنتائج. احتفظ بعبارة المرور بشكل منفصل. تبقى الاستعادة المتوقفة غير منشورة ويمكن متابعتها بالملف نفسه. لا يتم استبدال الاستيرادات الموجودة.",
-    "segmentTooLarge": "تجاوزت كتلة تقنية الحجم المسموح به. البيانات المحلية محفوظة."
+    "segmentTooLarge": "تجاوزت كتلة تقنية الحجم المسموح به. البيانات المحلية محفوظة.",
+    "massCsvAbandon": "التخلي عن هذا العمل المؤقت",
+    "massCsvAbandonConfirm": "هل تريد حذف {count} قياسًا مؤقتًا من هذا العمل غير المكتمل نهائيًا؟ لن تتغير الاستيرادات المتحقق منها أو الملف الأصلي.",
+    "massCsvAbandoned": "تم حذف العمل المؤقت.",
+    "massCsvQuota": "مساحة التخزين غير كافية. حرّر مساحة أو تابع الملف نفسه لاحقًا.",
+    "massCsvIdentityCollision": "معرّف قياس أو زيارة أو نتيجة مكرر في الأرشيف. تم رفض الكتلة وبقيت الأعمال الأخرى دون تغيير.",
+    "massCsvSourceLine": "رقم السطر الفعلي في الملف: {line}",
+    "massCsvCheckpoint": "آخر نقطة تحقق مؤكدة: {count} قياس"
   }
 }

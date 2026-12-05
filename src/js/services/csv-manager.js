@@ -65,70 +65,91 @@ class CSVManager {
     // Bounded UTF-8 source reader: never reads the entire file or accumulates
     // logical rows. Quoted newlines and doubled quotes may cross byte slices.
     // Record cap protects parsing of one malformed/oversized record, not a file.
-    static async *streamRecords(file,{chunkBytes=65536,cancelled=()=>false}={}){
-        if(!file||!Number.isSafeInteger(file.size)||file.size<1||typeof file.slice!=='function'||!Number.isInteger(chunkBytes)||chunkBytes<1||chunkBytes>1048576)throw Error('csvInvalid');
-        const decoder=new TextDecoder('utf-8',{fatal:true});
-        let raw='',quoted=false,skipLF=false;
-        for(let offset=0;offset<file.size;offset+=chunkBytes){
-            if(cancelled())throw Error('csvCancelled');
-            const text=decoder.decode(await file.slice(offset,Math.min(file.size,offset+chunkBytes)).arrayBuffer(),{stream:true});
-            for(const ch of text){
-                if(skipLF){skipLF=false;if(ch==='\n')continue;}
-                if(ch==='"')quoted=!quoted;
-                if(!quoted&&(ch==='\n'||ch==='\r')){
-                    if(raw.trim())yield raw;
-                    raw='';skipLF=ch==='\r';
-                }else{
-                    raw+=ch;
-                    if(raw.length>262144)throw Error('csvRecordTooLarge');
+    static async *streamRecords(file,{chunkBytes=65536,cancelled=()=>false,startByte=0,startLine=1,positioned=false}={}){
+        if(!file||!Number.isSafeInteger(file.size)||file.size<1||typeof file.slice!=='function'||!Number.isInteger(chunkBytes)||chunkBytes<1||chunkBytes>1048576||!Number.isSafeInteger(startByte)||startByte<0||startByte>file.size||!Number.isSafeInteger(startLine)||startLine<1)throw Error('csvInvalid');
+        const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+        let raw='',quoted=false,skipLF=false,previousCR=false,byte=startByte,line=startLine,recordByte=byte,recordLine=line;
+        const record=()=>positioned?{raw,byte:recordByte,line:recordLine}:raw;
+        try{
+            for(let offset=startByte;offset<file.size;offset+=chunkBytes){
+                if(cancelled())throw Error('csvCancelled');
+                const text=decoder.decode(await file.slice(offset,Math.min(file.size,offset+chunkBytes)).arrayBuffer(),{stream:true});
+                for(const ch of text){
+                    const cp=ch.codePointAt(0),before=byte;
+                    byte+=cp<0x80?1:cp<0x800?2:cp<0x10000?3:4;
+                    if(before===0&&cp===0xfeff){recordByte=byte;continue;}
+                    if(ch==='\r'||ch==='\n'&&!previousCR)line++;
+                    previousCR=ch==='\r';
+                    if(skipLF){skipLF=false;if(ch==='\n'){recordByte=byte;recordLine=line;continue;}}
+                    if(ch==='"')quoted=!quoted;
+                    if(!quoted&&(ch==='\n'||ch==='\r')){
+                        if(raw.trim())yield record();
+                        raw='';skipLF=ch==='\r';recordByte=byte;recordLine=line;
+                    }else{
+                        raw+=ch;
+                        if(raw.length>262144)throw Error('csvRecordTooLarge');
+                    }
                 }
             }
+            // Fatal decoding rejects an incomplete UTF-8 sequence.
+            decoder.decode();
+            if(cancelled())throw Error('csvCancelled');
+            if(quoted||byte!==file.size)throw Error('csvInvalid');
+            if(raw.trim())yield record();
+        }catch(error){
+            if(error.message!=='csvCancelled'){
+                if(error instanceof TypeError)error=Error('csvInvalid');
+                if(!error.csvLine)error.csvLine=recordLine;
+            }
+            throw error;
         }
-        // The final decoder call rejects an incomplete UTF-8 sequence.
-        const tail=decoder.decode();
-        if(tail)raw+=tail;
-        if(cancelled())throw Error('csvCancelled');
-        if(quoted)throw Error('csvInvalid');
-        if(raw.trim())yield raw;
     }
-    // Source digests intentionally cover input records, not generated IDs.
-    // A durable consumer must stage and verify a complete file before publishing.
-    // Replaying a prefix requires matching the import/config and these digests.
-    static async *streamBlocks(file,config={},limits={}){
-        const {blockRows=500,blockChars=262144,chunkBytes=65536}=limits;
-        if(!Number.isInteger(blockRows)||blockRows<1||blockRows>5000||!Number.isInteger(blockChars)||blockChars<262144||blockChars>1048576)throw Error('csvInvalid');
+    static async streamContext(file,config,chunkBytes){
         const digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)))),x=>x.toString(16).padStart(2,'0')).join('');
-        let header=null,separator=null,options=null,previous=null,ordinal=0,total=0,chars=0,records=[],entries=[];
-        const emit=async()=>{
-            const sourceDigest=await digest([previous,records]);
-            const block={ordinal:ordinal++,first:total-entries.length+1,last:total,sourceDigest,previousDigest:previous,entries};
+        let header=null,separator=null;
+        for await(const record of this.streamRecords(file,{chunkBytes,cancelled:config.cancelled,positioned:true})){
+            const raw=record.raw;
+            try{
+                if(header===null){separator=this.separator(raw);if(![...this.rows(raw,separator)].length)continue;header=raw;continue;}
+                const parsed=[...this.rows(raw,separator)];if(!parsed.length)continue;
+                if(parsed.length!==1)throw Error('csvInvalid');
+                const options=this.options(header+'\n'+raw,config);
+                const configDigest=await digest(['zscore-csv-stream-v1',header,options.headers,Object.entries(options.mapping).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),options.weightUnit,options.heightUnit,options.muacUnit,options.dateFormat,options.oedemaCodes,options.growthProfile||'who',!!options.extended]);
+                return {options,separator,configDigest,startByte:record.byte,startLine:record.line,digest};
+            }catch(error){error.csvLine=record.line;throw error;}
+        }
+        throw Error('csvInvalid');
+    }
+    // Byte checkpoints always point at the beginning of a complete UTF-8 record.
+    // Resume uses them only after the full immutable source fingerprint and
+    // configuration are verified, and the last committed block matches the job.
+    static async *streamBlocks(file,config={},limits={}){
+        const {blockRows=500,blockChars=262144,chunkBytes=65536,resume=null}=limits;
+        if(!Number.isInteger(blockRows)||blockRows<1||blockRows>5000||!Number.isInteger(blockChars)||blockChars<262144||blockChars>1048576)throw Error('csvInvalid');
+        const ctx=limits.context||await this.streamContext(file,config,chunkBytes);
+        if(resume&&(!PersonalCSVStage.validResume(resume)||resume.configDigest!==ctx.configDigest||resume.blockRows!==blockRows||resume.blockChars!==blockChars||resume.resumeByte<=ctx.startByte||resume.resumeLine<ctx.startLine))throw Error('csvStageConflict');
+        let previous=resume?.lastDigest||ctx.configDigest,ordinal=resume?.blocks||0,total=resume?.rows||0,chars=0,records=[],entries=[],lastLine=resume?.resumeLine||ctx.startLine;
+        const emit=async(byte,line)=>{
+            const sourceDigest=await ctx.digest([previous,records]);
+            const block={ordinal:ordinal++,first:total-entries.length+1,last:total,sourceDigest,previousDigest:previous,entries,resumeVersion:1,resumeByte:byte,resumeLine:line};
             previous=sourceDigest;records=[];entries=[];chars=0;
             return block;
         };
-        for await(const raw of this.streamRecords(file,{chunkBytes,cancelled:config.cancelled})){
-            if(header===null){
-                separator=this.separator(raw);
-                const h=[...this.rows(raw,separator)];
-                if(!h.length)continue;
-                header=raw;continue;
-            }
-            const parsed=[...this.rows(raw,separator)];
-            if(!parsed.length)continue;
-            if(parsed.length!==1)throw Error('csvInvalid');
-            if(options===null){
-                options=this.options(header+'\n'+raw,config);
-                previous=await digest(['zscore-csv-stream-v1',header,options.headers,Object.entries(options.mapping).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),options.weightUnit,options.heightUnit,options.muacUnit,options.dateFormat,options.oedemaCodes,options.growthProfile||'who',!!options.extended]);
-            }
+        for await(const record of this.streamRecords(file,{chunkBytes,cancelled:config.cancelled,startByte:resume?.resumeByte??ctx.startByte,startLine:resume?.resumeLine??ctx.startLine,positioned:true})){
+            const raw=record.raw;
+            let parsed;
+            try{parsed=[...this.rows(raw,ctx.separator)];if(!parsed.length)continue;if(parsed.length!==1)throw Error('csvInvalid');}
+            catch(error){error.csvLine=record.line;throw error;}
             if(entries.length&&(entries.length>=blockRows||chars+raw.length>blockChars)){
-                yield await emit();
+                yield await emit(record.byte,record.line);
                 if(config.cancelled?.())throw Error('csvCancelled');
             }
-            const child=this.child(parsed[0],options,total+2);
-            records.push(raw);entries.push(child);chars+=raw.length;total++;
+            const child=this.child(parsed[0],ctx.options,record.line);
+            records.push(raw);entries.push(child);chars+=raw.length;total++;lastLine=record.line;
         }
         if(!total)throw Error('csvInvalid');
         if(config.cancelled?.())throw Error('csvCancelled');
-        if(entries.length)yield await emit();
+        if(entries.length)yield await emit(file.size,lastLine);
     }
     // Hash a Blob in fixed-size slices. Domain-separated chained hashes are
     // not the conventional SHA-256(file); the version and byte size bind the
@@ -145,26 +166,32 @@ class CSVManager {
         if(cancelled())throw Error('csvCancelled');
         return Array.from(new Uint8Array(previous),b=>b.toString(16).padStart(2,'0')).join('');
     }
-    // A stage is deliberately NOT a published workspace or a patient import.
-    // A storage adapter commits every block and checkpoint in one transaction.
-    // Resume revalidates the complete immutable Blob then replays the prefix.
+    // A stage is not a published workspace. Legacy checkpoints replay the
+    // prefix; new checkpoints skip normalization and writes for committed rows.
+    // The full source byte fingerprint is ALWAYS verified before either path.
     static async stageFile(file,jobId,store,config={},limits={}){
         if(typeof jobId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(jobId))throw Error('csvInvalid');
-        const blockRows=limits.blockRows??500,blockChars=limits.blockChars??262144;
+        const blockRows=limits.blockRows??500,blockChars=limits.blockChars??262144,chunkBytes=limits.chunkBytes??65536;
+        if(!Number.isInteger(blockRows)||blockRows<1||blockRows>5000||!Number.isInteger(blockChars)||blockChars<262144||blockChars>1048576)throw Error('csvInvalid');
         const fingerprint=await this.sourceFingerprint(file,config.cancelled);
-        let spec=null,blocks=0,rows=0,lastDigest=null;
-        for await(const block of this.streamBlocks(file,config,{blockRows,blockChars,chunkBytes:limits.chunkBytes??65536})){
-            if(!spec){
-                const configuration={growthProfile:config.growthProfile||'who',extended:!!config.extended,weightUnit:config.weightUnit??'g',heightUnit:config.heightUnit??'cm',muacUnit:config.muacUnit??'mm',dateFormat:config.dateFormat??'iso',oedemaCodes:config.oedemaCodes??'text',...(config.mapping?{mapping:{...config.mapping}}:{})};
-                spec={jobId,version:1,fingerprint,bytes:file.size,configDigest:block.previousDigest,blockRows,blockChars,configuration};
-                await store.begin(spec);
+        const context=await this.streamContext(file,config,chunkBytes);
+        const configuration={growthProfile:config.growthProfile||'who',extended:!!config.extended,weightUnit:config.weightUnit??'g',heightUnit:config.heightUnit??'cm',muacUnit:config.muacUnit??'mm',dateFormat:config.dateFormat??'iso',oedemaCodes:config.oedemaCodes??'text',...(config.mapping?{mapping:{...config.mapping}}:{})};
+        const spec={jobId,version:1,fingerprint,bytes:file.size,configDigest:context.configDigest,blockRows,blockChars,configuration};
+        if(config.cancelled?.())throw Error('csvCancelled');
+        await store.begin(spec,{requireExisting:!!config.requireExisting});
+        const resume=typeof store.resumeCheckpoint==='function'?await store.resumeCheckpoint(jobId):null;
+        if(resume&&!PersonalCSVStage.sameSpec(resume,spec))throw Error('csvStageConflict');
+        let blocks=resume?.blocks||0,rows=resume?.rows||0,lastDigest=resume?.lastDigest||null;
+        if(resume)config.progress?.(rows);
+        try{
+            for await(const block of this.streamBlocks(file,config,{blockRows,blockChars,chunkBytes,context,resume})){
+                await store.append(jobId,block);
+                blocks++;rows=block.last;lastDigest=block.sourceDigest;
+                config.progress?.(rows);
+                if(config.cancelled?.())throw Error('csvCancelled');
             }
-            await store.append(jobId,block);
-            blocks++;rows=block.last;lastDigest=block.sourceDigest;
-            config.progress?.(rows);
-            if(config.cancelled?.())throw Error('csvCancelled');
-        }
-        return store.finish(jobId,{blocks,rows,lastDigest});
+            return await store.finish(jobId,{blocks,rows,lastDigest});
+        }catch(error){error.csvCheckpoint=rows;throw error;}
     }
     static async inspectFile(file,cancelled=()=>false){
         const sample=[];
@@ -257,7 +284,8 @@ class CSVManager {
     }
 }
 // Isolated PERSONAL staging only. No organization data, auth session,
-// legacy database upgrade, automatic publication or destructive cleanup.
+// legacy database upgrade or automatic publication. Explicit abandonment
+// is restricted to an unchanged unpublished job and its own records.
 class PersonalCSVStage {
     static dbName='ZScoreNiger-personal-csv-staging-v1';
     constructor(db){this.db=db;}
@@ -335,10 +363,15 @@ class PersonalCSVStage {
     }
     static sameSpec(a,b){return ['jobId','version','fingerprint','bytes','configDigest','blockRows','blockChars'].every(k=>a[k]===b[k]);}
     static matchesBlock(a,b){return a&&['ordinal','first','last','sourceDigest','previousDigest'].every(k=>a[k]===b[k]);}
+    static validResume(job){
+        return job?.status==='staging'&&job.resumeVersion===1&&Number.isSafeInteger(job.blocks)&&job.blocks>0&&Number.isSafeInteger(job.rows)&&job.rows>0&&Number.isSafeInteger(job.resumeByte)&&job.resumeByte>0&&job.resumeByte<=job.bytes&&Number.isSafeInteger(job.resumeLine)&&job.resumeLine>0&&/^[a-f0-9]{64}$/.test(job.lastDigest);
+    }
     static next(job,b){
         const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
         if(!job||job.status!=='staging'||!Number.isSafeInteger(b.ordinal)||b.ordinal!==job.blocks||b.first!==job.rows+1||!Number.isSafeInteger(b.last)||b.last<b.first||!Array.isArray(b.entries)||b.entries.length!==b.last-b.first+1||b.entries.length>job.blockRows||!hex(b.sourceDigest)||b.previousDigest!==job.lastDigest)throw Error('csvStageConflict');
-        return {...job,blocks:job.blocks+1,rows:b.last,lastDigest:b.sourceDigest};
+        const checkpoint=b.resumeVersion===1?{resumeVersion:1,resumeByte:b.resumeByte,resumeLine:b.resumeLine}:{};
+        if(b.resumeVersion!==undefined&&(b.resumeVersion!==1||!Number.isSafeInteger(b.resumeByte)||b.resumeByte<1||b.resumeByte>job.bytes||b.resumeByte<=(job.resumeByte||0)||!Number.isSafeInteger(b.resumeLine)||b.resumeLine<(job.resumeLine||1)))throw Error('csvStageConflict');
+        return {...job,blocks:job.blocks+1,rows:b.last,lastDigest:b.sourceDigest,...checkpoint};
     }
     static finished(job,summary){
         if(!job||!['staging','verified'].includes(job.status)||job.blocks!==summary.blocks||job.rows!==summary.rows||job.lastDigest!==summary.lastDigest||job.rows<1)throw Error('csvStageConflict');
@@ -352,14 +385,35 @@ class PersonalCSVStage {
             tx.oncomplete=()=>resolve(result);
             tx.onabort=tx.onerror=()=>reject(error||tx.error||Error('csvStageStorage'));
             const read=(store,key,cb)=>{const req=tx.objectStore(store).get(key);req.onsuccess=()=>{try{cb(req.result);}catch(e){fail(e);}};};
-            try{fn(tx,read,v=>{result=v;});}catch(e){fail(e);}
+            try{fn(tx,read,v=>{result=v;},fail);}catch(e){fail(e);}
         });
     }
-    begin(spec){
+    begin(spec,{requireExisting=false}={}){
         return this.#tx(['jobs'],'readwrite',(tx,read,done)=>read('jobs',spec.jobId,job=>{
             if(job){if(!PersonalCSVStage.sameSpec(job,spec))throw Error('csvStageConflict');done(job);return;}
+            if(requireExisting)throw Error('csvStageConflict');
             const next={...spec,status:'staging',blocks:0,rows:0,lastDigest:spec.configDigest};
             tx.objectStore('jobs').add(next);done(next);
+        }));
+    }
+    resumeCheckpoint(jobId){
+        return this.#tx(['jobs','blocks'],'readonly',(_,read,done)=>read('jobs',jobId,job=>{
+            if(!PersonalCSVStage.validResume(job)){done(null);return;}
+            read('blocks',[jobId,job.blocks-1],block=>{
+                if(!block||block.last!==job.rows||block.ordinal!==job.blocks-1||block.sourceDigest!==job.lastDigest||block.resumeVersion!==1||block.resumeByte!==job.resumeByte||block.resumeLine!==job.resumeLine)throw Error('csvStageConflict');
+                done(job);
+            });
+        }));
+    }
+    // Atomic range deletes touch only the confirmed unpublished job. Refuse
+    // stale confirmation if another tab has progressed or published the job.
+    abandon(jobId,expected){
+        return this.#tx(['jobs','blocks','lookup'],'readwrite',(tx,read,done)=>read('jobs',jobId,job=>{
+            if(!job||!['staging','restoring'].includes(job.status)||expected?.jobId!==jobId||!['status','blocks','rows','lastDigest','archiveTag','fingerprint','configDigest'].every(k=>job[k]===expected[k]))throw Error('csvStageConflict');
+            const range=IDBKeyRange.bound([jobId],[jobId,[]],false,true);
+            tx.objectStore('blocks').delete(range);
+            tx.objectStore('lookup').delete(range);
+            tx.objectStore('jobs').delete(jobId);done(true);
         }));
     }
     append(jobId,block){
@@ -424,7 +478,7 @@ class PersonalCSVStage {
         }));
     }
     appendRestore(jobId,block,digest,archiveTag){
-        return this.#tx(['jobs','blocks','lookup'],'readwrite',(tx,read,done)=>read('jobs',jobId,job=>{
+        return this.#tx(['jobs','blocks','lookup'],'readwrite',(tx,read,done,fail)=>read('jobs',jobId,job=>{
             if(!job||job.archiveTag!==archiveTag||!['restoring','verified'].includes(job.status))throw Error('csvStageConflict');
             if(block.ordinal<job.blocks){
                 read('blocks',[jobId,block.ordinal],old=>{
@@ -442,8 +496,17 @@ class PersonalCSVStage {
             for(const item of PersonalCSVStage.lookupRows(jobId,block))lookup.add(item);
             // Fixed ordinal and offset make duplicate IDs within this archive
             // a unique-key violation across blocks, without a memory-wide Set.
-            for(const child of block.entries)for(const field of ['id','visitId'])lookup.add({jobId,field:'restore-'+field,key:child[field],ordinal:0,offset:0});
-            for(const result of block.results||[])lookup.add({jobId,field:'restore-resultId',key:result.id,ordinal:0,offset:0});
+            const addIdentity=item=>{
+                const req=lookup.add(item);
+                req.onerror=event=>{
+                    if(req.error?.name==='ConstraintError'){
+                        event.preventDefault();event.stopPropagation();
+                        fail(Error('csvStageIdentityCollision'));
+                    }
+                };
+            };
+            for(const child of block.entries)for(const field of ['id','visitId'])addIdentity({jobId,field:'restore-'+field,key:child[field],ordinal:0,offset:0});
+            for(const result of block.results||[])addIdentity({jobId,field:'restore-resultId',key:result.id,ordinal:0,offset:0});
             tx.objectStore('jobs').put(next);done(next);
         }));
     }
@@ -491,12 +554,13 @@ class MassCSVArchive {
         for(let i=0;i<block.entries.length;i++){
             const child=block.entries[i];
             HistoryManager.checkChild(child);
-            if(typeof child.visitId!=='string'||!child.visitId||child.visitId.length>200||ids.has(child.id)||visits.has(child.visitId))throw Error('csvStageConflict');
+            if(typeof child.visitId!=='string'||!child.visitId||child.visitId.length>200)throw Error('csvStageConflict');
+            if(ids.has(child.id)||visits.has(child.visitId))throw Error('csvStageIdentityCollision');
             ids.add(child.id);visits.add(child.visitId);
             if(block.results){
                 const result=block.results[i];
                 HistoryManager.checkResult(result,new Set([child.id]));HistoryManager.checkPair(child,result);
-                if(results.has(result.id))throw Error('csvStageConflict');results.add(result.id);
+                if(results.has(result.id))throw Error('csvStageIdentityCollision');results.add(result.id);
             }
         }
     }
