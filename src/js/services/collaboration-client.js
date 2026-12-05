@@ -64,6 +64,10 @@ const rpcFields=Object.freeze({
     collab_inspect_service_backup:{target_org:'uuid',target_service:'uuid',ciphertext:'backupCipher',mac:'hex'},
     collab_restore_service_backup:{target_org:'uuid',target_service:'uuid',ciphertext:'backupCipher',mac:'hex',expected_plan_digest:'hex',safety_backup_id:'uuid',request_key:'uuid'},
     collab_service_restore_receipts:{target_org:'uuid',target_service:'uuid',target_request:'uuid?',after_request:'uuid?',page_size:'page50'},
+    collab_begin_segmented_service_export:{target_org:'uuid',target_service:'uuid',request_key:'uuid'},
+    collab_next_segmented_service_export:{target_org:'uuid',target_service:'uuid',target_backup:'uuid',expected_sequence:'positiveRevision',previous_digest:'hex'},
+    collab_cancel_segmented_service_export:{target_org:'uuid',target_service:'uuid',target_backup:'uuid'},
+    collab_inspect_segmented_service_frame:{target_org:'uuid',target_service:'uuid',envelope:'serviceSegment'},
     collab_service_activity:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_offset:'activityOffset',page_size:'page50'},
     collab_platform_is_admin:{},
     collab_platform_set_quota:{target:'uuid',org_limit:'quota?',service_limit:'quota?',expected_revision:'revision',reason:'text500',request_key:'uuid'},
@@ -235,6 +239,137 @@ async function safeBackupEnvelope(v,scope){
     assert(digest===v.digest,'invalid_response');
     return Object.freeze({...v,counts:Object.freeze({...v.counts})});
 }
+
+// H23 v2 transport is intentionally not yet exposed as a user-facing backup.
+// Server authentication + exact chain and terminal verification are distinct
+// from restoration. No plaintext clinical data, key, or full-file Blob.
+const segmentKeys=['format','version','key_version','backup_id','organization_id','service_id','created_at','kind','sequence','previous_digest','dataset','row_count','complete','counts','segment_count','ciphertext','mac','cipher_digest','digest'];
+const nonnegative=v=>Number.isSafeInteger(v)&&v>=0;
+function serviceSegmentShape(v){
+    if(!backupExact(v,segmentKeys)||v.format!=='zscore-service-segmented-backup'||v.version!==2||v.key_version!==1||
+        ![v.backup_id,v.organization_id,v.service_id].every(uuid)||!backupDate(v.created_at)||!nonnegative(v.sequence)||
+        !backupCipher(v.ciphertext)||v.ciphertext.length>750000||![v.mac,v.digest,v.cipher_digest].every(backupHex)||
+        typeof v.complete!=='boolean'||!nonnegative(v.row_count)||v.row_count>64)return false;
+    if(v.kind==='header')return v.sequence===0&&v.previous_digest===null&&v.dataset===null&&v.row_count===0&&!v.complete&&v.counts===null&&v.segment_count===null;
+    if(v.sequence<1||!backupHex(v.previous_digest))return false;
+    if(v.kind==='segment')return backupFields.includes(v.dataset)&&(v.row_count>0||v.complete)&&v.counts===null&&v.segment_count===null;
+    return v.kind==='manifest'&&v.dataset===null&&v.row_count===0&&v.complete&&backupExact(v.counts,backupFields)&&
+        backupFields.every(k=>nonnegative(v.counts[k]))&&v.segment_count===v.sequence-1&&v.segment_count>=backupFields.length;
+}
+async function safeServiceSegment(v,scope){
+    assert(serviceSegmentShape(v)&&backupScope(v,scope),'invalid_response');
+    // Snapshot the caller-owned envelope before hashing.
+    const frame=Object.freeze({...v,counts:v.counts===null?null:Object.freeze({...v.counts})});
+    const bytes=Uint8Array.from(atob(frame.ciphertext),c=>c.charCodeAt(0));
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    assert(digest===frame.cipher_digest,'invalid_response');
+    return frame;
+}
+function serviceSegmentMetadata(frame){
+    const {ciphertext,mac,...metadata}=frame;return metadata;
+}
+class ServiceSegmentChain {
+    constructor(scope){
+        assert(scope?.kind==='organization'&&[scope.accountId,scope.organizationId,scope.serviceId].every(uuid),'forbidden');
+        this.scope=Object.freeze({...scope});this.header=null;this.last=null;this.dataset=0;this.counts=Object.fromEntries(backupFields.map(k=>[k,0]));this.manifest=null;
+    }
+    async accept(raw){
+        const frame=await safeServiceSegment(raw,this.scope);
+        assert(!this.manifest,'invalid_response');
+        if(!this.header){assert(frame.kind==='header','invalid_response');this.header=this.last=frame;return frame;}
+        assert(frame.backup_id===this.header.backup_id&&frame.created_at===this.header.created_at&&
+            frame.sequence===this.last.sequence+1&&frame.previous_digest===this.last.digest,'invalid_response');
+        if(frame.kind==='manifest'){
+            assert(this.dataset===backupFields.length&&backupFields.every(k=>this.counts[k]===frame.counts[k]),'invalid_response');
+            this.manifest=frame;
+        }else{
+            assert(frame.kind==='segment'&&this.dataset<backupFields.length&&frame.dataset===backupFields[this.dataset],'invalid_response');
+            const count=this.counts[frame.dataset]+frame.row_count;
+            assert(nonnegative(count),'invalid_response');this.counts[frame.dataset]=count;
+            if(frame.complete)this.dataset++;
+        }
+        this.last=frame;return frame;
+    }
+    finish(){assert(this.manifest,'invalid_response');return this.manifest;}
+}
+class SegmentedServiceBackup {
+    static magic='ZSCORESERVICE2\n';
+    static maxFrame=1000000;
+    static scopeParams(scope){return {target_org:scope.organizationId,target_service:scope.serviceId};}
+    static current(client,scope,cancelled){
+        if(cancelled())throw fail('backup_cancelled');
+        assert(client?.state?.phase==='ready'&&client.state.accountId===scope.accountId,'forbidden');
+    }
+    static frameBytes(frame){
+        const bytes=new TextEncoder().encode(JSON.stringify(frame));
+        assert(bytes.length>0&&bytes.length<=this.maxFrame,'invalid_response');
+        const result=new Uint8Array(4+bytes.length);new DataView(result.buffer).setUint32(0,bytes.length);result.set(bytes,4);return result;
+    }
+    static async *frames(file,{cancelled=()=>false}={}){
+        assert(file instanceof Blob&&Number.isSafeInteger(file.size)&&file.size>this.magic.length,'invalid_input');
+        assert(await file.slice(0,this.magic.length).text()===this.magic,'invalid_input');
+        let offset=this.magic.length;
+        while(offset<file.size){
+            if(cancelled())throw fail('backup_cancelled');
+            assert(file.size-offset>=4,'invalid_input');
+            const size=new DataView(await file.slice(offset,offset+4).arrayBuffer()).getUint32(0);offset+=4;
+            assert(size>0&&size<=this.maxFrame&&size<=file.size-offset,'invalid_input');
+            let value;try{value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await file.slice(offset,offset+size).arrayBuffer()));}
+            catch(_){throw fail('invalid_input');}
+            offset+=size;yield value;
+        }
+    }
+    static async authenticate(client,chain,frame,cancelled){
+        this.current(client,chain.scope,cancelled);
+        const metadata=await client.rpc('collab_inspect_segmented_service_frame',{...this.scopeParams(chain.scope),envelope:frame});
+        this.current(client,chain.scope,cancelled);
+        assert(JSON.stringify(canonicalEvidence(metadata))===JSON.stringify(canonicalEvidence(serviceSegmentMetadata(frame))),'invalid_response');
+    }
+    static async inspect(client,scope,file,{cancelled=()=>false,progress=()=>{}}={}){
+        const chain=new ServiceSegmentChain(scope);
+        for await(const raw of this.frames(file,{cancelled})){
+            const frame=await chain.accept(raw);await this.authenticate(client,chain,frame,cancelled);progress(frame.sequence);
+        }
+        this.current(client,chain.scope,cancelled);return chain.finish();
+    }
+    // Sink is caller-owned, abortable, and must not publish until close succeeds.
+    // Prefix resume copies a complete, server-authenticated prefix into a NEW
+    // sink. It never truncates the source file. Restore permission is required
+    // for prefix authentication; ordinary export only needs export permission.
+    // Lost final response: replay the same sequence/previous digest on the server.
+    static async write(client,scope,sink,{requestKey=null,prefix=null,cancelled=()=>false,progress=()=>{},checkpoint=()=>{}}={}){
+        const chain=new ServiceSegmentChain(scope);
+        const send=async frame=>{
+            this.current(client,chain.scope,cancelled);await sink.write(this.frameBytes(frame));
+            this.current(client,chain.scope,cancelled);
+            await checkpoint(Object.freeze({backupId:frame.backup_id,sequence:frame.sequence,digest:frame.digest,complete:frame.kind==='manifest'}));
+            progress(frame.sequence);
+        };
+        this.current(client,chain.scope,cancelled);
+        assert(sink&&typeof sink.write==='function','invalid_input');
+        if(prefix!==null){
+            assert(requestKey===null,'invalid_input');
+            await sink.write(new TextEncoder().encode(this.magic));
+            for await(const raw of this.frames(prefix,{cancelled})){
+                const frame=await chain.accept(raw);await this.authenticate(client,chain,frame,cancelled);await send(frame);
+            }
+            assert(chain.header,'invalid_input');
+        }else{
+            assert(uuid(requestKey),'invalid_input');
+            const raw=await client.rpc('collab_begin_segmented_service_export',{...this.scopeParams(chain.scope),request_key:requestKey});
+            const frame=await chain.accept(raw);
+            this.current(client,chain.scope,cancelled);
+            await sink.write(new TextEncoder().encode(this.magic));await send(frame);
+        }
+        while(!chain.manifest){
+            this.current(client,chain.scope,cancelled);
+            const raw=await client.rpc('collab_next_segmented_service_export',{...this.scopeParams(chain.scope),target_backup:chain.header.backup_id,expected_sequence:chain.last.sequence+1,previous_digest:chain.last.digest});
+            const frame=await chain.accept(raw);await send(frame);
+        }
+        return chain.finish();
+    }
+}
+
 async function verifySafetyBackup(file,expected,scope){
     assert(file instanceof Blob&&file.size>0&&file.size<=1550000,'invalid_input');
     let raw;try{raw=JSON.parse(await file.text());}catch(_){throw fail('invalid_input');}
@@ -320,6 +455,7 @@ function validateField(type,value){
     case 'hex':return typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
     case 'isoDate':return validISODate(value);
     case 'backupCipher':return backupCipher(value);
+    case 'serviceSegment':return serviceSegmentShape(value);
     case 'activityOffset':return Number.isInteger(value)&&value>=0&&value<=10000;
     case 'revision':return Number.isSafeInteger(value)&&value>=0;
     case 'positiveRevision':return Number.isSafeInteger(value)&&value>=1;
@@ -354,7 +490,7 @@ function validatedRpc(name,args){
         exactEvidence(args.observation,args.evidence_text);
     }
     // Snapshot caller-owned observations, transfer items and permissions before any await.
-    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):spec[k]==='transferItems'?args[k].map(item=>({subject_key:item.subject_key,visit_key:item.visit_key,observation:{...item.observation}})):spec[k]==='transferOrdinals'?[...args[k]].sort((a,b)=>a-b):args[k]]));
+    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):spec[k]==='transferItems'?args[k].map(item=>({subject_key:item.subject_key,visit_key:item.visit_key,observation:{...item.observation}})):spec[k]==='transferOrdinals'?[...args[k]].sort((a,b)=>a-b):spec[k]==='serviceSegment'?{...args[k],counts:args[k].counts===null?null:{...args[k].counts}}:args[k]]));
 }
 // A recovery capsule is NOT a service backup or a personal archive.
 // Initially only create operations are supported: the create RPC binds the lot
@@ -676,7 +812,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup});}
 
 })();

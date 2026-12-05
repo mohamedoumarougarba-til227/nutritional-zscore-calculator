@@ -407,3 +407,90 @@ test('restore receipt history is scoped, cursor-bound and never treats a missing
     assert.throws(()=>safeRestoreReceiptRows([row,row],scope,{page_size:20}),{code:'invalid_response'});
     assert.throws(()=>validatedRpc('collab_service_restore_receipts',{...params,after_request:factor}),{code:'invalid_input'});
 });
+
+
+function syntheticServiceFrames(){
+    // Mock transport only; the server-side MAC/crypto is separately tested in SQL.
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge};
+    const keys=['lots','contributions','events','evidence','requests','items','decisions','materializations'];
+    const frames=[],counts=Object.fromEntries(keys.map(k=>[k,k==='lots'?65:k==='contributions'?2:0]));
+    const add=(kind,dataset,row_count,complete,totals=null)=>{
+        const sequence=frames.length;
+        const frame={format:'zscore-service-segmented-backup',version:2,key_version:1,backup_id:challenge,organization_id:factor,service_id:challenge,created_at:'2026-12-05T00:00:00Z',kind,sequence,previous_digest:frames.at(-1)?.digest??null,dataset,row_count,complete,counts:totals,segment_count:kind==='manifest'?sequence-1:null,ciphertext:'YWJj',mac:'a'.repeat(64),cipher_digest:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',digest:(sequence+1).toString(16).padStart(64,'0')};
+        frames.push(frame);return frame;
+    };
+    add('header',null,0,false);
+    add('segment','lots',64,false);add('segment','lots',1,true);
+    for(const k of keys.slice(1))add('segment',k,counts[k],true);
+    add('manifest',null,0,true,counts);
+    const calls=[];
+    const mock={state:{phase:'ready',accountId:id},async rpc(name,p){
+        calls.push([name,p]);
+        assert.equal(p.target_org,scope.organizationId);assert.equal(p.target_service,scope.serviceId);
+        if(name==='collab_begin_segmented_service_export'){assert.equal(p.request_key,id);return frames[0];}
+        if(name==='collab_next_segmented_service_export'){assert.equal(p.target_backup,challenge);assert.equal(p.previous_digest,frames[p.expected_sequence-1].digest);return frames[p.expected_sequence];}
+        if(name==='collab_inspect_segmented_service_frame'){const {ciphertext,mac,...m}=frames[p.envelope.sequence];return m;}
+        assert.fail('unexpected RPC');
+    }};
+    return {scope,keys,frames,counts,calls,mock};
+}
+
+test('segmented service chain accepts all eight datasets and rejects scope, order, missing frames and false totals',async()=>{
+    const {safeServiceSegment,ServiceSegmentChain,validatedRpc}=require('../../src/js/services/collaboration-client.js');
+    const {scope,frames,counts}=syntheticServiceFrames();
+    const chain=new ServiceSegmentChain(scope);
+    for(const f of frames)await chain.accept(f);
+    assert.deepEqual(chain.finish().counts,counts);
+    await assert.rejects(chain.accept(frames.at(-1)),{code:'invalid_response'});
+    for(const changed of [{...frames[0],service_id:id},{...frames[0],cipher_digest:'b'.repeat(64)},{...frames[0],rows:[]}]){
+        await assert.rejects(safeServiceSegment(changed,scope),{code:'invalid_response'});
+    }
+    const missing=new ServiceSegmentChain(scope);await missing.accept(frames[0]);
+    await assert.rejects(missing.accept(frames[2]),{code:'invalid_response'});
+    await assert.rejects(missing.accept({...frames[1],dataset:'events'}),{code:'invalid_response'});
+    await assert.rejects(missing.accept({...frames[1],complete:false,row_count:0}),{code:'invalid_response'});
+    const falseTotals=new ServiceSegmentChain(scope);
+    for(const f of frames.slice(0,-1))await falseTotals.accept(f);
+    await assert.rejects(falseTotals.accept({...frames.at(-1),counts:{...counts,lots:66}}),{code:'invalid_response'});
+    assert.throws(()=>falseTotals.finish(),{code:'invalid_response'});
+    const args={target_org:factor,target_service:challenge,envelope:frames[0]};
+    assert.deepEqual(validatedRpc('collab_inspect_segmented_service_frame',args),args);
+    assert.throws(()=>validatedRpc('collab_inspect_segmented_service_frame',{...args,envelope:{...frames[0],rows:[]}}),{code:'invalid_input'});
+});
+
+test('segmented service export writes bounded frames, authenticates every frame on inspection and resumes into a new sink',async()=>{
+    const {SegmentedServiceBackup:B}=require('../../src/js/services/collaboration-client.js');
+    const {scope,frames,mock,calls,counts}=syntheticServiceFrames(),chunks=[],checkpoints=[];
+    const sink={async write(bytes){assert.ok(bytes.length<=B.maxFrame+4);chunks.push(bytes);}};
+    const manifest=await B.write(mock,scope,sink,{requestKey:id,checkpoint:c=>checkpoints.push(c)});
+    assert.deepEqual(manifest.counts,counts);
+    assert.equal(checkpoints.length,frames.length);assert.equal(checkpoints.at(-1).complete,true);
+    const file=new Blob(chunks);
+    assert.equal((await B.inspect(mock,scope,file)).digest,manifest.digest);
+    assert.equal(calls.filter(([name])=>name==='collab_inspect_segmented_service_frame').length,frames.length);
+    const prefix=new Blob(chunks.slice(0,4)),resumed=[],before=calls.length;
+    assert.equal((await B.write(mock,scope,{write:async b=>resumed.push(b)},{prefix})).digest,manifest.digest);
+    const resumeCalls=calls.slice(before);
+    assert.equal(resumeCalls.filter(([name])=>name==='collab_begin_segmented_service_export').length,0);
+    assert.equal(resumeCalls.find(([name])=>name==='collab_next_segmented_service_export')[1].expected_sequence,3);
+    assert.deepEqual(await new Blob(resumed).arrayBuffer(),await file.arrayBuffer());
+    await assert.rejects(B.inspect(mock,scope,prefix),{code:'invalid_response'});
+    await assert.rejects(B.inspect(mock,scope,file.slice(0,-1)),{code:'invalid_input'});
+    await assert.rejects(B.inspect(mock,scope,new Blob([file,chunks[1]])),{code:'invalid_response'});
+    const denied={...mock,state:{phase:'ready',accountId:factor}};
+    await assert.rejects(B.write(denied,scope,sink,{requestKey:id}),{code:'forbidden'});
+});
+
+test('segmented service export stops on uncertain RPC or sink failure and never emits a complete checkpoint',async()=>{
+    const {SegmentedServiceBackup:B}=require('../../src/js/services/collaboration-client.js');
+    const {scope,frames,mock}=syntheticServiceFrames(),seen=[];
+    const broken={...mock,async rpc(name,args){if(name==='collab_next_segmented_service_export'&&args.expected_sequence===2)throw Error('network');return mock.rpc(name,args);}};
+    await assert.rejects(B.write(broken,scope,{write:async()=>{}},{requestKey:id,checkpoint:c=>seen.push(c)}),/network/);
+    assert.equal(seen.at(-1).sequence,1);assert.ok(seen.every(c=>!c.complete));
+    let writes=0;
+    await assert.rejects(B.write(mock,scope,{write:async()=>{if(++writes===3)throw Error('disk');}},{requestKey:id}),/disk/);
+    await assert.rejects(B.write(mock,scope,{write:async()=>{}},{requestKey:id,cancelled:()=>true}),{code:'backup_cancelled'});
+    const wrong={...mock,async rpc(name,args){if(name==='collab_inspect_segmented_service_frame')return {};return mock.rpc(name,args);}};
+    const prefix=new Blob([new TextEncoder().encode(B.magic),B.frameBytes(frames[0])]);
+    await assert.rejects(B.write(wrong,scope,{write:async()=>{}},{prefix}),{code:'invalid_response'});
+});
