@@ -1286,8 +1286,7 @@ class CollaborationAccountPanel{
             const validate=window.CollaborationObservation.sessionRecoveryItem;
             if(active){
                 const live=active.forScope(scope,lot.id);
-                const same=await helper.using(store=>helper.prepare(store,scope,lot.id,live,password));
-                if(same!==saved.token)throw coded('pending_request');
+                if(!helper.sameItem(scope,lot.id,live,item))throw coded('pending_request');
             }
             if(discard){
                 if(active||!window.confirm(this.#t('durableDiscardConfirm')))return;
@@ -1336,17 +1335,25 @@ class CollaborationAccountPanel{
         const scope=this.#workspace.scope,lot=this.#lot.id;
         if(this.#sessionRecovery.forAccount(scope.accountId))throw coded('pending_request');
         await this.#guardNewDurable(scope,lot);
+        if(this.#workspace?.scope!==scope||this.#lot?.id!==lot)throw coded('forbidden');
         const item=this.#clinicalRequests.begin(scope,lot,name,args);
+        let dispatched=false;
         try{
             if(recoverableClinicalWrite(name))await this.#sessionRecovery.seal(scope,lot,item,window.CollaborationObservation.sessionRecoveryItem);
             const durable=recoverableClinicalWrite(name)?await this.#prepareDurable(scope,lot,item):null;
             if(this.#workspace?.scope!==scope||this.#lot?.id!==lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
+            dispatched=true;
             const out=this.#clinicalRequests.accept(item,await this.#client.rpc(item.name,item.payload));
             await this.#ackDurable(scope,lot,durable);
             if(recoverableClinicalWrite(name))this.#sessionRecovery.clear();
             return out;
         }
         catch(e){
+            // Before dispatch, a competing persisted operation takes priority. Never erase it.
+            if(!dispatched&&e?.code==='pending_request'){
+                this.#clinicalRequests.clear();if(this.#sessionRecovery.matchesItem(scope,lot,item))this.#sessionRecovery.clear();
+                await this.#readDurableStatus(scope,lot);
+            }
             // Only an explicit rejection of the first attempt may discard its request identity.
             if(['invalid_input','forbidden','quota_or_rate_limit','revision_conflict','request_conflict'].includes(e?.code)){this.#clinicalRequests.clear();if(recoverableClinicalWrite(name)&&this.#sessionRecovery.matchesItem(scope,lot,item))this.#sessionRecovery.clear();}
             throw e;

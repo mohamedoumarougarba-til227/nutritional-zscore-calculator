@@ -474,6 +474,7 @@ class DurableClinicalRecovery {
         if(!record)return null;
         return {item:await openClinicalRecovery(scope,lot,record.blob,password),token:record.token};
     }
+    static sameItem(scope,lot,a,b){return JSON.stringify(canonicalEvidence(sessionRecoveryItem(scope,lot,a)))===JSON.stringify(canonicalEvidence(sessionRecoveryItem(scope,lot,b)));}
     static async prepare(store,scope,lot,item,password){
         const slot=await this.slot(scope,lot),checked=sessionRecoveryItem(scope,lot,item);
         let record=this.checkedRecord(await store.read(slot),slot);
@@ -485,7 +486,7 @@ class DurableClinicalRecovery {
             if(record.token===candidate.token)return record.token;
         }
         const original=await openClinicalRecovery(scope,lot,record.blob,password);
-        assert(JSON.stringify(canonicalEvidence(original))===JSON.stringify(canonicalEvidence(checked)),'pending_request');
+        assert(this.sameItem(scope,lot,original,checked),'pending_request');
         return record.token;
     }
     static async acknowledge(store,scope,lot,token){

@@ -309,6 +309,7 @@
     "docs/maintenance/auth-email-templates/13-identity-unlinked.html",
     "docs/maintenance/auth-email-templates/LIRE-MOI.md",
     "docs/maintenance/auth-email-templates/SUJETS.txt",
-    "supabase/migrations/20261205003144_collaboration_restore_receipts.sql"
+    "supabase/migrations/20261205003144_collaboration_restore_receipts.sql",
+    "tools/scripts/qualify-disaster-recovery.cjs"
   ]
 }
