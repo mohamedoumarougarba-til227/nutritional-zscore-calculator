@@ -637,3 +637,35 @@ test('concurrent first queue writers cannot mix passphrases and cannot silently 
         });
     }finally{global.indexedDB=oldDB;global.IDBKeyRange=oldRange;}
 });
+
+
+test('native segmented save closes only after final manifest and aborts on write, close or scope failure',async()=>{
+    const {SegmentedServiceBackup:B}=require('../../src/js/services/collaboration-client.js');
+    const {scope,frames,mock}=syntheticServiceFrames();
+    const fixture=(failure=null)=>{
+        let writes=0;const calls=[],chunks=[];
+        const handle={async createWritable(options){assert.deepEqual(options,{keepExistingData:false});calls.push('open');return {
+            async write(bytes){calls.push('write');if(failure==='write'&&++writes===3)throw Error('disk');chunks.push(bytes);},
+            async close(){calls.push('close');if(failure==='close')throw Error('close failed');},
+            async abort(){calls.push('abort');}
+        };}};
+        return {handle,calls,chunks};
+    };
+    const good=fixture();
+    const manifest=await B.writeFile(mock,scope,good.handle,{requestKey:id});
+    assert.equal(manifest.digest,frames.at(-1).digest);
+    assert.equal(good.calls.at(-1),'close');assert.ok(!good.calls.includes('abort'));
+    assert.equal((await B.inspect(mock,scope,new Blob(good.chunks))).digest,manifest.digest);
+    for(const failure of ['write','close']){
+        const bad=fixture(failure);
+        await assert.rejects(B.writeFile(mock,scope,bad.handle,{requestKey:id}),/disk|close failed/);
+        assert.equal(bad.calls.at(-1),'abort');
+        if(failure==='write')assert.ok(!bad.calls.includes('close'));
+    }
+    const cancelled=fixture();let stop=false;
+    await assert.rejects(B.writeFile(mock,scope,cancelled.handle,{requestKey:id,cancelled:()=>stop,progress:()=>{stop=true;}}),{code:'backup_cancelled'});
+    assert.equal(cancelled.calls.at(-1),'abort');assert.ok(!cancelled.calls.includes('close'));
+    const denied=fixture();
+    await assert.rejects(B.writeFile({...mock,state:{phase:'ready',accountId:factor}},scope,denied.handle,{requestKey:id}),{code:'forbidden'});
+    assert.equal(denied.calls.length,0);
+});

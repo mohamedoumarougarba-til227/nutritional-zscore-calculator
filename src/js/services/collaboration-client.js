@@ -455,6 +455,27 @@ class SegmentedServiceBackup {
         this.current(client,bound,cancelled);
         return raw===null?null:this.publicationReceipt(raw,bound,params,plan);
     }
+    // Native file-backed output: no whole-archive Blob, no partial success.
+    // A failed close or cancellation never returns a successful manifest.
+    static async writeFile(client,scope,handle,{requestKey,cancelled=()=>false,progress=()=>{}}={}){
+        assert(handle&&typeof handle.createWritable==='function'&&uuid(requestKey),'invalid_input');
+        const bound=Object.freeze({...scope});
+        this.current(client,bound,cancelled);
+        const sink=await handle.createWritable({keepExistingData:false});
+        let closed=false;
+        try{
+            assert(sink&&typeof sink.write==='function'&&typeof sink.close==='function'&&typeof sink.abort==='function','invalid_input');
+            this.current(client,bound,cancelled);
+            const manifest=await this.write(client,bound,sink,{requestKey,cancelled,progress});
+            this.current(client,bound,cancelled);
+            await sink.close();closed=true;
+            this.current(client,bound,cancelled);
+            return manifest;
+        }catch(e){
+            if(!closed&&typeof sink?.abort==='function'){try{await sink.abort();}catch(_){/* Preserve original failure. */}}
+            throw e;
+        }
+    }
     // Sink is caller-owned, abortable, and must not publish until close succeeds.
     // Prefix resume copies a complete, server-authenticated prefix into a NEW
     // sink. It never truncates the source file. Restore permission is required

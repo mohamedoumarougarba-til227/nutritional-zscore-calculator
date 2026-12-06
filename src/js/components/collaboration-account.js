@@ -98,6 +98,8 @@ fr:{sessionRecover:'Reprendre l’opération interrompue',sessionRecoveryNotice:
 en:{sessionRecover:'Recover interrupted operation',sessionRecoveryNotice:'An unconfirmed operation is available in this tab. Recover it before starting another write.',sessionRecoveryScope:'An operation is pending in another lot of this account. Return to the original lot.',sessionRecoveryLoaded:'Operation recovered. Check the data and explicitly retry the same request.',sessionTransferReview:'Visits selected for acceptance (none = full refusal)'},
 ar:{sessionRecover:'استعادة العملية المتوقفة',sessionRecoveryNotice:'عملية غير مؤكدة متاحة في علامة التبويب هذه. استعدها قبل عملية جديدة.',sessionRecoveryScope:'هناك عملية معلقة في دفعة أخرى لهذا الحساب. عد إلى الدفعة الأصلية.',sessionRecoveryLoaded:'تم استعادة العملية. تحقق من البيانات ثم أعد الطلب نفسه صراحةً.',sessionTransferReview:'الزيارات المختارة للقبول (لا شيء = رفض كامل)'}
 };for(const lang of Object.keys(sessionOperationLabels))Object.assign(labels[lang],sessionOperationLabels[lang]);
+const segmentedExportLabels={"fr":{"backupV2":"Sauvegarde segmentée vers un fichier","backupV2Help":"Écrit directement sur disque par segments. Une interruption peut nécessiter un nouvel export. La vérification et la restauration du fichier sont distinctes.","backupV2Unsupported":"Enregistrement direct indisponible dans ce navigateur. Utilisez un navigateur compatible ; la sauvegarde pilote reste disponible.","backupV2Done":"Fichier segmenté enregistré — manifeste final reçu et écriture fermée.","backupV2Cancelled":"Enregistrement annulé ou interrompu ; aucune réussite confirmée.","backupV2Failed":"Enregistrement non confirmé. Vérifiez le fichier et les droits avant de réessayer."},"en":{"backupV2":"Save segmented backup to a file","backupV2Help":"Writes directly to disk in segments. An interruption may require a new export. File verification and restoration are separate.","backupV2Unsupported":"Direct file saving is unavailable in this browser. Use a compatible browser; the pilot backup remains available.","backupV2Done":"Segmented file saved — final manifest received and writer closed.","backupV2Cancelled":"Saving cancelled or interrupted; success not confirmed.","backupV2Failed":"Saving not confirmed. Check the file and permissions before retrying."},"ar":{"backupV2":"حفظ نسخة احتياطية مجزأة في ملف","backupV2Help":"تُكتب الأجزاء مباشرة إلى القرص. قد يتطلب الانقطاع تصديراً جديداً. التحقق من الملف والاستعادة عمليتان منفصلتان.","backupV2Unsupported":"الحفظ المباشر غير متاح في هذا المتصفح. استخدم متصفحاً متوافقاً؛ النسخة التجريبية ما زالت متاحة.","backupV2Done":"تم حفظ الملف المجزأ واستلام البيان النهائي وإغلاق الكتابة.","backupV2Cancelled":"أُلغي الحفظ أو انقطع؛ لم يتأكد النجاح.","backupV2Failed":"لم يتأكد الحفظ. تحقق من الملف والصلاحيات قبل إعادة المحاولة."}};
+for(const lang of Object.keys(segmentedExportLabels))Object.assign(labels[lang],segmentedExportLabels[lang]);
 const activityLabels={
 fr:{activity:'Tableau de bord d’activité',activityIntro:'Activité des contributions, pas un nombre de patients ni une mesure de qualité clinique. Jours UTC.',activitySelf:'Votre activité',activityService:'Activité du service',activityDay:'Aujourd’hui',activityWeek:'Cette semaine',activityMonth:'Ce mois',activityQuarter:'Ce trimestre',activityFrom:'Du (inclus)',activityTo:'Au (inclus)',activityApply:'Afficher la période',activityFirst:'Premières soumissions',activityResubmit:'Resoumissions',activityValidate:'Validations (actes)',activityRefuse:'Refus (actes)',activityCorrection:'Demandes de correction',activityEligible:'Contributeurs actuellement habilités',activityZero:'Sans première soumission sur la période',activityRanking:'Classement des contributeurs actuellement habilités',activityHistorical:'Les totaux incluent les acteurs historiques dans le périmètre autorisé ; le classement ne contient que les contributeurs actuellement habilités.',activityPrevious:'Page précédente',activityPage:'Contributeurs affichés',activityBack:'Retour aux lots'},
 en:{activity:'Activity dashboard',activityIntro:'Contribution activity, not patient counts or clinical quality. UTC days.',activitySelf:'Your activity',activityService:'Service activity',activityDay:'Today',activityWeek:'This week',activityMonth:'This month',activityQuarter:'This quarter',activityFrom:'From (inclusive)',activityTo:'To (inclusive)',activityApply:'Show period',activityFirst:'First submissions',activityResubmit:'Resubmissions',activityValidate:'Validation events',activityRefuse:'Refusal events',activityCorrection:'Correction requests',activityEligible:'Currently authorized contributors',activityZero:'No first submission in this period',activityRanking:'Currently authorized contributor ranking',activityHistorical:'Totals include historical actors within the allowed scope; ranking includes only currently authorized contributors.',activityPrevious:'Previous page',activityPage:'Contributors shown',activityBack:'Back to lots'},
@@ -582,6 +584,7 @@ class CollaborationAccountPanel{
     #error(e){const key=e?.code;
         if(key==='pending_request')return 'retry';
         if(key==='recovery_invalid')return 'recoveryInvalid';
+        if(key==='backup_file_unconfirmed')return 'backupV2Failed';
         if(key==='recovery_storage')return 'durableUnavailable';
         if(['invalid_input','invalid_response','weak_password','invalid_credentials','invalid_public_key'].includes(key))return 'invalid';
         if(['mfa_required','mfa_verification_failed','otp_expired','unverified_session','invalid_factor'].includes(key))return 'mfaError';
@@ -881,7 +884,32 @@ class CollaborationAccountPanel{
         if(!scope||this.#lot||this.#sessionRecovery.forAccount(scope.accountId))throw coded('forbidden');
         const ctx=await this.#freshContext();
         if(this.#workspace?.scope!==scope||!(this.#backupAllowed(ctx,'export')||this.#backupAllowed(ctx,'restore')))throw coded('forbidden');
-        this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyVerified:false,pending:null,receipt:null,reviewPlan:null,receiptPage:null,receiptChecked:false};
+        this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyVerified:false,pending:null,receipt:null,reviewPlan:null,receiptPage:null,receiptChecked:false,segmentedExport:null};
+    }
+    async #saveSegmentedServiceBackup(){
+        const b=this.#backup;
+        if(!this.#backupCurrent(b)||b.pending||!this.#backupAllowed(this.#workspaceContext,'export')||typeof window.showSaveFilePicker!=='function')throw coded('forbidden');
+        b.segmentedExport=null;
+        // The picker must run within the original user activation, BEFORE an
+        // asynchronous permission check. No data are requested at this point.
+        let handle;
+        try{handle=await window.showSaveFilePicker({suggestedName:'zscore-service-'+crypto.randomUUID()+'.zscore-service2.enc',types:[{description:'Z-Score service archive',accept:{'application/octet-stream':['.enc']}}]});}
+        catch(e){if(e?.name==='AbortError'){this.#message='backupV2Cancelled';return;}throw coded('backup_file_unconfirmed');}
+        const ctx=await this.#freshContext();
+        const current=()=>this.#backupCurrent(b)&&this.#dialog.open&&this.#backupAllowed(this.#workspaceContext,'export');
+        if(!current()||!this.#backupAllowed(ctx,'export'))throw coded('forbidden');
+        const helper=window.CollaborationObservation.SegmentedServiceBackup;
+        try{
+            const manifest=await helper.writeFile(this.#client,b.scope,handle,{requestKey:crypto.randomUUID(),cancelled:()=>!current(),progress:n=>{
+                const status=this.#dialog.querySelector('[data-collab-status]');if(status&&current())status.textContent=this.#t('busy')+' — '+n.toLocaleString(this.#lang);
+            }});
+            if(!current())throw coded('forbidden');
+            b.segmentedExport=manifest;this.#message='backupV2Done';
+        }catch(e){
+            if(e?.code==='forbidden'||e?.code==='mfa_required'||e?.code==='unverified_session')throw e;
+            if(e?.code==='backup_cancelled'){this.#message='backupV2Cancelled';return;}
+            throw coded('backup_file_unconfirmed');
+        }
     }
     async #captureServiceBackup(safety=false){
         const b=this.#backup;if(!this.#backupCurrent(b)||b.pending||safety&&(!b.plan||b.plan.conflicts))throw coded('forbidden');
@@ -993,6 +1021,13 @@ class CollaborationAccountPanel{
             }
         }
         if(this.#backupAllowed(ctx,'export')){
+            this.#p(body,this.#t('backupV2Help'),'hint');
+            if(typeof window.showSaveFilePicker==='function')this.#button(body,'backupV2',()=>void this.#run(()=>this.#saveSegmentedServiceBackup()),true);
+            else this.#p(body,this.#t('backupV2Unsupported'),'hint');
+            if(b.segmentedExport){
+                this.#p(body,this.#t('backupV2Done'),'notice');
+                this.#p(body,this.#t('backupCounts')+' : '+['lots','contributions','events','evidence','requests','items','decisions','materializations'].map(k=>b.segmentedExport.counts[k]).join(' / '),'hint');
+            }
             this.#button(body,'backupCreate',()=>void this.#run(()=>this.#captureServiceBackup()));
             if(b.exportFile){this.#p(body,this.#t('backupCounts')+' : '+['lots','contributions','events','evidence','requests','items','decisions','materializations'].map(k=>b.exportFile.counts[k]).join(' / '),'hint');this.#button(body,'backupDownload',()=>this.#downloadServiceBackup(b,b.exportFile));}
         }
