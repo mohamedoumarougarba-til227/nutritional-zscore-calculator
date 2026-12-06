@@ -328,7 +328,6 @@
     "supabase/tests/service_notification_state_local.sql",
     "supabase/candidates/management_overview.sql",
     "supabase/tests/management_overview_local.sql",
-    "supabase/candidates/management_overview_optimization.sql",
     "supabase/candidates/collaboration_operational_maintenance.sql",
     "supabase/tests/collaboration_operational_maintenance_local.sql"
   ]
