@@ -68,8 +68,8 @@ end$$;
 reset role;
 do $$begin
  if (select count(*) from zscore_private.shared_lots where organization_id=current_setting('zscore_pub.org')::uuid and service_id=current_setting('zscore_pub.service')::uuid)<>2 then raise exception 'additional row lost or duplicate';end if;
- if not exists(select 1 from zscore_private.shared_lots where id=current_setting('zscore_pub.missing_lot')::uuid and title='Archived synthetic lot') then raise exception 'source missing';end if;
- if not exists(select 1 from zscore_private.shared_lots where id=current_setting('zscore_pub.additional')::uuid and title='Keep this additional lot') then raise exception 'additional changed';end if;
+ if not exists(select 1 from zscore_private.shared_lots where id=current_setting('zscore_pub.missing_lot')::uuid and name='Archived synthetic lot') then raise exception 'source missing';end if;
+ if not exists(select 1 from zscore_private.shared_lots where id=current_setting('zscore_pub.additional')::uuid and name='Keep this additional lot') then raise exception 'additional changed';end if;
  if (select count(*) from zscore_private.segmented_restore_publications where organization_id=current_setting('zscore_pub.org')::uuid)<>1 then raise exception 'duplicate receipt';end if;
 end$$;
 rollback;

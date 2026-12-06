@@ -753,6 +753,153 @@ class DurableClinicalRecovery {
         return store.remove(await this.slot(scope,lot),token);
     }
 }
+
+// H24 multi-operation recovery. Independent of the v1 single-operation DB:
+// no upgrade, deletion, or migration of existing pending work. Each queued
+// operation is individually authenticated and encrypted, not one large Blob.
+// Only opaque hashes, sequence numbers and random CAS tokens remain clear.
+const queueMagic='ZSCORECOLLABQUEUE1\n';
+function queueOperation(scope,lot,item){
+    if(item?.name!=='collab_change_shared_contribution')return sessionRecoveryItem(scope,lot,item);
+    assert(scope?.kind==='organization'&&[scope.accountId,scope.organizationId,scope.serviceId,lot].every(uuid),'forbidden');
+    assert(backupExact(item,['account','org','service','lot','name','payload']));
+    assert(item.account===scope.accountId&&item.org===scope.organizationId&&item.service===scope.serviceId&&item.lot===lot,'forbidden');
+    const payload=validatedRpc(item.name,item.payload);
+    // Scientific edits must use the existing evidence-bearing RPC.
+    assert(payload.target_org===scope.organizationId&&payload.target_service===scope.serviceId,'forbidden');
+    assert(payload.operation!=='edit','invalid_input');
+    return Object.freeze({...item,payload:Object.freeze(payload)});
+}
+class IndexedClinicalQueue {
+    static open(){
+        return new Promise((resolve,reject)=>{
+            if(!globalThis.indexedDB||!globalThis.IDBKeyRange){reject(fail('recovery_storage'));return;}
+            const req=indexedDB.open('ZScoreNiger-encrypted-queue-v1',1);
+            let failed=false;
+            req.onupgradeneeded=()=>{
+                const db=req.result,entries=db.createObjectStore('entries',{keyPath:['scope','sequence']});
+                entries.createIndex('request',['scope','requestHash'],{unique:true});
+                db.createObjectStore('counters',{keyPath:'scope'});
+            };
+            req.onerror=req.onblocked=()=>{failed=true;reject(fail('recovery_storage'));};
+            req.onsuccess=()=>{const db=req.result;if(failed){db.close();return;}db.onversionchange=()=>db.close();resolve(new IndexedClinicalQueue(db));};
+        });
+    }
+    constructor(db){this.db=db;}
+    close(){this.db.close();}
+    static range(scope){return IDBKeyRange.bound([scope,1],[scope,Number.MAX_SAFE_INTEGER]);}
+    #run(mode,fn){
+        return new Promise((resolve,reject)=>{
+            let tx;try{tx=this.db.transaction(['entries','counters'],mode);}catch(_){reject(fail('recovery_storage'));return;}
+            let result,error=null;
+            const done=v=>{result=v;};
+            const abort=e=>{error=e;try{tx.abort();}catch(_){reject(e);}};
+            const read=(request,callback)=>{request.onsuccess=()=>{try{callback(request.result??null);}catch(e){abort(e);}};};
+            tx.oncomplete=()=>resolve(result);
+            tx.onerror=tx.onabort=()=>reject(error||fail('recovery_storage'));
+            try{fn(tx.objectStore('entries'),tx.objectStore('counters'),read,done);}catch(e){abort(e);}
+        });
+    }
+    peek(scope){return this.#run('readonly',(entries,_,read,done)=>read(entries.openCursor(IndexedClinicalQueue.range(scope)),c=>done(c?.value??null)));}
+    append(record,expectedHead){
+        return this.#run('readwrite',(entries,counters,read,done)=>{
+            // Check the actual head in the same transaction as the append.
+            // Concurrent first enqueues with differing passwords cannot mix.
+            read(entries.openCursor(IndexedClinicalQueue.range(record.scope)),cursor=>{
+                const head=cursor?.value??null;
+                assert((head?.token??null)===expectedHead,'queue_changed');
+                read(entries.index('request').get([record.scope,record.requestHash]),existing=>{
+                    if(existing){done(existing);return;}
+                    read(counters.get(record.scope),counter=>{
+                        const sequence=counter?counter.next:1;
+                        assert(Number.isSafeInteger(sequence)&&sequence>=1&&sequence<Number.MAX_SAFE_INTEGER,'recovery_storage');
+                        const next={...record,sequence};
+                        entries.add(next);counters.put({scope:record.scope,next:sequence+1});done(next);
+                    });
+                });
+            });
+        });
+    }
+    removeHead(scope,sequence,token,requestHash){
+        return this.#run('readwrite',(entries,_,read,done)=>read(entries.openCursor(IndexedClinicalQueue.range(scope)),cursor=>{
+            const head=cursor?.value;
+            if(!head||head.sequence!==sequence||head.token!==token||head.requestHash!==requestHash){done(false);return;}
+            cursor.delete();done(true);
+        }));
+    }
+}
+class DurableClinicalQueue {
+    static async slot(scope,lot){
+        assert(scope?.kind==='organization'&&[scope.accountId,scope.organizationId,scope.serviceId,lot].every(uuid),'forbidden');
+        return scientificDigest(JSON.stringify(['zscore-operation-queue-v1',scope.accountId,scope.organizationId,scope.serviceId,lot]));
+    }
+    static requestHash(slot,key){assert(uuid(key),'recovery_invalid');return scientificDigest(JSON.stringify(['zscore-operation-request-v1',slot,key]));}
+    static async using(fn){const store=await IndexedClinicalQueue.open();try{return await fn(store);}finally{store.close();}}
+    static password(value){assert(typeof value==='string'&&value.length>=12&&new TextEncoder().encode(value).length<=1024,'recovery_invalid');}
+    static record(value,slot){
+        if(value===null)return null;
+        assert(backupExact(value,['scope','sequence','token','requestHash','blob'])&&value.scope===slot&&uuid(value.token)&&backupHex(value.requestHash)&&
+            Number.isSafeInteger(value.sequence)&&value.sequence>=1&&value.blob instanceof Blob&&value.blob.size>queueMagic.length&&value.blob.size<=recoveryMaxBytes,'recovery_invalid');
+        return value;
+    }
+    static async seal(scope,lot,item,password){
+        this.password(password);const checked=queueOperation(scope,lot,item);
+        const body=JSON.stringify(canonicalEvidence({format:'zscore-clinical-queue-operation',version:1,item:checked}));
+        assert(new TextEncoder().encode(body).byteLength<recoveryMaxBytes-4096,'recovery_invalid');
+        let encrypted;try{encrypted=await recoveryCrypto().encrypt(new Blob([body]),password);}catch(_){throw fail('recovery_invalid');}
+        assert(encrypted.size+queueMagic.length<=recoveryMaxBytes,'recovery_invalid');
+        return new Blob([queueMagic,encrypted],{type:'application/octet-stream'});
+    }
+    static async openRecord(scope,lot,slot,value,password){
+        this.password(password);const record=this.record(value,slot);if(!record)return null;
+        let parsed;
+        try{
+            assert(await record.blob.slice(0,queueMagic.length).text()===queueMagic,'recovery_invalid');
+            const body=await recoveryCrypto().decrypt(record.blob.slice(queueMagic.length),password);
+            assert(body.size<recoveryMaxBytes,'recovery_invalid');
+            parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await body.arrayBuffer()));
+            assert(backupExact(parsed,['format','version','item'])&&parsed.format==='zscore-clinical-queue-operation'&&parsed.version===1,'recovery_invalid');
+        }catch(_){throw fail('recovery_invalid');}
+        const item=queueOperation(scope,lot,parsed.item);
+        assert(await this.requestHash(slot,item.payload.request_key)===record.requestHash,'recovery_invalid');
+        return Object.freeze({item,sequence:record.sequence,token:record.token,requestHash:record.requestHash});
+    }
+    static async status(store,scope,lot){return !!this.record(await store.peek(await this.slot(scope,lot)),await this.slot(scope,lot));}
+    static async peek(store,scope,lot,password){
+        const slot=await this.slot(scope,lot);
+        return this.openRecord(scope,lot,slot,await store.peek(slot),password);
+    }
+    static async enqueue(store,scope,lot,item,password){
+        this.password(password);
+        const slot=await this.slot(scope,lot),checked=queueOperation(scope,lot,item),requestHash=await this.requestHash(slot,checked.payload.request_key);
+        const head=this.record(await store.peek(slot),slot);
+        // Confirm the existing passphrase before adding anything to this scope.
+        if(head)await this.openRecord(scope,lot,slot,head,password);
+        const candidate={scope:slot,token:crypto.randomUUID(),requestHash,blob:await this.seal(scope,lot,checked,password)};
+        const saved=await store.append(candidate,head?.token??null);
+        const original=await this.openRecord(scope,lot,slot,saved,password);
+        assert(JSON.stringify(canonicalEvidence(original.item))===JSON.stringify(canonicalEvidence(checked)),'pending_request');
+        return original;
+    }
+    // One explicit replay, not unattended synchronization. The caller must
+    // validate the operation-specific authoritative response before deletion.
+    // Network loss / revocation / invalid response leave the head unchanged.
+    static async replayNext(store,client,scope,lot,password,{confirmed=false,active=()=>true,verify}={}){
+        assert(confirmed===true&&typeof active==='function'&&typeof verify==='function','invalid_input');
+        const bound=Object.freeze({...scope}),slot=await this.slot(bound,lot);
+        const current=()=>assert(active()&&client?.state?.phase==='ready'&&client.state.accountId===bound.accountId,'forbidden');
+        current();
+        const entry=await this.openRecord(bound,lot,slot,await store.peek(slot),password);
+        if(!entry)return null;
+        current();const response=await client.rpc(entry.item.name,entry.item.payload);current();
+        assert(await verify(response,entry.item)===true,'invalid_response');current();
+        const removed=await store.removeHead(slot,entry.sequence,entry.token,entry.requestHash);
+        // Another tab may already have acknowledged the same request. It must
+        // never cause this tab to delete the following operation.
+        return Object.freeze({response,requestKey:entry.item.payload.request_key,sequence:entry.sequence,removed});
+    }
+}
+
 class CollaborationClient {
     #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;
     constructor({createClient,publishableKey}={}){
@@ -935,7 +1082,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,DurableClinicalQueue};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,DurableClinicalQueue});}
 
 })();

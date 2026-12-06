@@ -575,3 +575,65 @@ test('segmented publication requires a complete matching safety plan and explici
     const absent={...mock,rpc:async()=>null};
     assert.equal(await B.publicationStatus(absent,scope,stage,p,safeStage,sp,{requestKey:id}),null);
 });
+
+
+test('multi-operation encrypted queue persists FIFO across reopen, rejects wrong scope and password, and retains uncertain requests',async()=>{
+    const {DurableClinicalQueue:Q}=require('../../src/js/services/collaboration-client.js');
+    const {indexedDB,IDBKeyRange}=require('fake-indexeddb');
+    const oldDB=global.indexedDB,oldRange=global.IDBKeyRange;global.indexedDB=indexedDB;global.IDBKeyRange=IDBKeyRange;
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge},lot='82000000-0000-4000-8000-000000000095',password='synthetic queue phrase 123';
+    const make=(key,operation='submit',reason=null)=>({account:id,org:factor,service:challenge,lot,name:'collab_change_shared_contribution',payload:{target_org:factor,target_service:challenge,target_contribution:lot,operation,expected_revision:1,new_observation:null,reason,request_key:key}});
+    const a=make(crypto.randomUUID()),b=make(crypto.randomUUID(),'refuse','synthetic refusal'),c=make(crypto.randomUUID(),'archive','synthetic archive');
+    try{
+        let first,second;
+        await Q.using(async store=>{
+            first=await Q.enqueue(store,scope,lot,a,password);second=await Q.enqueue(store,scope,lot,b,password);
+            assert.equal(first.sequence,1);assert.equal(second.sequence,2);
+            assert.equal((await Q.enqueue(store,scope,lot,a,password)).token,first.token);
+            await assert.rejects(Q.enqueue(store,scope,lot,{...a,payload:{...a.payload,expected_revision:2}},password),{code:'pending_request'});
+            await assert.rejects(Q.enqueue(store,scope,lot,c,'different synthetic password'),{code:'recovery_invalid'});
+            await assert.rejects(Q.enqueue(store,scope,lot,{...c,payload:{...c.payload,target_service:factor}},password),{code:'forbidden'});
+            assert.equal(await Q.status(store,{...scope,accountId:factor},lot),false);
+            const slot=await Q.slot(scope,lot),raw=await store.peek(slot);
+            assert.deepEqual(Object.keys(raw).sort(),['blob','requestHash','scope','sequence','token']);
+            const bytes=await raw.blob.text();assert.ok(!bytes.includes(a.payload.target_contribution)&&!bytes.includes(password));
+        });
+        await Q.using(async store=>{
+            assert.deepEqual((await Q.peek(store,scope,lot,password)).item,a);
+            const calls=[];let mode='network';
+            const mock={state:{phase:'ready',accountId:id},async rpc(name,p){calls.push(p.request_key);if(mode==='network')throw Error('lost response');return {request:p.request_key,confirmed:mode==='ok'};}};
+            const verify=(r,item)=>r.confirmed===true&&r.request===item.payload.request_key;
+            await assert.rejects(Q.replayNext(store,mock,scope,lot,password,{verify}),{code:'invalid_input'});
+            await assert.rejects(Q.replayNext(store,mock,scope,lot,password,{confirmed:true,verify}),/lost response/);
+            mode='invalid';await assert.rejects(Q.replayNext(store,mock,scope,lot,password,{confirmed:true,verify}),{code:'invalid_response'});
+            assert.deepEqual((await Q.peek(store,scope,lot,password)).item,a);
+            mode='ok';assert.equal((await Q.replayNext(store,mock,scope,lot,password,{confirmed:true,verify})).removed,true);
+            assert.deepEqual(calls,[a.payload.request_key,a.payload.request_key,a.payload.request_key]);
+            assert.deepEqual((await Q.peek(store,scope,lot,password)).item,b);
+            assert.equal(await store.removeHead(await Q.slot(scope,lot),first.sequence,first.token,first.requestHash),false);
+            assert.equal((await Q.replayNext(store,mock,scope,lot,password,{confirmed:true,verify})).requestKey,b.payload.request_key);
+            assert.equal(await Q.status(store,scope,lot),false);
+            assert.equal((await Q.enqueue(store,scope,lot,c,password)).sequence,3);
+        });
+    }finally{global.indexedDB=oldDB;global.IDBKeyRange=oldRange;}
+});
+
+test('concurrent first queue writers cannot mix passphrases and cannot silently drop the losing request',async()=>{
+    const {DurableClinicalQueue:Q}=require('../../src/js/services/collaboration-client.js');
+    const {indexedDB,IDBKeyRange}=require('fake-indexeddb');
+    const oldDB=global.indexedDB,oldRange=global.IDBKeyRange;global.indexedDB=indexedDB;global.IDBKeyRange=IDBKeyRange;
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge},lot='82000000-0000-4000-8000-000000000096';
+    const make=()=>({account:id,org:factor,service:challenge,lot,name:'collab_change_shared_contribution',payload:{target_org:factor,target_service:challenge,target_contribution:lot,operation:'submit',expected_revision:1,new_observation:null,reason:null,request_key:crypto.randomUUID()}});
+    const items=[make(),make()],phrases=['first synthetic phrase','second synthetic phrase'];
+    try{
+        const settled=await Promise.allSettled(items.map((item,i)=>Q.using(store=>Q.enqueue(store,scope,lot,item,phrases[i]))));
+        assert.equal(settled.filter(x=>x.status==='fulfilled').length,1);
+        const i=settled.findIndex(x=>x.status==='fulfilled');
+        assert.ok(['queue_changed','recovery_invalid'].includes(settled[1-i].reason.code));
+        await Q.using(async store=>{
+            assert.deepEqual((await Q.peek(store,scope,lot,phrases[i])).item,items[i]);
+            await assert.rejects(Q.peek(store,scope,lot,phrases[1-i]),{code:'recovery_invalid'});
+            assert.equal((await Q.enqueue(store,scope,lot,items[1-i],phrases[i])).sequence,2);
+        });
+    }finally{global.indexedDB=oldDB;global.IDBKeyRange=oldRange;}
+});
