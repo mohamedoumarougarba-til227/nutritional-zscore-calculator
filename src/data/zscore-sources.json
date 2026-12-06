@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 12396395,
-  "sha256": "1a5deb4e9d4d89294fb1522bb69812e728d5d80d1f4650f74e645efb58b7e4dd",
+  "bytes": 12410487,
+  "sha256": "223e8c171da411647ea014f67c0549b6ced36c4eecfc6abd198687a5a87d7e91",
   "files": [
     {
       "file": ".gitattributes",
@@ -662,6 +662,11 @@
       "sha256": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936"
     },
     {
+      "file": "supabase/candidates/collaboration_operational_maintenance.sql",
+      "bytes": 4882,
+      "sha256": "d2ea0ab16e5146f101bc602534e88a5eea28632de4845d6f4b316ff66b7d3623"
+    },
+    {
       "file": "supabase/candidates/lot_bound_contribution_transition.sql",
       "bytes": 3715,
       "sha256": "c6724388d268bab9c4f327da581b4de9357b0de3cb953358d1e913b17a862685"
@@ -817,6 +822,11 @@
       "sha256": "b082fe492433b0b245143200038a13219da91d6f0aa8f60f63ba1529457aa3a8"
     },
     {
+      "file": "supabase/tests/collaboration_operational_maintenance_local.sql",
+      "bytes": 8673,
+      "sha256": "d0529cea2515a96d4d090670f1f3e128bc32d84b01d6269f672b218b25df836f"
+    },
+    {
       "file": "supabase/tests/configurable_quotas.sql",
       "bytes": 4357,
       "sha256": "cfc4038d42870dd509e69fa1769e634cf2e27c7b2f1e7a676464cb3f231acecd"
@@ -958,8 +968,8 @@
     },
     {
       "file": "tools/git-sync-allowlist.json",
-      "bytes": 16407,
-      "sha256": "cd4e7619c5b4588e6cad680fc725fbb363ce0cba0603ceb7b741532c83812089"
+      "bytes": 16546,
+      "sha256": "bb3ccf5214b0bf899255ee266a6d1d1321aa5e555daa57b96d0e416684aabf53"
     },
     {
       "file": "tools/public-tests/batch-correction.test.cjs",

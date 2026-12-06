@@ -53,8 +53,8 @@ const RELEASE = {
     "data/LICENSE-TIL.txt": "60ab90104a6fce406ad678d3b5dc8492dc7f0165912152d013723d4e37cb9b3b",
     "data/who-data-sources.zip": "b1af0334e74603f1825193f2a8d0bd1cffcce285fe0ad422e14541150a760b37",
     "data/who-data-sources.json": "641eb776f3dee5894bb19649c55c79ed38060d1346c61e8e917a65c5bafbd8cc",
-    "data/zscore-sources.zip": "1a5deb4e9d4d89294fb1522bb69812e728d5d80d1f4650f74e645efb58b7e4dd",
-    "data/zscore-sources.json": "b617d163f039baa68bcd2209f0564858b0fb69e0051d08c3130928f5114fd9f6",
+    "data/zscore-sources.zip": "223e8c171da411647ea014f67c0549b6ced36c4eecfc6abd198687a5a87d7e91",
+    "data/zscore-sources.json": "88cdfd35403bd6683d174a8361548104cc1c2e8564fec9696ed62e82b22822e1",
     "vendor/pdf/NOTICE-report.txt": "62737eead55cce21047c84826116418612d79ee09ee686d25ae4279ba528b4e0",
     "vendor/pdf/report-provenance.json": "3772c55fc0cea5d50363d27dcad524f3aa0481c7831a514ff43cbed5e67c8652",
     "js/services/pcima-niger-2025.js": "7b6d69fb8027cd7ca5c0b387de07c34e822ce47a85e4900ad489dc980501a602",
@@ -82,7 +82,7 @@ const RELEASE = {
     "js/components/collaboration-account.js": "cd609382b61e26c3c0fd4b223ecb333b074ee2d8a0b87002919ca739ef0736b5"
   },
   "workerTemplateSHA256": "8b6262842f9adbfc4b419f983e8c079bf66f643ac084638e8978a02fe0f2f118",
-  "id": "53b76ac59d13a2d6f2c5ebe35568913665b7bb903363b39ed5edaa560934642c"
+  "id": "ba3c66990575ab42e1e76beaed2e680b50bf4d394752c0d8f1dcdf1b570557fa"
 };
 /** Verified release cache. Earlier caches, journals and patient archives are never deleted. */
 const STATIC_CACHE_NAME = 'zscore-release-' + RELEASE.id + '-' + self.registration.scope;
