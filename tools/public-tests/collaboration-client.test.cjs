@@ -748,7 +748,7 @@ test('ordinary queue write reserves an empty head and retains a confirmed reply 
     const {DurableClinicalQueue:Q}=require('../../src/js/services/collaboration-client.js');
     const {indexedDB,IDBKeyRange}=require('fake-indexeddb');
     const oldDB=global.indexedDB,oldRange=global.IDBKeyRange;global.indexedDB=indexedDB;global.IDBKeyRange=IDBKeyRange;
-    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge},lot='82000000-0000-4000-8000-000000000097',secret='synthetic queue passphrase';
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge},lot=crypto.randomUUID(),secret='synthetic queue passphrase';
     const make=()=>({account:id,org:factor,service:challenge,lot,name:'collab_change_shared_contribution',payload:{target_org:factor,target_service:challenge,target_contribution:lot,operation:'submit',expected_revision:1,new_observation:null,reason:null,request_key:crypto.randomUUID()}});
     const a=make(),b=make();
     try{
