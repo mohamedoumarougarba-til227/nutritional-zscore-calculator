@@ -56,7 +56,7 @@ do $author$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid;l uui
   i:=(public.collab_create_shared_contribution(o,s,l,gen_random_uuid(),gen_random_uuid(),v,gen_random_uuid())->>'id')::uuid;
   perform public.collab_change_shared_contribution_in_lot(o,s,l,i,'submit',1,null,null,gen_random_uuid());
   perform public.collab_create_shared_contribution(o,s,l,gen_random_uuid(),gen_random_uuid(),v,gen_random_uuid());
-  perform public.collab_submit_personal_transfer(o,s,l,jsonb_build_array(jsonb_build_object('subject_key',gen_random_uuid(),'visit_key',gen_random_uuid(),'observation',v)),gen_random_uuid());
+  perform public.collab_submit_personal_transfer(o,s,l,jsonb_build_array(jsonb_build_object('subject_key','81000000-0000-8000-8000-000000000021','visit_key','81000000-0000-8000-8000-000000000022','observation',v)),gen_random_uuid());
  end loop;
  begin perform public.collab_organization_management_overview(o,current_date,current_date+1,null,50);raise exception 'member organization overview';exception when insufficient_privilege then null;end;
 end$author$;
