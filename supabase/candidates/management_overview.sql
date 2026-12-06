@@ -36,7 +36,9 @@ begin
   select l.service_id,count(*) as lots from zscore_private.shared_lots l join permitted p on p.id=l.service_id where l.organization_id=target_org group by l.service_id
  ), transfers as (
   select t.service_id,count(*) as pending_transfers from zscore_private.personal_transfer_requests t join permitted p on p.id=t.service_id
-  where t.organization_id=target_org and not exists(select 1 from zscore_private.personal_transfer_decisions d where d.organization_id=t.organization_id and d.service_id=t.service_id and d.transfer_id=t.id) group by t.service_id
+  -- A read_all holder without review may only see their own transfer requests.
+  where t.organization_id=target_org and (t.submitted_by=actor or zscore_private.clinical_allowed(target_org,t.service_id,'review'))
+  and not exists(select 1 from zscore_private.personal_transfer_decisions d where d.organization_id=t.organization_id and d.service_id=t.service_id and d.transfer_id=t.id) group by t.service_id
  ), metrics as (
   select p.id as service_id,coalesce(e.first_submissions,0) as first_submissions,coalesce(e.submissions,0) as submissions,coalesce(e.validations,0) as validations,
   coalesce(e.refusals,0) as refusals,coalesce(e.correction_requests,0) as correction_requests,

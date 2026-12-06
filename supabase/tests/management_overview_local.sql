@@ -56,16 +56,21 @@ do $author$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid;l uui
   i:=(public.collab_create_shared_contribution(o,s,l,gen_random_uuid(),gen_random_uuid(),v,gen_random_uuid())->>'id')::uuid;
   perform public.collab_change_shared_contribution_in_lot(o,s,l,i,'submit',1,null,null,gen_random_uuid());
   perform public.collab_create_shared_contribution(o,s,l,gen_random_uuid(),gen_random_uuid(),v,gen_random_uuid());
+  perform public.collab_submit_personal_transfer(o,s,l,jsonb_build_array(jsonb_build_object('subject_key',gen_random_uuid(),'visit_key',gen_random_uuid(),'observation',v)),gen_random_uuid());
  end loop;
  begin perform public.collab_organization_management_overview(o,current_date,current_date+1,null,50);raise exception 'member organization overview';exception when insufficient_privilege then null;end;
 end$author$;
 select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000001","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
 do $org$declare o uuid:=current_setting('zscore_test.org')::uuid;d date:=(now() at time zone 'UTC')::date;v jsonb;w jsonb;cursor_id uuid;ctx jsonb;s uuid:=current_setting('zscore_test.other_service')::uuid;begin
  v:=public.collab_organization_management_overview(o,d,d+1,null,1);
- if v->>'total_services'<>'2' or v->>'accessible_services'<>'2' or v->'metrics'->>'first_submissions'<>'2' or v->'metrics'->>'contributions'<>'2' or v->'metrics'->>'submitted'<>'2' or v->>'eligible_people'<>'3' or v->>'zero_people'<>'2' or jsonb_array_length(v->'rows')<>1 then raise exception 'organization totals or distinct professionals: %',v;end if;
+ if v->>'total_services'<>'2' or v->>'accessible_services'<>'2' or v->'metrics'->>'first_submissions'<>'2' or v->'metrics'->>'contributions'<>'2' or v->'metrics'->>'submitted'<>'2' or v->'metrics'->>'pending_transfers'<>'2' or v->>'eligible_people'<>'3' or v->>'zero_people'<>'2' or jsonb_array_length(v->'rows')<>1 then raise exception 'organization totals or distinct professionals: %',v;end if;
  cursor_id:=(v->'rows'->0->>'service')::uuid;
  w:=public.collab_organization_management_overview(o,d,d+1,cursor_id,1);
  if w->'metrics'<>v->'metrics' or w->'rows'->0->>'service'=cursor_id::text then raise exception 'global totals or page cursor';end if;
+ ctx:=public.collab_clinical_authorization_context(o,s,auth.uid());
+ perform public.collab_set_clinical_authorization_checked(o,s,auth.uid(),'{"read_own":true,"read_all":true,"contribute":true,"review":false,"export":false,"restore":false}',(ctx->>'authorization_revision')::bigint,(ctx->>'org_revision')::bigint,(ctx->>'service_revision')::bigint,'Synthetic remove review',gen_random_uuid());
+ v:=public.collab_organization_management_overview(o,d,d+1,null,50);
+ if v->>'accessible_services'<>'2' or v->'metrics'->>'contributions'<>'2' or v->'metrics'->>'pending_transfers'<>'1' or not exists(select 1 from jsonb_array_elements(v->'rows') j where j->>'service'=s::text and j->'metrics'->>'pending_transfers'='0') then raise exception 'read-only service leaked foreign transfers';end if;
  ctx:=public.collab_clinical_authorization_context(o,s,auth.uid());
  perform public.collab_set_clinical_authorization_checked(o,s,auth.uid(),'{"read_own":false,"read_all":false,"contribute":false,"review":false,"export":false,"restore":false}',(ctx->>'authorization_revision')::bigint,(ctx->>'org_revision')::bigint,(ctx->>'service_revision')::bigint,'Synthetic revoke',gen_random_uuid());
  v:=public.collab_organization_management_overview(o,d,d+1,null,50);
