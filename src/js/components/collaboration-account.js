@@ -609,7 +609,7 @@ class CollaborationAccountPanel{
     #clearMembers(){this.#clearClinical();this.#members=[];this.#memberCursor=null;this.#memberTarget=null;this.#membersOpen=false;this.#memberService=null;}
     #clearInvitations(){this.#invitations=[];this.#inviteCursor=null;this.#inviteOpen=false;this.#inviteDelivery=null;}
     #clearOwnership(){this.#ownershipOffers=[];this.#ownershipOpen=false;}
-    #clearLot(){this.#queuePending=false;this.#queueAvailable=false;this.#queueHead=null;this.#queuePassword=null;this.#transferPreview=null;this.#durablePassword=null;this.#durablePending=false;this.#durableAvailable=false;this.#durableCleanup=false;this.#transferInbox=null;this.#transferWrite.clear();this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
+    #clearLot(){this.#transferPreview=null;this.#queuePending=false;this.#queueAvailable=false;this.#queueHead=null;this.#queuePassword=null;this.#durablePassword=null;this.#durablePending=false;this.#durableAvailable=false;this.#durableCleanup=false;this.#transferInbox=null;this.#transferWrite.clear();this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
     #clearWorkspace(){this.#activity=null;this.#backup=null;this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#lots=[];this.#lotCursor=null;}
     #clearSpaces(){this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
     #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
@@ -900,7 +900,7 @@ class CollaborationAccountPanel{
         }
     }
     async #openWorkspace(org,service,after=null){
-        this.#clearWorkspace();this.#view='spaces';
+        this.#orgActivity=null;this.#clearWorkspace();this.#view='spaces';
         if(this.#org?.id!==org.id||!this.#services.some(s=>s.id===service.id&&s.role)||!this.#client.state.accountId)throw coded('forbidden');
         // Immutable account/organization/service scope. Do not instantiate StorageManager or copy personal records.
         const scope=window.WorkspaceScope.organization(this.#client.state.accountId,org.id,service.id);
@@ -1070,6 +1070,7 @@ class CollaborationAccountPanel{
         if(v?.session)this.#button(area,'v2Cancel',()=>void this.#run(()=>this.#cancelSegmentedStage()));
         if(v?.cancelling||v?.plan)return;
         const form=this.#el('form','','collab-form'),file=this.#field(form,'backupFile','file');file.accept='.enc';
+        const label=form.querySelector('label[for="'+file.id+'"]');file.id='collab-segmented-restore-file';if(label)label.htmlFor=file.id;
         const submit=this.#el('button',this.#t(v?'v2Resume':'v2Review'),'btn primary');submit.type='submit';form.append(submit);
         form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy&&file.files?.[0])void this.#run(()=>this.#prepareSegmentedRestore(file.files[0]));});area.append(form);
     }
@@ -1373,7 +1374,7 @@ class CollaborationAccountPanel{
         }
     }
     #queueCurrent(scope,lot){
-        return this.#workspace?.scope===scope&&this.#lot===lot&&this.#client.state.phase==='ready'&&this.#client.state.accountId===scope.accountId;
+        return this.#dialog.open&&this.#workspace?.scope===scope&&this.#lot===lot&&this.#client.state.phase==='ready'&&this.#client.state.accountId===scope.accountId;
     }
     async #queueOpen(file,password){
         const scope=this.#workspace?.scope,lot=this.#lot,Q=window.CollaborationObservation.DurableClinicalQueue;
@@ -1420,8 +1421,9 @@ class CollaborationAccountPanel{
         const area=this.#el('details');area.open=this.#queuePending;
         area.append(this.#el('summary',this.#t('queueTitle')));this.#p(area,this.#t('queueHelp'),'hint');
         if(this.#queuePending)this.#p(area,this.#t('queuePending'),'notice');
-        const form=this.#el('form','','collab-form'),file=this.#field(form,'recoveryFile','file'),password=this.#field(form,'durablePassword','password','',true,1024,'off');
+        const form=this.#el('form','','collab-form'),file=this.#field(form,'recoveryFile','file','',false),password=this.#field(form,'durablePassword','password','',true,1024,'off');
         file.accept='.enc';password.minLength=12;
+        for(const [input,suffix] of [[file,'queue-file'],[password,'queue-password']]){const label=form.querySelector('label[for="'+input.id+'"]');input.id='collab-'+suffix;if(label)label.htmlFor=input.id;}
         for(const key of ['queueAdd','queueUnlock']){
             const button=this.#el('button',this.#t(key),'btn');button.type='submit';button.value=key;form.append(button);
         }
