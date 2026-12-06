@@ -360,3 +360,29 @@ test('tab recovery preserves transfer submission and review identity without rep
     assert.deepEqual(resumed,review);assert.throws(()=>next.accept(resumed,{id:other,status:'accepted',accepted_count:1,refused_count:0}),{code:'invalid_response'});
     next.accept(resumed,{id:other,status:'refused',accepted_count:0,refused_count:1});sealed.clear();
 });
+
+
+test('organization activity adds only authorized action counts, never persons or denied services',()=>{
+    const {organizationActivitySummary:S}=require('../../src/js/components/collaboration-account.js');
+    const a='81000000-0000-4000-8000-000000000001',b='81000000-0000-4000-8000-000000000002';
+    const metrics={first_submissions:2,submissions:3,validations:1,refusals:0,correction_requests:1};
+    assert.deepEqual(S([{service:a,metrics},{service:b,metrics:null}]),{accessible:1,total:2,metrics});
+    assert.throws(()=>S([{service:a,metrics},{service:a,metrics}]),{code:'invalid_response'});
+    assert.throws(()=>S([{service:a,metrics:{...metrics,eligible:5}}]),{code:'invalid_response'});
+    assert.throws(()=>S([{service:a,metrics:{...metrics,first_submissions:4}}]),{code:'invalid_response'});
+    assert.throws(()=>S([{service:a,metrics:{...metrics,submissions:Number.MAX_SAFE_INTEGER}},{service:b,metrics}]),{code:'invalid_response'});
+});
+
+test('queued clinical replay checks current permissions and original authoritative response',()=>{
+    const {queueOperationAllowed:A,verifyQueuedReply:V}=require('../../src/js/components/collaboration-account.js');
+    const {validateQueueOperation}=require('../../src/js/services/collaboration-client.js');
+    const a='81000000-0000-4000-8000-000000000001',o='81000000-0000-4000-8000-000000000002',s='81000000-0000-4000-8000-000000000003';
+    const scope={kind:'organization',accountId:a,organizationId:o,serviceId:s},lot=a;
+    const item={account:a,org:o,service:s,lot,name:'collab_change_shared_contribution',payload:{target_org:o,target_service:s,target_contribution:a,operation:'validate',expected_revision:2,new_observation:null,reason:'synthetic review',request_key:o}};
+    const ctx={synthetic:true,permissions:{contribute:true,read_own:true,review:false,read_all:false}};
+    assert.equal(A(ctx,item),false);
+    assert.equal(A({...ctx,permissions:{review:true,read_all:true}},item),true);
+    assert.equal(A({...ctx,synthetic:false,permissions:{review:true,read_all:true}},item),false);
+    assert.equal(V(scope,lot,item,{id:a,revision:3,status:'validated'},validateQueueOperation),true);
+    assert.throws(()=>V(scope,lot,item,{id:a,revision:4,status:'validated'},validateQueueOperation),{code:'invalid_response'});
+});

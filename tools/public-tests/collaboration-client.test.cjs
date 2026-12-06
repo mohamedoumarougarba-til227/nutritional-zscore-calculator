@@ -669,3 +669,20 @@ test('native segmented save closes only after final manifest and aborts on write
     await assert.rejects(B.writeFile({...mock,state:{phase:'ready',accountId:factor}},scope,denied.handle,{requestKey:id}),{code:'forbidden'});
     assert.equal(denied.calls.length,0);
 });
+
+
+test('queue replay refuses changed preview and revoked authorization before transport',async()=>{
+    const {DurableClinicalQueue:Q}=require('../../src/js/services/collaboration-client.js');
+    const {indexedDB,IDBKeyRange}=require('fake-indexeddb');
+    const oldDB=global.indexedDB,oldRange=global.IDBKeyRange;global.indexedDB=indexedDB;global.IDBKeyRange=IDBKeyRange;
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge},lot='82000000-0000-4000-8000-000000000097',password='synthetic queue phrase 123';
+    const item={account:id,org:factor,service:challenge,lot,name:'collab_change_shared_contribution',payload:{target_org:factor,target_service:challenge,target_contribution:lot,operation:'submit',expected_revision:1,new_observation:null,reason:null,request_key:crypto.randomUUID()}};
+    try{await Q.using(async store=>{
+        const saved=await Q.enqueue(store,scope,lot,item,password);let calls=0;
+        const mock={state:{phase:'ready',accountId:id},async rpc(){calls++;return {};}};
+        const options={confirmed:true,verify:()=>true};
+        await assert.rejects(Q.replayNext(store,mock,scope,lot,password,{...options,expectedToken:crypto.randomUUID()}),{code:'queue_changed'});
+        await assert.rejects(Q.replayNext(store,mock,scope,lot,password,{...options,expectedToken:saved.token,authorize:()=>false}),{code:'forbidden'});
+        assert.equal(calls,0);assert.equal((await Q.peek(store,scope,lot,password)).token,saved.token);
+    });}finally{global.indexedDB=oldDB;global.IDBKeyRange=oldRange;}
+});

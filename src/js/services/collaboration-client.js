@@ -905,14 +905,16 @@ class DurableClinicalQueue {
     // One explicit replay, not unattended synchronization. The caller must
     // validate the operation-specific authoritative response before deletion.
     // Network loss / revocation / invalid response leave the head unchanged.
-    static async replayNext(store,client,scope,lot,password,{confirmed=false,active=()=>true,verify}={}){
-        assert(confirmed===true&&typeof active==='function'&&typeof verify==='function','invalid_input');
+    static async replayNext(store,client,scope,lot,password,{confirmed=false,active=()=>true,verify,expectedToken=null,authorize=()=>true}={}){
+        assert(confirmed===true&&typeof active==='function'&&typeof verify==='function'&&typeof authorize==='function'&&(expectedToken===null||uuid(expectedToken)),'invalid_input');
         const bound=Object.freeze({...scope}),slot=await this.slot(bound,lot);
         const current=()=>assert(active()&&client?.state?.phase==='ready'&&client.state.accountId===bound.accountId,'forbidden');
         current();
         const entry=await this.openRecord(bound,lot,slot,await store.peek(slot),password);
-        if(!entry)return null;
-        current();const response=await client.rpc(entry.item.name,entry.item.payload);current();
+        if(!entry){assert(expectedToken===null,'queue_changed');return null;}
+        assert(expectedToken===null||entry.token===expectedToken,'queue_changed');
+        current();assert(await authorize(entry.item)===true,'forbidden');current();
+        const response=await client.rpc(entry.item.name,entry.item.payload);current();
         assert(await verify(response,entry.item)===true,'invalid_response');current();
         const removed=await store.removeHead(slot,entry.sequence,entry.token,entry.requestHash);
         // Another tab may already have acknowledged the same request. It must
@@ -1103,7 +1105,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,DurableClinicalQueue};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,DurableClinicalQueue});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,DurableClinicalQueue,validateQueueOperation:queueOperation};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,DurableClinicalQueue,validateQueueOperation:queueOperation});}
 
 })();
