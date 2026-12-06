@@ -791,3 +791,26 @@ test('publication journal survives reopen, rejects changed intent and requires m
     await J.run(scope,async(saved,reserve,ack)=>{assert.deepEqual(saved,record);assert.throws(()=>reserve({...record,refs:{...refs,request_key:id}}),{code:'pending_request'});assert.throws(()=>ack({...receipt,inserted:2}),{code:'invalid_response'});assert.deepEqual(await J.request(client,scope,saved),receipt);ack(receipt);},opts);
     assert.equal(map.size,0);assert.deepEqual(calls.map(x=>x[0]),['collab_publish_segmented_restore','collab_segmented_restore_publication_receipt']);
 });
+
+
+test('paged notification response keeps own read state, cursor, review bounds and no clinical fields',()=>{
+    const {safeServiceNotificationPage:P,validatedRpc:V}=require('../../src/js/services/collaboration-client.js');
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge};
+    const params={target_org:factor,target_service:challenge,from_date:'2026-12-01',page_size:1,after_kind:null,after_object:null,after_revision:null};
+    const item={kind:'contribution_validated',object_id:id,revision:3,created_at:'2026-12-06T00:00:00Z',read:false};
+    const data={organization_id:factor,service_id:challenge,account_id:id,from_date:params.from_date,truncated:true,items:[item],pending_transfers:null,pending_contributions:null,only_unread:true,unread_count:2};
+    assert.deepEqual(V('collab_service_notification_page',params),params);
+    assert.equal(P(data,scope,params,false).items[0].read,false);
+    assert.throws(()=>V('collab_service_notification_page',{...params,after_kind:item.kind}),{code:'invalid_input'});
+    assert.throws(()=>P(data,scope,{...params,after_kind:item.kind,after_object:item.object_id,after_revision:item.revision},false),{code:'invalid_response'});
+    assert.throws(()=>P({...data,items:[{...item,read:true}]},scope,params,false),{code:'invalid_response'});
+    assert.throws(()=>P({...data,items:[{...item,observation:{}}]},scope,params,false),{code:'invalid_response'});
+    assert.throws(()=>P({...data,unread_count:0},scope,params,false),{code:'invalid_response'});
+    assert.throws(()=>P({...data,pending_contributions:1},scope,params,false),{code:'invalid_response'});
+    assert.throws(()=>P({...data,account_id:factor},scope,params,false),{code:'invalid_response'});
+    const mark={target_org:factor,target_service:challenge,event_kind:item.kind,event_object:id,event_revision:3,mark_read:true};
+    assert.deepEqual(V('collab_set_service_notification_read',mark),mark);
+    assert.throws(()=>V('collab_set_service_notification_read',{...mark,mark_read:'true'}),{code:'invalid_input'});
+    assert.deepEqual(V('collab_my_pending_invitation_count',{}),{});
+    assert.throws(()=>V('collab_my_pending_invitation_count',{email:'other@example.invalid'}),{code:'invalid_input'});
+});

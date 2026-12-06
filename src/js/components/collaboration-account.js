@@ -120,6 +120,12 @@ const feedLabels={
  ar:{notificationToday:'اليوم (UTC)',notificationSevenDays:'آخر 7 أيام (UTC)',notificationThirtyDays:'آخر 30 يومًا (UTC)',notifications:'إشعارات الخدمة',notificationsHelp:'القرارات المتعلقة بك وطلبات المراجعة وفق صلاحياتك. للقراءة فقط، 30 يومًا كحد أقصى، دون نتائج طبية.',notificationMore:'تُعرض أحدث 50 قرارًا فقط.',notificationPendingTransfers:'تحويلات بانتظار المراجعة',notificationPendingContributions:'مساهمات بانتظار المراجعة',contribution_correction:'طلب تصحيح',contribution_validated:'تم اعتماد المساهمة',contribution_refused:'تم رفض المساهمة',contribution_archived:'تمت أرشفة المساهمة',transfer_accepted:'تم قبول التحويل',transfer_partial:'تم قبول التحويل جزئيًا',transfer_refused:'تم رفض التحويل',v2SafetyCancel:'إلغاء مرحلة الأمان وتنظيفها',v2SafetyExact:'مقارنة أمان مطابقة'}
 };
 for(const lang of Object.keys(feedLabels))Object.assign(labels[lang],feedLabels[lang]);
+const feedStateLabels={
+ fr:{notificationUnread:'Non lues sur la période',notificationRead:'Lue',notificationUnreadState:'Non lue',notificationMarkRead:'Marquer comme lue',notificationMarkUnread:'Marquer comme non lue',notificationOnlyUnread:'Afficher uniquement les non lues',notificationAll:'Afficher toutes les décisions',notificationOlder:'Décisions plus anciennes',notificationFirst:'Revenir aux plus récentes',notificationMore:'D’autres décisions sont disponibles. Utilisez la page suivante.',notificationPaging:'Lectures successives, pas un instantané figé ; actualisez pour les nouvelles décisions.',invitationCheck:'Vérifier mes invitations reçues',invitationCount:'Invitations reçues en attente',invitationCodeRequired:'Le code confidentiel transmis par l’invitant reste nécessaire.'},
+ en:{notificationUnread:'Unread in this period',notificationRead:'Read',notificationUnreadState:'Unread',notificationMarkRead:'Mark as read',notificationMarkUnread:'Mark as unread',notificationOnlyUnread:'Show unread only',notificationAll:'Show all decisions',notificationOlder:'Older decisions',notificationFirst:'Return to latest',notificationMore:'More decisions are available. Use the next page.',notificationPaging:'Successive reads, not a frozen snapshot; refresh for new decisions.',invitationCheck:'Check my received invitations',invitationCount:'Pending received invitations',invitationCodeRequired:'The confidential code from the inviter is still required.'},
+ ar:{notificationUnread:'غير المقروءة خلال الفترة',notificationRead:'مقروءة',notificationUnreadState:'غير مقروءة',notificationMarkRead:'تحديد كمقروءة',notificationMarkUnread:'تحديد كغير مقروءة',notificationOnlyUnread:'عرض غير المقروءة فقط',notificationAll:'عرض كل القرارات',notificationOlder:'القرارات الأقدم',notificationFirst:'العودة إلى الأحدث',notificationMore:'توجد قرارات أخرى. استخدم الصفحة التالية.',notificationPaging:'قراءات متتابعة وليست لقطة ثابتة؛ حدّث لعرض القرارات الجديدة.',invitationCheck:'التحقق من دعواتي المستلمة',invitationCount:'الدعوات المستلمة المعلقة',invitationCodeRequired:'لا يزال الرمز السري من صاحب الدعوة مطلوبًا.'}
+};
+for(const lang of Object.keys(feedStateLabels))Object.assign(labels[lang],feedStateLabels[lang]);
 const activityLabels={
 fr:{activity:'Tableau de bord d’activité',activityIntro:'Activité des contributions, pas un nombre de patients ni une mesure de qualité clinique. Jours UTC.',activitySelf:'Votre activité',activityService:'Activité du service',activityDay:'Aujourd’hui',activityWeek:'Cette semaine',activityMonth:'Ce mois',activityQuarter:'Ce trimestre',activityFrom:'Du (inclus)',activityTo:'Au (inclus)',activityApply:'Afficher la période',activityFirst:'Premières soumissions',activityResubmit:'Resoumissions',activityValidate:'Validations (actes)',activityRefuse:'Refus (actes)',activityCorrection:'Demandes de correction',activityEligible:'Contributeurs actuellement habilités',activityZero:'Sans première soumission sur la période',activityRanking:'Classement des contributeurs actuellement habilités',activityHistorical:'Les totaux incluent les acteurs historiques dans le périmètre autorisé ; le classement ne contient que les contributeurs actuellement habilités.',activityPrevious:'Page précédente',activityPage:'Contributeurs affichés',activityBack:'Retour aux lots'},
 en:{activity:'Activity dashboard',activityIntro:'Contribution activity, not patient counts or clinical quality. UTC days.',activitySelf:'Your activity',activityService:'Service activity',activityDay:'Today',activityWeek:'This week',activityMonth:'This month',activityQuarter:'This quarter',activityFrom:'From (inclusive)',activityTo:'To (inclusive)',activityApply:'Show period',activityFirst:'First submissions',activityResubmit:'Resubmissions',activityValidate:'Validation events',activityRefuse:'Refusal events',activityCorrection:'Correction requests',activityEligible:'Currently authorized contributors',activityZero:'No first submission in this period',activityRanking:'Currently authorized contributor ranking',activityHistorical:'Totals include historical actors within the allowed scope; ranking includes only currently authorized contributors.',activityPrevious:'Previous page',activityPage:'Contributors shown',activityBack:'Back to lots'},
@@ -585,7 +591,7 @@ class CollaborationAccountPanel{
     #clinicalTarget=null;#clinicalContext=null;
     #workspace=null;#workspaceContext=null;#lots=[];#lotCursor=null;
     #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;#transferPreview=null;#transferInbox=null;#transferWrite=new PendingTransferWrite();#sessionRecovery=new SessionCreationRecovery();#durablePassword=null;#durablePending=false;#durableAvailable=false;#durableCleanup=false;#activity=null;#backup=null;
-    #queuePending=false;#queueAvailable=false;#queueHead=null;#queuePassword=null;#orgActivity=null;#notifications=null;
+    #queuePending=false;#queueAvailable=false;#queueHead=null;#queuePassword=null;#orgActivity=null;#notifications=null;#pendingInvites=null;
     #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog,clinicalUI=null){
@@ -652,7 +658,7 @@ class CollaborationAccountPanel{
     #clearOwnership(){this.#ownershipOffers=[];this.#ownershipOpen=false;}
     #clearLot(){this.#transferPreview=null;this.#queuePending=false;this.#queueAvailable=false;this.#queueHead=null;this.#queuePassword=null;this.#durablePassword=null;this.#durablePending=false;this.#durableAvailable=false;this.#durableCleanup=false;this.#transferInbox=null;this.#transferWrite.clear();this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
     #clearWorkspace(){this.#activity=null;this.#notifications=null;this.#backup=null;this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#lots=[];this.#lotCursor=null;}
-    #clearSpaces(){this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
+    #clearSpaces(){this.#pendingInvites=null;this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
     #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
     #error(e){const key=e?.code;
         if(key==='pending_request')return 'retry';
@@ -683,7 +689,7 @@ class CollaborationAccountPanel{
     }
     async #loadOrgs(after){
         this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#clearMembers();this.#orgs=safeRows(await this.#client.rpc('collab_list_my_organizations',{after_id:after,page_size:PAGE}),'org');
-        this.#orgCursor=after;this.#org=null;this.#services=[];this.#quota=null;
+        this.#pendingInvites=null;this.#orgCursor=after;this.#org=null;this.#services=[];this.#quota=null;
         this.#accountQuota=await this.#client.rpc('collab_my_quota_summary',{target_org:null});
         this.#platform=(await this.#client.rpc('collab_platform_is_admin'))===true;this.#loaded=true;
     }
@@ -1336,20 +1342,43 @@ class CollaborationAccountPanel{
         if(a.offset>0)this.#button(body,'activityPrevious',()=>void this.#run(()=>this.#loadActivity(a.period,Math.max(0,a.offset-PAGE))));
         if(r.rows.length===PAGE&&a.offset+PAGE<r.eligible&&a.offset+PAGE<=10000)this.#button(body,'next',()=>void this.#run(()=>this.#loadActivity(a.period,a.offset+PAGE)));
     }
-    async #loadNotifications(days=7){
+    async #loadNotifications(days=7,after=null,expectedPreference=null){
         const scope=this.#workspace?.scope;
         this.#notifications=null;
         if(!scope||this.#lot||![1,7,30].includes(days))throw coded('invalid_input');
         const current=()=>this.#workspace?.scope===scope&&this.#client.state.phase==='ready'&&this.#client.state.accountId===scope.accountId&&!this.#lot;
         const ctx=await this.#freshContext();
         if(!current()||!ctx.permissions.read_own)throw coded('forbidden');
-        const params={...this.#params(),from_date:notificationFromDate(days),page_size:50},review=ctx.permissions.review&&ctx.permissions.read_all;
-        const feed=window.CollaborationObservation.safeServiceNotifications(await this.#client.rpc('collab_service_notification_feed',params),scope,params,review);
+        const params={...this.#params(),from_date:notificationFromDate(days),page_size:50,after_kind:after?.kind??null,after_object:after?.object_id??null,after_revision:after?.revision??null},review=ctx.permissions.review&&ctx.permissions.read_all;
+        const feed=window.CollaborationObservation.safeServiceNotificationPage(await this.#client.rpc('collab_service_notification_page',params),scope,params,review);
+        if(expectedPreference!==null&&feed.only_unread!==expectedPreference)throw coded('revision_conflict');
         if(!current())throw coded('forbidden');
         // Recheck rights before rendering review counters or decisions.
         const latest=await this.#freshContext();
         if(!current()||!latest.permissions.read_own||review!==(latest.permissions.review&&latest.permissions.read_all))throw coded('forbidden');
-        this.#notifications={scope,days,feed};
+        this.#notifications={scope,days,feed,after};
+    }
+    async #changeNotificationRead(item){
+        const n=this.#notifications,scope=n?.scope;
+        if(!n||scope!==this.#workspace?.scope||!n.feed.items.includes(item))throw coded('forbidden');
+        const ctx=await this.#freshContext();
+        if(this.#notifications!==n||this.#workspace?.scope!==scope||!ctx.permissions.read_own)throw coded('forbidden');
+        const wanted=!item.read;
+        const result=await this.#client.rpc('collab_set_service_notification_read',{...this.#params(),event_kind:item.kind,event_object:item.object_id,event_revision:item.revision,mark_read:wanted});
+        if(result!==wanted)throw coded('invalid_response');
+        if(this.#notifications!==n||this.#workspace?.scope!==scope)throw coded('forbidden');
+        await this.#loadNotifications(n.days);
+    }
+    async #changeNotificationPreference(){
+        const n=this.#notifications,scope=n?.scope;
+        if(!n||scope!==this.#workspace?.scope)throw coded('forbidden');
+        const ctx=await this.#freshContext();
+        if(this.#notifications!==n||this.#workspace?.scope!==scope||!ctx.permissions.read_own)throw coded('forbidden');
+        const wanted=!n.feed.only_unread;
+        const result=await this.#client.rpc('collab_set_service_notification_preference',{...this.#params(),only_unread:wanted});
+        if(result!==wanted)throw coded('invalid_response');
+        if(this.#notifications!==n||this.#workspace?.scope!==scope)throw coded('forbidden');
+        await this.#loadNotifications(n.days,null,wanted);
     }
     #notificationsView(body){
         const n=this.#notifications;if(!n||n.scope!==this.#workspace?.scope)return;
@@ -1359,6 +1388,9 @@ class CollaborationAccountPanel{
         for(const [key,days] of [['notificationToday',1],['notificationSevenDays',7],['notificationThirtyDays',30]])this.#button(bar,key,()=>void this.#run(()=>this.#loadNotifications(days)));
         this.#button(bar,'refresh',()=>void this.#run(()=>this.#loadNotifications(n.days)));
         const f=n.feed;this.#p(body,f.from_date+' (UTC)','hint');
+        this.#p(body,this.#t('notificationUnread')+' : '+f.unread_count.toLocaleString(this.#lang));
+        this.#button(body,f.only_unread?'notificationAll':'notificationOnlyUnread',()=>void this.#run(()=>this.#changeNotificationPreference()));
+        this.#p(body,this.#t('notificationPaging'),'hint');
         if(f.pending_transfers!==null){
             this.#p(body,this.#t('notificationPendingTransfers')+' : '+f.pending_transfers.toLocaleString(this.#lang));
             this.#p(body,this.#t('notificationPendingContributions')+' : '+f.pending_contributions.toLocaleString(this.#lang));
@@ -1366,9 +1398,11 @@ class CollaborationAccountPanel{
         if(!f.items.length)this.#p(body,this.#t('empty'),'hint');
         for(const item of f.items){
             const row=this.#el('section','','collab-list-row');row.append(this.#el('strong',this.#t(item.kind)));
-            this.#p(row,new Date(item.created_at).toLocaleString(this.#lang)+' · '+this.#t('revision')+' '+item.revision.toLocaleString(this.#lang),'hint');body.append(row);
+            this.#p(row,new Date(item.created_at).toLocaleString(this.#lang)+' · '+this.#t('revision')+' '+item.revision.toLocaleString(this.#lang)+' · '+this.#t(item.read?'notificationRead':'notificationUnreadState'),'hint');
+            this.#button(row,item.read?'notificationMarkUnread':'notificationMarkRead',()=>void this.#run(()=>this.#changeNotificationRead(item)));body.append(row);
         }
-        if(f.truncated)this.#p(body,this.#t('notificationMore'),'notice');
+        if(n.after)this.#button(body,'notificationFirst',()=>void this.#run(()=>this.#loadNotifications(n.days)));
+        if(f.truncated){this.#p(body,this.#t('notificationMore'),'notice');this.#button(body,'notificationOlder',()=>void this.#run(()=>this.#loadNotifications(n.days,f.items.at(-1),f.only_unread)));}
     }
     #workspaceView(body){
         const w=this.#workspace,ctx=this.#workspaceContext;
@@ -2240,6 +2274,15 @@ class CollaborationAccountPanel{
             else this.#p(entry,this.#t('orgActivityDenied'),'hint');section.append(entry);
         }
     }
+    async #checkMyInvitations(){
+        this.#pendingInvites=null;
+        const account=this.#client.state.accountId;
+        if(this.#client.state.phase!=='ready'||!account)throw coded('forbidden');
+        const count=await this.#client.rpc('collab_my_pending_invitation_count');
+        if(this.#client.state.phase!=='ready'||this.#client.state.accountId!==account)throw coded('forbidden');
+        if(!Number.isSafeInteger(count)||count<0)throw coded('invalid_response');
+        this.#pendingInvites={account,count};
+    }
     #spaces(body){
         this.#p(body,this.#t('ready'),'notice');
         this.#p(body,this.#t('personal'),'hint');
@@ -2249,6 +2292,8 @@ class CollaborationAccountPanel{
         if(this.#loaded&&!this.#orgs.length)this.#p(body,this.#t('empty'),'hint');
         for(const o of this.#orgs){const row=this.#el('div','','collab-list-row');const b=this.#el('button',o.name,'btn');b.type='button';b.dir='auto';b.addEventListener('click',()=>void this.#run(()=>this.#loadServices(o,null)));row.append(b,this.#el('span',this.#t(o.role)+' · '+this.#t(o.verification),'hint'));body.append(row);}
         this.#page(body,this.#orgs,this.#orgCursor,a=>this.#loadOrgs(a));
+        this.#button(body,'invitationCheck',()=>void this.#run(()=>this.#checkMyInvitations()));
+        if(this.#pendingInvites?.account===this.#client.state.accountId){this.#p(body,this.#t('invitationCount')+' : '+this.#pendingInvites.count.toLocaleString(this.#lang));if(this.#pendingInvites.count)this.#p(body,this.#t('invitationCodeRequired'),'hint');}
         this.#button(body,'inviteAccept',()=>this.#switch('joinInvitation'));
         this.#form(body,'createOrg',[['name','text','',true,150],['profile','text','',true,100]],async d=>{await this.#mutate('collab_create_organization',{org_name:d.name.trim(),profile_name:d.profile.trim()},'org');this.#message='created';await this.#loadOrgs(null);});
         if(this.#org){
@@ -2290,6 +2335,7 @@ class CollaborationAccountPanel{
         const state=this.#client.state;
         this.#sessionRecovery.discardOtherAccount(state.accountId);
         if(state.phase!=='ready'||(this.#workspace&&state.accountId!==this.#workspace.scope.accountId))this.#clearWorkspace();
+        if(state.phase!=='ready'||this.#pendingInvites?.account!==state.accountId)this.#pendingInvites=null;
         if(state.phase==='signed_out')this.#signedOut(body);
         else{
             if(state.phase!=='ready')this.#mfa(body,state);

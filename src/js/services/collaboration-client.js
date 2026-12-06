@@ -80,6 +80,10 @@ const rpcFields=Object.freeze({
     collab_segmented_restore_publication_available:{target_org:'uuid',target_service:'uuid'},
     collab_service_activity:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_offset:'activityOffset',page_size:'page50'},
     collab_service_notification_feed:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',page_size:'page50'},
+    collab_service_notification_page:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',page_size:'page50',after_kind:'notificationKind?',after_object:'uuid?',after_revision:'positiveRevision?'},
+    collab_set_service_notification_read:{target_org:'uuid',target_service:'uuid',event_kind:'notificationKind',event_object:'uuid',event_revision:'positiveRevision',mark_read:'boolean'},
+    collab_set_service_notification_preference:{target_org:'uuid',target_service:'uuid',only_unread:'boolean'},
+    collab_my_pending_invitation_count:{},
     collab_platform_is_admin:{},
     collab_platform_set_quota:{target:'uuid',org_limit:'quota?',service_limit:'quota?',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_platform_list_accounts:{after_user:'uuid?',page_size:'page100'},
@@ -661,8 +665,9 @@ function safeBackupReceipt(v,scope,plan,safety){
 
 // H26 contract for the local candidate. No UI request until the endpoint is
 // qualified and deployed. Never accept arbitrary messages or clinical data.
+const notificationKinds=Object.freeze(['contribution_correction','contribution_validated','contribution_refused','contribution_archived','transfer_accepted','transfer_partial','transfer_refused']);
 function safeServiceNotifications(value,scope,params,reviewAllowed){
-    const kinds=['contribution_correction','contribution_validated','contribution_refused','contribution_archived','transfer_accepted','transfer_partial','transfer_refused'];
+    const kinds=notificationKinds;
     const validCount=n=>Number.isSafeInteger(n)&&n>=0;
     assert(backupExact(value,['organization_id','service_id','account_id','from_date','truncated','items','pending_transfers','pending_contributions'])&&backupScope(value,scope)&&
         value.account_id===scope.accountId&&params.target_org===scope.organizationId&&params.target_service===scope.serviceId&&validISODate(params.from_date)&&value.from_date===params.from_date&&
@@ -680,6 +685,19 @@ function safeServiceNotifications(value,scope,params,reviewAllowed){
     return Object.freeze({...value,items:Object.freeze(items)});
 }
 
+function safeServiceNotificationPage(value,scope,params,reviewAllowed){
+    const fields=['organization_id','service_id','account_id','from_date','truncated','items','pending_transfers','pending_contributions','only_unread','unread_count'];
+    assert(backupExact(value,fields)&&typeof value.only_unread==='boolean'&&nonnegative(value.unread_count)&&Array.isArray(value.items)&&value.items.length<=50,'invalid_response');
+    const {only_unread,unread_count,...old}=value;
+    const items=value.items.map(item=>{
+        assert(backupExact(item,['kind','object_id','revision','created_at','read'])&&typeof item.read==='boolean'&&(!only_unread||!item.read),'invalid_response');
+        assert(!(item.kind===params.after_kind&&item.object_id===params.after_object&&item.revision===params.after_revision),'invalid_response');
+        const {read,...rest}=item;return rest;
+    });
+    const checked=safeServiceNotifications({...old,items},scope,params,reviewAllowed);
+    assert(unread_count>=value.items.filter(item=>!item.read).length,'invalid_response');
+    return Object.freeze({...checked,only_unread,unread_count,items:Object.freeze(checked.items.map((item,i)=>Object.freeze({...item,read:value.items[i].read})))});
+}
 function safeRestoreReceiptRows(rows,scope,{target_request=null,after_request=null,page_size=20}={}){
     assert(Array.isArray(rows)&&Number.isSafeInteger(page_size)&&page_size>=1&&page_size<=50&&rows.length<=page_size&&(!target_request||rows.length<=1),'invalid_response');
     const seen=new Set();
@@ -739,6 +757,8 @@ function validateField(type,value){
     case 'email':return emailValue(value);
     case 'hex':return typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
     case 'isoDate':return validISODate(value);
+    case 'boolean':return typeof value==='boolean';
+    case 'notificationKind':return notificationKinds.includes(value);
     case 'backupCipher':return backupCipher(value);
     case 'serviceSegment':return serviceSegmentShape(value);
     case 'activityOffset':return Number.isInteger(value)&&value>=0&&value<=10000;
@@ -763,6 +783,7 @@ function validatedRpc(name,args){
     assert(args!==null&&typeof args==='object'&&!Array.isArray(args));
     const spec=rpcFields[name],keys=Object.keys(spec);
     assert(Object.keys(args).length===keys.length&&keys.every(k=>Object.hasOwn(args,k)&&validateField(spec[k],args[k])));
+    if(name==='collab_service_notification_page')assert([args.after_kind,args.after_object,args.after_revision].every(v=>v===null)||[args.after_kind,args.after_object,args.after_revision].every(v=>v!==null));
     if(name==='collab_service_restore_receipts')assert(args.target_request===null||args.after_request===null);
     if(name==='collab_service_activity'){const days=(Date.parse(args.to_date)-Date.parse(args.from_date))/86400000;assert(days>0&&days<=366);}
     if(name==='collab_change_shared_contribution'||name==='collab_change_shared_contribution_in_lot'){
@@ -1256,7 +1277,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage});}
 
 })();

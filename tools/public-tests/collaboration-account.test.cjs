@@ -446,7 +446,7 @@ test('service notifications clear on workspace change and render only strict val
     const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
     assert.match(s,/#clearWorkspace\(\)\{[^\n]*#notifications=null/);
     const block=s.slice(s.indexOf('async #loadNotifications('),s.indexOf('#workspaceView(body){'));
-    assert.match(block,/safeServiceNotifications\(await this\.#client\.rpc\('collab_service_notification_feed'/);
+    assert.match(block,/safeServiceNotificationPage\(await this\.#client\.rpc\('collab_service_notification_page'/);
     assert.match(block,/review!==\(latest.permissions.review&&latest.permissions.read_all\)/);
     assert.doesNotMatch(block,/innerHTML|\.reason|\.observation/);
 });
@@ -491,4 +491,17 @@ test('H23/H24/H26 local SQL regression guards catch malformed delimiters and fix
     const feed=read('supabase/candidates/service_notification_feed.sql');
     assert.match(feed,/today-from_date>29/);
     assert.equal((feed.match(/created_at<\(today\+1\)::timestamp/g)||[]).length,2);
+});
+
+
+test('notification state actions bind current page, account and scope, invite count has no recipient input',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const block=s.slice(s.indexOf('async #changeNotificationRead('),s.indexOf('#workspaceView(body){'));
+    assert.match(block,/n.feed.items.includes\(item\)/);
+    assert.match(block,/this.#notifications!==n\|\|this.#workspace\?\.scope!==scope/);
+    assert.match(block,/collab_set_service_notification_read/);assert.match(block,/collab_set_service_notification_preference/);
+    assert.match(block,/f.items.at\(-1\),f.only_unread/);
+    const invite=s.slice(s.indexOf('async #checkMyInvitations('),s.indexOf('#spaces(body){'));
+    assert.match(invite,/rpc\('collab_my_pending_invitation_count'\)/);
+    assert.doesNotMatch(invite,/email|token/);
 });
