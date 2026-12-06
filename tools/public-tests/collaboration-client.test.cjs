@@ -716,3 +716,29 @@ test('notification contract rejects cross-scope, arbitrary clinical fields and u
     assert.throws(()=>S({...result,items:[{...item,created_at:'2026-11-30T00:00:00Z'}]},scope,params,false),{code:'invalid_response'});
     assert.deepEqual(S({...result,pending_transfers:2,pending_contributions:3},scope,params,true).pending_transfers,2);
 });
+
+
+test('restore checkpoint preserves original identities across reopen and interrupted cancellation without storing archive data',async()=>{
+    const {SegmentedRestoreCheckpoint:C}=require('../../src/js/services/collaboration-client.js');
+    const {scope,frames}=syntheticServiceFrames(),manifest=frames.at(-1);
+    const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+    const locks={async request(k,o,fn){assert.equal(o.mode,'exclusive');return fn();}};
+    const options={storage,locks};let first;
+    await C.run(scope,manifest,(saved,update)=>{first=saved;update({session:id});},options);
+    await C.run(scope,manifest,(saved,update)=>{assert.equal(saved.stageKey,first.stageKey);assert.equal(saved.planKey,first.planKey);assert.equal(saved.session,id);update({cancelling:true});},options);
+    await C.run(scope,manifest,(saved,update,clear)=>{assert.equal(saved.cancelling,true);assert.throws(()=>update({cancelling:false}),{code:'recovery_invalid'});clear();},options);
+    assert.equal(map.size,0);
+    await C.run(scope,manifest,(saved)=>{assert.notEqual(saved.stageKey,first.stageKey);},options);
+    assert.ok(!JSON.stringify([...map]).includes(scope.accountId));
+    await assert.rejects(C.run(scope,manifest,()=>assert.fail('must not stage'),{storage:{...storage,setItem(){throw Error('quota');}},locks}),{code:'recovery_storage'});
+});
+
+test('segmented safety reread authenticates actual bytes and rejects a different manifest',async()=>{
+    const {SegmentedServiceBackup:B}=require('../../src/js/services/collaboration-client.js');
+    const {scope,frames,mock}=syntheticServiceFrames();
+    const chunks=[new TextEncoder().encode(B.magic),...frames.map(f=>B.frameBytes(f))],file=new Blob(chunks);
+    const expected=frames.at(-1);
+    assert.equal((await B.verifySafetyFile(mock,scope,file,expected)).digest,expected.digest);
+    await assert.rejects(B.verifySafetyFile(mock,scope,file,{...expected,digest:'a'.repeat(64)}),{code:'invalid_input'});
+    await assert.rejects(B.verifySafetyFile(mock,scope,new Blob(chunks.slice(0,-1)),expected),{code:'invalid_response'});
+});

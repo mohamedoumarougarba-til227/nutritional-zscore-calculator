@@ -301,6 +301,39 @@ class ServiceSegmentChain {
     }
     finish(){assert(this.manifest,'invalid_response');return this.manifest;}
 }
+// The browser stores only opaque request/session identifiers, never archive rows
+// or credentials. A scope-bound lock prevents two tabs allocating different
+// identities for the same archive. Without durable storage/locking, fail closed.
+class SegmentedRestoreCheckpoint {
+    static async run(scope,manifest,fn,{storage,locks}={}){
+        assert(scope?.kind==='organization'&&[scope.accountId,scope.organizationId,scope.serviceId,manifest?.backup_id].every(uuid)&&backupHex(manifest?.digest)&&backupScope(manifest,scope),'forbidden');
+        const key='zscore-restore-v2:'+await scientificDigest(JSON.stringify([scope.accountId,scope.organizationId,scope.serviceId,manifest.backup_id,manifest.digest]));
+        try{storage=storage??globalThis.localStorage;locks=locks??globalThis.navigator?.locks;}catch(_){throw fail('recovery_storage');}
+        assert(storage&&typeof storage.getItem==='function'&&typeof storage.setItem==='function'&&typeof storage.removeItem==='function'&&typeof locks?.request==='function','recovery_storage');
+        return locks.request(key,{mode:'exclusive'},async()=>{
+            const read=()=>{try{return storage.getItem(key);}catch(_){throw fail('recovery_storage');}};
+            const valid=v=>backupExact(v,['stageKey','planKey','session','cancelling'])&&uuid(v.stageKey)&&uuid(v.planKey)&&(v.session===null||uuid(v.session))&&typeof v.cancelling==='boolean'&&(!v.cancelling||v.session!==null);
+            let saved;
+            const raw=read();
+            if(raw!==null){try{saved=JSON.parse(raw);}catch(_){throw fail('recovery_invalid');}assert(valid(saved),'recovery_invalid');}
+            else saved={stageKey:crypto.randomUUID(),planKey:crypto.randomUUID(),session:null,cancelling:false};
+            const write=v=>{
+                assert(valid(v),'recovery_invalid');
+                const encoded=JSON.stringify(v);
+                try{storage.setItem(key,encoded);}catch(_){throw fail('recovery_storage');}
+                assert(read()===encoded,'recovery_storage');saved=Object.freeze({...v});return saved;
+            };
+            write(saved);
+            const update=({session=saved.session,cancelling=saved.cancelling}={})=>{
+                assert((saved.session===null||saved.session===session)&&(!saved.cancelling||cancelling),'recovery_invalid');
+                return write({...saved,session,cancelling});
+            };
+            const clear=()=>{assert(saved.cancelling,'recovery_invalid');try{storage.removeItem(key);}catch(_){throw fail('recovery_storage');}assert(read()===null,'recovery_storage');};
+            return fn(Object.freeze({...saved}),update,clear);
+        });
+    }
+}
+
 class SegmentedServiceBackup {
     static magic='ZSCORESERVICE2\n';
     static maxFrame=1000000;
@@ -340,6 +373,15 @@ class SegmentedServiceBackup {
             const frame=await chain.accept(raw);await this.authenticate(client,chain,frame,cancelled);progress(frame.sequence);
         }
         this.current(client,chain.scope,cancelled);return chain.finish();
+    }
+    // Re-open the actual saved file and authenticate every frame against the
+    // server. A different archive of the same service is not the safety copy.
+    static async verifySafetyFile(client,scope,file,expected,{cancelled=()=>false,progress=()=>{}}={}){
+        const actual=await this.inspect(client,scope,file,{cancelled,progress});
+        assert(expected?.kind==='manifest'&&backupScope(expected,scope)&&
+            actual.backup_id===expected.backup_id&&actual.digest===expected.digest&&
+            actual.sequence===expected.sequence&&backupFields.every(k=>actual.counts[k]===expected.counts[k]),'invalid_input');
+        return actual;
     }
     // Restore intake is intentionally isolated and not a published restore.
     // Each reselected prefix frame is authenticated against a persisted server
@@ -1146,7 +1188,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,DurableClinicalQueue,validateQueueOperation:queueOperation,safeServiceNotifications};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,DurableClinicalQueue,validateQueueOperation:queueOperation,safeServiceNotifications});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,SegmentedRestoreCheckpoint,DurableClinicalQueue,validateQueueOperation:queueOperation,safeServiceNotifications};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,SegmentedRestoreCheckpoint,DurableClinicalQueue,validateQueueOperation:queueOperation,safeServiceNotifications});}
 
 })();

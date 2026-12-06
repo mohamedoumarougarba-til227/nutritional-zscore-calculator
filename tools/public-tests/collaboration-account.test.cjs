@@ -386,3 +386,27 @@ test('queued clinical replay checks current permissions and original authoritati
     assert.equal(V(scope,lot,item,{id:a,revision:3,status:'validated'},validateQueueOperation),true);
     assert.throws(()=>V(scope,lot,item,{id:a,revision:4,status:'validated'},validateQueueOperation),{code:'invalid_response'});
 });
+
+
+test('queued transition verifies exact record membership in current lot before transport',async()=>{
+    const {uuidPredecessor:P,checkQueuedLot:C}=require('../../src/js/components/collaboration-account.js');
+    const scope={accountId:id,organizationId:id,serviceId:id},lot=id,target='81000000-0000-4000-8000-000000000002';
+    assert.equal(P(target),id);assert.equal(P('00000000-0000-0000-0000-000000000000'),null);
+    assert.equal(P('81000000-0000-4000-8000-000000000000'),'81000000-0000-4000-7fff-ffffffffffff');
+    const item={name:'collab_change_shared_contribution',payload:{target_contribution:target}};
+    const row={id:target,subject_id:id,visit_id:id,created_by:id,created_at:'2026-12-06T00:00:00Z',updated_at:'2026-12-06T00:00:00Z',revision:2,status:'submitted',observation:{}};
+    let result=[row],active=true;
+    const client={async rpc(n,p){assert.equal(n,'collab_list_shared_contributions');assert.deepEqual(p,{target_org:id,target_service:id,target_lot:lot,after_id:id,page_size:1});return result;}};
+    assert.equal(await C(client,scope,lot,item,()=>true,()=>active),true);
+    result=[];assert.equal(await C(client,scope,lot,item,()=>true,()=>active),false);
+    result=[{...row,id:'81000000-0000-4000-8000-000000000003'}];assert.equal(await C(client,scope,lot,item,()=>true,()=>active),false);
+    result=[row];active=false;assert.equal(await C(client,scope,lot,item,()=>true,()=>active),false);
+});
+
+test('new writes fail closed if either recovery store cannot be inspected',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const guard=s.slice(s.indexOf('async #guardNewDurable('),s.indexOf('async #prepareDurable('));
+    assert.match(guard,/await this\.#readDurableStatus\(scope,lot\)/);
+    assert.match(guard,/if\(!this\.#durableAvailable\)throw coded\('recovery_storage'\)/);
+    assert.match(guard,/if\(!this\.#queueAvailable\)throw coded\('recovery_storage'\)/);
+});

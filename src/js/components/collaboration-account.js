@@ -524,6 +524,23 @@ function queueReviewOperation(item){
 function queueOperationAllowed(ctx,item){
     return ctx?.synthetic===true&&(queueReviewOperation(item)?ctx.permissions.review&&ctx.permissions.read_all:ctx.permissions.contribute&&ctx.permissions.read_own)===true;
 }
+function uuidPredecessor(id){
+    if(!isUuid(id))throw coded('invalid_input');
+    const value=BigInt('0x'+id.replace(/-/g,''));
+    if(value===0n)return null;
+    const h=(value-1n).toString(16).padStart(32,'0');
+    return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+}
+async function checkQueuedLot(client,scope,lot,item,shape,current){
+    if(item.name!=='collab_change_shared_contribution')return true;
+    if(!current()||!isUuid(lot)||!isUuid(item.payload?.target_contribution))return false;
+    const target=item.payload.target_contribution.toLowerCase(),after=uuidPredecessor(target);
+    const rows=safeContributions(await client.rpc('collab_list_shared_contributions',{
+        target_org:scope.organizationId,target_service:scope.serviceId,target_lot:lot,after_id:after,page_size:1
+    }),after,shape);
+    if(rows.length>1)throw coded('invalid_response');
+    return current()&&rows.length===1&&rows[0].id===target;
+}
 function verifyQueuedReply(scope,lot,item,out,validate){
     const pending=['collab_submit_personal_transfer','collab_review_personal_transfer'].includes(item.name)?new PendingTransferWrite():new PendingClinicalWrite();
     const exact=pending.restore(scope,lot,item,validate);
@@ -1032,28 +1049,35 @@ class CollaborationAccountPanel{
         const manifest=await helper.inspect(this.#client,b.scope,file,{cancelled:()=>!current(),progress});
         if(!current())throw coded('forbidden');
         if(b.v2&&(b.v2.cancelling||b.v2.manifest.digest!==manifest.digest||b.v2.manifest.backup_id!==manifest.backup_id))throw coded('pending_request');
-        const v=b.v2??{manifest,stageKey:crypto.randomUUID(),planKey:crypto.randomUUID(),session:null,stage:null,plan:null,cancelling:false};
-        b.v2=v;
-        // Same archive + same request identity on retry. No automatic publish.
-        v.stage=await helper.stage(this.#client,b.scope,file,{requestKey:v.stageKey,cancelled:()=>!current(),progress,
-            checkpoint:c=>{v.session=c.sessionId;}});
-        if(!current()||v.stage.manifest_digest!==manifest.digest)throw coded('invalid_response');
-        v.session=v.stage.session_id;
-        v.plan=await helper.plan(this.#client,b.scope,v.stage,{requestKey:v.planKey,cancelled:()=>!current(),progress});
-        if(!current())throw coded('forbidden');
-        this.#message='v2Ready';
+        const checkpoint=window.CollaborationObservation.SegmentedRestoreCheckpoint;
+        await checkpoint.run(b.scope,manifest,async(saved,update)=>{
+            if(!current())throw coded('forbidden');
+            const v={manifest,...saved,stage:null,plan:null};b.v2=v;
+            if(v.cancelling){this.#message='v2More';return;}
+            // Keys persisted before any staging RPC, including a lost first reply.
+            v.stage=await helper.stage(this.#client,b.scope,file,{requestKey:v.stageKey,cancelled:()=>!current(),progress,
+                checkpoint:c=>{update({session:c.sessionId});v.session=c.sessionId;}});
+            if(!current()||v.stage.manifest_digest!==manifest.digest)throw coded('invalid_response');
+            update({session:v.stage.session_id});v.session=v.stage.session_id;
+            v.plan=await helper.plan(this.#client,b.scope,v.stage,{requestKey:v.planKey,cancelled:()=>!current(),progress});
+            if(!current())throw coded('forbidden');
+            this.#message='v2Ready';
+        });
     }
     async #cancelSegmentedStage(){
         const b=this.#backup,v=b?.v2;
         if(!this.#backupCurrent(b)||!v?.session||b.pending)throw coded('forbidden');
         const ctx=await this.#freshContext();
         if(!this.#backupCurrent(b)||!this.#backupAllowed(ctx,'restore')||!this.#backupAllowed(ctx,'export'))throw coded('forbidden');
-        v.cancelling=true;v.plan=null;
         const current=()=>this.#backupCurrent(b)&&this.#dialog.open&&b.v2===v;
-        const r=await window.CollaborationObservation.SegmentedServiceBackup.cancelStage(this.#client,b.scope,v.session,{cancelled:()=>!current(),
-            progress:p=>{const status=this.#dialog.querySelector('[data-collab-status]');if(status&&current())status.textContent=this.#t('busy')+' — '+(p.rows+p.frames).toLocaleString(this.#lang);}});
-        if(!current())throw coded('forbidden');
-        if(!r.remaining){b.v2=null;this.#message='v2Clean';}else this.#message='v2More';
+        await window.CollaborationObservation.SegmentedRestoreCheckpoint.run(b.scope,v.manifest,async(saved,update,clear)=>{
+            if(!current()||saved.session!==v.session||saved.stageKey!==v.stageKey)throw coded('pending_request');
+            update({cancelling:true});v.cancelling=true;v.plan=null;
+            const r=await window.CollaborationObservation.SegmentedServiceBackup.cancelStage(this.#client,b.scope,v.session,{cancelled:()=>!current(),
+                progress:p=>{const status=this.#dialog.querySelector('[data-collab-status]');if(status&&current())status.textContent=this.#t('busy')+' — '+(p.rows+p.frames).toLocaleString(this.#lang);}});
+            if(!current())throw coded('forbidden');
+            if(!r.remaining){clear();b.v2=null;this.#message='v2Clean';}else this.#message='v2More';
+        });
     }
     #segmentedRestoreView(body,b){
         const ctx=this.#workspaceContext;
@@ -1408,7 +1432,7 @@ class CollaborationAccountPanel{
         try{
             const result=await Q.using(store=>Q.replayNext(store,this.#client,scope,lot.id,password,{confirmed:true,expectedToken:head.token,
                 active:()=>this.#queueCurrent(scope,lot),
-                authorize:async item=>queueOperationAllowed(await this.#freshContext(),item),
+                authorize:async item=>queueOperationAllowed(await this.#freshContext(),item)&&await checkQueuedLot(this.#client,scope,lot.id,item,window.CollaborationObservation.shape,()=>this.#queueCurrent(scope,lot)),
                 verify:(response,item)=>verifyQueuedReply(scope,lot.id,item,response,window.CollaborationObservation.validateQueueOperation)}));
             if(!result)throw coded('queue_changed');
         }finally{this.#queueHead=null;this.#queuePassword=null;await this.#readQueueStatus(scope,lot.id);}
@@ -1448,23 +1472,29 @@ class CollaborationAccountPanel{
     async #readDurableStatus(scope,lot){
         const helper=window.CollaborationObservation.DurableClinicalRecovery;
         try{
-            this.#durablePending=await helper.using(store=>helper.status(store,scope,lot));
-            this.#durableAvailable=true;
-        }catch(_){if(this.#durablePassword!==null)this.#durablePending=true;this.#durableAvailable=false;this.#durablePassword=null;}
+            const pending=await helper.using(store=>helper.status(store,scope,lot));
+            if(this.#workspace?.scope!==scope||this.#lot?.id!==lot)return;
+            this.#durablePending=pending;this.#durableAvailable=true;
+        }catch(_){
+            if(this.#workspace?.scope!==scope||this.#lot?.id!==lot)return;
+            if(this.#durablePassword!==null)this.#durablePending=true;
+            this.#durableAvailable=false;this.#durablePassword=null;
+        }
     }
     async #guardNewDurable(scope,lot){
         // Re-read immediately before creating a new request, including in a
         // second tab. A known unresolved operation must never be replaced.
-        if(this.#durableAvailable)await this.#readDurableStatus(scope,lot);
+        await this.#readDurableStatus(scope,lot);
+        if(this.#workspace?.scope!==scope||this.#lot?.id!==lot)throw coded('forbidden');
+        if(!this.#durableAvailable)throw coded('recovery_storage');
         if(this.#durablePending)throw coded('pending_request');
         await this.#readQueueStatus(scope,lot);
+        if(this.#workspace?.scope!==scope||this.#lot?.id!==lot)throw coded('forbidden');
+        if(!this.#queueAvailable)throw coded('recovery_storage');
         if(this.#queuePending)throw coded('pending_request');
     }
     async #prepareDurable(scope,lot,item){
-        if(!this.#durableAvailable){
-            if(this.#durablePending||this.#durablePassword!==null)throw coded('recovery_storage');
-            return null;
-        }
+        if(!this.#durableAvailable)throw coded('recovery_storage');
         const helper=window.CollaborationObservation.DurableClinicalRecovery;
         const token=await helper.using(store=>helper.prepare(store,scope,lot,item,this.#durablePassword));
         this.#durablePending=token!==null;
@@ -1633,6 +1663,7 @@ class CollaborationAccountPanel{
         const payload=await window.CollaborationObservation.transferSubmission(state.scope,state.lot.id,state.plan,crypto.randomUUID());
         if(this.#transferPreview!==state||this.#workspace?.scope!==state.scope||this.#lot!==state.lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==state.scope.accountId)throw coded('forbidden');
         await this.#guardNewDurable(state.scope,state.lot.id);
+        if(this.#workspace?.scope!==state.scope||this.#lot!==state.lot||this.#transferPreview!==state)throw coded('forbidden');
         this.#transferWrite.begin(state.scope,state.lot.id,'collab_submit_personal_transfer',payload,state.plan.items.length);
         await this.#retryTransferWrite();
     }
@@ -1643,6 +1674,7 @@ class CollaborationAccountPanel{
         const ctx=await this.#freshContext();
         if(this.#transferInbox!==box||this.#workspace?.scope!==box.scope||this.#lot!==box.lot||!ctx.permissions.review||!ctx.permissions.read_all)throw coded('forbidden');
         await this.#guardNewDurable(box.scope,box.lot.id);
+        if(this.#workspace?.scope!==box.scope||this.#lot!==box.lot||this.#transferInbox!==box)throw coded('forbidden');
         this.#transferWrite.begin(box.scope,box.lot.id,'collab_review_personal_transfer',{...this.#params(),target_lot:box.lot.id,target_transfer:row.id,accepted_ordinals:[...ordinals].sort((a,b)=>a-b),reason:reason.trim(),request_key:crypto.randomUUID()},row.count);
         await this.#retryTransferWrite();
     }
@@ -2053,6 +2085,6 @@ class CollaborationAccountPanel{
         }
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,safeActivity,organizationActivitySummary,queueOperationAllowed,verifyQueuedReply};
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,safeActivity,organizationActivitySummary,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
 else window.CollaborationAccountPanel=CollaborationAccountPanel;
 })();
