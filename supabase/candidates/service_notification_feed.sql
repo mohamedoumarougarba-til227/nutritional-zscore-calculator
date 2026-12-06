@@ -7,7 +7,7 @@ returns jsonb language plpgsql stable security definer set search_path='' set ti
 declare actor uuid:=auth.uid();today date:=(now() at time zone 'UTC')::date;can_review boolean;answer jsonb;
 begin
  if actor is null or not zscore_private.session_ok(true) or not zscore_private.clinical_allowed(target_org,target_service,'read_own') then raise exception 'forbidden' using errcode='42501';end if;
- if from_date is null or not isfinite(from_date) or from_date>today or today-from_date>30 or page_size is null or page_size not between 1 and 50 then raise exception 'invalid_input' using errcode='22023';end if;
+ if from_date is null or not isfinite(from_date) or from_date>today or today-from_date>29 or page_size is null or page_size not between 1 and 50 then raise exception 'invalid_input' using errcode='22023';end if;
  can_review:=zscore_private.clinical_allowed(target_org,target_service,'review') and zscore_private.clinical_allowed(target_org,target_service,'read_all');
  -- Only decisions addressed to this author. No observation, subject/visit ID,
  -- medical result, reason, other user identity or arbitrary text is returned.
@@ -16,12 +16,12 @@ begin
     e.contribution_id object_id,e.revision,e.created_at
   from zscore_private.shared_contributions c join zscore_private.shared_contribution_events e on e.organization_id=c.organization_id and e.service_id=c.service_id and e.contribution_id=c.id
   where c.organization_id=target_org and c.service_id=target_service and c.created_by=actor
-   and e.action in ('request_correction','validate','refuse','archive') and e.actor_id<>actor and e.created_at>=from_date::timestamp
+   and e.action in ('request_correction','validate','refuse','archive') and e.actor_id<>actor and e.created_at>=from_date::timestamp and e.created_at<(today+1)::timestamp
   union all
   select 'transfer_'||d.status,t.id,1::bigint,d.created_at
   from zscore_private.personal_transfer_requests t join zscore_private.personal_transfer_decisions d on d.organization_id=t.organization_id and d.service_id=t.service_id and d.transfer_id=t.id
   where t.organization_id=target_org and t.service_id=target_service and t.submitted_by=actor
-   and d.status in ('accepted','partial','refused') and d.created_at>=from_date::timestamp
+   and d.status in ('accepted','partial','refused') and d.created_at>=from_date::timestamp and d.created_at<(today+1)::timestamp
  ), recent as (
   select * from own_events order by created_at desc,kind,object_id,revision limit page_size+1
  ), page as (

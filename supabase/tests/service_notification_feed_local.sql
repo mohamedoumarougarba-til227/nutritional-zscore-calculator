@@ -30,9 +30,9 @@ do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_se
 end$$;
 select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000002","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000002","aal":"aal2"}',true);
 do $$begin begin perform public.collab_create_shared_contribution(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'{}',gen_random_uuid());raise exception 'closed write';exception when insufficient_privilege then null;end;end$$;
-do $begin
+do $closed_gate$begin
  begin perform public.collab_change_shared_contribution_in_lot(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,gen_random_uuid(),gen_random_uuid(),'submit',1,null,null,gen_random_uuid());raise exception 'closed scoped transition before feed fixture';exception when insufficient_privilege then null;end;
-end$;
+end$closed_gate$;
 reset role;
 update zscore_private.clinical_gate set synthetic_enabled=true where singleton;
 do $$declare v jsonb:='{"schemaVersion":1,"growthProfile":"who","ageMode":"months","measurementDate":"2026-11-01","ageYears":2,"ageMonths":3,"gender":"F","position":"H","oedema":"n","weight":12000,"height":88,"muac":130,"careProtocol":"niger2025","maternalRisk":"n"}';b jsonb;begin
@@ -68,7 +68,12 @@ do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_se
  if jsonb_array_length(f->'items')<>1 or f->'items'->0->>'kind'<>'contribution_validated' or f->'items'->0->>'object_id'<>current_setting('zscore_test.contribution') or f->'items'->0->>'revision'<>'3' then raise exception 'author decision missing';end if;
  if (select count(*) from jsonb_object_keys(f->'items'->0))<>4 or f::text like '%Synthetic review%' or f::text like '%observation%' then raise exception 'notification content leak';end if;
  begin perform public.collab_service_notification_feed(o,current_setting('zscore_test.other_service')::uuid,(now() at time zone 'UTC')::date,50);raise exception 'other service accepted';exception when insufficient_privilege then null;end;
- begin perform public.collab_service_notification_feed(o,s,(now() at time zone 'UTC')::date-31,50);raise exception 'unbounded date';exception when invalid_parameter_value then null;end;
+ -- Inclusive UTC dates: today, the previous six days, and the previous 29 days.
+ foreach f in array array[public.collab_service_notification_feed(o,s,(now() at time zone 'UTC')::date-6,50),public.collab_service_notification_feed(o,s,(now() at time zone 'UTC')::date-29,50)] loop
+  if jsonb_array_length(f->'items')<>1 or f->'items'->0->>'kind'<>'contribution_validated' then raise exception 'inclusive window lost own decision';end if;
+ end loop;
+ begin perform public.collab_service_notification_feed(o,s,(now() at time zone 'UTC')::date-30,50);raise exception '31 calendar dates accepted';exception when invalid_parameter_value then null;end;
+ begin perform public.collab_service_notification_feed(o,s,(now() at time zone 'UTC')::date+1,50);raise exception 'future date accepted';exception when invalid_parameter_value then null;end;
 end$$;
 select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000004","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000004","aal":"aal2"}',true);
 do $$begin begin perform public.collab_service_notification_feed(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,current_date,50);raise exception 'outsider feed';exception when insufficient_privilege then null;end;end$$;

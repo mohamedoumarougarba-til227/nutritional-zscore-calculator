@@ -106,7 +106,7 @@ select 'PASS: local transfer/evidence positive workflow, partial review, replay,
 -- H23 v2: positive export in this same isolated local fixture only.
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000001","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
-do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;other uuid:=current_setting('zscore_test.other_service')::uuid;u uuid:=auth.uid();req uuid:=gen_random_uuid();b uuid;header jsonb;frame jsonb;prior jsonb;meta jsonb;i bigint;ctx jsonb;archive jsonb:='[]'::jsonb;stage jsonb;stage_id uuid;stage_key uuid:=gen_random_uuid();f jsonb;plan jsonb;plan_prev jsonb;plan_id uuid;plan_key uuid:=gen_random_uuid();step bigint;begin
+do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;other uuid:=current_setting('zscore_test.other_service')::uuid;u uuid:=auth.uid();req uuid:=gen_random_uuid();b uuid;header jsonb;frame jsonb;prior jsonb;meta jsonb;i bigint;ctx jsonb;archive jsonb:='[]'::jsonb;stage jsonb;stage_id uuid;stage_key uuid:=gen_random_uuid();f jsonb;plan jsonb;plan_prev jsonb;plan_id uuid;plan_key uuid:=gen_random_uuid();step bigint;visible_before jsonb;visible_after jsonb;begin
  perform public.collab_change_service_member(o,s,u,'manager','active',0,'Synthetic export',gen_random_uuid());
  ctx:=public.collab_clinical_authorization_context(o,s,u);
  perform public.collab_set_clinical_authorization_checked(o,s,u,'{"read_own":true,"read_all":true,"contribute":true,"review":true,"export":true,"restore":true}',(ctx->>'authorization_revision')::bigint,(ctx->>'org_revision')::bigint,(ctx->>'service_revision')::bigint,'Synthetic export rights',gen_random_uuid());
@@ -124,6 +124,9 @@ do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_se
  end loop;
  if frame->'counts' is distinct from '{"lots":1,"contributions":2,"events":3,"evidence":2,"requests":1,"items":2,"decisions":1,"materializations":1}'::jsonb then raise exception 'fixture manifest totals: %',frame->'counts';end if;
  begin perform public.collab_next_segmented_service_export(o,other,b,i,prior->>'digest');raise exception 'foreign scope accepted';exception when insufficient_privilege then null;end;
+ -- The service owner cannot read another author's draft via the normal list.
+ select coalesce(jsonb_agg(to_jsonb(c) order by c.id),'[]'::jsonb) into visible_before from public.collab_list_shared_contributions(o,s,current_setting('zscore_test.lot')::uuid,null,25) c;
+ if jsonb_array_length(visible_before)<>0 then raise exception 'foreign drafts visible before staging';end if;
  -- The same archive can be staged without inserting or changing a live row.
  stage:=public.collab_begin_segmented_service_restore(o,s,stage_key,archive->0);stage_id:=(stage->>'session_id')::uuid;
  if stage->>'state'<>'receiving' then raise exception 'stage begin';end if;
@@ -136,7 +139,8 @@ do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_se
  if stage->>'state'<>'sealed' or stage->'counts'<>frame->'counts' then raise exception 'sealed stage';end if;
  stage:=public.collab_confirm_segmented_service_restore(o,s,stage_id,frame->>'digest');
  if stage->>'state'<>'staged' or stage<>public.collab_begin_segmented_service_restore(o,s,stage_key,archive->0) then raise exception 'stage reopen';end if;
- if (select count(*) from public.collab_list_shared_contributions(o,s,current_setting('zscore_test.lot')::uuid,null,25))<>2 then raise exception 'staging changed live rows';end if;
+ select coalesce(jsonb_agg(to_jsonb(c) order by c.id),'[]'::jsonb) into visible_after from public.collab_list_shared_contributions(o,s,current_setting('zscore_test.lot')::uuid,null,25) c;
+ if visible_after is distinct from visible_before then raise exception 'staging changed visible rows';end if;
  plan:=public.collab_begin_segmented_restore_plan(o,s,stage_id,plan_key);plan_id:=(plan->>'plan_id')::uuid;step:=1;
  if plan<>public.collab_begin_segmented_restore_plan(o,s,stage_id,plan_key) then raise exception 'plan begin replay';end if;
  while plan->>'phase'<>'done' loop
@@ -156,9 +160,15 @@ do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_se
  perform public.collab_create_shared_lot(o,s,'Invalidate open snapshot',gen_random_uuid());
  begin perform public.collab_next_segmented_service_export(o,s,b,1,header->>'digest');raise exception 'mixed snapshot accepted';exception when serialization_failure then null;end;
  if not public.collab_cancel_segmented_service_export(o,s,b) then raise exception 'cancel failed';end if;
- begin perform public.collab_next_segmented_service_export(o,s,b,1,header->>'digest');raise exception 'cancelled export accepted';exception when insufficient_privilege then null;end if;
+ begin perform public.collab_next_segmented_service_export(o,s,b,1,header->>'digest');raise exception 'cancelled export accepted';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
+-- Check the authoritative rows as the fixture owner, without weakening draft visibility.
+do $live_rows$begin
+ if (select count(*) from zscore_private.shared_contributions c where c.organization_id=current_setting('zscore_test.org')::uuid and c.service_id=current_setting('zscore_test.service')::uuid and c.lot_id=current_setting('zscore_test.lot')::uuid and c.status='draft' and c.created_by='81000000-0000-4000-8000-000000000002')<>2 then raise exception 'staging changed authoritative draft rows';end if;
+ if (select count(*) from zscore_private.shared_contribution_events e where e.organization_id=current_setting('zscore_test.org')::uuid and e.service_id=current_setting('zscore_test.service')::uuid)<>3 then raise exception 'staging changed authoritative events';end if;
+ if (select count(*) from zscore_private.shared_scientific_evidence e where e.organization_id=current_setting('zscore_test.org')::uuid and e.service_id=current_setting('zscore_test.service')::uuid)<>2 then raise exception 'staging changed authoritative evidence';end if;
+end$live_rows$;
 select 'PASS: local H23 segmented export replay, authenticated manifest, invalidation and cancellation' as outcome;
 
 rollback;

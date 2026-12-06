@@ -457,3 +457,38 @@ test('v2 cancellation and legacy restoration check shared publication journal be
     const legacy=s.slice(s.indexOf('async #restoreServiceBackup('),s.indexOf('async #prepareSegmentedRestore('));
     assert.ok(legacy.indexOf('SegmentedPublicationJournal.run(')<legacy.indexOf("rpc('collab_restore_service_backup'"));
 });
+
+
+test('notification dates are inclusive rolling UTC windows, including month and year boundaries',()=>{
+    const {notificationFromDate:from}=require('../../src/js/components/collaboration-account.js');
+    const now=new Date('2026-12-06T23:59:59Z');
+    assert.equal(from(1,now),'2026-12-06');
+    assert.equal(from(7,now),'2026-11-30');
+    assert.equal(from(30,now),'2026-11-07');
+    assert.equal(from(7,new Date('2027-01-01T00:01:00Z')),'2026-12-26');
+    assert.equal(from(30,new Date('2024-03-01T00:01:00Z')),'2024-02-01');
+    assert.equal(from(1,new Date('2026-12-07T00:30:00+01:00')),'2026-12-06');
+    assert.throws(()=>from(0,now),{code:'invalid_input'});
+    assert.throws(()=>from(31,now),{code:'invalid_input'});
+    assert.throws(()=>from(7,new Date(NaN)),{code:'invalid_input'});
+});
+
+test('H23/H24/H26 local SQL regression guards catch malformed delimiters and fixture privilege omissions',()=>{
+    const fs=require('node:fs'),path=require('node:path'),root=path.join(__dirname,'../..');
+    const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+    // Focused lexical regression, NOT a PostgreSQL parser or SQL execution.
+    for(const p of ['supabase/candidates/segmented_restore_publication.sql','supabase/tests/lot_bound_contribution_transition_local.sql','supabase/tests/service_notification_feed_local.sql','supabase/tests/local_transfer_evidence_workflow.sql','supabase/tests/segmented_restore_publication_local.sql']){
+        const sql=read(p);
+        assert.doesNotMatch(sql,/\b(?:as|do)\s+\$(?!\$|[A-Za-z_][A-Za-z0-9_]*\$)|\bend\$(?!\$|[A-Za-z_][A-Za-z0-9_]*\$)/i,p);
+        const tags=sql.match(/\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/g)||[];
+        const counts=new Map();for(const tag of tags)counts.set(tag,(counts.get(tag)||0)+1);
+        for(const [tag,n] of counts)assert.equal(n%2,0,p+' unpaired '+tag);
+    }
+    const transfer=read('supabase/tests/local_transfer_evidence_workflow.sql');
+    assert.doesNotMatch(transfer,/exception when insufficient_privilege then null;end if;/i);
+    assert.match(transfer,/visible_after is distinct from visible_before/);
+    assert.match(read('supabase/tests/segmented_restore_publication_local.sql'),/grant execute on function pg_temp\.capture\(uuid,uuid\),pg_temp\.stage_plan\(uuid,uuid,jsonb\) to authenticated;/i);
+    const feed=read('supabase/candidates/service_notification_feed.sql');
+    assert.match(feed,/today-from_date>29/);
+    assert.equal((feed.match(/created_at<\(today\+1\)::timestamp/g)||[]).length,2);
+});

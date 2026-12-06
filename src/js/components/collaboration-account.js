@@ -115,9 +115,9 @@ const segmentedPublicationLabels={
 };
 for(const lang of Object.keys(segmentedPublicationLabels))Object.assign(labels[lang],segmentedPublicationLabels[lang]);
 const feedLabels={
- fr:{notifications:'Notifications du service',notificationsHelp:'Décisions vous concernant et demandes à examiner selon vos droits. Lecture seule, 30 jours maximum, sans résultat médical.',notificationMore:'La liste est limitée aux 50 décisions les plus récentes.',notificationPendingTransfers:'Transferts à examiner',notificationPendingContributions:'Contributions à examiner',contribution_correction:'Correction demandée',contribution_validated:'Contribution validée',contribution_refused:'Contribution refusée',contribution_archived:'Contribution archivée',transfer_accepted:'Transfert accepté',transfer_partial:'Transfert partiellement accepté',transfer_refused:'Transfert refusé',v2SafetyCancel:'Annuler et nettoyer le stage de sécurité',v2SafetyExact:'Comparaison de sécurité exacte'},
- en:{notifications:'Service notifications',notificationsHelp:'Decisions addressed to you and review requests according to your rights. Read-only, at most 30 days, no medical result.',notificationMore:'Only the 50 most recent decisions are shown.',notificationPendingTransfers:'Transfers awaiting review',notificationPendingContributions:'Contributions awaiting review',contribution_correction:'Correction requested',contribution_validated:'Contribution validated',contribution_refused:'Contribution refused',contribution_archived:'Contribution archived',transfer_accepted:'Transfer accepted',transfer_partial:'Transfer partially accepted',transfer_refused:'Transfer refused',v2SafetyCancel:'Cancel and clean safety stage',v2SafetyExact:'Exact safety comparison'},
- ar:{notifications:'إشعارات الخدمة',notificationsHelp:'القرارات المتعلقة بك وطلبات المراجعة وفق صلاحياتك. للقراءة فقط، 30 يومًا كحد أقصى، دون نتائج طبية.',notificationMore:'تُعرض أحدث 50 قرارًا فقط.',notificationPendingTransfers:'تحويلات بانتظار المراجعة',notificationPendingContributions:'مساهمات بانتظار المراجعة',contribution_correction:'طلب تصحيح',contribution_validated:'تم اعتماد المساهمة',contribution_refused:'تم رفض المساهمة',contribution_archived:'تمت أرشفة المساهمة',transfer_accepted:'تم قبول التحويل',transfer_partial:'تم قبول التحويل جزئيًا',transfer_refused:'تم رفض التحويل',v2SafetyCancel:'إلغاء مرحلة الأمان وتنظيفها',v2SafetyExact:'مقارنة أمان مطابقة'}
+ fr:{notificationToday:'Aujourd’hui (UTC)',notificationSevenDays:'7 derniers jours (UTC)',notificationThirtyDays:'30 derniers jours (UTC)',notifications:'Notifications du service',notificationsHelp:'Décisions vous concernant et demandes à examiner selon vos droits. Lecture seule, 30 jours maximum, sans résultat médical.',notificationMore:'La liste est limitée aux 50 décisions les plus récentes.',notificationPendingTransfers:'Transferts à examiner',notificationPendingContributions:'Contributions à examiner',contribution_correction:'Correction demandée',contribution_validated:'Contribution validée',contribution_refused:'Contribution refusée',contribution_archived:'Contribution archivée',transfer_accepted:'Transfert accepté',transfer_partial:'Transfert partiellement accepté',transfer_refused:'Transfert refusé',v2SafetyCancel:'Annuler et nettoyer le stage de sécurité',v2SafetyExact:'Comparaison de sécurité exacte'},
+ en:{notificationToday:'Today (UTC)',notificationSevenDays:'Last 7 days (UTC)',notificationThirtyDays:'Last 30 days (UTC)',notifications:'Service notifications',notificationsHelp:'Decisions addressed to you and review requests according to your rights. Read-only, at most 30 days, no medical result.',notificationMore:'Only the 50 most recent decisions are shown.',notificationPendingTransfers:'Transfers awaiting review',notificationPendingContributions:'Contributions awaiting review',contribution_correction:'Correction requested',contribution_validated:'Contribution validated',contribution_refused:'Contribution refused',contribution_archived:'Contribution archived',transfer_accepted:'Transfer accepted',transfer_partial:'Transfer partially accepted',transfer_refused:'Transfer refused',v2SafetyCancel:'Cancel and clean safety stage',v2SafetyExact:'Exact safety comparison'},
+ ar:{notificationToday:'اليوم (UTC)',notificationSevenDays:'آخر 7 أيام (UTC)',notificationThirtyDays:'آخر 30 يومًا (UTC)',notifications:'إشعارات الخدمة',notificationsHelp:'القرارات المتعلقة بك وطلبات المراجعة وفق صلاحياتك. للقراءة فقط، 30 يومًا كحد أقصى، دون نتائج طبية.',notificationMore:'تُعرض أحدث 50 قرارًا فقط.',notificationPendingTransfers:'تحويلات بانتظار المراجعة',notificationPendingContributions:'مساهمات بانتظار المراجعة',contribution_correction:'طلب تصحيح',contribution_validated:'تم اعتماد المساهمة',contribution_refused:'تم رفض المساهمة',contribution_archived:'تمت أرشفة المساهمة',transfer_accepted:'تم قبول التحويل',transfer_partial:'تم قبول التحويل جزئيًا',transfer_refused:'تم رفض التحويل',v2SafetyCancel:'إلغاء مرحلة الأمان وتنظيفها',v2SafetyExact:'مقارنة أمان مطابقة'}
 };
 for(const lang of Object.keys(feedLabels))Object.assign(labels[lang],feedLabels[lang]);
 const activityLabels={
@@ -325,6 +325,12 @@ function activityPeriod(preset,now=new Date()){
     else if(preset==='quarter'){from.setUTCDate(1);from.setUTCMonth(Math.floor(today.getUTCMonth()/3)*3);}
     else if(preset!=='day')throw coded('invalid_input');
     return {from:from.toISOString().slice(0,10),to:today.toISOString().slice(0,10)};
+}
+// Rolling, inclusive UTC calendar dates, not calendar week/month presets.
+function notificationFromDate(days,now=new Date()){
+    if(![1,7,30].includes(days)||!(now instanceof Date)||!Number.isFinite(now.getTime()))throw coded('invalid_input');
+    const from=new Date(now.getTime());from.setUTCDate(from.getUTCDate()-(days-1));
+    return from.toISOString().slice(0,10);
 }
 function activityBounds(from,to){
     const valid=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v&&v.slice(0,4)!=='0000';
@@ -1337,8 +1343,7 @@ class CollaborationAccountPanel{
         const current=()=>this.#workspace?.scope===scope&&this.#client.state.phase==='ready'&&this.#client.state.accountId===scope.accountId&&!this.#lot;
         const ctx=await this.#freshContext();
         if(!current()||!ctx.permissions.read_own)throw coded('forbidden');
-        const from=new Date();from.setUTCDate(from.getUTCDate()-days);
-        const params={...this.#params(),from_date:from.toISOString().slice(0,10),page_size:50},review=ctx.permissions.review&&ctx.permissions.read_all;
+        const params={...this.#params(),from_date:notificationFromDate(days),page_size:50},review=ctx.permissions.review&&ctx.permissions.read_all;
         const feed=window.CollaborationObservation.safeServiceNotifications(await this.#client.rpc('collab_service_notification_feed',params),scope,params,review);
         if(!current())throw coded('forbidden');
         // Recheck rights before rendering review counters or decisions.
@@ -1351,7 +1356,7 @@ class CollaborationAccountPanel{
         this.#heading(body,'notifications','notificationsHelp');
         this.#button(body,'back',()=>{this.#notifications=null;this.#render();});
         const bar=this.#el('div','','toolbar');body.append(bar);
-        for(const [key,days] of [['activityDay',1],['activityWeek',7],['activityMonth',30]])this.#button(bar,key,()=>void this.#run(()=>this.#loadNotifications(days)));
+        for(const [key,days] of [['notificationToday',1],['notificationSevenDays',7],['notificationThirtyDays',30]])this.#button(bar,key,()=>void this.#run(()=>this.#loadNotifications(days)));
         this.#button(bar,'refresh',()=>void this.#run(()=>this.#loadNotifications(n.days)));
         const f=n.feed;this.#p(body,f.from_date+' (UTC)','hint');
         if(f.pending_transfers!==null){
@@ -2300,6 +2305,6 @@ class CollaborationAccountPanel{
         }
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,safeActivity,organizationActivitySummary,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,notificationFromDate,safeActivity,organizationActivitySummary,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
 else window.CollaborationAccountPanel=CollaborationAccountPanel;
 })();

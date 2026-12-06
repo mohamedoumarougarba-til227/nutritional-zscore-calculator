@@ -44,6 +44,9 @@ declare stage jsonb;f jsonb;plan jsonb;sid uuid;pid uuid;begin
   if (plan->>'next_step')::bigint>100 then raise exception 'fixture plan';end if;
  end loop;return plan;
 end$$;
+-- Only these two temporary, invoker-security fixture helpers need EXECUTE.
+-- Grants disappear with the rollback; no production privilege changes.
+grant execute on function pg_temp.capture(uuid,uuid),pg_temp.stage_plan(uuid,uuid,jsonb) to authenticated;
 set local role authenticated;
 select set_config('zscore_pub.missing_lot',public.collab_create_shared_lot(current_setting('zscore_pub.org')::uuid,current_setting('zscore_pub.service')::uuid,'Archived synthetic lot',gen_random_uuid())::text,true);
 select set_config('zscore_pub.archive',pg_temp.capture(current_setting('zscore_pub.org')::uuid,current_setting('zscore_pub.service')::uuid)::text,true);
