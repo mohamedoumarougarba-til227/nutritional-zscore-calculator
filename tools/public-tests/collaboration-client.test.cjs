@@ -544,3 +544,34 @@ test('segmented restore plan preserves additional rows, checks exact totals and 
     const conflict={...done,tables:{...doneTables,lots:{...doneTables.lots,missing:0,conflicts:1}},missing:0,conflicts:1,eligible:false};
     assert.equal(B.planStatus(conflict,scope,stage,initial).eligible,false);
 });
+
+
+test('segmented publication requires a complete matching safety plan and explicit confirmation, reconciles the original request',async()=>{
+    const {SegmentedServiceBackup:B,validatedRpc}=require('../../src/js/services/collaboration-client.js');
+    const {scope,keys,frames}=syntheticServiceFrames(),sourceId='82000000-0000-4000-8000-000000000091',safetyId='82000000-0000-4000-8000-000000000092',pId='82000000-0000-4000-8000-000000000093',spId='82000000-0000-4000-8000-000000000094';
+    const mkStage=(sid,n)=>({state:'staged',session_id:sid,organization_id:factor,service_id:challenge,manifest_digest:frames.at(-1).digest,counts:Object.fromEntries(keys.map(k=>[k,k==='lots'?n:0]))});
+    const mkPlan=(stage,pid,missing,matching,additional,digest)=>{
+        const tables=Object.fromEntries(keys.map(k=>[k,{missing:k==='lots'?missing:0,matching:k==='lots'?matching:0,conflicts:0,additional:k==='lots'?additional:0,dependency_errors:0}]));
+        return {format:'zscore-service-restore-plan',version:2,plan_id:pid,session_id:stage.session_id,organization_id:factor,service_id:challenge,manifest_digest:stage.manifest_digest,target_revision:id,phase:'done',next_step:10,previous_digest:'f'.repeat(64),digest,tables,missing,matching,additional,conflicts:0,dependency_errors:0,eligible:true};
+    };
+    const stage=mkStage(sourceId,2),safeStage=mkStage(safetyId,2),p=mkPlan(stage,pId,1,1,1,'a'.repeat(64)),sp=mkPlan(safeStage,spId,0,2,0,'b'.repeat(64));
+    const receipt={format:'zscore-service-restore-publication',version:2,organization_id:factor,service_id:challenge,request_id:id,session_id:sourceId,plan_id:pId,plan_digest:p.digest,manifest_digest:p.manifest_digest,
+        safety_session_id:safetyId,safety_plan_id:spId,safety_plan_digest:sp.digest,previous_revision:id,published_revision:factor,inserted:1,tables:Object.fromEntries(keys.map(k=>[k,k==='lots'?1:0])),created_at:'2026-12-06T00:00:00Z'};
+    const calls=[];let lost=true;
+    const mock={state:{phase:'ready',accountId:id},async rpc(name,args){validatedRpc(name,args);calls.push(name);if(name==='collab_publish_segmented_restore'&&lost){lost=false;throw Error('lost response');}return receipt;}};
+    await assert.rejects(B.publish(mock,scope,stage,p,safeStage,sp,{requestKey:id}),{code:'invalid_input'});
+    await assert.rejects(B.publish(mock,scope,stage,p,safeStage,{...sp,target_revision:factor},{requestKey:id,confirmed:true}),{code:'invalid_input'});
+    const nonExact=mkPlan(safeStage,spId,0,2,1,'b'.repeat(64));
+    await assert.rejects(B.publish(mock,scope,stage,p,safeStage,nonExact,{requestKey:id,confirmed:true}),{code:'invalid_input'});
+    assert.equal(calls.length,0);
+    await assert.rejects(B.publish(mock,scope,stage,p,safeStage,sp,{requestKey:id,confirmed:true}),/lost response/);
+    assert.deepEqual(await B.publicationStatus(mock,scope,stage,p,safeStage,sp,{requestKey:id}),receipt);
+    assert.deepEqual(calls,['collab_publish_segmented_restore','collab_segmented_restore_publication_receipt']);
+    assert.deepEqual(await B.publish(mock,scope,stage,p,safeStage,sp,{requestKey:id,confirmed:true}),receipt);
+    const params=B.publicationParams(scope,stage,p,safeStage,sp,id);
+    assert.throws(()=>B.publicationReceipt({...receipt,inserted:2},scope,params,p),{code:'invalid_response'});
+    assert.throws(()=>B.publicationReceipt({...receipt,request_id:factor},scope,params,p),{code:'invalid_response'});
+    assert.throws(()=>B.publicationReceipt({...receipt,safety_plan_digest:'c'.repeat(64)},scope,params,p),{code:'invalid_response'});
+    const absent={...mock,rpc:async()=>null};
+    assert.equal(await B.publicationStatus(absent,scope,stage,p,safeStage,sp,{requestKey:id}),null);
+});

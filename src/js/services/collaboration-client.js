@@ -74,6 +74,8 @@ const rpcFields=Object.freeze({
     collab_cancel_segmented_service_restore:{target_org:'uuid',target_service:'uuid',target_session:'uuid'},
     collab_begin_segmented_restore_plan:{target_org:'uuid',target_service:'uuid',target_session:'uuid',request_key:'uuid'},
     collab_next_segmented_restore_plan:{target_org:'uuid',target_service:'uuid',target_session:'uuid',target_plan:'uuid',expected_step:'positiveRevision',previous_digest:'hex'},
+    collab_publish_segmented_restore:{target_org:'uuid',target_service:'uuid',target_session:'uuid',target_plan:'uuid',expected_digest:'hex',target_safety_session:'uuid',target_safety_plan:'uuid',expected_safety_digest:'hex',request_key:'uuid'},
+    collab_segmented_restore_publication_receipt:{target_org:'uuid',target_service:'uuid',request_key:'uuid'},
     collab_service_activity:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_offset:'activityOffset',page_size:'page50'},
     collab_platform_is_admin:{},
     collab_platform_set_quota:{target:'uuid',org_limit:'quota?',service_limit:'quota?',expected_revision:'revision',reason:'text500',request_key:'uuid'},
@@ -417,6 +419,41 @@ class SegmentedServiceBackup {
         }
         await checkpoint(Object.freeze({requestKey,planId:plan.plan_id,sessionId:source.session_id,nextStep:plan.next_step,digest:plan.digest}));
         return plan;
+    }
+    // Candidate server contract, deliberately not called by the user interface
+    // until the SQL is qualified and deployed. A timeout is not a receipt.
+    static publicationParams(scope,sourceStage,sourcePlan,safetyStage,safetyPlan,requestKey){
+        assert(uuid(requestKey)&&sourceStage?.state==='staged'&&safetyStage?.state==='staged'&&sourceStage.session_id!==safetyStage.session_id,'invalid_input');
+        const source=this.planStatus(sourcePlan,scope,sourceStage),safety=this.planStatus(safetyPlan,scope,safetyStage);
+        assert(source.eligible&&safety.eligible&&source.target_revision===safety.target_revision&&safety.missing===0&&safety.additional===0,'invalid_input');
+        return Object.freeze({...this.scopeParams(scope),target_session:source.session_id,target_plan:source.plan_id,expected_digest:source.digest,
+            target_safety_session:safety.session_id,target_safety_plan:safety.plan_id,expected_safety_digest:safety.digest,request_key:requestKey});
+    }
+    static publicationReceipt(raw,scope,params,sourcePlan){
+        assert(backupExact(raw,['format','version','organization_id','service_id','request_id','session_id','plan_id','plan_digest','manifest_digest','safety_session_id','safety_plan_id','safety_plan_digest','previous_revision','published_revision','inserted','tables','created_at'])&&
+            raw.format==='zscore-service-restore-publication'&&raw.version===2&&backupScope(raw,scope)&&
+            raw.request_id===params.request_key&&raw.session_id===params.target_session&&raw.plan_id===params.target_plan&&raw.plan_digest===params.expected_digest&&raw.manifest_digest===sourcePlan.manifest_digest&&
+            raw.safety_session_id===params.target_safety_session&&raw.safety_plan_id===params.target_safety_plan&&raw.safety_plan_digest===params.expected_safety_digest&&
+            raw.previous_revision===sourcePlan.target_revision&&uuid(raw.published_revision)&&backupDate(raw.created_at)&&
+            nonnegative(raw.inserted)&&raw.inserted===sourcePlan.missing&&backupExact(raw.tables,backupFields)&&
+            backupFields.every(k=>nonnegative(raw.tables[k])&&raw.tables[k]===sourcePlan.tables[k].missing)&&
+            backupFields.reduce((sum,k)=>sum+raw.tables[k],0)===raw.inserted,'invalid_response');
+        return Object.freeze({...raw,tables:Object.freeze({...raw.tables})});
+    }
+    static async publish(client,scope,sourceStage,sourcePlan,safetyStage,safetyPlan,{requestKey,confirmed=false,cancelled=()=>false}={}){
+        assert(confirmed===true,'invalid_input');
+        const bound=Object.freeze({...scope}),params=this.publicationParams(bound,sourceStage,sourcePlan,safetyStage,safetyPlan,requestKey),plan=this.planStatus(sourcePlan,bound,sourceStage);
+        this.current(client,bound,cancelled);
+        const raw=await client.rpc('collab_publish_segmented_restore',params);
+        this.current(client,bound,cancelled);
+        return this.publicationReceipt(raw,bound,params,plan);
+    }
+    static async publicationStatus(client,scope,sourceStage,sourcePlan,safetyStage,safetyPlan,{requestKey,cancelled=()=>false}={}){
+        const bound=Object.freeze({...scope}),params=this.publicationParams(bound,sourceStage,sourcePlan,safetyStage,safetyPlan,requestKey),plan=this.planStatus(sourcePlan,bound,sourceStage);
+        this.current(client,bound,cancelled);
+        const raw=await client.rpc('collab_segmented_restore_publication_receipt',{...this.scopeParams(bound),request_key:requestKey});
+        this.current(client,bound,cancelled);
+        return raw===null?null:this.publicationReceipt(raw,bound,params,plan);
     }
     // Sink is caller-owned, abortable, and must not publish until close succeeds.
     // Prefix resume copies a complete, server-authenticated prefix into a NEW

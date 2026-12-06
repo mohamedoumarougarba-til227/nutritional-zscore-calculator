@@ -316,6 +316,8 @@
     "supabase/migrations/20261205205051_collaboration_segmented_restore_staging.sql",
     "supabase/tests/segmented_restore_staging_closed.sql",
     "supabase/migrations/20261205205533_collaboration_segmented_restore_plan.sql",
-    "supabase/tests/segmented_restore_plan_closed.sql"
+    "supabase/tests/segmented_restore_plan_closed.sql",
+    "supabase/candidates/segmented_restore_publication.sql",
+    "supabase/tests/segmented_restore_publication_local.sql"
   ]
 }
