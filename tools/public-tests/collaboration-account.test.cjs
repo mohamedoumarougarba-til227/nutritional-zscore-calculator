@@ -440,3 +440,20 @@ test('ordinary queue transport uses bound lot RPC and publication requires an ex
     assert.match(block,/collab_segmented_restore_publication_available/);
     assert.match(block,/action==='publish'\)throw coded\('pending_request'\)/);
 });
+
+
+test('service notifications clear on workspace change and render only strict validated feed after current authorization',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    assert.match(s,/#clearWorkspace\(\)\{[^\n]*#notifications=null/);
+    const block=s.slice(s.indexOf('async #loadNotifications('),s.indexOf('#workspaceView(body){'));
+    assert.match(block,/safeServiceNotifications\(await this\.#client\.rpc\('collab_service_notification_feed'/);
+    assert.match(block,/review!==\(latest.permissions.review&&latest.permissions.read_all\)/);
+    assert.doesNotMatch(block,/innerHTML|\.reason|\.observation/);
+});
+test('v2 cancellation and legacy restoration check shared publication journal before mutation',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const cancel=s.slice(s.indexOf('async #cancelSegmentedStage('),s.indexOf('#segmentedRestoreView(body,b){'));
+    assert.ok(cancel.indexOf('SegmentedPublicationJournal.run(')<cancel.indexOf('SegmentedServiceBackup.cancelStage('));
+    const legacy=s.slice(s.indexOf('async #restoreServiceBackup('),s.indexOf('async #prepareSegmentedRestore('));
+    assert.ok(legacy.indexOf('SegmentedPublicationJournal.run(')<legacy.indexOf("rpc('collab_restore_service_backup'"));
+});

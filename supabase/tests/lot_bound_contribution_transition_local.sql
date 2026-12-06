@@ -30,6 +30,9 @@ do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_se
 end$$;
 select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000002","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000002","aal":"aal2"}',true);
 do $$begin begin perform public.collab_create_shared_contribution(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'{}',gen_random_uuid());raise exception 'closed write';exception when insufficient_privilege then null;end;end$$;
+do $begin
+ begin perform public.collab_change_shared_contribution_in_lot(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,gen_random_uuid(),gen_random_uuid(),'submit',1,null,null,gen_random_uuid());raise exception 'closed scoped transition';exception when insufficient_privilege then null;end;
+end$;
 reset role;
 update zscore_private.clinical_gate set synthetic_enabled=true where singleton;
 do $$declare v jsonb:='{"schemaVersion":1,"growthProfile":"who","ageMode":"months","measurementDate":"2026-11-01","ageYears":2,"ageMonths":3,"gender":"F","position":"H","oedema":"n","weight":12000,"height":88,"muac":130,"careProtocol":"niger2025","maternalRisk":"n"}';b jsonb;begin
@@ -44,6 +47,15 @@ do $$declare v jsonb:='{"schemaVersion":1,"growthProfile":"who","ageMode":"month
 end$$;
 set local role authenticated;
 select set_config('zscore_test.lot',public.collab_create_shared_lot(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,'Synthetic lot',gen_random_uuid())::text,true);
+-- Simulate a pre-upgrade committed request via the preserved owner-only implementation.
+select set_config('zscore_test.legacy_id',(public.collab_create_shared_contribution(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,current_setting('zscore_test.lot')::uuid,gen_random_uuid(),gen_random_uuid(),current_setting('zscore_test.observation')::jsonb,gen_random_uuid())->>'id'),true);
+select set_config('zscore_test.legacy_key',gen_random_uuid()::text,true);
+reset role;
+select set_config('zscore_test.legacy_receipt',zscore_private.change_shared_contribution(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,current_setting('zscore_test.legacy_id')::uuid,'submit',1,null,null,current_setting('zscore_test.legacy_key')::uuid)::text,true);
+set local role authenticated;
+do $$begin
+ if public.collab_change_shared_contribution_in_lot(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,current_setting('zscore_test.lot')::uuid,current_setting('zscore_test.legacy_id')::uuid,'submit',1,null,null,current_setting('zscore_test.legacy_key')::uuid)<>current_setting('zscore_test.legacy_receipt')::jsonb then raise exception 'legacy receipt changed';end if;
+end$$;
 do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;l uuid:=current_setting('zscore_test.lot')::uuid;other uuid;i uuid;k uuid:=gen_random_uuid();r jsonb;v jsonb:=current_setting('zscore_test.observation')::jsonb;begin
  other:=public.collab_create_shared_lot(o,s,'Other lot same service',gen_random_uuid());
  i:=(public.collab_create_shared_contribution(o,s,l,gen_random_uuid(),gen_random_uuid(),v,gen_random_uuid())->>'id')::uuid;

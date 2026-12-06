@@ -16,6 +16,7 @@ do $$declare o uuid:=current_setting('zscore_pub.org')::uuid;s uuid:=current_set
  perform public.collab_change_service_member(o,s,u,'manager','active',0,'Synthetic publication',gen_random_uuid());
  ctx:=public.collab_clinical_authorization_context(o,s,u);
  perform public.collab_set_clinical_authorization_checked(o,s,u,'{"read_own":true,"read_all":true,"contribute":true,"review":true,"export":true,"restore":true}',(ctx->>'authorization_revision')::bigint,(ctx->>'org_revision')::bigint,(ctx->>'service_revision')::bigint,'Synthetic publication',gen_random_uuid());
+ begin perform public.collab_segmented_restore_publication_available(o,s);raise exception 'closed capability accepted';exception when insufficient_privilege then null;end;
  begin perform public.collab_publish_segmented_restore(o,s,gen_random_uuid(),gen_random_uuid(),repeat('a',64),gen_random_uuid(),gen_random_uuid(),repeat('a',64),gen_random_uuid());raise exception 'closed gate accepted';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
@@ -53,6 +54,7 @@ set local role authenticated;
 select set_config('zscore_pub.additional',public.collab_create_shared_lot(current_setting('zscore_pub.org')::uuid,current_setting('zscore_pub.service')::uuid,'Keep this additional lot',gen_random_uuid())::text,true);
 do $$declare o uuid:=current_setting('zscore_pub.org')::uuid;s uuid:=current_setting('zscore_pub.service')::uuid;
  p jsonb;safe jsonb;r jsonb;key uuid:=gen_random_uuid();sid uuid;pid uuid;ssid uuid;spid uuid;begin
+ if public.collab_segmented_restore_publication_available(o,s) is distinct from true then raise exception 'capability missing';end if;
  p:=pg_temp.stage_plan(o,s,current_setting('zscore_pub.archive')::jsonb);
  safe:=pg_temp.stage_plan(o,s,pg_temp.capture(o,s));
  sid:=(p->>'session_id')::uuid;pid:=(p->>'plan_id')::uuid;ssid:=(safe->>'session_id')::uuid;spid:=(safe->>'plan_id')::uuid;
