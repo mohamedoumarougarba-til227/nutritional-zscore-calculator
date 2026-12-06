@@ -814,3 +814,18 @@ test('paged notification response keeps own read state, cursor, review bounds an
     assert.deepEqual(V('collab_my_pending_invitation_count',{}),{});
     assert.throws(()=>V('collab_my_pending_invitation_count',{email:'other@example.invalid'}),{code:'invalid_input'});
 });
+
+test('terminal abandonment requires explicit confirmation and exact scoped outcome before journal cleanup',async()=>{
+    const {SegmentedPublicationJournal:J,validatedRpc:V}=require('../../src/js/services/collaboration-client.js');
+    const {scope,keys}=syntheticServiceFrames();
+    const refs={target_session:crypto.randomUUID(),target_plan:crypto.randomUUID(),expected_digest:'a'.repeat(64),target_safety_session:crypto.randomUUID(),target_safety_plan:crypto.randomUUID(),expected_safety_digest:'b'.repeat(64),request_key:crypto.randomUUID()};
+    const record={refs,manifest:'c'.repeat(64),revision:id,counts:Object.fromEntries(keys.map(k=>[k,0]))};
+    const terminal={format:'zscore-service-restore-abandoned',version:2,organization_id:scope.organizationId,service_id:scope.serviceId,account_id:scope.accountId,refs,created_at:'2026-12-07T00:00:00Z'};
+    const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)},locks={async request(k,o,fn){return fn();}};
+    const opts={storage,locks};let result=null,calls=0;
+    const client={state:{phase:'ready',accountId:scope.accountId},async rpc(n,p){assert.equal(n,'collab_segmented_restore_terminal');V(n,p);calls++;return result;}};
+    await J.run(scope,async(saved,reserve,ack)=>{reserve(record);await assert.rejects(J.terminal(client,scope,record,{abandon:true}),{code:'invalid_input'});assert.equal(calls,0);assert.equal(await J.terminal(client,scope,record),null);assert.throws(()=>ack(null),{code:'invalid_response'});},opts);
+    assert.equal(map.size,1);
+    await J.run(scope,async(saved,reserve,ack)=>{assert.deepEqual(saved,record);assert.throws(()=>ack({...terminal,account_id:crypto.randomUUID()}),{code:'invalid_response'});assert.throws(()=>ack({...terminal,refs:{...refs,request_key:crypto.randomUUID()}}),{code:'invalid_response'});result=terminal;assert.deepEqual(await J.terminal(client,scope,saved,{abandon:true,confirmed:true}),terminal);ack(terminal);},opts);
+    assert.equal(map.size,0);
+});

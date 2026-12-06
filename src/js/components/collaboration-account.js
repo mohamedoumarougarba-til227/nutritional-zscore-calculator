@@ -114,6 +114,13 @@ const segmentedPublicationLabels={
  ar:{v2SafetyResume:'إعادة قراءة ملف الأمان الموجود ومقارنته',v2Availability:'التحقق من توفر النشر',v2Published:'تم تأكيد الاستعادة بإيصال الخادم.',v2SafetyReady:'تمت إعادة قراءة نسخة الأمان؛ تحقق من المقارنة قبل النشر.',v2ReviewHelp:'يتم تحضير مقارنة معزولة. لا تتغير السجلات الفعلية دون تأكيد وتفويض الخادم.'}
 };
 for(const lang of Object.keys(segmentedPublicationLabels))Object.assign(labels[lang],segmentedPublicationLabels[lang]);
+const terminalRestoreLabels={
+ fr:{v2TerminalCheck:'Vérifier l’issue définitive',v2Abandon:'Abandonner définitivement cette demande',v2AbandonConfirm:'Demander au serveur un abandon irréversible de cette requête ? Si elle a déjà réussi, son reçu sera conservé. Aucun fichier ni donnée clinique ne sera supprimé.',v2Abandoned:'Abandon définitif confirmé par le serveur pour cette demande. Les archives sont conservées.'},
+ en:{v2TerminalCheck:'Check terminal outcome',v2Abandon:'Permanently abandon this request',v2AbandonConfirm:'Ask the server to permanently abandon this request? If already published, its receipt will be preserved. No file or clinical record will be deleted.',v2Abandoned:'Server confirmed terminal abandonment of this request. Archives are preserved.'},
+ ar:{v2TerminalCheck:'التحقق من النتيجة النهائية',v2Abandon:'التخلي النهائي عن هذا الطلب',v2AbandonConfirm:'هل تريد طلب التخلي النهائي عن هذا الطلب من الخادم؟ إذا كان قد نجح بالفعل فسيُحفظ إيصالُه. لن يُحذف أي ملف أو سجل سريري.',v2Abandoned:'أكد الخادم التخلي النهائي عن هذا الطلب. تم الحفاظ على الأرشيف.'}
+};
+for(const lang of Object.keys(terminalRestoreLabels))Object.assign(labels[lang],terminalRestoreLabels[lang]);
+
 const feedLabels={
  fr:{notificationToday:'Aujourd’hui (UTC)',notificationSevenDays:'7 derniers jours (UTC)',notificationThirtyDays:'30 derniers jours (UTC)',notifications:'Notifications du service',notificationsHelp:'Décisions vous concernant et demandes à examiner selon vos droits. Lecture seule, 30 jours maximum, sans résultat médical.',notificationMore:'La liste est limitée aux 50 décisions les plus récentes.',notificationPendingTransfers:'Transferts à examiner',notificationPendingContributions:'Contributions à examiner',contribution_correction:'Correction demandée',contribution_validated:'Contribution validée',contribution_refused:'Contribution refusée',contribution_archived:'Contribution archivée',transfer_accepted:'Transfert accepté',transfer_partial:'Transfert partiellement accepté',transfer_refused:'Transfert refusé',v2SafetyCancel:'Annuler et nettoyer le stage de sécurité',v2SafetyExact:'Comparaison de sécurité exacte'},
  en:{notificationToday:'Today (UTC)',notificationSevenDays:'Last 7 days (UTC)',notificationThirtyDays:'Last 30 days (UTC)',notifications:'Service notifications',notificationsHelp:'Decisions addressed to you and review requests according to your rights. Read-only, at most 30 days, no medical result.',notificationMore:'Only the 50 most recent decisions are shown.',notificationPendingTransfers:'Transfers awaiting review',notificationPendingContributions:'Contributions awaiting review',contribution_correction:'Correction requested',contribution_validated:'Contribution validated',contribution_refused:'Contribution refused',contribution_archived:'Contribution archived',transfer_accepted:'Transfer accepted',transfer_partial:'Transfer partially accepted',transfer_refused:'Transfer refused',v2SafetyCancel:'Cancel and clean safety stage',v2SafetyExact:'Exact safety comparison'},
@@ -1201,7 +1208,7 @@ class CollaborationAccountPanel{
             b.v2Journal=saved;
             if(action==='ack'){
                 if(!saved||!b.v2Receipt)throw coded('pending_request');
-                acknowledge(b.v2Receipt);b.v2Journal=null;b.v2=null;return;
+                acknowledge(b.v2Receipt);b.v2Journal=null;b.v2Receipt=null;b.v2=null;return;
             }
             if(!saved){
                 if(action!=='publish'||!v?.publicationAvailable||b.v2!==v)throw coded('pending_request');
@@ -1212,9 +1219,9 @@ class CollaborationAccountPanel{
             }else if(action==='publish')throw coded('pending_request');
             // Receipt lookup is read-only; a missing receipt is not a failure.
             // Retry can send only the already-reserved exact request.
-            const receipt=await J.request(this.#client,b.scope,saved,{publish:action==='publish'||action==='retry',confirmed:action==='publish'||action==='retry',cancelled:()=>!current()});
+            const receipt=action==='terminal'||action==='abandon'?await J.terminal(this.#client,b.scope,saved,{abandon:action==='abandon',confirmed:action==='abandon',cancelled:()=>!current()}):await J.request(this.#client,b.scope,saved,{publish:action==='publish'||action==='retry',confirmed:action==='publish'||action==='retry',cancelled:()=>!current()});
             if(!current())throw coded('forbidden');
-            b.v2Receipt=receipt;this.#message=receipt?'v2Published':'backupReceiptAbsent';
+            b.v2Receipt=receipt;this.#message=receipt?.format==='zscore-service-restore-abandoned'?'v2Abandoned':receipt?'v2Published':'backupReceiptAbsent';
         });
     }
     async #cancelSegmentedStage(safety=false){
@@ -1245,10 +1252,10 @@ class CollaborationAccountPanel{
         const v=b.v2;
         if(b.v2JournalUnavailable){this.#p(area,this.#t('durableUnavailable'),'notice');return;}
         if(b.v2Journal){
-            this.#p(area,this.#t(b.v2Receipt?'v2Published':'backupUnknown'),'notice');
+            this.#p(area,this.#t(b.v2Receipt?.format==='zscore-service-restore-abandoned'?'v2Abandoned':b.v2Receipt?'v2Published':'backupUnknown'),'notice');
             this.#p(area,b.v2Journal.refs.request_key,'hint');
-            if(b.v2Receipt){this.#p(area,this.#t('backupDone')+' '+b.v2Receipt.inserted);this.#button(area,'close',()=>void this.#run(()=>this.#segmentedPublication('ack')));}
-            else{this.#button(area,'backupReceiptCheck',()=>void this.#run(()=>this.#segmentedPublication('check')));this.#button(area,'backupRetry',()=>{if(window.confirm(this.#t('backupConfirm')))void this.#run(()=>this.#segmentedPublication('retry'));});}
+            if(b.v2Receipt){if(b.v2Receipt.format!=='zscore-service-restore-abandoned')this.#p(area,this.#t('backupDone')+' '+b.v2Receipt.inserted);this.#button(area,'close',()=>void this.#run(()=>this.#segmentedPublication('ack')));}
+            else{this.#button(area,'backupReceiptCheck',()=>void this.#run(()=>this.#segmentedPublication('check')));this.#button(area,'backupRetry',()=>{if(window.confirm(this.#t('backupConfirm')))void this.#run(()=>this.#segmentedPublication('retry'));});this.#button(area,'v2TerminalCheck',()=>void this.#run(()=>this.#segmentedPublication('terminal')));this.#button(area,'v2Abandon',()=>{if(window.confirm(this.#t('v2AbandonConfirm')))void this.#run(()=>this.#segmentedPublication('abandon'));});}
             return;
         }
         if(v?.plan){

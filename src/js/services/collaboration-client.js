@@ -76,6 +76,7 @@ const rpcFields=Object.freeze({
     collab_begin_segmented_restore_plan:{target_org:'uuid',target_service:'uuid',target_session:'uuid',request_key:'uuid'},
     collab_next_segmented_restore_plan:{target_org:'uuid',target_service:'uuid',target_session:'uuid',target_plan:'uuid',expected_step:'positiveRevision',previous_digest:'hex'},
     collab_publish_segmented_restore:{target_org:'uuid',target_service:'uuid',target_session:'uuid',target_plan:'uuid',expected_digest:'hex',target_safety_session:'uuid',target_safety_plan:'uuid',expected_safety_digest:'hex',request_key:'uuid'},
+    collab_segmented_restore_terminal:{target_org:'uuid',target_service:'uuid',target_session:'uuid',target_plan:'uuid',expected_digest:'hex',target_safety_session:'uuid',target_safety_plan:'uuid',expected_safety_digest:'hex',request_key:'uuid',abandon:'boolean'},
     collab_segmented_restore_publication_receipt:{target_org:'uuid',target_service:'uuid',request_key:'uuid'},
     collab_segmented_restore_publication_available:{target_org:'uuid',target_service:'uuid'},
     collab_service_activity:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_offset:'activityOffset',page_size:'page50'},
@@ -374,7 +375,7 @@ class SegmentedPublicationJournal {
                 assert(read()===encoded,'recovery_storage');saved=checked;return saved;
             };
             const acknowledge=receipt=>{
-                assert(saved,'pending_request');this.receipt(receipt,scope,saved);
+                assert(saved,'pending_request');this.terminalReceipt(receipt,scope,saved);
                 try{storage.removeItem(key);}catch(_){throw fail('recovery_storage');}
                 assert(read()===null,'recovery_storage');saved=null;
             };
@@ -386,6 +387,21 @@ class SegmentedPublicationJournal {
         const plan={manifest_digest:v.manifest,target_revision:v.revision,missing:Object.values(v.counts).reduce((a,b)=>a+b,0),
             tables:Object.fromEntries(backupFields.map(k=>[k,{missing:v.counts[k]}]))};
         return B.publicationReceipt(raw,scope,{...B.scopeParams(scope),...v.refs},plan);
+    }
+    static terminalReceipt(raw,scope,record){
+        const v=this.validate(record);
+        if(raw?.format!=='zscore-service-restore-abandoned')return this.receipt(raw,scope,v);
+        assert(backupExact(raw,['format','version','organization_id','service_id','account_id','refs','created_at'])&&raw.version===2&&backupScope(raw,scope)&&raw.account_id===scope.accountId&&backupDate(raw.created_at)&&
+            backupExact(raw.refs,Object.keys(v.refs))&&Object.keys(v.refs).every(k=>raw.refs[k]===v.refs[k]),'invalid_response');
+        return Object.freeze({...raw,refs:Object.freeze({...raw.refs})});
+    }
+    static async terminal(client,scope,record,{abandon=false,confirmed=false,cancelled=()=>false}={}){
+        const v=this.validate(record),B=SegmentedServiceBackup;
+        B.current(client,scope,cancelled);
+        assert(typeof abandon==='boolean'&&(!abandon||confirmed===true),'invalid_input');
+        const raw=await client.rpc('collab_segmented_restore_terminal',{...B.scopeParams(scope),...v.refs,abandon});
+        B.current(client,scope,cancelled);
+        return !abandon&&raw===null?null:this.terminalReceipt(raw,scope,v);
     }
     static async request(client,scope,record,{publish=false,confirmed=false,cancelled=()=>false}={}){
         const v=this.validate(record),B=SegmentedServiceBackup;

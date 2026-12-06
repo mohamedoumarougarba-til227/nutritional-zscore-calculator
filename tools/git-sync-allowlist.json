@@ -329,6 +329,8 @@
     "supabase/candidates/management_overview.sql",
     "supabase/tests/management_overview_local.sql",
     "supabase/candidates/collaboration_operational_maintenance.sql",
-    "supabase/tests/collaboration_operational_maintenance_local.sql"
+    "supabase/tests/collaboration_operational_maintenance_local.sql",
+    "supabase/candidates/restore_terminal_outcomes.sql",
+    "supabase/tests/restore_terminal_outcomes_local.sql"
   ]
 }
