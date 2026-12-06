@@ -973,10 +973,11 @@ class DurableClinicalQueue {
         const slot=await this.slot(scope,lot);
         return this.openRecord(scope,lot,slot,await store.peek(slot),password);
     }
-    static async enqueue(store,scope,lot,item,password){
-        this.password(password);
+    static async enqueue(store,scope,lot,item,password,{requireEmpty=false}={}){
+        this.password(password);assert(typeof requireEmpty==='boolean','invalid_input');
         const slot=await this.slot(scope,lot),checked=queueOperation(scope,lot,item),requestHash=await this.requestHash(slot,checked.payload.request_key);
         const head=this.record(await store.peek(slot),slot);
+        if(requireEmpty)assert(head===null,'pending_request');
         // Confirm the existing passphrase before adding anything to this scope.
         if(head)await this.openRecord(scope,lot,slot,head,password);
         const candidate={scope:slot,token:crypto.randomUUID(),requestHash,blob:await this.seal(scope,lot,checked,password)};
@@ -999,7 +1000,10 @@ class DurableClinicalQueue {
         current();assert(await authorize(entry.item)===true,'forbidden');current();
         const response=await client.rpc(entry.item.name,entry.item.payload);current();
         assert(await verify(response,entry.item)===true,'invalid_response');current();
-        const removed=await store.removeHead(slot,entry.sequence,entry.token,entry.requestHash);
+        // A confirmed remote write remains confirmed even if local storage
+        // cleanup fails. The retained head must still block the next write.
+        let removed=false;
+        try{removed=await store.removeHead(slot,entry.sequence,entry.token,entry.requestHash);}catch(_){/* keep the confirmed response */}
         // Another tab may already have acknowledged the same request. It must
         // never cause this tab to delete the following operation.
         return Object.freeze({response,requestKey:entry.item.payload.request_key,sequence:entry.sequence,removed});

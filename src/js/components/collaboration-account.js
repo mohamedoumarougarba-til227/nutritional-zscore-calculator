@@ -102,6 +102,12 @@ const segmentedExportLabels={"fr":{"backupV2":"Sauvegarde segmentée vers un fic
 for(const lang of Object.keys(segmentedExportLabels))Object.assign(labels[lang],segmentedExportLabels[lang]);
 const groupedWorkflowLabels={"fr":{"v2Review":"Préparer une restauration segmentée","v2ReviewHelp":"Relit le fichier et prépare une comparaison isolée sur le serveur. Aucune donnée active n'est modifiée. L'application finale n'est pas encore disponible.","v2Resume":"Reprendre avec le même fichier","v2Cancel":"Annuler et nettoyer la préparation","v2More":"Nettoyage partiel : poursuivez jusqu'à confirmation.","v2Clean":"Préparation provisoire nettoyée.","v2Match":"Identiques","v2Additional":"Éléments existants à conserver","v2Dependencies":"Dépendances manquantes","v2Ready":"Comparaison terminée, sans restauration.","queueTitle":"File de reprise chiffrée","queueHelp":"Ajoutez des fichiers de reprise existants, un par un, avec la même phrase secrète. Les opérations restent locales et ne sont jamais envoyées automatiquement. Terminez d'abord toute reprise ancienne.","queueAdd":"Ajouter un fichier à la file","queueUnlock":"Examiner la prochaine opération","queueSend":"Rejouer cette opération","queueQueued":"Opération conservée dans la file locale.","queuePending":"Des opérations chiffrées attendent une confirmation.","queueEmpty":"Aucune opération dans cette file.","queueChanged":"La file a changé dans un autre onglet. Réexaminez la prochaine opération.","queueDone":"Réponse validée ; prochaine opération disponible si présente.","queueUnavailable":"File multiple indisponible dans ce navigateur.","queueConfirm":"Rejouer exactement cette requête d'origine ?","orgActivity":"Activité des services autorisés","orgActivityHelp":"Synthèse limitée à la page de services affichée et aux droits cliniques explicites. Lectures successives, pas un instantané global. Les personnes ne sont pas additionnées entre services.","orgActivityDenied":"Non accessible avec les droits actuels","orgActivityTotal":"Total des actions des services consultés","orgActivityRead":"Services consultés","orgActivityPage":"Services sur cette page"},"en":{"v2Review":"Prepare segmented restoration","v2ReviewHelp":"Reads the file and prepares an isolated comparison on the server. No live records are modified. Final publication is not yet available.","v2Resume":"Resume with the same file","v2Cancel":"Cancel and clean staging","v2More":"Partial cleanup: continue until confirmed.","v2Clean":"Temporary staging cleaned.","v2Match":"Matching","v2Additional":"Existing items to preserve","v2Dependencies":"Missing dependencies","v2Ready":"Comparison complete, no restoration.","queueTitle":"Encrypted recovery queue","queueHelp":"Add existing recovery files, one at a time, with the same passphrase. Operations stay local and are never sent automatically. Complete any legacy recovery first.","queueAdd":"Add a file to the queue","queueUnlock":"Inspect next operation","queueSend":"Replay this operation","queueQueued":"Operation kept in the local queue.","queuePending":"Encrypted operations await confirmation.","queueEmpty":"No operations in this queue.","queueChanged":"The queue changed in another tab. Inspect the next operation again.","queueDone":"Response validated; next operation available if present.","queueUnavailable":"Multiple-operation queue unavailable in this browser.","queueConfirm":"Replay exactly this original request?","orgActivity":"Authorized service activity","orgActivityHelp":"Limited to the displayed service page and explicit clinical permissions. Sequential reads, not a global snapshot. People are not summed across services.","orgActivityDenied":"Not accessible with current permissions","orgActivityTotal":"Total actions for consulted services","orgActivityRead":"Services consulted","orgActivityPage":"Services on this page"},"ar":{"v2Review":"تحضير استعادة مجزأة","v2ReviewHelp":"تتم قراءة الملف وتحضير مقارنة معزولة على الخادم دون تعديل السجلات الفعلية. النشر النهائي غير متاح بعد.","v2Resume":"المتابعة بالملف نفسه","v2Cancel":"إلغاء التحضير وتنظيفه","v2More":"تنظيف جزئي: تابع حتى التأكيد.","v2Clean":"تم تنظيف التحضير المؤقت.","v2Match":"مطابقة","v2Additional":"عناصر موجودة يجب الحفاظ عليها","v2Dependencies":"تبعيات مفقودة","v2Ready":"اكتملت المقارنة دون استعادة.","queueTitle":"قائمة الاستعادة المشفرة","queueHelp":"أضف ملفات الاستعادة الموجودة واحداً تلو الآخر بعبارة المرور نفسها. تبقى العمليات محلية ولا تُرسل تلقائياً. أكمل أولاً أي استعادة قديمة.","queueAdd":"إضافة ملف إلى القائمة","queueUnlock":"فحص العملية التالية","queueSend":"إعادة تنفيذ هذه العملية","queueQueued":"تم حفظ العملية في القائمة المحلية.","queuePending":"عمليات مشفرة تنتظر التأكيد.","queueEmpty":"لا توجد عمليات في القائمة.","queueChanged":"تغيرت القائمة في علامة تبويب أخرى. افحص العملية التالية مجدداً.","queueDone":"تم التحقق من الرد؛ العملية التالية متاحة إن وجدت.","queueUnavailable":"قائمة العمليات المتعددة غير متاحة في هذا المتصفح.","queueConfirm":"إعادة تنفيذ الطلب الأصلي نفسه؟","orgActivity":"نشاط الخدمات المصرح بها","orgActivityHelp":"يقتصر على صفحة الخدمات المعروضة والصلاحيات السريرية الصريحة. قراءات متتابعة وليست لقطة موحدة. لا يُجمع الأشخاص عبر الخدمات.","orgActivityDenied":"غير متاح بالصلاحيات الحالية","orgActivityTotal":"مجموع إجراءات الخدمات التي تم الاطلاع عليها","orgActivityRead":"الخدمات التي تم الاطلاع عليها","orgActivityPage":"الخدمات في هذه الصفحة"}};
 for(const lang of Object.keys(groupedWorkflowLabels))Object.assign(labels[lang],groupedWorkflowLabels[lang]);
+const durableQueueWriteLabels={
+ fr:{queueHelp:'Déverrouillez la file pour enregistrer les nouvelles écritures avant leur envoi. Les requêtes non confirmées restent chiffrées et leur rejeu est explicite. Terminez d’abord toute reprise ancienne.',queueUnlock:'Déverrouiller / examiner la file',queueReady:'File prête : les nouvelles écritures sont conservées avant envoi.',queueRequired:'Déverrouillez la file chiffrée avant toute nouvelle écriture.',queueLock:'Verrouiller la file',v2Safety:'Créer et relire une sauvegarde de sécurité v2',v2SafetyReady:'Fichier distinct relu et authentifié. La comparaison de sécurité et la publication restent à terminer.'},
+ en:{queueHelp:'Unlock the queue to persist new writes before sending them. Unconfirmed requests remain encrypted and replay is explicit. Complete legacy recovery first.',queueUnlock:'Unlock / inspect queue',queueReady:'Queue ready: new writes are persisted before submission.',queueRequired:'Unlock the encrypted queue before any new write.',queueLock:'Lock queue',v2Safety:'Create and reread a v2 safety backup',v2SafetyReady:'Separate file reread and authenticated. Safety comparison and publication remain unfinished.'},
+ ar:{queueHelp:'افتح القائمة لحفظ العمليات الجديدة قبل إرسالها. تبقى الطلبات غير المؤكدة مشفرة وتتم إعادتها صراحة. أكمل الاستعادة القديمة أولاً.',queueUnlock:'فتح / فحص القائمة',queueReady:'القائمة جاهزة: تُحفظ العمليات الجديدة قبل إرسالها.',queueRequired:'افتح القائمة المشفرة قبل أي عملية كتابة جديدة.',queueLock:'قفل القائمة',v2Safety:'إنشاء نسخة أمان مجزأة وإعادة قراءتها',v2SafetyReady:'تمت إعادة قراءة الملف المستقل والتحقق منه. لم تكتمل مقارنة الأمان والنشر بعد.'}
+};
+for(const lang of Object.keys(durableQueueWriteLabels))Object.assign(labels[lang],durableQueueWriteLabels[lang]);
 const activityLabels={
 fr:{activity:'Tableau de bord d’activité',activityIntro:'Activité des contributions, pas un nombre de patients ni une mesure de qualité clinique. Jours UTC.',activitySelf:'Votre activité',activityService:'Activité du service',activityDay:'Aujourd’hui',activityWeek:'Cette semaine',activityMonth:'Ce mois',activityQuarter:'Ce trimestre',activityFrom:'Du (inclus)',activityTo:'Au (inclus)',activityApply:'Afficher la période',activityFirst:'Premières soumissions',activityResubmit:'Resoumissions',activityValidate:'Validations (actes)',activityRefuse:'Refus (actes)',activityCorrection:'Demandes de correction',activityEligible:'Contributeurs actuellement habilités',activityZero:'Sans première soumission sur la période',activityRanking:'Classement des contributeurs actuellement habilités',activityHistorical:'Les totaux incluent les acteurs historiques dans le périmètre autorisé ; le classement ne contient que les contributeurs actuellement habilités.',activityPrevious:'Page précédente',activityPage:'Contributeurs affichés',activityBack:'Retour aux lots'},
 en:{activity:'Activity dashboard',activityIntro:'Contribution activity, not patient counts or clinical quality. UTC days.',activitySelf:'Your activity',activityService:'Service activity',activityDay:'Today',activityWeek:'This week',activityMonth:'This month',activityQuarter:'This quarter',activityFrom:'From (inclusive)',activityTo:'To (inclusive)',activityApply:'Show period',activityFirst:'First submissions',activityResubmit:'Resubmissions',activityValidate:'Validation events',activityRefuse:'Refusal events',activityCorrection:'Correction requests',activityEligible:'Currently authorized contributors',activityZero:'No first submission in this period',activityRanking:'Currently authorized contributor ranking',activityHistorical:'Totals include historical actors within the allowed scope; ranking includes only currently authorized contributors.',activityPrevious:'Previous page',activityPage:'Contributors shown',activityBack:'Back to lots'},
@@ -635,6 +641,7 @@ class CollaborationAccountPanel{
         if(key==='recovery_invalid')return 'recoveryInvalid';
         if(key==='backup_file_unconfirmed')return 'backupV2Failed';
         if(key==='queue_changed')return 'queueChanged';
+        if(key==='queue_unlock_required')return 'queueRequired';
         if(key==='recovery_storage')return 'durableUnavailable';
         if(['invalid_input','invalid_response','weak_password','invalid_credentials','invalid_public_key'].includes(key))return 'invalid';
         if(['mfa_required','mfa_verification_failed','otp_expired','unverified_session','invalid_factor'].includes(key))return 'mfaError';
@@ -936,25 +943,36 @@ class CollaborationAccountPanel{
         if(this.#workspace?.scope!==scope||!(this.#backupAllowed(ctx,'export')||this.#backupAllowed(ctx,'restore')))throw coded('forbidden');
         this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyVerified:false,pending:null,receipt:null,reviewPlan:null,receiptPage:null,receiptChecked:false,segmentedExport:null,v2:null};
     }
-    async #saveSegmentedServiceBackup(){
-        const b=this.#backup;
-        if(!this.#backupCurrent(b)||b.pending||!this.#backupAllowed(this.#workspaceContext,'export')||typeof window.showSaveFilePicker!=='function')throw coded('forbidden');
-        b.segmentedExport=null;
+    async #saveSegmentedServiceBackup(safety=false){
+        const b=this.#backup,v=b?.v2;
+        if(!this.#backupCurrent(b)||b.pending||!this.#backupAllowed(this.#workspaceContext,'export')||typeof window.showSaveFilePicker!=='function'||
+            safety&&(!v?.plan?.eligible||!this.#backupAllowed(this.#workspaceContext,'restore')))throw coded('forbidden');
+        if(safety)v.safetyVerified=null;else b.segmentedExport=null;
         // The picker must run within the original user activation, BEFORE an
         // asynchronous permission check. No data are requested at this point.
         let handle;
-        try{handle=await window.showSaveFilePicker({suggestedName:'zscore-service-'+crypto.randomUUID()+'.zscore-service2.enc',types:[{description:'Z-Score service archive',accept:{'application/octet-stream':['.enc']}}]});}
+        try{handle=await window.showSaveFilePicker({suggestedName:(safety?'zscore-safety-':'zscore-service-')+crypto.randomUUID()+'.zscore-service2.enc',types:[{description:'Z-Score service archive',accept:{'application/octet-stream':['.enc']}}]});}
         catch(e){if(e?.name==='AbortError'){this.#message='backupV2Cancelled';return;}throw coded('backup_file_unconfirmed');}
         const ctx=await this.#freshContext();
-        const current=()=>this.#backupCurrent(b)&&this.#dialog.open&&this.#backupAllowed(this.#workspaceContext,'export');
-        if(!current()||!this.#backupAllowed(ctx,'export'))throw coded('forbidden');
+        const current=()=>this.#backupCurrent(b)&&this.#dialog.open&&this.#backupAllowed(this.#workspaceContext,'export')&&
+            (!safety||b.v2===v&&v.plan?.eligible&&this.#backupAllowed(this.#workspaceContext,'restore'));
+        if(!current()||!this.#backupAllowed(ctx,'export')||safety&&!this.#backupAllowed(ctx,'restore'))throw coded('forbidden');
         const helper=window.CollaborationObservation.SegmentedServiceBackup;
         try{
+            // Safety must not overwrite the original archive or another file.
+            if(safety&&(typeof handle.getFile!=='function'||(await handle.getFile()).size!==0))throw coded('backup_file_unconfirmed');
+            if(!current())throw coded('forbidden');
             const manifest=await helper.writeFile(this.#client,b.scope,handle,{requestKey:crypto.randomUUID(),cancelled:()=>!current(),progress:n=>{
                 const status=this.#dialog.querySelector('[data-collab-status]');if(status&&current())status.textContent=this.#t('busy')+' — '+n.toLocaleString(this.#lang);
             }});
             if(!current())throw coded('forbidden');
-            b.segmentedExport=manifest;this.#message='backupV2Done';
+            if(safety){
+                if(manifest.backup_id===v.manifest.backup_id||manifest.digest===v.manifest.digest)throw coded('invalid_response');
+                const file=await handle.getFile();
+                v.safetyVerified=await helper.verifySafetyFile(this.#client,b.scope,file,manifest,{cancelled:()=>!current()});
+                if(!current())throw coded('forbidden');
+                this.#message='v2SafetyReady';
+            }else{b.segmentedExport=manifest;this.#message='backupV2Done';}
         }catch(e){
             if(e?.code==='forbidden'||e?.code==='mfa_required'||e?.code==='unverified_session')throw e;
             if(e?.code==='backup_cancelled'){this.#message='backupV2Cancelled';return;}
@@ -1089,6 +1107,10 @@ class CollaborationAccountPanel{
             const p=v.plan;
             for(const [key,n] of [['backupMissing',p.missing],['v2Match',p.matching],['backupConflict',p.conflicts],['v2Additional',p.additional],['v2Dependencies',p.dependency_errors]])this.#p(area,this.#t(key)+' : '+n.toLocaleString(this.#lang));
             this.#p(area,this.#t('v2Ready'),'notice');
+            if(p.eligible&&typeof window.showSaveFilePicker==='function'){
+                this.#button(area,'v2Safety',()=>void this.#run(()=>this.#saveSegmentedServiceBackup(true)),true);
+                if(v.safetyVerified)this.#p(area,this.#t('v2SafetyReady'),'notice');
+            }
         }
         if(v?.session)this.#button(area,'v2Cancel',()=>void this.#run(()=>this.#cancelSegmentedStage()));
         if(v?.cancelling||v?.plan)return;
@@ -1419,7 +1441,43 @@ class CollaborationAccountPanel{
         if(head){
             if(!queueOperationAllowed(await this.#freshContext(),head.item)||!this.#queueCurrent(scope,lot))throw coded('forbidden');
             this.#queueHead=head;this.#queuePassword=password;
-        }else this.#message='queueEmpty';
+        }else{Q.password(password);this.#queuePassword=password;this.#message='queueReady';}
+    }
+    async #authorizeQueued(scope,lot,item){
+        const current=()=>this.#queueCurrent(scope,lot);
+        await this.#readDurableStatus(scope,lot.id);
+        if(!current()||!this.#durableAvailable||this.#durablePending)return false;
+        return queueOperationAllowed(await this.#freshContext(),item)&&await checkQueuedLot(this.#client,scope,lot.id,item,window.CollaborationObservation.shape,current)&&current();
+    }
+    async #dispatchNewQueued(scope,lot,item,pending){
+        const Q=window.CollaborationObservation.DurableClinicalQueue,password=this.#queuePassword;
+        const current=()=>this.#queueCurrent(scope,lot);
+        let stored=false,confirmed=false;
+        try{
+            if(!password||!current())throw coded('queue_unlock_required');
+            if(!await this.#authorizeQueued(scope,lot,item))throw coded('forbidden');
+            const entry=await Q.using(store=>Q.enqueue(store,scope,lot.id,item,password,{requireEmpty:true}));
+            stored=true;
+            if(!current())throw coded('forbidden');
+            this.#queuePending=true;pending.clear();
+            this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#transferPreview=null;this.#transferInbox=null;
+            const result=await Q.using(store=>Q.replayNext(store,this.#client,scope,lot.id,password,{confirmed:true,expectedToken:entry.token,
+                active:current,authorize:queued=>this.#authorizeQueued(scope,lot,queued),
+                verify:(response,queued)=>verifyQueuedReply(scope,lot.id,queued,response,window.CollaborationObservation.validateQueueOperation)}));
+            if(!result||result.requestKey!==item.payload.request_key)throw coded('invalid_response');
+            confirmed=true;return result.response;
+        }finally{
+            // An unconfirmed write is never removed. Re-read storage even
+            // when enqueue threw after an uncertain local commit.
+            if(current()){
+                pending.clear();this.#queueHead=null;
+                await this.#readQueueStatus(scope,lot.id);
+                if(current()){
+                    if(stored||this.#queuePending){this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#transferPreview=null;this.#transferInbox=null;}
+                    if(!confirmed||!this.#queueAvailable||this.#queuePending)this.#queuePassword=null;
+                }
+            }
+        }
     }
     async #queueReplay(){
         const scope=this.#workspace?.scope,lot=this.#lot,head=this.#queueHead,password=this.#queuePassword;
@@ -1432,7 +1490,7 @@ class CollaborationAccountPanel{
         try{
             const result=await Q.using(store=>Q.replayNext(store,this.#client,scope,lot.id,password,{confirmed:true,expectedToken:head.token,
                 active:()=>this.#queueCurrent(scope,lot),
-                authorize:async item=>queueOperationAllowed(await this.#freshContext(),item)&&await checkQueuedLot(this.#client,scope,lot.id,item,window.CollaborationObservation.shape,()=>this.#queueCurrent(scope,lot)),
+                authorize:item=>this.#authorizeQueued(scope,lot,item),
                 verify:(response,item)=>verifyQueuedReply(scope,lot.id,item,response,window.CollaborationObservation.validateQueueOperation)}));
             if(!result)throw coded('queue_changed');
         }finally{this.#queueHead=null;this.#queuePassword=null;await this.#readQueueStatus(scope,lot.id);}
@@ -1444,16 +1502,24 @@ class CollaborationAccountPanel{
         const area=this.#el('details');area.open=this.#queuePending;
         area.append(this.#el('summary',this.#t('queueTitle')));this.#p(area,this.#t('queueHelp'),'hint');
         if(this.#queuePending)this.#p(area,this.#t('queuePending'),'notice');
+        if(this.#queuePassword&&!this.#queuePending){
+            this.#p(area,this.#t('queueReady'),'hint');
+            this.#button(area,'queueLock',()=>{this.#queuePassword=null;this.#queueHead=null;this.#render();});
+        }else if(!this.#queuePending)this.#p(area,this.#t('queueRequired'),'hint');
         const form=this.#el('form','','collab-form'),file=this.#field(form,'recoveryFile','file','',false),password=this.#field(form,'durablePassword','password','',true,1024,'off');
         file.accept='.enc';password.minLength=12;
         for(const [input,suffix] of [[file,'queue-file'],[password,'queue-password']]){const label=form.querySelector('label[for="'+input.id+'"]');input.id='collab-'+suffix;if(label)label.htmlFor=input.id;}
+        const confirmation=this.#queuePending?null:this.#field(form,'durableConfirm','password','',false,1024,'off');
+        if(confirmation){const label=form.querySelector('label[for="'+confirmation.id+'"]');confirmation.id='collab-queue-confirm';if(label)label.htmlFor=confirmation.id;confirmation.addEventListener('input',()=>confirmation.setCustomValidity(''));}
         for(const key of ['queueAdd','queueUnlock']){
             const button=this.#el('button',this.#t(key),'btn');button.type='submit';button.value=key;form.append(button);
         }
         form.addEventListener('submit',event=>{
             event.preventDefault();if(this.#busy)return;
             const add=event.submitter?.value==='queueAdd',selected=add?file.files?.[0]:null,secret=password.value;
-            if(add&&!selected)return;password.value='';file.value='';
+            if(add&&!selected)return;
+            if(!add&&confirmation&&confirmation.value!==secret){confirmation.setCustomValidity(this.#t('passwordMismatch'));confirmation.reportValidity();return;}
+            password.value='';file.value='';if(confirmation)confirmation.value='';
             void this.#run(()=>this.#queueOpen(selected,secret));
         });
         area.append(form);
@@ -1492,6 +1558,7 @@ class CollaborationAccountPanel{
         if(this.#workspace?.scope!==scope||this.#lot?.id!==lot)throw coded('forbidden');
         if(!this.#queueAvailable)throw coded('recovery_storage');
         if(this.#queuePending)throw coded('pending_request');
+        if(!this.#queuePassword)throw coded('queue_unlock_required');
     }
     async #prepareDurable(scope,lot,item){
         if(!this.#durableAvailable)throw coded('recovery_storage');
@@ -1572,37 +1639,20 @@ class CollaborationAccountPanel{
         details.append(form);body.append(details);
     }
     async #clinicalMutation(name,args){
-        const scope=this.#workspace.scope,lot=this.#lot.id;
+        const scope=this.#workspace.scope,lot=this.#lot;
         if(this.#sessionRecovery.forAccount(scope.accountId))throw coded('pending_request');
-        await this.#guardNewDurable(scope,lot);
-        if(this.#workspace?.scope!==scope||this.#lot?.id!==lot)throw coded('forbidden');
-        const item=this.#clinicalRequests.begin(scope,lot,name,args);
-        let dispatched=false;
-        try{
-            if(recoverableClinicalWrite(name))await this.#sessionRecovery.seal(scope,lot,item,window.CollaborationObservation.sessionRecoveryItem);
-            const durable=recoverableClinicalWrite(name)?await this.#prepareDurable(scope,lot,item):null;
-            if(this.#workspace?.scope!==scope||this.#lot?.id!==lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
-            dispatched=true;
-            const out=this.#clinicalRequests.accept(item,await this.#client.rpc(item.name,item.payload));
-            await this.#ackDurable(scope,lot,durable);
-            if(recoverableClinicalWrite(name))this.#sessionRecovery.clear();
-            return out;
-        }
-        catch(e){
-            // Before dispatch, a competing persisted operation takes priority. Never erase it.
-            if(!dispatched&&e?.code==='pending_request'){
-                this.#clinicalRequests.clear();if(this.#sessionRecovery.matchesItem(scope,lot,item))this.#sessionRecovery.clear();
-                await this.#readDurableStatus(scope,lot);
-            }
-            // Only an explicit rejection of the first attempt may discard its request identity.
-            if(['invalid_input','forbidden','quota_or_rate_limit','revision_conflict','request_conflict'].includes(e?.code)){this.#clinicalRequests.clear();if(recoverableClinicalWrite(name)&&this.#sessionRecovery.matchesItem(scope,lot,item))this.#sessionRecovery.clear();}
-            throw e;
-        }
+        await this.#guardNewDurable(scope,lot.id);
+        if(!this.#queueCurrent(scope,lot))throw coded('forbidden');
+        const item=this.#clinicalRequests.begin(scope,lot.id,name,args);
+        return this.#dispatchNewQueued(scope,lot,item,this.#clinicalRequests);
     }
     async #retryClinicalWrite(){
         const scope=this.#workspace.scope,lot=this.#lot,item=this.#clinicalRequests.forScope(scope,lot.id);
         const ctx=await this.#freshContext();
+        await this.#readQueueStatus(scope,lot.id);
         if(this.#workspace?.scope!==scope||this.#lot!==lot)throw coded('forbidden');
+        if(!this.#queueAvailable)throw coded('recovery_storage');
+        if(this.#queuePending)throw coded('pending_request');
         const op=item.payload.operation,creation=isCreationWrite(item.name,item.payload),evidenced=item.name==='collab_write_evidenced_observation',allowed=creation||evidenced||['edit','submit'].includes(op)?ctx.permissions.contribute&&ctx.permissions.read_own:ctx.permissions.review&&ctx.permissions.read_all;
         if(!allowed)throw coded('forbidden');
         // Server performs the original revision/role checks and returns the original
@@ -1664,8 +1714,9 @@ class CollaborationAccountPanel{
         if(this.#transferPreview!==state||this.#workspace?.scope!==state.scope||this.#lot!==state.lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==state.scope.accountId)throw coded('forbidden');
         await this.#guardNewDurable(state.scope,state.lot.id);
         if(this.#workspace?.scope!==state.scope||this.#lot!==state.lot||this.#transferPreview!==state)throw coded('forbidden');
-        this.#transferWrite.begin(state.scope,state.lot.id,'collab_submit_personal_transfer',payload,state.plan.items.length);
-        await this.#retryTransferWrite();
+        const item=this.#transferWrite.begin(state.scope,state.lot.id,'collab_submit_personal_transfer',payload,state.plan.items.length);
+        await this.#dispatchNewQueued(state.scope,state.lot,item,this.#transferWrite);
+        await this.#refreshConfirmedContribution(state.lot,'transferSent');
     }
     async #decideTransfer(box,row,ordinals,reason){
         if(this.#transferInbox!==box||box.detail?.row!==row||row.status!=='pending'||row.submitter===box.scope.accountId||this.#transferWrite.active||this.#clinicalRequests.active||this.#sessionRecovery.forAccount(box.scope.accountId))throw coded('forbidden');
@@ -1675,13 +1726,17 @@ class CollaborationAccountPanel{
         if(this.#transferInbox!==box||this.#workspace?.scope!==box.scope||this.#lot!==box.lot||!ctx.permissions.review||!ctx.permissions.read_all)throw coded('forbidden');
         await this.#guardNewDurable(box.scope,box.lot.id);
         if(this.#workspace?.scope!==box.scope||this.#lot!==box.lot||this.#transferInbox!==box)throw coded('forbidden');
-        this.#transferWrite.begin(box.scope,box.lot.id,'collab_review_personal_transfer',{...this.#params(),target_lot:box.lot.id,target_transfer:row.id,accepted_ordinals:[...ordinals].sort((a,b)=>a-b),reason:reason.trim(),request_key:crypto.randomUUID()},row.count);
-        await this.#retryTransferWrite();
+        const item=this.#transferWrite.begin(box.scope,box.lot.id,'collab_review_personal_transfer',{...this.#params(),target_lot:box.lot.id,target_transfer:row.id,accepted_ordinals:[...ordinals].sort((a,b)=>a-b),reason:reason.trim(),request_key:crypto.randomUUID()},row.count);
+        await this.#dispatchNewQueued(box.scope,box.lot,item,this.#transferWrite);
+        await this.#refreshConfirmedContribution(box.lot,'transferDecided');
     }
     async #retryTransferWrite(){
         const scope=this.#workspace?.scope,lot=this.#lot,item=this.#transferWrite.forScope(scope,lot?.id);
         const ctx=await this.#freshContext(),sending=item.name==='collab_submit_personal_transfer';
+        await this.#readQueueStatus(scope,lot.id);
         if(this.#workspace?.scope!==scope||this.#lot!==lot||!(sending?ctx.permissions.contribute&&ctx.permissions.read_own:ctx.permissions.review&&ctx.permissions.read_all))throw coded('forbidden');
+        if(!this.#queueAvailable)throw coded('recovery_storage');
+        if(this.#queuePending)throw coded('pending_request');
         if(!this.#sessionRecovery.matchesItem(scope,lot.id,item))await this.#sessionRecovery.seal(scope,lot.id,item,window.CollaborationObservation.sessionRecoveryItem);
         const durable=await this.#prepareDurable(scope,lot.id,item);
         if(this.#workspace?.scope!==scope||this.#lot!==lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
@@ -1869,7 +1924,7 @@ class CollaborationAccountPanel{
         this.#heading(body,'contributions','workspaceSynthetic');
         this.#p(body,this.#workspace.org.name+' — '+this.#workspace.service.name+' — '+lot.name,'hint');
         const canRecover=ctx.permissions.contribute&&ctx.permissions.read_own||ctx.permissions.review&&ctx.permissions.read_all;
-        if(canRecover&&!this.#editor&&!this.#transferPreview&&!this.#transferInbox)this.#durableForm(body);
+        if(canRecover&&this.#durablePending&&!this.#editor&&!this.#transferPreview&&!this.#transferInbox)this.#durableForm(body);
         if(this.#durablePending&&!this.#clinicalRequests.active&&!this.#transferWrite.active){
             this.#p(body,this.#t('durablePending'),'notice');
             this.#button(body,'backLots',()=>{this.#clearLot();this.#switch('workspace');});return;

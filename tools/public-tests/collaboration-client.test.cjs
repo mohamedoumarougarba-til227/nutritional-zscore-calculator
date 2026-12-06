@@ -742,3 +742,26 @@ test('segmented safety reread authenticates actual bytes and rejects a different
     await assert.rejects(B.verifySafetyFile(mock,scope,file,{...expected,digest:'a'.repeat(64)}),{code:'invalid_input'});
     await assert.rejects(B.verifySafetyFile(mock,scope,new Blob(chunks.slice(0,-1)),expected),{code:'invalid_response'});
 });
+
+
+test('ordinary queue write reserves an empty head and retains a confirmed reply if local cleanup fails',async()=>{
+    const {DurableClinicalQueue:Q}=require('../../src/js/services/collaboration-client.js');
+    const {indexedDB,IDBKeyRange}=require('fake-indexeddb');
+    const oldDB=global.indexedDB,oldRange=global.IDBKeyRange;global.indexedDB=indexedDB;global.IDBKeyRange=IDBKeyRange;
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge},lot='82000000-0000-4000-8000-000000000097',secret='synthetic queue passphrase';
+    const make=()=>({account:id,org:factor,service:challenge,lot,name:'collab_change_shared_contribution',payload:{target_org:factor,target_service:challenge,target_contribution:lot,operation:'submit',expected_revision:1,new_observation:null,reason:null,request_key:crypto.randomUUID()}});
+    const a=make(),b=make();
+    try{
+        await Q.using(async store=>{
+            const head=await Q.enqueue(store,scope,lot,a,secret,{requireEmpty:true});
+            await assert.rejects(Q.enqueue(store,scope,lot,b,secret,{requireEmpty:true}),{code:'pending_request'});
+            const failing={peek:store.peek.bind(store),async removeHead(){throw Error('storage failure');}};
+            const calls=[],client={state:{phase:'ready',accountId:id},async rpc(n,p){calls.push(p.request_key);return {confirmed:true};}};
+            const res=await Q.replayNext(failing,client,scope,lot,secret,{confirmed:true,expectedToken:head.token,verify:r=>r.confirmed});
+            assert.equal(res.removed,false);assert.deepEqual(calls,[a.payload.request_key]);assert.equal(res.response.confirmed,true);
+            assert.equal((await Q.peek(store,scope,lot,secret)).item.payload.request_key,a.payload.request_key);
+            assert.equal((await Q.replayNext(store,client,scope,lot,secret,{confirmed:true,expectedToken:head.token,verify:r=>r.confirmed})).removed,true);
+            assert.equal(await Q.status(store,scope,lot),false);
+        });
+    }finally{global.indexedDB=oldDB;global.IDBKeyRange=oldRange;}
+});

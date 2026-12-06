@@ -410,3 +410,22 @@ test('new writes fail closed if either recovery store cannot be inspected',()=>{
     assert.match(guard,/if\(!this\.#durableAvailable\)throw coded\('recovery_storage'\)/);
     assert.match(guard,/if\(!this\.#queueAvailable\)throw coded\('recovery_storage'\)/);
 });
+
+
+test('ordinary clinical and transfer paths use queue persistence before dispatch, legacy retries remain separate',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const dispatch=s.slice(s.indexOf('async #dispatchNewQueued('),s.indexOf('async #queueReplay('));
+    assert.ok(dispatch.indexOf('Q.enqueue(')<dispatch.indexOf('Q.replayNext('));
+    assert.match(dispatch,/requireEmpty:true/);assert.match(dispatch,/expectedToken:entry.token/);
+    const clinical=s.slice(s.indexOf('async #clinicalMutation('),s.indexOf('async #retryClinicalWrite('));
+    assert.match(clinical,/#dispatchNewQueued\(/);assert.doesNotMatch(clinical,/\.rpc\(/);
+    const transfers=s.slice(s.indexOf('async #sendTransfer('),s.indexOf('async #retryTransferWrite('));
+    assert.equal((transfers.match(/#dispatchNewQueued\(/g)||[]).length,2);assert.doesNotMatch(transfers,/#retryTransferWrite\(/);
+});
+test('v2 safety action refuses nonempty destination and rereads the saved file without publishing',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const save=s.slice(s.indexOf('async #saveSegmentedServiceBackup('),s.indexOf('async #captureServiceBackup('));
+    assert.match(save,/await handle.getFile\(\)\)\.size!==0/);
+    assert.ok(save.indexOf('helper.writeFile(')<save.indexOf('helper.verifySafetyFile('));
+    assert.doesNotMatch(save,/\.publish\(/);
+});
