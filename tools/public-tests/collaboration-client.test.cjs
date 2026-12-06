@@ -686,3 +686,33 @@ test('queue replay refuses changed preview and revoked authorization before tran
         assert.equal(calls,0);assert.equal((await Q.peek(store,scope,lot,password)).token,saved.token);
     });}finally{global.indexedDB=oldDB;global.IDBKeyRange=oldRange;}
 });
+
+
+test('segmented stage cancellation loops bounded purges and never reports incomplete cleanup as complete',async()=>{
+    const {SegmentedServiceBackup:B}=require('../../src/js/services/collaboration-client.js'),{scope}=syntheticServiceFrames();
+    const progress=[];let calls=0;
+    const mock={state:{phase:'ready',accountId:id},async rpc(name,p){assert.equal(name,'collab_cancel_segmented_service_restore');assert.equal(p.target_session,id);calls++;return {session_id:id,removed_rows:calls===3?1:256,removed_frames:0,remaining:calls<3};}};
+    assert.deepEqual(await B.cancelStage(mock,scope,id,{maxSteps:2,progress:p=>progress.push(p)}),{rows:512,frames:0,remaining:true});
+    assert.deepEqual(await B.cancelStage(mock,scope,id),{rows:1,frames:0,remaining:false});
+    assert.equal(calls,3);assert.equal(progress.length,2);
+    const stuck={...mock,rpc:async()=>({session_id:id,removed_rows:0,removed_frames:0,remaining:true})};
+    await assert.rejects(B.cancelStage(stuck,scope,id),{code:'invalid_response'});
+    let stop=false;calls=0;
+    await assert.rejects(B.cancelStage(mock,scope,id,{cancelled:()=>stop,progress:()=>{stop=true;}}),{code:'backup_cancelled'});
+    assert.equal(calls,1);
+});
+
+test('notification contract rejects cross-scope, arbitrary clinical fields and unauthorized review counts',()=>{
+    const {safeServiceNotifications:S,validatedRpc}=require('../../src/js/services/collaboration-client.js'),{scope}=syntheticServiceFrames();
+    const params={target_org:factor,target_service:challenge,from_date:'2026-12-01',page_size:1};
+    const item={kind:'contribution_validated',object_id:id,revision:2,created_at:'2026-12-05T10:00:00Z'};
+    const result={organization_id:factor,service_id:challenge,account_id:id,from_date:params.from_date,truncated:false,items:[item],pending_transfers:null,pending_contributions:null};
+    assert.deepEqual(validatedRpc('collab_service_notification_feed',params),params);
+    assert.deepEqual(S(result,scope,params,false),result);
+    assert.throws(()=>S({...result,account_id:factor},scope,params,false),{code:'invalid_response'});
+    assert.throws(()=>S({...result,pending_transfers:2},scope,params,false),{code:'invalid_response'});
+    assert.throws(()=>S({...result,items:[{...item,reason:'private text'}]},scope,params,false),{code:'invalid_response'});
+    assert.throws(()=>S({...result,items:[{...item,kind:'arbitrary_message'}]},scope,params,false),{code:'invalid_response'});
+    assert.throws(()=>S({...result,items:[{...item,created_at:'2026-11-30T00:00:00Z'}]},scope,params,false),{code:'invalid_response'});
+    assert.deepEqual(S({...result,pending_transfers:2,pending_contributions:3},scope,params,true).pending_transfers,2);
+});

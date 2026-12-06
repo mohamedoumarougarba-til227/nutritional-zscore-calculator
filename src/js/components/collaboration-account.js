@@ -1049,11 +1049,10 @@ class CollaborationAccountPanel{
         const ctx=await this.#freshContext();
         if(!this.#backupCurrent(b)||!this.#backupAllowed(ctx,'restore')||!this.#backupAllowed(ctx,'export'))throw coded('forbidden');
         v.cancelling=true;v.plan=null;
-        // One bounded server purge per click; preserve the handle if unfinished.
-        const r=await this.#client.rpc('collab_cancel_segmented_service_restore',{...this.#params(),target_session:v.session});
-        if(!this.#backupCurrent(b)||b.v2!==v)throw coded('forbidden');
-        if(!transferExact(r,['session_id','removed_rows','removed_frames','remaining'])||r.session_id!==v.session||
-            ![r.removed_rows,r.removed_frames].every(n=>Number.isInteger(n)&&n>=0&&n<=256)||typeof r.remaining!=='boolean')throw coded('invalid_response');
+        const current=()=>this.#backupCurrent(b)&&this.#dialog.open&&b.v2===v;
+        const r=await window.CollaborationObservation.SegmentedServiceBackup.cancelStage(this.#client,b.scope,v.session,{cancelled:()=>!current(),
+            progress:p=>{const status=this.#dialog.querySelector('[data-collab-status]');if(status&&current())status.textContent=this.#t('busy')+' — '+(p.rows+p.frames).toLocaleString(this.#lang);}});
+        if(!current())throw coded('forbidden');
         if(!r.remaining){b.v2=null;this.#message='v2Clean';}else this.#message='v2More';
     }
     #segmentedRestoreView(body,b){

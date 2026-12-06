@@ -77,6 +77,7 @@ const rpcFields=Object.freeze({
     collab_publish_segmented_restore:{target_org:'uuid',target_service:'uuid',target_session:'uuid',target_plan:'uuid',expected_digest:'hex',target_safety_session:'uuid',target_safety_plan:'uuid',expected_safety_digest:'hex',request_key:'uuid'},
     collab_segmented_restore_publication_receipt:{target_org:'uuid',target_service:'uuid',request_key:'uuid'},
     collab_service_activity:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_offset:'activityOffset',page_size:'page50'},
+    collab_service_notification_feed:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',page_size:'page50'},
     collab_platform_is_admin:{},
     collab_platform_set_quota:{target:'uuid',org_limit:'quota?',service_limit:'quota?',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_platform_list_accounts:{after_user:'uuid?',page_size:'page100'},
@@ -455,6 +456,24 @@ class SegmentedServiceBackup {
         this.current(client,bound,cancelled);
         return raw===null?null:this.publicationReceipt(raw,bound,params,plan);
     }
+    // Cancel/purge only the private temporary stage, in bounded RPCs.
+    // Retrying uses the same session ID. Nothing in the live service is deleted.
+    static async cancelStage(client,scope,sessionId,{cancelled=()=>false,progress=()=>{},maxSteps=128}={}){
+        assert(uuid(sessionId)&&Number.isInteger(maxSteps)&&maxSteps>=1&&maxSteps<=128,'invalid_input');
+        const bound=Object.freeze({...scope});let rows=0,frames=0;
+        for(let step=0;step<maxSteps;step++){
+            this.current(client,bound,cancelled);
+            const r=await client.rpc('collab_cancel_segmented_service_restore',{...this.scopeParams(bound),target_session:sessionId});
+            this.current(client,bound,cancelled);
+            assert(backupExact(r,['session_id','removed_rows','removed_frames','remaining'])&&r.session_id===sessionId&&
+                [r.removed_rows,r.removed_frames].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=256)&&typeof r.remaining==='boolean'&&
+                (!r.remaining||r.removed_rows+r.removed_frames>0),'invalid_response');
+            rows+=r.removed_rows;frames+=r.removed_frames;
+            progress(Object.freeze({rows,frames,remaining:r.remaining}));
+            if(!r.remaining)return Object.freeze({rows,frames,remaining:false});
+        }
+        return Object.freeze({rows,frames,remaining:true});
+    }
     // Native file-backed output: no whole-archive Blob, no partial success.
     // A failed close or cancellation never returns a successful manifest.
     static async writeFile(client,scope,handle,{requestKey,cancelled=()=>false,progress=()=>{}}={}){
@@ -539,6 +558,28 @@ function safeBackupReceipt(v,scope,plan,safety){
     assert(receipt.backup_id===plan.backup_id&&receipt.safety_backup_id===safety.backup_id&&receipt.plan_digest===plan.plan_digest&&receipt.inserted===plan.missing,'invalid_response');
     return receipt;
 }
+
+// H26 contract for the local candidate. No UI request until the endpoint is
+// qualified and deployed. Never accept arbitrary messages or clinical data.
+function safeServiceNotifications(value,scope,params,reviewAllowed){
+    const kinds=['contribution_correction','contribution_validated','contribution_refused','contribution_archived','transfer_accepted','transfer_partial','transfer_refused'];
+    const validCount=n=>Number.isSafeInteger(n)&&n>=0;
+    assert(backupExact(value,['organization_id','service_id','account_id','from_date','truncated','items','pending_transfers','pending_contributions'])&&backupScope(value,scope)&&
+        value.account_id===scope.accountId&&params.target_org===scope.organizationId&&params.target_service===scope.serviceId&&validISODate(params.from_date)&&value.from_date===params.from_date&&
+        Number.isSafeInteger(params.page_size)&&params.page_size>=1&&params.page_size<=50&&typeof reviewAllowed==='boolean'&&
+        typeof value.truncated==='boolean'&&Array.isArray(value.items)&&value.items.length<=params.page_size&&(!value.truncated||value.items.length===params.page_size)&&
+        (reviewAllowed?[value.pending_transfers,value.pending_contributions].every(validCount):value.pending_transfers===null&&value.pending_contributions===null),'invalid_response');
+    const seen=new Set();let lastTime=Infinity;
+    const items=value.items.map(item=>{
+        assert(backupExact(item,['kind','object_id','revision','created_at'])&&kinds.includes(item.kind)&&uuid(item.object_id)&&Number.isSafeInteger(item.revision)&&item.revision>=1&&
+            (!item.kind.startsWith('transfer_')||item.revision===1)&&backupDate(item.created_at),'invalid_response');
+        const time=Date.parse(item.created_at),key=item.kind+':'+item.object_id+':'+item.revision;
+        assert(time<=lastTime&&time>=Date.parse(params.from_date+'T00:00:00Z')&&!seen.has(key),'invalid_response');
+        seen.add(key);lastTime=time;return Object.freeze({...item});
+    });
+    return Object.freeze({...value,items:Object.freeze(items)});
+}
+
 function safeRestoreReceiptRows(rows,scope,{target_request=null,after_request=null,page_size=20}={}){
     assert(Array.isArray(rows)&&Number.isSafeInteger(page_size)&&page_size>=1&&page_size<=50&&rows.length<=page_size&&(!target_request||rows.length<=1),'invalid_response');
     const seen=new Set();
@@ -1105,7 +1146,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,DurableClinicalQueue,validateQueueOperation:queueOperation};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,DurableClinicalQueue,validateQueueOperation:queueOperation});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,DurableClinicalQueue,validateQueueOperation:queueOperation,safeServiceNotifications};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,DurableClinicalQueue,validateQueueOperation:queueOperation,safeServiceNotifications});}
 
 })();

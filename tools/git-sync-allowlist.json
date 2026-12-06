@@ -318,6 +318,8 @@
     "supabase/migrations/20261205205533_collaboration_segmented_restore_plan.sql",
     "supabase/tests/segmented_restore_plan_closed.sql",
     "supabase/candidates/segmented_restore_publication.sql",
-    "supabase/tests/segmented_restore_publication_local.sql"
+    "supabase/tests/segmented_restore_publication_local.sql",
+    "supabase/candidates/service_notification_feed.sql",
+    "supabase/tests/service_notification_feed_candidate_closed.sql"
   ]
 }
