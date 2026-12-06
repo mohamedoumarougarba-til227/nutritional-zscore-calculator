@@ -429,3 +429,14 @@ test('v2 safety action refuses nonempty destination and rereads the saved file w
     assert.ok(save.indexOf('helper.writeFile(')<save.indexOf('helper.verifySafetyFile('));
     assert.doesNotMatch(save,/\.publish\(/);
 });
+
+
+test('ordinary queue transport uses bound lot RPC and publication requires an exact safety plan and durable journal',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    assert.match(s,/dispatch:queued=>window\.CollaborationObservation\.scopedClinicalTransport/);
+    assert.match(s,/dispatch:item=>window\.CollaborationObservation\.scopedClinicalTransport/);
+    const block=s.slice(s.indexOf('async #segmentedPublication('),s.indexOf('async #cancelSegmentedStage('));
+    assert.ok(block.indexOf('reserve(J.expected(')<block.indexOf('J.request('));
+    assert.match(block,/collab_segmented_restore_publication_available/);
+    assert.match(block,/action==='publish'\)throw coded\('pending_request'\)/);
+});

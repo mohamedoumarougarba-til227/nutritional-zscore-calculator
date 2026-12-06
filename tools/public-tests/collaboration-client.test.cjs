@@ -765,3 +765,29 @@ test('ordinary queue write reserves an empty head and retains a confirmed reply 
         });
     }finally{global.indexedDB=oldDB;global.IDBKeyRange=oldRange;}
 });
+
+
+test('scoped transition transport preserves encrypted legacy request identity and has no unbound fallback',async()=>{
+    const {scopedClinicalTransport:T}=require('../../src/js/services/collaboration-client.js');
+    const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge},lot=crypto.randomUUID();
+    const item={account:id,org:factor,service:challenge,lot,name:'collab_change_shared_contribution',payload:{target_org:factor,target_service:challenge,target_contribution:id,operation:'submit',expected_revision:1,new_observation:null,reason:null,request_key:crypto.randomUUID()}};
+    const calls=[],client={async rpc(name,args){calls.push([name,args]);throw Error('candidate unavailable');}};
+    await assert.rejects(T(client,scope,lot,item),/candidate unavailable/);
+    assert.deepEqual(calls,[['collab_change_shared_contribution_in_lot',{...item.payload,target_lot:lot}]]);
+    assert.equal(item.payload.target_lot,undefined);
+    await assert.rejects(T(client,scope,id,item),{code:'forbidden'});assert.equal(calls.length,1);
+});
+
+test('publication journal survives reopen, rejects changed intent and requires matching receipt before removal',async()=>{
+    const {SegmentedPublicationJournal:J}=require('../../src/js/services/collaboration-client.js');
+    const {scope,keys}=syntheticServiceFrames();
+    const refs={target_session:crypto.randomUUID(),target_plan:crypto.randomUUID(),expected_digest:'a'.repeat(64),target_safety_session:crypto.randomUUID(),target_safety_plan:crypto.randomUUID(),expected_safety_digest:'b'.repeat(64),request_key:crypto.randomUUID()};
+    const record={refs,manifest:'c'.repeat(64),revision:id,counts:Object.fromEntries(keys.map(k=>[k,k==='lots'?1:0]))};
+    const receipt={format:'zscore-service-restore-publication',version:2,organization_id:scope.organizationId,service_id:scope.serviceId,request_id:refs.request_key,session_id:refs.target_session,plan_id:refs.target_plan,plan_digest:refs.expected_digest,manifest_digest:record.manifest,safety_session_id:refs.target_safety_session,safety_plan_id:refs.target_safety_plan,safety_plan_digest:refs.expected_safety_digest,previous_revision:id,published_revision:factor,inserted:1,tables:record.counts,created_at:'2026-12-06T00:00:00Z'};
+    const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)},locks={async request(k,o,fn){return fn();}};
+    const opts={storage,locks};let calls=[],lost=true;
+    const client={state:{phase:'ready',accountId:scope.accountId},async rpc(n,p){calls.push([n,p]);if(lost){lost=false;throw Error('lost');}return receipt;}};
+    await assert.rejects(J.run(scope,async(saved,reserve)=>{assert.equal(saved,null);await J.request(client,scope,reserve(record),{publish:true,confirmed:true});},opts),/lost/);
+    await J.run(scope,async(saved,reserve,ack)=>{assert.deepEqual(saved,record);assert.throws(()=>reserve({...record,refs:{...refs,request_key:id}}),{code:'pending_request'});assert.throws(()=>ack({...receipt,inserted:2}),{code:'invalid_response'});assert.deepEqual(await J.request(client,scope,saved),receipt);ack(receipt);},opts);
+    assert.equal(map.size,0);assert.deepEqual(calls.map(x=>x[0]),['collab_publish_segmented_restore','collab_segmented_restore_publication_receipt']);
+});

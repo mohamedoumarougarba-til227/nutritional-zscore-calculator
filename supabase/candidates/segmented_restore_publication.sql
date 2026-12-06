@@ -171,4 +171,16 @@ revoke execute on function zscore_private.publish_segmented_restore(uuid,uuid,uu
  public.collab_publish_segmented_restore(uuid,uuid,uuid,uuid,text,uuid,uuid,text,uuid),public.collab_segmented_restore_publication_receipt(uuid,uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function zscore_private.publish_segmented_restore(uuid,uuid,uuid,uuid,text,uuid,uuid,text,uuid),zscore_private.segmented_restore_publication_receipt(uuid,uuid,uuid),
  public.collab_publish_segmented_restore(uuid,uuid,uuid,uuid,text,uuid,uuid,text,uuid),public.collab_segmented_restore_publication_receipt(uuid,uuid,uuid) to authenticated;
+-- Capability check is permission-bound, not a deployment or clinical gate.
+create function zscore_private.segmented_restore_publication_available(target_org uuid,target_service uuid)
+returns boolean language plpgsql stable security definer set search_path='' as $
+begin
+ perform zscore_private.authorize_service_backup(target_org,target_service,'restore');
+ perform zscore_private.authorize_service_backup(target_org,target_service,'export');
+ return true;
+end$;
+create function public.collab_segmented_restore_publication_available(target_org uuid,target_service uuid)
+returns boolean language sql stable security invoker set search_path='' as $select zscore_private.segmented_restore_publication_available(target_org,target_service)$;
+revoke execute on function zscore_private.segmented_restore_publication_available(uuid,uuid),public.collab_segmented_restore_publication_available(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function zscore_private.segmented_restore_publication_available(uuid,uuid),public.collab_segmented_restore_publication_available(uuid,uuid) to authenticated;
 commit;

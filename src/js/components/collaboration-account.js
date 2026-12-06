@@ -108,6 +108,12 @@ const durableQueueWriteLabels={
  ar:{queueHelp:'افتح القائمة لحفظ العمليات الجديدة قبل إرسالها. تبقى الطلبات غير المؤكدة مشفرة وتتم إعادتها صراحة. أكمل الاستعادة القديمة أولاً.',queueUnlock:'فتح / فحص القائمة',queueReady:'القائمة جاهزة: تُحفظ العمليات الجديدة قبل إرسالها.',queueRequired:'افتح القائمة المشفرة قبل أي عملية كتابة جديدة.',queueLock:'قفل القائمة',v2Safety:'إنشاء نسخة أمان مجزأة وإعادة قراءتها',v2SafetyReady:'تمت إعادة قراءة الملف المستقل والتحقق منه. لم تكتمل مقارنة الأمان والنشر بعد.'}
 };
 for(const lang of Object.keys(durableQueueWriteLabels))Object.assign(labels[lang],durableQueueWriteLabels[lang]);
+const segmentedPublicationLabels={
+ fr:{v2SafetyResume:'Relire et comparer un fichier de sécurité existant',v2Availability:'Vérifier la disponibilité de la publication',v2Published:'Restauration confirmée par un reçu serveur.',v2SafetyReady:'Sauvegarde de sécurité relue ; vérifiez la comparaison avant publication.',v2ReviewHelp:'Prépare une comparaison isolée. Aucune donnée active ne change sans confirmation et autorisation serveur.'},
+ en:{v2SafetyResume:'Reread and compare an existing safety file',v2Availability:'Check publication availability',v2Published:'Restoration confirmed by a server receipt.',v2SafetyReady:'Safety backup reread; verify the comparison before publication.',v2ReviewHelp:'Prepares an isolated comparison. No live records change without confirmation and server authorization.'},
+ ar:{v2SafetyResume:'إعادة قراءة ملف الأمان الموجود ومقارنته',v2Availability:'التحقق من توفر النشر',v2Published:'تم تأكيد الاستعادة بإيصال الخادم.',v2SafetyReady:'تمت إعادة قراءة نسخة الأمان؛ تحقق من المقارنة قبل النشر.',v2ReviewHelp:'يتم تحضير مقارنة معزولة. لا تتغير السجلات الفعلية دون تأكيد وتفويض الخادم.'}
+};
+for(const lang of Object.keys(segmentedPublicationLabels))Object.assign(labels[lang],segmentedPublicationLabels[lang]);
 const activityLabels={
 fr:{activity:'Tableau de bord d’activité',activityIntro:'Activité des contributions, pas un nombre de patients ni une mesure de qualité clinique. Jours UTC.',activitySelf:'Votre activité',activityService:'Activité du service',activityDay:'Aujourd’hui',activityWeek:'Cette semaine',activityMonth:'Ce mois',activityQuarter:'Ce trimestre',activityFrom:'Du (inclus)',activityTo:'Au (inclus)',activityApply:'Afficher la période',activityFirst:'Premières soumissions',activityResubmit:'Resoumissions',activityValidate:'Validations (actes)',activityRefuse:'Refus (actes)',activityCorrection:'Demandes de correction',activityEligible:'Contributeurs actuellement habilités',activityZero:'Sans première soumission sur la période',activityRanking:'Classement des contributeurs actuellement habilités',activityHistorical:'Les totaux incluent les acteurs historiques dans le périmètre autorisé ; le classement ne contient que les contributeurs actuellement habilités.',activityPrevious:'Page précédente',activityPage:'Contributeurs affichés',activityBack:'Retour aux lots'},
 en:{activity:'Activity dashboard',activityIntro:'Contribution activity, not patient counts or clinical quality. UTC days.',activitySelf:'Your activity',activityService:'Service activity',activityDay:'Today',activityWeek:'This week',activityMonth:'This month',activityQuarter:'This quarter',activityFrom:'From (inclusive)',activityTo:'To (inclusive)',activityApply:'Show period',activityFirst:'First submissions',activityResubmit:'Resubmissions',activityValidate:'Validation events',activityRefuse:'Refusal events',activityCorrection:'Correction requests',activityEligible:'Currently authorized contributors',activityZero:'No first submission in this period',activityRanking:'Currently authorized contributor ranking',activityHistorical:'Totals include historical actors within the allowed scope; ranking includes only currently authorized contributors.',activityPrevious:'Previous page',activityPage:'Contributors shown',activityBack:'Back to lots'},
@@ -941,13 +947,18 @@ class CollaborationAccountPanel{
         if(!scope||this.#lot||this.#sessionRecovery.forAccount(scope.accountId))throw coded('forbidden');
         const ctx=await this.#freshContext();
         if(this.#workspace?.scope!==scope||!(this.#backupAllowed(ctx,'export')||this.#backupAllowed(ctx,'restore')))throw coded('forbidden');
-        this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyVerified:false,pending:null,receipt:null,reviewPlan:null,receiptPage:null,receiptChecked:false,segmentedExport:null,v2:null};
+        this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyVerified:false,pending:null,receipt:null,reviewPlan:null,receiptPage:null,receiptChecked:false,segmentedExport:null,v2:null,v2Journal:null,v2Receipt:null,v2JournalUnavailable:false};
+        const b=this.#backup;
+        if(this.#backupAllowed(ctx,'restore')&&this.#backupAllowed(ctx,'export')){
+            try{await window.CollaborationObservation.SegmentedPublicationJournal.run(scope,saved=>{if(this.#backupCurrent(b))b.v2Journal=saved;});}
+            catch(_){if(this.#backupCurrent(b))b.v2JournalUnavailable=true;}
+        }
     }
     async #saveSegmentedServiceBackup(safety=false){
         const b=this.#backup,v=b?.v2;
         if(!this.#backupCurrent(b)||b.pending||!this.#backupAllowed(this.#workspaceContext,'export')||typeof window.showSaveFilePicker!=='function'||
             safety&&(!v?.plan?.eligible||!this.#backupAllowed(this.#workspaceContext,'restore')))throw coded('forbidden');
-        if(safety)v.safetyVerified=null;else b.segmentedExport=null;
+        if(safety){if(b.v2Journal||b.v2JournalUnavailable)throw coded('pending_request');v.safetyVerified=null;v.safetyStage=null;v.safetyPlan=null;v.publicationAvailable=false;}else b.segmentedExport=null;
         // The picker must run within the original user activation, BEFORE an
         // asynchronous permission check. No data are requested at this point.
         let handle;
@@ -971,6 +982,7 @@ class CollaborationAccountPanel{
                 const file=await handle.getFile();
                 v.safetyVerified=await helper.verifySafetyFile(this.#client,b.scope,file,manifest,{cancelled:()=>!current()});
                 if(!current())throw coded('forbidden');
+                await this.#stageSegmentedSafety(b,v,file,v.safetyVerified);
                 this.#message='v2SafetyReady';
             }else{b.segmentedExport=manifest;this.#message='backupV2Done';}
         }catch(e){
@@ -1057,7 +1069,7 @@ class CollaborationAccountPanel{
     }
     async #prepareSegmentedRestore(file){
         const b=this.#backup;
-        if(!this.#backupCurrent(b)||b.pending||!(file instanceof Blob))throw coded('forbidden');
+        if(!this.#backupCurrent(b)||b.pending||b.v2Journal||b.v2JournalUnavailable||!(file instanceof Blob))throw coded('forbidden');
         const ctx=await this.#freshContext();
         if(!this.#backupCurrent(b)||!this.#backupAllowed(ctx,'restore')||!this.#backupAllowed(ctx,'export'))throw coded('forbidden');
         const helper=window.CollaborationObservation.SegmentedServiceBackup;
@@ -1082,9 +1094,72 @@ class CollaborationAccountPanel{
             this.#message='v2Ready';
         });
     }
+    async #stageSegmentedSafety(b,v,file,manifest){
+        const O=window.CollaborationObservation,B=O.SegmentedServiceBackup;
+        const current=()=>this.#backupCurrent(b)&&this.#dialog.open&&b.v2===v&&this.#backupAllowed(this.#workspaceContext,'restore')&&this.#backupAllowed(this.#workspaceContext,'export')&&!b.v2Journal&&!b.v2JournalUnavailable;
+        if(!current()||!v.plan?.eligible||manifest.backup_id===v.manifest.backup_id||manifest.digest===v.manifest.digest)throw coded('forbidden');
+        // Distinct archive, authenticated and reread, with its own durable stage identity.
+        await O.SegmentedRestoreCheckpoint.run(b.scope,manifest,async(saved,update)=>{
+            if(!current()||saved.cancelling)throw coded('pending_request');
+            const stage=await B.stage(this.#client,b.scope,file,{requestKey:saved.stageKey,cancelled:()=>!current(),checkpoint:c=>update({session:c.sessionId})});
+            if(!current()||stage.manifest_digest!==manifest.digest)throw coded('invalid_response');
+            update({session:stage.session_id});v.safetyVerified=manifest;v.safetyStage=stage;
+            const plan=await B.plan(this.#client,b.scope,stage,{requestKey:saved.planKey,cancelled:()=>!current()});
+            if(!current())throw coded('forbidden');
+            v.safetyPlan=plan;v.publicationAvailable=false;
+            B.publicationParams(b.scope,v.stage,v.plan,stage,plan,crypto.randomUUID());
+        });
+    }
+    async #resumeSegmentedSafety(file){
+        const b=this.#backup,v=b?.v2,O=window.CollaborationObservation;
+        if(!this.#backupCurrent(b)||!v?.plan?.eligible||b.v2Journal||b.v2JournalUnavailable||!(file instanceof Blob))throw coded('forbidden');
+        const ctx=await this.#freshContext();
+        const current=()=>this.#backupCurrent(b)&&this.#dialog.open&&b.v2===v&&this.#backupAllowed(this.#workspaceContext,'restore')&&this.#backupAllowed(this.#workspaceContext,'export');
+        if(!current()||!this.#backupAllowed(ctx,'restore')||!this.#backupAllowed(ctx,'export'))throw coded('forbidden');
+        v.safetyStage=null;v.safetyPlan=null;v.publicationAvailable=false;
+        const manifest=await O.SegmentedServiceBackup.inspect(this.#client,b.scope,file,{cancelled:()=>!current()});
+        if(!current())throw coded('forbidden');
+        await this.#stageSegmentedSafety(b,v,file,manifest);this.#message='v2SafetyReady';
+    }
+    async #checkSegmentedPublication(){
+        const b=this.#backup,v=b?.v2;
+        if(!this.#backupCurrent(b)||!v?.safetyPlan||b.v2Journal||b.v2JournalUnavailable)throw coded('forbidden');
+        const ctx=await this.#freshContext();
+        if(!this.#backupCurrent(b)||b.v2!==v||!this.#backupAllowed(ctx,'restore')||!this.#backupAllowed(ctx,'export'))throw coded('forbidden');
+        window.CollaborationObservation.SegmentedServiceBackup.publicationParams(b.scope,v.stage,v.plan,v.safetyStage,v.safetyPlan,crypto.randomUUID());
+        v.publicationAvailable=(await this.#client.rpc('collab_segmented_restore_publication_available',this.#params()))===true;
+        if(!this.#backupCurrent(b)||b.v2!==v||!v.publicationAvailable)throw coded('forbidden');
+    }
+    async #segmentedPublication(action){
+        const b=this.#backup,v=b?.v2,O=window.CollaborationObservation,J=O.SegmentedPublicationJournal;
+        if(!this.#backupCurrent(b)||b.pending||b.v2JournalUnavailable)throw coded('forbidden');
+        const ctx=await this.#freshContext();
+        const current=()=>this.#backupCurrent(b)&&this.#dialog.open&&this.#backupAllowed(this.#workspaceContext,'restore')&&this.#backupAllowed(this.#workspaceContext,'export');
+        if(!current()||!this.#backupAllowed(ctx,'restore')||!this.#backupAllowed(ctx,'export'))throw coded('forbidden');
+        await J.run(b.scope,async(saved,reserve,acknowledge)=>{
+            if(!current())throw coded('forbidden');
+            b.v2Journal=saved;
+            if(action==='ack'){
+                if(!saved||!b.v2Receipt)throw coded('pending_request');
+                acknowledge(b.v2Receipt);b.v2Journal=null;b.v2=null;return;
+            }
+            if(!saved){
+                if(action!=='publish'||!v?.publicationAvailable||b.v2!==v)throw coded('pending_request');
+                const available=await this.#client.rpc('collab_segmented_restore_publication_available',this.#params());
+                if(!current()||available!==true)throw coded('forbidden');
+                saved=reserve(J.expected(b.scope,v.stage,v.plan,v.safetyStage,v.safetyPlan,crypto.randomUUID()));
+                b.v2Journal=saved;
+            }else if(action==='publish')throw coded('pending_request');
+            // Receipt lookup is read-only; a missing receipt is not a failure.
+            // Retry can send only the already-reserved exact request.
+            const receipt=await J.request(this.#client,b.scope,saved,{publish:action==='publish'||action==='retry',confirmed:action==='publish'||action==='retry',cancelled:()=>!current()});
+            if(!current())throw coded('forbidden');
+            b.v2Receipt=receipt;this.#message=receipt?'v2Published':'backupReceiptAbsent';
+        });
+    }
     async #cancelSegmentedStage(){
         const b=this.#backup,v=b?.v2;
-        if(!this.#backupCurrent(b)||!v?.session||b.pending)throw coded('forbidden');
+        if(!this.#backupCurrent(b)||!v?.session||b.pending||b.v2Journal||b.v2JournalUnavailable)throw coded('forbidden');
         const ctx=await this.#freshContext();
         if(!this.#backupCurrent(b)||!this.#backupAllowed(ctx,'restore')||!this.#backupAllowed(ctx,'export'))throw coded('forbidden');
         const current=()=>this.#backupCurrent(b)&&this.#dialog.open&&b.v2===v;
@@ -1103,6 +1178,14 @@ class CollaborationAccountPanel{
         const area=this.#el('section','','card');body.append(area);
         area.append(this.#el('h3',this.#t('v2Review')));this.#p(area,this.#t('v2ReviewHelp'),'hint');
         const v=b.v2;
+        if(b.v2JournalUnavailable){this.#p(area,this.#t('durableUnavailable'),'notice');return;}
+        if(b.v2Journal){
+            this.#p(area,this.#t(b.v2Receipt?'v2Published':'backupUnknown'),'notice');
+            this.#p(area,b.v2Journal.refs.request_key,'hint');
+            if(b.v2Receipt){this.#p(area,this.#t('backupDone')+' '+b.v2Receipt.inserted);this.#button(area,'close',()=>void this.#run(()=>this.#segmentedPublication('ack')));}
+            else{this.#button(area,'backupReceiptCheck',()=>void this.#run(()=>this.#segmentedPublication('check')));this.#button(area,'backupRetry',()=>{if(window.confirm(this.#t('backupConfirm')))void this.#run(()=>this.#segmentedPublication('retry'));});}
+            return;
+        }
         if(v?.plan){
             const p=v.plan;
             for(const [key,n] of [['backupMissing',p.missing],['v2Match',p.matching],['backupConflict',p.conflicts],['v2Additional',p.additional],['v2Dependencies',p.dependency_errors]])this.#p(area,this.#t(key)+' : '+n.toLocaleString(this.#lang));
@@ -1110,6 +1193,14 @@ class CollaborationAccountPanel{
             if(p.eligible&&typeof window.showSaveFilePicker==='function'){
                 this.#button(area,'v2Safety',()=>void this.#run(()=>this.#saveSegmentedServiceBackup(true)),true);
                 if(v.safetyVerified)this.#p(area,this.#t('v2SafetyReady'),'notice');
+            }
+            if(p.eligible){
+                const form=this.#el('form','','collab-form'),file=this.#field(form,'backupSafetyFile','file');file.accept='.enc';
+                const label=form.querySelector('label[for="'+file.id+'"]');file.id='collab-segmented-safety-file';if(label)label.htmlFor=file.id;
+                const submit=this.#el('button',this.#t('v2SafetyResume'),'btn');submit.type='submit';form.append(submit);
+                form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy&&file.files?.[0])void this.#run(()=>this.#resumeSegmentedSafety(file.files[0]));});area.append(form);
+                if(v.safetyPlan){this.#button(area,'v2Availability',()=>void this.#run(()=>this.#checkSegmentedPublication()));
+                    if(v.publicationAvailable)this.#button(area,'backupRestore',()=>{if(window.confirm(this.#t('backupConfirm')))void this.#run(()=>this.#segmentedPublication('publish'));},true);}
             }
         }
         if(v?.session)this.#button(area,'v2Cancel',()=>void this.#run(()=>this.#cancelSegmentedStage()));
@@ -1165,7 +1256,7 @@ class CollaborationAccountPanel{
         }
         if(!this.#backupAllowed(ctx,'restore'))return;
         this.#segmentedRestoreView(body,b);
-        if(b.v2)return;
+        if(b.v2||b.v2Journal||b.v2JournalUnavailable)return;
         const form=this.#el('form','','collab-form'),file=this.#field(form,'backupFile','file');file.accept='.enc';const submit=this.#el('button',this.#t('backupInspect'),'btn primary');submit.type='submit';form.append(submit);form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy)void this.#run(()=>this.#inspectServiceBackup(file.files?.[0]));});body.append(form);
         if(!b.plan)return;
         this.#p(body,this.#t('backupMissing')+' : '+b.plan.missing+' · '+this.#t('backupConflict')+' : '+b.plan.conflicts,'notice');
@@ -1463,6 +1554,7 @@ class CollaborationAccountPanel{
             this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#transferPreview=null;this.#transferInbox=null;
             const result=await Q.using(store=>Q.replayNext(store,this.#client,scope,lot.id,password,{confirmed:true,expectedToken:entry.token,
                 active:current,authorize:queued=>this.#authorizeQueued(scope,lot,queued),
+                dispatch:queued=>window.CollaborationObservation.scopedClinicalTransport(this.#client,scope,lot.id,queued),
                 verify:(response,queued)=>verifyQueuedReply(scope,lot.id,queued,response,window.CollaborationObservation.validateQueueOperation)}));
             if(!result||result.requestKey!==item.payload.request_key)throw coded('invalid_response');
             confirmed=true;return result.response;
@@ -1491,6 +1583,7 @@ class CollaborationAccountPanel{
             const result=await Q.using(store=>Q.replayNext(store,this.#client,scope,lot.id,password,{confirmed:true,expectedToken:head.token,
                 active:()=>this.#queueCurrent(scope,lot),
                 authorize:item=>this.#authorizeQueued(scope,lot,item),
+                dispatch:item=>window.CollaborationObservation.scopedClinicalTransport(this.#client,scope,lot.id,item),
                 verify:(response,item)=>verifyQueuedReply(scope,lot.id,item,response,window.CollaborationObservation.validateQueueOperation)}));
             if(!result)throw coded('queue_changed');
         }finally{this.#queueHead=null;this.#queuePassword=null;await this.#readQueueStatus(scope,lot.id);}
@@ -1660,7 +1753,9 @@ class CollaborationAccountPanel{
         if(recoverableClinicalWrite(item.name)&&!this.#sessionRecovery.matchesItem(scope,lot.id,item))await this.#sessionRecovery.seal(scope,lot.id,item,window.CollaborationObservation.sessionRecoveryItem);
         const durable=recoverableClinicalWrite(item.name)?await this.#prepareDurable(scope,lot.id,item):null;
         if(this.#workspace?.scope!==scope||this.#lot!==lot||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
-        this.#clinicalRequests.accept(item,await this.#client.rpc(item.name,item.payload));
+        if(item.name==='collab_change_shared_contribution'){
+            this.#clinicalRequests.accept(item,await this.#client.rpc('collab_change_shared_contribution_in_lot',{...item.payload,target_lot:lot.id}));
+        }else this.#clinicalRequests.accept(item,await this.#client.rpc(item.name,item.payload));
         await this.#ackDurable(scope,lot.id,durable);
         if(recoverableClinicalWrite(item.name))this.#sessionRecovery.clear();
         await this.#refreshConfirmedContribution(lot,creation||evidenced||op==='edit'?'savedContribution':'actionSaved');

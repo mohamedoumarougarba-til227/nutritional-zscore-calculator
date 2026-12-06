@@ -320,6 +320,8 @@
     "supabase/candidates/segmented_restore_publication.sql",
     "supabase/tests/segmented_restore_publication_local.sql",
     "supabase/candidates/service_notification_feed.sql",
-    "supabase/tests/service_notification_feed_candidate_closed.sql"
+    "supabase/tests/service_notification_feed_candidate_closed.sql",
+    "supabase/candidates/lot_bound_contribution_transition.sql",
+    "supabase/tests/lot_bound_contribution_transition_local.sql"
   ]
 }
