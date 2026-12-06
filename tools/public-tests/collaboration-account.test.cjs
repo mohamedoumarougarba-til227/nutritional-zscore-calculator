@@ -505,3 +505,23 @@ test('notification state actions bind current page, account and scope, invite co
     assert.match(invite,/rpc\('collab_my_pending_invitation_count'\)/);
     assert.doesNotMatch(invite,/email|token/);
 });
+
+
+test('organization management overview validates full totals separately from visible page and denied services',()=>{
+    const {safeOrganizationOverview:O}=require('../../src/js/components/collaboration-account.js');
+    const svc='81000000-0000-4000-8000-000000000002',other='81000000-0000-4000-8000-000000000003';
+    const params={target_org:id,from_date:'2026-12-01',to_date:'2026-12-07',after_id:null,page_size:1};
+    const metrics={first_submissions:1,submissions:1,validations:0,refusals:0,correction_requests:0,contributions:1,submitted:1,correction:0,validated:0,refused:0,archived:0,lots:1,pending_transfers:0};
+    const data={organization_id:id,account_id:id,from_date:params.from_date,to_date:params.to_date,timezone:'UTC',total_services:3,accessible_services:2,active_members:4,pending_invitations:1,metrics:{...metrics,first_submissions:2,submissions:2,contributions:2,submitted:2,lots:2},eligible_people:3,zero_people:1,rows:[{service:svc,metrics}]};
+    assert.equal(O(data,params,id,[{id:svc,role:'manager'}]).metrics.contributions,2);
+    for(const bad of [{account_id:other},{eligible_people:5},{accessible_services:0},{rows:[{service:other,metrics}]},{metrics:{...metrics,submitted:2}},{metrics:{...data.metrics,observation:{}}}])assert.throws(()=>O({...data,...bad},params,id,[{id:svc,role:'manager'}]),{code:'invalid_response'});
+    assert.throws(()=>O(data,params,id,[{id:svc,role:null}]),{code:'invalid_response'});
+    const empty={...data,accessible_services:0,metrics:null,eligible_people:null,zero_people:null,rows:[{service:svc,metrics:null}]};
+    assert.equal(O(empty,params,id,[{id:svc,role:null}]).metrics,null);
+});
+test('platform overview only accepts non-clinical exact aggregates bound to the current administrator',()=>{
+    const {safePlatformOverview:P}=require('../../src/js/components/collaboration-account.js');
+    const report={account_id:id,accounts:4,confirmed_accounts:3,organizations:2,verified:1,unverified:0,suspended:1,services:3,pending_invitations:1,quota_overrides:0,application_relation_bytes:32768};
+    assert.deepEqual(P(report,id),report);
+    for(const bad of [{confirmed_accounts:5},{organizations:3},{application_relation_bytes:-1},{contributions:4},{account_id:'81000000-0000-4000-8000-000000000002'}])assert.throws(()=>P({...report,...bad},id),{code:'invalid_response'});
+});

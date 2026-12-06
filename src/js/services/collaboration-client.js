@@ -85,6 +85,8 @@ const rpcFields=Object.freeze({
     collab_set_service_notification_preference:{target_org:'uuid',target_service:'uuid',only_unread:'boolean'},
     collab_my_pending_invitation_count:{},
     collab_platform_is_admin:{},
+    collab_organization_management_overview:{target_org:'uuid',from_date:'isoDate',to_date:'isoDate',after_id:'uuid?',page_size:'page50'},
+    collab_platform_management_overview:{},
     collab_platform_set_quota:{target:'uuid',org_limit:'quota?',service_limit:'quota?',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_platform_list_accounts:{after_user:'uuid?',page_size:'page100'},
     collab_my_quota_summary:{target_org:'uuid?'}
@@ -785,7 +787,7 @@ function validatedRpc(name,args){
     assert(Object.keys(args).length===keys.length&&keys.every(k=>Object.hasOwn(args,k)&&validateField(spec[k],args[k])));
     if(name==='collab_service_notification_page')assert([args.after_kind,args.after_object,args.after_revision].every(v=>v===null)||[args.after_kind,args.after_object,args.after_revision].every(v=>v!==null));
     if(name==='collab_service_restore_receipts')assert(args.target_request===null||args.after_request===null);
-    if(name==='collab_service_activity'){const days=(Date.parse(args.to_date)-Date.parse(args.from_date))/86400000;assert(days>0&&days<=366);}
+    if(name==='collab_service_activity'||name==='collab_organization_management_overview'){const days=(Date.parse(args.to_date)-Date.parse(args.from_date))/86400000;assert(days>0&&days<=366);}
     if(name==='collab_change_shared_contribution'||name==='collab_change_shared_contribution_in_lot'){
         assert(args.operation==='edit'?args.new_observation!==null:args.new_observation===null);
         assert(args.operation==='submit'?args.reason===null:args.reason!==null);

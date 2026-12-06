@@ -126,6 +126,12 @@ const feedStateLabels={
  ar:{notificationUnread:'غير المقروءة خلال الفترة',notificationRead:'مقروءة',notificationUnreadState:'غير مقروءة',notificationMarkRead:'تحديد كمقروءة',notificationMarkUnread:'تحديد كغير مقروءة',notificationOnlyUnread:'عرض غير المقروءة فقط',notificationAll:'عرض كل القرارات',notificationOlder:'القرارات الأقدم',notificationFirst:'العودة إلى الأحدث',notificationMore:'توجد قرارات أخرى. استخدم الصفحة التالية.',notificationPaging:'قراءات متتابعة وليست لقطة ثابتة؛ حدّث لعرض القرارات الجديدة.',invitationCheck:'التحقق من دعواتي المستلمة',invitationCount:'الدعوات المستلمة المعلقة',invitationCodeRequired:'لا يزال الرمز السري من صاحب الدعوة مطلوبًا.'}
 };
 for(const lang of Object.keys(feedStateLabels))Object.assign(labels[lang],feedStateLabels[lang]);
+const managementLabels={
+ fr:{orgActivityHelp:'Synthèse de tous les services explicitement autorisés, indépendante de la page. Actions sur la période ; état des contributions au moment de la lecture. Les brouillons sont exclus.',orgActivityTotal:'Tous les services autorisés',orgActivityRead:'Services avec accès clinique explicite',managementMembers:'Membres actifs de l’organisation',managementInvites:'Invitations en attente',managementEligible:'Professionnels éligibles uniques',managementZero:'Éligibles sans première soumission sur la période',managementWorkload:'État actuel des dossiers, hors brouillons',managementContributions:'Contributions (pas enfants uniques)',managementLots:'Lots',managementSubmitted:'Soumises',managementCorrection:'À corriger',managementValidated:'Validées',managementRefused:'Refusées',managementArchived:'Archivées',managementTransfers:'Demandes de transfert en attente',platformOverview:'Synthèse technique de la plateforme',platformAccounts:'Comptes',platformConfirmed:'Comptes confirmés',platformOrganizations:'Organisations',platformVerified:'Vérifiées',platformUnverified:'Non vérifiées',platformSuspended:'Suspendues',platformServices:'Services',platformOverrides:'Comptes avec quotas personnalisés',platformBytes:'Taille des relations applicatives (octets)',platformOverviewHelp:'Totaux administratifs et stockage physique des relations applicatives, index inclus. Ce chiffre n’est pas le quota facturé du fournisseur. Aucun accès clinique implicite.'},
+ en:{orgActivityHelp:'All explicitly authorized services, independently of the page. Actions during the period; current contribution status. Drafts are excluded.',orgActivityTotal:'All authorized services',orgActivityRead:'Services with explicit clinical access',managementMembers:'Active organization members',managementInvites:'Pending invitations',managementEligible:'Unique eligible professionals',managementZero:'Eligible people without first submission during period',managementWorkload:'Current workload, excluding drafts',managementContributions:'Contributions (not unique children)',managementLots:'Lots',managementSubmitted:'Submitted',managementCorrection:'Needs correction',managementValidated:'Validated',managementRefused:'Refused',managementArchived:'Archived',managementTransfers:'Pending transfer requests',platformOverview:'Platform operational overview',platformAccounts:'Accounts',platformConfirmed:'Confirmed accounts',platformOrganizations:'Organizations',platformVerified:'Verified',platformUnverified:'Unverified',platformSuspended:'Suspended',platformServices:'Services',platformOverrides:'Accounts with quota overrides',platformBytes:'Application relation size (bytes)',platformOverviewHelp:'Administrative totals and physical application relation storage, including indexes. Not the provider’s billed quota. No implicit clinical access.'},
+ ar:{orgActivityHelp:'ملخص جميع الخدمات المصرح بها صراحة بغض النظر عن الصفحة. الإجراءات خلال الفترة وحالة المساهمات الحالية دون المسودات.',orgActivityTotal:'كل الخدمات المصرح بها',orgActivityRead:'الخدمات ذات الوصول السريري الصريح',managementMembers:'أعضاء المؤسسة النشطون',managementInvites:'الدعوات المعلقة',managementEligible:'المهنيون المؤهلون الفريدون',managementZero:'المؤهلون دون تقديم أول خلال الفترة',managementWorkload:'الحالة الحالية دون المسودات',managementContributions:'المساهمات (وليس عدد الأطفال الفريدين)',managementLots:'المجموعات',managementSubmitted:'مقدمة',managementCorrection:'تحتاج تصحيحًا',managementValidated:'معتمدة',managementRefused:'مرفوضة',managementArchived:'مؤرشفة',managementTransfers:'طلبات التحويل المعلقة',platformOverview:'ملخص تشغيل المنصة',platformAccounts:'الحسابات',platformConfirmed:'الحسابات المؤكدة',platformOrganizations:'المؤسسات',platformVerified:'موثقة',platformUnverified:'غير موثقة',platformSuspended:'معلقة',platformServices:'الخدمات',platformOverrides:'حسابات بحدود مخصصة',platformBytes:'حجم جداول التطبيق (بايت)',platformOverviewHelp:'إجماليات إدارية وحجم التخزين الفعلي لجداول التطبيق بما فيها الفهارس، وليس حصة الفوترة لدى المزود. لا وصول سريري ضمني.'}
+};
+for(const lang of Object.keys(managementLabels))Object.assign(labels[lang],managementLabels[lang]);
 const activityLabels={
 fr:{activity:'Tableau de bord d’activité',activityIntro:'Activité des contributions, pas un nombre de patients ni une mesure de qualité clinique. Jours UTC.',activitySelf:'Votre activité',activityService:'Activité du service',activityDay:'Aujourd’hui',activityWeek:'Cette semaine',activityMonth:'Ce mois',activityQuarter:'Ce trimestre',activityFrom:'Du (inclus)',activityTo:'Au (inclus)',activityApply:'Afficher la période',activityFirst:'Premières soumissions',activityResubmit:'Resoumissions',activityValidate:'Validations (actes)',activityRefuse:'Refus (actes)',activityCorrection:'Demandes de correction',activityEligible:'Contributeurs actuellement habilités',activityZero:'Sans première soumission sur la période',activityRanking:'Classement des contributeurs actuellement habilités',activityHistorical:'Les totaux incluent les acteurs historiques dans le périmètre autorisé ; le classement ne contient que les contributeurs actuellement habilités.',activityPrevious:'Page précédente',activityPage:'Contributeurs affichés',activityBack:'Retour aux lots'},
 en:{activity:'Activity dashboard',activityIntro:'Contribution activity, not patient counts or clinical quality. UTC days.',activitySelf:'Your activity',activityService:'Service activity',activityDay:'Today',activityWeek:'This week',activityMonth:'This month',activityQuarter:'This quarter',activityFrom:'From (inclusive)',activityTo:'To (inclusive)',activityApply:'Show period',activityFirst:'First submissions',activityResubmit:'Resubmissions',activityValidate:'Validation events',activityRefuse:'Refusal events',activityCorrection:'Correction requests',activityEligible:'Currently authorized contributors',activityZero:'No first submission in this period',activityRanking:'Currently authorized contributor ranking',activityHistorical:'Totals include historical actors within the allowed scope; ranking includes only currently authorized contributors.',activityPrevious:'Previous page',activityPage:'Contributors shown',activityBack:'Back to lots'},
@@ -372,6 +378,35 @@ function organizationActivitySummary(rows){
     return Object.freeze({accessible,total:rows.length,metrics:Object.freeze(totals)});
 }
 
+const overviewMetricKeys=Object.freeze([...orgActivityMetrics,'contributions','submitted','correction','validated','refused','archived','lots','pending_transfers']);
+function safeOrganizationOverview(value,params,account,services){
+    const count=n=>Number.isSafeInteger(n)&&n>=0;
+    const metric=m=>{
+        if(!transferExact(m,overviewMetricKeys)||!overviewMetricKeys.every(k=>count(m[k]))||m.first_submissions>m.submissions||['submitted','correction','validated','refused','archived'].reduce((n,k)=>n+m[k],0)!==m.contributions)throw coded('invalid_response');
+        return Object.freeze({...m});
+    };
+    if(!transferExact(value,['organization_id','account_id','from_date','to_date','timezone','total_services','accessible_services','active_members','pending_invitations','metrics','eligible_people','zero_people','rows'])||value.organization_id!==params.target_org||value.account_id!==account||value.from_date!==params.from_date||value.to_date!==params.to_date||value.timezone!=='UTC'||!['total_services','accessible_services','active_members','pending_invitations'].every(k=>count(value[k]))||value.accessible_services>value.total_services||!Array.isArray(value.rows)||value.rows.length>params.page_size||value.rows.length!==services.length||value.rows.length>value.total_services)throw coded('invalid_response');
+    if(value.accessible_services===0){if(value.metrics!==null||value.eligible_people!==null||value.zero_people!==null)throw coded('invalid_response');}
+    else if(!count(value.eligible_people)||!count(value.zero_people)||value.zero_people>value.eligible_people||value.eligible_people>value.active_members)throw coded('invalid_response');
+    const totals=value.metrics===null?null:metric(value.metrics),pageTotals=Object.fromEntries(overviewMetricKeys.map(k=>[k,0]));
+    let accessible=0,last=params.after_id;
+    const rows=value.rows.map((row,i)=>{
+        if(!transferExact(row,['service','metrics'])||!isUuid(row.service)||row.service!==services[i].id||(last&&row.service<=last))throw coded('invalid_response');
+        last=row.service;
+        if(row.metrics===null)return Object.freeze({...row});
+        if(!services[i].role||!totals)throw coded('invalid_response');
+        const m=metric(row.metrics);accessible++;
+        for(const k of overviewMetricKeys){pageTotals[k]+=m[k];if(!Number.isSafeInteger(pageTotals[k])||pageTotals[k]>totals[k])throw coded('invalid_response');}
+        return Object.freeze({service:row.service,metrics:m});
+    });
+    if(accessible>value.accessible_services||(rows.length===value.total_services&&(accessible!==value.accessible_services||(totals&&overviewMetricKeys.some(k=>pageTotals[k]!==totals[k])))))throw coded('invalid_response');
+    return Object.freeze({...value,metrics:totals,rows:Object.freeze(rows)});
+}
+const platformMetricKeys=Object.freeze(['accounts','confirmed_accounts','organizations','verified','unverified','suspended','services','pending_invitations','quota_overrides','application_relation_bytes']);
+function safePlatformOverview(value,account){
+    if(!transferExact(value,['account_id',...platformMetricKeys])||value.account_id!==account||!platformMetricKeys.every(k=>Number.isSafeInteger(value[k])&&value[k]>=0)||value.confirmed_accounts>value.accounts||value.verified+value.unverified+value.suspended!==value.organizations)throw coded('invalid_response');
+    return Object.freeze({...value});
+}
 function safeContributions(rows,after=null,shape){
     if(!Array.isArray(rows)||rows.length>PAGE||typeof shape!=='function')throw coded('invalid_response');
     let last=after;
@@ -591,7 +626,7 @@ class CollaborationAccountPanel{
     #clinicalTarget=null;#clinicalContext=null;
     #workspace=null;#workspaceContext=null;#lots=[];#lotCursor=null;
     #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;#transferPreview=null;#transferInbox=null;#transferWrite=new PendingTransferWrite();#sessionRecovery=new SessionCreationRecovery();#durablePassword=null;#durablePending=false;#durableAvailable=false;#durableCleanup=false;#activity=null;#backup=null;
-    #queuePending=false;#queueAvailable=false;#queueHead=null;#queuePassword=null;#orgActivity=null;#notifications=null;#pendingInvites=null;
+    #queuePending=false;#queueAvailable=false;#queueHead=null;#queuePassword=null;#orgActivity=null;#notifications=null;#pendingInvites=null;#platformOverview=null;
     #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog,clinicalUI=null){
@@ -651,14 +686,14 @@ class CollaborationAccountPanel{
     }
     #alternate(body,lead,key,fn){const row=this.#el('div','','collab-alternate');if(lead)row.append(this.#el('span',this.#t(lead)));this.#link(row,key,fn);body.append(row);}
     #mayLeaveClinical(){return this.#clinicalRequests.active?window.confirm(this.#t('writeExit')):this.#sessionRecovery.forAccount(this.#client?.state.accountId)?window.confirm(this.#t('sessionRecoveryConfirm')):this.#transferWrite.active?window.confirm(this.#t('transferExit')):this.#backup?.pending||this.#backup?.v2?window.confirm(this.#t('backupExit')):!this.#editor||window.confirm(this.#t('draftUnsaved'));}
-    #switch(view){this.#view=view;this.#message='';this.#render();this.#dialog.querySelector('.collab-heading')?.focus({preventScroll:true});}
+    #switch(view){this.#platformOverview=null;this.#view=view;this.#message='';this.#render();this.#dialog.querySelector('.collab-heading')?.focus({preventScroll:true});}
      #clearClinical(){this.#clinicalTarget=null;this.#clinicalContext=null;}
     #clearMembers(){this.#clearClinical();this.#members=[];this.#memberCursor=null;this.#memberTarget=null;this.#membersOpen=false;this.#memberService=null;}
     #clearInvitations(){this.#invitations=[];this.#inviteCursor=null;this.#inviteOpen=false;this.#inviteDelivery=null;}
     #clearOwnership(){this.#ownershipOffers=[];this.#ownershipOpen=false;}
     #clearLot(){this.#transferPreview=null;this.#queuePending=false;this.#queueAvailable=false;this.#queueHead=null;this.#queuePassword=null;this.#durablePassword=null;this.#durablePending=false;this.#durableAvailable=false;this.#durableCleanup=false;this.#transferInbox=null;this.#transferWrite.clear();this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
     #clearWorkspace(){this.#activity=null;this.#notifications=null;this.#backup=null;this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#lots=[];this.#lotCursor=null;}
-    #clearSpaces(){this.#pendingInvites=null;this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
+    #clearSpaces(){this.#platformOverview=null;this.#pendingInvites=null;this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
     #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
     #error(e){const key=e?.code;
         if(key==='pending_request')return 'retry';
@@ -2223,32 +2258,13 @@ class CollaborationAccountPanel{
     }
     async #loadOrganizationActivity(org,period){
         this.#orgActivity=null;
-        const account=this.#client.state.accountId,page=this.#services;
-        const current=()=>this.#org===org&&this.#services===page&&this.#client.state.phase==='ready'&&this.#client.state.accountId===account;
+        const account=this.#client.state.accountId,page=this.#services,after=this.#serviceCursor;
+        const current=()=>this.#org===org&&this.#services===page&&this.#serviceCursor===after&&this.#client.state.phase==='ready'&&this.#client.state.accountId===account;
         if(!current()||!['owner','admin'].includes(org.role))throw coded('forbidden');
-        const bounds=activityBounds(period.from,period.to),rows=[];
-        for(const service of page){
-            if(!current())throw coded('forbidden');
-            let metrics=null;
-            if(service.role){
-                const scope=window.WorkspaceScope.organization(account,org.id,service.id);
-                const params={target_org:org.id,target_service:service.id};
-                try{
-                    const ctx=safeWorkspaceContext(await this.#client.rpc('collab_service_workspace_context',params),scope);
-                    if(!current())throw coded('forbidden');
-                    if(ctx.synthetic&&ctx.permissions.read_all&&['owner','admin'].includes(ctx.orgRole)){
-                        const args={...params,...bounds,page_offset:0,page_size:1};
-                        const report=safeActivity(await this.#client.rpc('collab_service_activity',args),args,account,true);
-                        metrics=Object.freeze(Object.fromEntries(orgActivityMetrics.map(k=>[k,report[k]])));
-                    }
-                }catch(e){if(e?.code!=='forbidden'||!current())throw e;}
-            }
-            if(!current())throw coded('forbidden');
-            rows.push(Object.freeze({service:service.id,metrics}));
-        }
-        const summary=organizationActivitySummary(rows);
+        const params={target_org:org.id,...activityBounds(period.from,period.to),after_id:after,page_size:PAGE};
+        const result=safeOrganizationOverview(await this.#client.rpc('collab_organization_management_overview',params),params,account,page);
         if(!current())throw coded('forbidden');
-        this.#orgActivity={org,page,account,period:{...period},rows,summary};
+        this.#orgActivity={org,page,account,period:{...period},result};
     }
     #organizationActivityView(body,org){
         const section=this.#el('section','','card');body.append(section);
@@ -2263,14 +2279,21 @@ class CollaborationAccountPanel{
         form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy)void this.#run(()=>this.#loadOrganizationActivity(org,{from:from.value,to:to.value}));});section.append(form);
         if(!a||a.org!==org||a.page!==this.#services||a.account!==this.#client.state.accountId)return;
         this.#p(section,a.period.from+' — '+a.period.to+' (UTC)','hint');
-        const keys=[['activityFirst','first_submissions'],['activityResubmit','resubmissions'],['activityValidate','validations'],['activityRefuse','refusals'],['activityCorrection','correction_requests']];
-        const render=(parent,m)=>{const dl=this.#el('dl');for(const [k,f] of keys){const n=f==='resubmissions'?m.submissions-m.first_submissions:m[f];dl.append(this.#el('dt',this.#t(k)),this.#el('dd',n.toLocaleString(this.#lang)));}parent.append(dl);};
-        this.#p(section,this.#t('orgActivityRead')+' : '+a.summary.accessible+' / '+a.summary.total,'hint');
-        if(a.summary.accessible){section.append(this.#el('h4',this.#t('orgActivityTotal')));render(section,a.summary.metrics);}
-        for(const row of a.rows){
+        const v=a.result;
+        const activity=[['activityFirst','first_submissions'],['activityResubmit','resubmissions'],['activityValidate','validations'],['activityRefuse','refusals'],['activityCorrection','correction_requests']];
+        const workload=[['managementContributions','contributions'],['managementLots','lots'],['managementSubmitted','submitted'],['managementCorrection','correction'],['managementValidated','validated'],['managementRefused','refused'],['managementArchived','archived'],['managementTransfers','pending_transfers']];
+        const render=(parent,m,keys)=>{const dl=this.#el('dl');for(const [k,f] of keys){const n=f==='resubmissions'?m.submissions-m.first_submissions:m[f];dl.append(this.#el('dt',this.#t(k)),this.#el('dd',n.toLocaleString(this.#lang)));}parent.append(dl);};
+        this.#p(section,this.#t('orgActivityRead')+' : '+v.accessible_services+' / '+v.total_services,'hint');
+        render(section,v,[['managementMembers','active_members'],['managementInvites','pending_invitations']]);
+        if(v.metrics){
+            section.append(this.#el('h4',this.#t('orgActivityTotal')));render(section,v.metrics,activity);
+            render(section,v,[['managementEligible','eligible_people'],['managementZero','zero_people']]);
+            section.append(this.#el('h4',this.#t('managementWorkload')));render(section,v.metrics,workload);
+        }else this.#p(section,this.#t('orgActivityDenied'),'hint');
+        for(const row of v.rows){
             const entry=this.#el('section','','collab-list-row'),service=a.page.find(s=>s.id===row.service);
             entry.append(this.#el('strong',service.name));
-            if(row.metrics){render(entry,row.metrics);this.#button(entry,'activity',()=>void this.#run(async()=>{await this.#openWorkspace(org,service);await this.#loadActivity(a.period);}));}
+            if(row.metrics){render(entry,row.metrics,activity);render(entry,row.metrics,workload);this.#button(entry,'activity',()=>void this.#run(async()=>{await this.#openWorkspace(org,service);await this.#loadActivity(a.period);}));}
             else this.#p(entry,this.#t('orgActivityDenied'),'hint');section.append(entry);
         }
     }
@@ -2310,8 +2333,25 @@ class CollaborationAccountPanel{
         this.#button(body,'changePassword',()=>this.#switch('password'));
     }
     async #loadAccounts(after){this.#accounts=safeRows(await this.#client.rpc('collab_platform_list_accounts',{after_user:after,page_size:PAGE}),'account');this.#accountCursor=after;this.#target=null;}
+    async #loadPlatformOverview(){
+        this.#platformOverview=null;
+        const account=this.#client.state.accountId;
+        const current=()=>this.#platform&&this.#view==='platform'&&this.#client.state.phase==='ready'&&this.#client.state.accountId===account;
+        if(!current())throw coded('forbidden');
+        const report=safePlatformOverview(await this.#client.rpc('collab_platform_management_overview'),account);
+        if(!current()||(await this.#client.rpc('collab_platform_is_admin'))!==true||!current())throw coded('forbidden');
+        this.#platformOverview=report;
+    }
     #admin(body){
         body.append(this.#el('h3',this.#t('platform')));
+        this.#button(body,'platformOverview',()=>void this.#run(()=>this.#loadPlatformOverview()));
+        const report=this.#platformOverview;
+        if(report?.account_id===this.#client.state.accountId){
+            const section=this.#el('section','','card');section.append(this.#el('h4',this.#t('platformOverview')));
+            this.#p(section,this.#t('platformOverviewHelp'),'hint');
+            const keys=['platformAccounts','platformConfirmed','platformOrganizations','platformVerified','platformUnverified','platformSuspended','platformServices','managementInvites','platformOverrides','platformBytes'];
+            const dl=this.#el('dl');platformMetricKeys.forEach((k,i)=>dl.append(this.#el('dt',this.#t(keys[i])),this.#el('dd',report[k].toLocaleString(this.#lang))));section.append(dl);body.append(section);
+        }
         this.#button(body,'refresh',()=>void this.#run(()=>this.#loadAccounts(this.#accountCursor)));
         if(!this.#accounts.length)this.#p(body,this.#t('empty'));
         for(const a of this.#accounts){const row=this.#el('div','','collab-list-row');const b=this.#el('button',(a.name||a.id)+' — '+a.created+' / '+a.orgLimit+' · '+a.serviceLimit,'btn');b.type='button';b.disabled=a.id===this.#client.state.accountId;b.addEventListener('click',()=>{this.#target=a;this.#render();});row.append(b);body.append(row);}
@@ -2336,6 +2376,7 @@ class CollaborationAccountPanel{
         this.#sessionRecovery.discardOtherAccount(state.accountId);
         if(state.phase!=='ready'||(this.#workspace&&state.accountId!==this.#workspace.scope.accountId))this.#clearWorkspace();
         if(state.phase!=='ready'||this.#pendingInvites?.account!==state.accountId)this.#pendingInvites=null;
+        if(state.phase!=='ready'||this.#platformOverview?.account_id!==state.accountId)this.#platformOverview=null;
         if(state.phase==='signed_out')this.#signedOut(body);
         else{
             if(state.phase!=='ready')this.#mfa(body,state);
@@ -2351,6 +2392,6 @@ class CollaborationAccountPanel{
         }
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,notificationFromDate,safeActivity,organizationActivitySummary,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,notificationFromDate,safeActivity,organizationActivitySummary,safeOrganizationOverview,safePlatformOverview,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
 else window.CollaborationAccountPanel=CollaborationAccountPanel;
 })();
