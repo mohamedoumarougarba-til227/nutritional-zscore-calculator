@@ -1155,20 +1155,21 @@ class DurableClinicalQueue {
 }
 
 class CollaborationClient {
-    #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;
+    #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;#accountEmail=null;
     constructor({createClient,publishableKey}={}){
         assert(typeof createClient==='function','sdk_unavailable');
         assert(typeof publishableKey==='string'&&/^sb_publishable_[A-Za-z0-9_-]{16,256}$/.test(publishableKey),'invalid_public_key');
         this.#factory=createClient;this.#key=publishableKey;
     }
     get state(){return this.#state;}
+    get accountEmail(){return this.#state.accountId?this.#accountEmail:null;}
     #set(phase,accountId=null,aal=null){this.#state=Object.freeze({phase,accountId,aal});return this.#state;}
     #client(){
         if(!this.#sdk)this.#sdk=this.#factory(ZSCORE_COLLAB_URL,this.#key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,flowType:'pkce'}});
         return this.#sdk;
     }
     #discard(){
-        const sdk=this.#sdk;this.#sdk=null;this.#recovery=false;this.#enrollment=null;this.#set('signed_out');
+        const sdk=this.#sdk;this.#sdk=null;this.#recovery=false;this.#enrollment=null;this.#accountEmail=null;this.#set('signed_out');
         try{sdk?.auth?.stopAutoRefresh?.();}catch(_){/* No persisted session to clear. */}
     }
     async #exclusive(fn){
@@ -1195,6 +1196,7 @@ class CollaborationClient {
             const aal=await this.#authResult(sdk.auth.mfa.getAuthenticatorAssuranceLevel());
             assert(['aal1','aal2'].includes(aal?.currentLevel),'unverified_session');
             const needsFactor=aal.currentLevel==='aal1'&&await this.#hasVerifiedFactor(sdk);
+            this.#accountEmail=emailValue(user.email)?user.email:null;
             return this.#set(this.#recovery?'recovery':needsFactor?'mfa_required':'ready',user.id,aal.currentLevel);
         }catch(e){this.#discard();throw e;}
     }
