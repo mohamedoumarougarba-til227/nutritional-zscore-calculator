@@ -10,7 +10,7 @@ function checkPublic({tracked=false,sourceArchive=false,base=root}={}){
     const required=['CONTRIBUTING.md','SECURITY.md','.github/workflows/public-checks.yml','tools/scripts/test-public.cjs','tools/public-tests/public.test.cjs','tools/verification/verify.cjs','tools/verification/who-additional-decimal.json'];
     for(const file of required)if(!list.includes(file))throw Error('Missing public entry: '+file);
     for(const file of list){
-        if(!/^[\w./-]+$/.test(file)||file.split('/').includes('..')||/(^|\/)(\.local|node_modules|audit|tests)(\/|$)|\.(sqlite|db|zscore|enc|log|env)$/i.test(file))throw Error('Forbidden public entry: '+file);
+        if(!/^[\w./-]+$/.test(file)||file.split('/').includes('..')||(!/^supabase\/tests\/[a-z][a-z0-9_]*\.sql$/.test(file)&&/(^|\/)(\.local|node_modules|audit|tests)(\/|$)|\.(sqlite|db|zscore|enc|log|env)$/i.test(file)))throw Error('Forbidden public entry: '+file);
         if(excluded.includes(file))continue;
         let target=base;for(const part of file.split('/')){target=path.join(target,part);if(fs.lstatSync(target).isSymbolicLink())throw Error('Symbolic public entry: '+file);}
         if(!fs.statSync(target).isFile())throw Error('Missing public file: '+file);

@@ -1,0 +1,9 @@
+# Supabase Auth email configuration — Z-Score Niger
+
+The dedicated Brevo SMTP setting was saved by the owner; delivery is not yet qualified. Never regenerate or expose the credential. See [the installation guide](auth-email-templates/LIRE-MOI.md), [subjects](auth-email-templates/SUJETS.txt) and the 13 native templates in that directory.
+
+The official monogram is a white Z on a 44 px rounded green square, using the light theme CSS palette. Templates reproduce it with an email-safe presentation table rather than remote images. The body selects FR/AR from the language metadata, default EN. No secrets in subjects or preview examples. No external assets, tracking pixels or automatic confirmation links.
+
+Configure Confirm signup, Reset password, Reauthentication and enable the four core security notifications (password/email change, verification method added/removed). The other three native security notices are defensive. Native Invite user, Change email address and Magic link/OTP templates are prepared, but their corresponding workflows remain unqualified and must not be triggered yet. Keep secure email change on; no social or phone provider activation. Business invitations are a separate backend flow. Native notifications require their individual toggle. Check actual SMTP receipt, code lengths/expiry, browser flows, and rate limits. Do not enable clinical data. See https://supabase.com/docs/guides/auth/auth-email-templates .
+
+The HTML was rendered with Go html/template in 65 synthetic cases (13 templates x 5 language metadata values). Actual Supabase rendering, client email presentation and delivery remain untested. No Auth settings were changed by this commit.

@@ -66,4 +66,55 @@ class EncryptedBackup {
         return new Blob(parts,{type:'application/x-ndjson'});
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={EncryptedBackup};else window.EncryptedBackup=EncryptedBackup;
+// Separate framed archive format. Every frame is AEAD authenticated using
+// the header and sequence number. Consumers MUST verify a terminal manifest
+// and exact EOF before publishing any restored data. No whole-file Blob.
+class SegmentedBackup {
+    static magic='ZSCORESEG1\n';
+    static maxFrame=32*1024*1024;
+    static async digest(bytes){return EncryptedBackup.hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)));}
+    static async write(sink,password,records,{cancelled=()=>false}={}){
+        const magic=EncryptedBackup.bytes(this.magic),salt=crypto.getRandomValues(new Uint8Array(16)),prefix=crypto.getRandomValues(new Uint8Array(8));
+        const header=new Uint8Array(magic.length+24);header.set(magic);header.set(salt,magic.length);header.set(prefix,magic.length+16);
+        const key=await EncryptedBackup.key(password,salt);
+        if(cancelled())throw Error('csvCancelled');
+        await sink.write(header);
+        let index=0;
+        for await(const value of records){
+            if(cancelled())throw Error('csvCancelled');
+            if(index>=0xffffffff)throw Error('encryptedInvalid');
+            const plain=EncryptedBackup.bytes(JSON.stringify(value));
+            if(!plain.length||plain.length>this.maxFrame)throw Error('segmentTooLarge');
+            let cipher;try{cipher=new Uint8Array(await crypto.subtle.encrypt(EncryptedBackup.parameters(header,index,prefix),key,plain));}
+            finally{plain.fill(0);}
+            const length=new Uint8Array(4);new DataView(length.buffer).setUint32(0,cipher.length);
+            await sink.write(length);await sink.write(cipher);index++;
+        }
+        if(cancelled())throw Error('csvCancelled');
+        return index;
+    }
+    static async *read(file,password,{cancelled=()=>false}={}){
+        const magic=EncryptedBackup.bytes(this.magic),size=magic.length+24;
+        if(!(file instanceof Blob)||!Number.isSafeInteger(file.size)||file.size<=size+20)throw Error('encryptedInvalid');
+        const header=new Uint8Array(await file.slice(0,size).arrayBuffer());
+        if(!magic.every((b,i)=>b===header[i]))throw Error('encryptedInvalid');
+        const salt=header.slice(magic.length,magic.length+16),prefix=header.slice(magic.length+16),key=await EncryptedBackup.key(password,salt),archiveTag=await this.digest(header);
+        let pos=size,index=0;
+        while(pos<file.size){
+            if(cancelled())throw Error('csvCancelled');
+            if(index>=0xffffffff||file.size-pos<4)throw Error('encryptedInvalid');
+            const length=new DataView(await file.slice(pos,pos+4).arrayBuffer()).getUint32(0);pos+=4;
+            if(length<=16||length>this.maxFrame+16||length>file.size-pos)throw Error('encryptedInvalid');
+            let plain;try{plain=new Uint8Array(await crypto.subtle.decrypt(EncryptedBackup.parameters(header,index,prefix),key,await file.slice(pos,pos+length).arrayBuffer()));}
+            catch(_){throw Error('encryptedAuthenticationFailed');}
+            let value,digest;
+            try{digest=await this.digest(plain);value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain));}
+            catch(_){throw Error('encryptedInvalid');}
+            finally{plain.fill(0);}
+            pos+=length;index++;
+            yield {value,digest,archiveTag,index:index-1};
+        }
+        if(cancelled())throw Error('csvCancelled');
+    }
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={EncryptedBackup,SegmentedBackup};else {window.EncryptedBackup=EncryptedBackup;window.SegmentedBackup=SegmentedBackup;}

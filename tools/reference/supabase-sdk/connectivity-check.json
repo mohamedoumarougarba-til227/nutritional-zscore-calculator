@@ -1,0 +1,86 @@
+{
+  "checkedAt": "2026-11-30T19:40:50.215Z",
+  "tls": {
+    "npm": {
+      "host": "registry.npmjs.org",
+      "authorized": true,
+      "protocol": "TLSv1.2",
+      "cipher": "ECDHE-ECDSA-AES128-GCM-SHA256",
+      "subjectCN": "npmjs.org",
+      "issuerO": "Google Trust Services",
+      "issuerCN": "WE1",
+      "validFrom": "Oct 22 10:16:54 2026 GMT",
+      "validTo": "Jan 20 11:16:47 2027 GMT"
+    },
+    "supabase": {
+      "host": "gvzblriartwetmjbrmid.supabase.co",
+      "authorized": true,
+      "protocol": "TLSv1.3",
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "subjectCN": "supabase.co",
+      "issuerO": "Google Trust Services",
+      "issuerCN": "WE1",
+      "validFrom": "Oct 24 13:22:36 2026 GMT",
+      "validTo": "Jan 22 14:22:32 2027 GMT"
+    }
+  },
+  "endpoints": {
+    "npmPkg": {
+      "url": "https://registry.npmjs.org/@supabase/supabase-js/2.120.0",
+      "method": "HEAD",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "server": "cloudflare",
+        "access-control-allow-origin": "*"
+      }
+    },
+    "npmSlsa": {
+      "url": "https://registry.npmjs.org/-/npm/v1/attestations/@supabase%2fsupabase-js@2.120.0",
+      "method": "GET",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "server": "cloudflare",
+        "access-control-allow-origin": "*",
+        "cache-control": "max-age=31557600"
+      }
+    },
+    "supabaseAuthHealth": {
+      "url": "https://gvzblriartwetmjbrmid.supabase.co/auth/v1/health",
+      "method": "GET",
+      "status": 401,
+      "headers": {
+        "content-type": "application/json;charset=UTF-8",
+        "server": "cloudflare",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "access-control-allow-origin": "*",
+        "access-control-allow-methods": "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS,TRACE,CONNECT"
+      }
+    },
+    "supabaseCorsPreflight": {
+      "url": "https://gvzblriartwetmjbrmid.supabase.co/auth/v1/token",
+      "method": "OPTIONS",
+      "status": 200,
+      "headers": {
+        "server": "cloudflare",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "access-control-allow-origin": "*",
+        "access-control-allow-methods": "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS,TRACE,CONNECT",
+        "access-control-allow-headers": "apikey,authorization,content-type,x-client-info"
+      }
+    },
+    "supabaseRestRoot": {
+      "url": "https://gvzblriartwetmjbrmid.supabase.co/rest/v1/",
+      "method": "GET",
+      "status": 401,
+      "headers": {
+        "content-type": "application/json;charset=UTF-8",
+        "server": "cloudflare",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "access-control-allow-origin": "*",
+        "access-control-allow-methods": "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS,TRACE,CONNECT"
+      }
+    }
+  }
+}

@@ -123,6 +123,7 @@ class WorkspaceApp {
             const additionalManifest=JSON.parse(texts[5]);if(hashes[6]!==additionalManifest.sha256)throw Error('referenceInvalid');
             const cdcManifest=JSON.parse(texts[7]);if(hashes[8]!==cdcManifest.sha256)throw Error('referenceInvalid');
             this.engine = new GrowthEngine(JSON.parse(text),JSON.parse(texts[4]),JSON.parse(texts[6]),JSON.parse(texts[8])); this.manifest = manifest;this.olderManifest=olderManifest;this.cdcManifest=cdcManifest;
+            this.collaborationReferenceHashes=Object.freeze(Object.fromEntries(paths.map((path,i)=>[path,hashes[i]])));
             await this.storage.initialize(); this.sessions = await this.history.catalog();
             if(ReleaseGuard.failed)throw new Error('releaseInvalid');
             this.applyPreferences(); this.render(); this.events();
@@ -260,7 +261,7 @@ class WorkspaceApp {
     mobileNavigationHTML(){
         const workPage=['single','batch'].includes(this.page);
         const workActions=workPage?this.toolButton('newWork','new','new',{showLabel:true})+this.toolButton('resumeWork','history','page',{showLabel:true,attrs:'data-page="history" data-history-pane="versions"'}):'';
-        return `<div class="dialog-top"><h2 id="header-dialog-title" class="sr-only">${this.esc(this.t('menu'))}</h2><div class="mobile-menu-status">${workPage?'<span class="save-state" data-save-state aria-live="polite"></span>':''}<span id="menu-connection" class="connection-badge" role="status"></span></div><div class="mobile-menu-work-actions">${workActions}</div></div><div class="dialog-body header-options">${['single','batch','history','references','settings'].map(value=>`<button type="button" class="header-choice" data-action="header-page" data-value="${value}" ${this.page===value?'aria-current="page"':''}>${this.icon(value)}<span class="choice-label">${this.esc(this.t(value))}</span>${this.page===value?this.icon('check'):''}</button>`).join('')}</div>`;
+        return `<div class="dialog-top"><h2 id="header-dialog-title" class="sr-only">${this.esc(this.t('menu'))}</h2><div class="mobile-menu-status">${workPage?'<span class="save-state" data-save-state aria-live="polite"></span>':''}<span id="menu-connection" class="connection-badge" role="status"></span></div><div class="mobile-menu-work-actions">${workActions}</div></div><div class="dialog-body header-options">${['single','batch','history','references','settings'].map(value=>`<button type="button" class="header-choice" data-action="header-page" data-value="${value}" ${this.page===value?'aria-current="page"':''}>${this.icon(value)}<span class="choice-label">${this.esc(this.t(value))}</span>${this.page===value?this.icon('check'):''}</button>`).join('')}${this.accountButtonHTML('menu')}</div>`;
     }
     openHeaderPanel(kind) {
         if (!['language','theme','growthProfile','careProtocol','menu'].includes(kind)) return;
@@ -405,10 +406,15 @@ class WorkspaceApp {
             if(button&&button.dataset.kind!=='menu'){event.preventDefault();this.openChoice(button.id,button.dataset.kind||'field',button.dataset.select||'');}
         }
     }
+    accountButtonHTML(kind='toolbar') {
+        const label=globalThis.CollaborationAccountPanel?.label(this.prefs.language);if(!label)return '';
+        const person='<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg>';
+        return `<button type="button" class="${kind==='menu'?'header-choice':kind==='toolbar'?'icon-button collab-avatar':'btn'}" data-action="collaboration-account" aria-haspopup="dialog" aria-controls="collaboration-dialog" title="${this.esc(label)}" aria-label="${this.esc(label)}">${person}${kind==='toolbar'?'':`<span>${this.esc(label)}</span>`}</button>`;
+    }
     workspaceHTML() {
         return `
             <a class="skip" href="#main">${this.t('skip')}</a>
-            <header class="topbar workspace-topbar"><div class="brand-group"><button id="sidebar-button" class="brand-mark brand-toggle" data-action="toggle-sidebar" aria-controls="main-nav" aria-expanded="${!this.prefs.navCollapsed}" title="${this.esc(this.t(this.prefs.navCollapsed?'expandMenu':'collapseMenu'))}" aria-label="${this.esc(this.t('brand')+' · '+this.t(this.prefs.navCollapsed?'expandMenu':'collapseMenu'))}">Z</button><div class="workspace-context"><div class="page-title-group"><h1>${this.t(this.page)}</h1></div><div class="workspace-status-line">${['single','batch'].includes(this.page)?'<span class="save-state" data-save-state aria-live="polite"></span>':''}<span id="connection" class="connection-badge" role="status"></span></div></div></div><div class="workspace-heading-actions">${['single','batch'].includes(this.page)?`${this.toolButton('resumeWork','history','page',{showLabel:true,attrs:'data-page="history" data-history-pane="versions"'})}${this.toolButton('newWork','new','new',{showLabel:true})}`:''}</div></header>
+            <header class="topbar workspace-topbar"><div class="brand-group"><button id="sidebar-button" class="brand-mark brand-toggle" data-action="toggle-sidebar" aria-controls="main-nav" aria-expanded="${!this.prefs.navCollapsed}" title="${this.esc(this.t(this.prefs.navCollapsed?'expandMenu':'collapseMenu'))}" aria-label="${this.esc(this.t('brand')+' · '+this.t(this.prefs.navCollapsed?'expandMenu':'collapseMenu'))}">Z</button><div class="workspace-context"><div class="page-title-group"><h1>${this.t(this.page)}</h1></div><div class="workspace-status-line">${['single','batch'].includes(this.page)?'<span class="save-state" data-save-state aria-live="polite"></span>':''}<span id="connection" class="connection-badge" role="status"></span></div></div></div><div class="workspace-heading-actions">${this.accountButtonHTML()}${['single','batch'].includes(this.page)?`${this.toolButton('resumeWork','history','page',{showLabel:true,attrs:'data-page="history" data-history-pane="versions"'})}${this.toolButton('newWork','new','new',{showLabel:true})}`:''}</div></header>
             <button id="menu-button" class="brand-mark mobile-menu-button mobile-floating-menu" data-action="header-panel" data-kind="menu" aria-haspopup="dialog" aria-controls="header-dialog" aria-expanded="false" aria-label="${this.esc(this.t('brand')+' · '+this.t('menu'))}" title="${this.esc(this.t('floatingMenuHelp'))}">Z</button>
             <div class="shell"><aside class="sidebar"><nav id="main-nav" class="nav" aria-label="${this.t('brand')}">${['single','batch','history','references','settings'].map(p => `<button data-action="page" data-page="${p}" title="${this.esc(this.t(p))}" aria-label="${this.esc(this.t(p))}" ${this.page === p ? 'aria-current="page"' : ''}>${this.icon(p)}<span class="nav-text">${this.t(p)}</span></button>`).join('')}</nav></aside>
             <main id="main" tabindex="-1"><h1 class="mobile-page-heading sr-only">${this.esc(this.t(this.page))}</h1><div class="print-header"><h2>${this.t('brand')}</h2><p>${this.t('appUsageNotice')}</p></div>
@@ -611,7 +617,7 @@ class WorkspaceApp {
     calendarControl(input,label,disabled=false,max=''){
         const open={fr:'Ouvrir le calendrier',en:'Open calendar',ar:'فتح التقويم'}[this.prefs.language]||'Open calendar';
         const accessible=this.esc(open+' · '+label),locked=disabled?' disabled':'';
-        return '<span class="calendar-control">'+input+'<button type="button" class="btn calendar-toggle" data-calendar-open aria-label="'+accessible+'" title="'+accessible+'"'+locked+'>▦</button><input type="date" class="calendar-native" data-calendar-native tabindex="-1" aria-label="'+accessible+'"'+(max?' max="'+this.esc(max)+'"':'')+locked+'></span>';
+        return '<span class="calendar-control">'+input+'<button type="button" class="btn calendar-toggle" data-calendar-open aria-label="'+accessible+'" title="'+accessible+'"'+locked+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></button><input type="date" class="calendar-native" data-calendar-native tabindex="-1" aria-label="'+accessible+'"'+(max?' max="'+this.esc(max)+'"':'')+locked+'></span>';
     }
     openCalendar(button){
         const group=button.closest('.calendar-control'),native=group.querySelector('[data-calendar-native]'),text=group.querySelector('[data-calendar-date]');
@@ -930,7 +936,7 @@ class WorkspaceApp {
         const label=kind=>kind==='growthProfile'?'growthProfileDefault':kind==='careProtocol'?'careProtocolDefault':kind;
         const value=kind=>kind==='language'?names[this.prefs.language]:this.t(kind==='growthProfile'?this.prefs.growthProfile==='intergrowth'?'profileINTERGROWTH':this.prefs.growthProfile==='us'?'profileUS':'profileWHO':kind==='careProtocol'?this.prefs.careProtocol==='niger2025'?'careNiger2025':this.prefs.careProtocol==='niger2023'?'careNiger2023':'careWHO':this.prefs.theme);
         const picker=kind=>`<div class="setting-row"><label id="${kind}-label" for="${kind}-button">${this.t(label(kind))}</label><button id="${kind}-button" class="choice-trigger" data-action="header-panel" data-kind="${kind}" aria-haspopup="listbox" aria-controls="choice-popup" aria-expanded="false" aria-labelledby="${kind}-label ${kind}-value">${this.icon(kind==='theme'?this.prefs.theme:kind==='careProtocol'?'references':'language')}<span class="choice-value" id="${kind}-value"${kind==='language'?' dir="auto"':''}>${this.esc(value(kind))}</span><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>`;
-        return `<div class="settings-layout"><section class="card settings-card settings-preferences" aria-labelledby="settings-preferences-title"><h2 id="settings-preferences-title">${this.icon('settings')}${this.t('settingsPreferences')}</h2><p class="hint">${this.t('settingsHelp')}</p><div class="settings-grid">${picker('language')}${picker('theme')}${this.dateSettingsHTML()}</div></section><section class="card settings-card settings-clinical" aria-labelledby="settings-clinical-title"><h2 id="settings-clinical-title">${this.icon('references')}${this.t('settingsClinical')}</h2><div class="settings-grid">${picker('growthProfile')}${picker('careProtocol')}</div><p class="hint">${this.t('growthProfileDefaultHelp')}</p><p class="hint">${this.t('careProtocolDefaultHelp')}</p></section><section class="card settings-update" aria-labelledby="settings-update-title"><h2 id="settings-update-title">${this.icon('history')}${this.t('settingsUpdates')}</h2><p class="settings-version">${this.t('updateCurrent').replace('{version}',WorkspaceApp.version)}</p><p class="hint">${this.t('settingsUpdateHelp')}</p><div id="settings-update-status">${this.updateSettingsHTML()}</div></section><div id="install-status">${this.installHTML()}</div><section class="card settings-tour"><h2>${this.icon('info')}${this.t('tourLaunch')}</h2><p class="hint">${this.t('tourReplayHelp')}</p><button class="btn" type="button" data-action="start-context-tour">${this.t('tourLaunch')}</button></section></div>`;
+        return `<div class="settings-layout">${globalThis.CollaborationAccountPanel?`<section class="card settings-card"><h2>${this.esc(globalThis.CollaborationAccountPanel.label(this.prefs.language))}</h2>${this.accountButtonHTML('settings')}</section>`:''}<section class="card settings-card settings-preferences" aria-labelledby="settings-preferences-title"><h2 id="settings-preferences-title">${this.icon('settings')}${this.t('settingsPreferences')}</h2><p class="hint">${this.t('settingsHelp')}</p><div class="settings-grid">${picker('language')}${picker('theme')}${this.dateSettingsHTML()}</div></section><section class="card settings-card settings-clinical" aria-labelledby="settings-clinical-title"><h2 id="settings-clinical-title">${this.icon('references')}${this.t('settingsClinical')}</h2><div class="settings-grid">${picker('growthProfile')}${picker('careProtocol')}</div><p class="hint">${this.t('growthProfileDefaultHelp')}</p><p class="hint">${this.t('careProtocolDefaultHelp')}</p></section><section class="card settings-update" aria-labelledby="settings-update-title"><h2 id="settings-update-title">${this.icon('history')}${this.t('settingsUpdates')}</h2><p class="settings-version">${this.t('updateCurrent').replace('{version}',WorkspaceApp.version)}</p><p class="hint">${this.t('settingsUpdateHelp')}</p><div id="settings-update-status">${this.updateSettingsHTML()}</div></section><div id="install-status">${this.installHTML()}</div><section class="card settings-tour"><h2>${this.icon('info')}${this.t('tourLaunch')}</h2><p class="hint">${this.t('tourReplayHelp')}</p><button class="btn" type="button" data-action="start-context-tour">${this.t('tourLaunch')}</button></section></div>`;
     }
     resultHeadingHTML(entry) {
         const child=entry?.child;
@@ -976,7 +982,56 @@ class WorkspaceApp {
         const clear=ig?`<button type="button" class="btn" data-action="clear-unsupported-skinfolds" data-prefix="${prefix}">${this.t('clearUnsupportedSkinfolds')}</button>`:'';
         return `<details class="additional-fields"${open?' open':''}>${WorkspaceApp.compactEntryForm(prefix)?this.formSectionSummary(prefix,summaryKey,ig?'intergrowthUnsupportedMeasures':'additionalMeasureHelp',ig?'intergrowthUnsupportedMeasures':''):`<summary>${this.t(summaryKey)}</summary><p class="hint">${this.t(ig?'intergrowthUnsupportedMeasures':'additionalMeasureHelp')}</p>`}<div class="form-grid">${fields}</div>${clear}</details>`;
     }
+    // This bridge receives only markup from the existing clinical renderers. Parse into an
+    // inert template, then reconstruct allowed nodes; never attach the parsed tree itself.
+    static collaborationFragment(markup,doc=document){
+        const template=doc.createElement('template');
+        template.innerHTML=markup;
+        return WorkspaceApp.copyClinicalNodes(template.content,doc);
+    }
+    static copyClinicalNodes(source,doc){
+        const html='http://www.w3.org/1999/xhtml',svg='http://www.w3.org/2000/svg';
+        const tags=new Set('form div label small input select option p h2 h3 h4 details summary button strong span section bdi b em i ul ol li dl dt dd a'.split(' '));
+        const icons=new Set('svg path circle rect line polyline polygon g'.split(' '));
+        const common=new Set('class id title role dir lang tabindex hidden'.split(' '));
+        const attributes={form:['novalidate'],label:['for'],input:['type','name','value','inputmode','autocomplete','maxlength','min','max','step','placeholder','disabled','required'],select:['name','disabled','required'],option:['value','selected','disabled'],details:['open'],button:['type','disabled'],a:['href','target','rel']};
+        const svgAttrs=new Set('viewBox fill stroke stroke-width stroke-linecap stroke-linejoin focusable d cx cy r x y width height rx ry x1 x2 y1 y2 points'.split(' '));
+        const dataAttrs=new Set(['data-field','data-calendar-date','data-calendar-open','data-calendar-native','data-age','data-gestation','data-action','data-info','data-prefix','data-title-choice','data-choice-prefix','data-choice-birth-label','data-stale-notice']);
+        const links=new Set(['https://www.who.int/publications/i/item/9789240082830','https://www.who.int/publications/i/item/9789240122840','https://reliefweb.int/report/niger/protocole-national-de-prise-en-charge-integree-de-la-malnutrition-aigue-janvier-2023','https://github.com/mohamedoumarougarba-til227/nutritional-zscore-calculator/blob/main/docs/references/PCIMA_NIGER_2025.md']);
+        const fail=()=>{throw Error('invalid_response');};
+        let count=0;
+        const copy=(node,depth)=>{
+            if(++count>12000||depth>48)fail();
+            if(node.nodeType===3)return doc.createTextNode(node.textContent);
+            if(node.nodeType!==1)fail();
+            const tag=node.localName,isSvg=node.namespaceURI===svg;
+            if(isSvg?!icons.has(tag):node.namespaceURI!==html||!tags.has(tag))fail();
+            const out=isSvg?doc.createElementNS(svg,tag):doc.createElement(tag);
+            for(const a of Array.from(node.attributes)){
+                const key=a.name,value=a.value;
+                if(a.namespaceURI||!(common.has(key)||/^aria-[a-z-]+$/.test(key)||(isSvg?svgAttrs.has(key):dataAttrs.has(key)||(attributes[tag]||[]).includes(key))))fail();
+                if(key==='href'&&(!links.has(value)||tag!=='a'))fail();
+                if(key==='target'&&value!=='_blank')fail();
+                if(key==='rel'&&value!=='noopener noreferrer')fail();
+                if(key==='type'&&(tag==='input'?!['text','number','date'].includes(value):tag==='button'?value!=='button':true))fail();
+                if(key==='data-action'&&!['show-info','clear-unsupported-skinfolds'].includes(value))fail();
+                if(key==='data-prefix'&&value!=='collab-entry')fail();
+                if(key==='data-calendar-open'&&tag!=='button')fail();
+                if(key==='data-calendar-native'&&(tag!=='input'||node.getAttribute('type')!=='date'||node.hasAttribute('name')))fail();
+                if(isSvg&&['fill','stroke'].includes(key)&&! /^(none|currentColor|#[0-9a-fA-F]{3,8})$/.test(value))fail();
+                out.setAttribute(key,value);
+            }
+            if(tag==='a'){out.setAttribute('target','_blank');out.setAttribute('rel','noopener noreferrer');}
+            if(tag==='button')out.setAttribute('type','button');
+            for(const child of Array.from(node.childNodes))out.append(copy(child,depth+1));
+            return out;
+        };
+        const fragment=doc.createDocumentFragment();
+        for(const node of Array.from(source.childNodes))fragment.append(copy(node,0));
+        return fragment;
+    }
     formHTML(prefix, data, batch = false) {
+        const shared=prefix==='collab-entry';
         const ig=data.growthProfile==='intergrowth',compact=WorkspaceApp.compactEntryForm(prefix);
         const clinicalHelp=data.careProtocol==='niger2025'?'pcima2025Help':data.careProtocol==='niger2023'?'pcimaHelp':ig?'intergrowthNoScreening':'clinicalHelp';
         const clinicalBrief=ig?'uiClinicalPretermBrief':data.careProtocol==='niger2023'||data.careProtocol==='niger2025'?'uiClinicalPcimaBrief':'uiClinicalWhoBrief';
@@ -995,8 +1050,8 @@ class WorkspaceApp {
             const info=key==='weight'?this.infoButton('weightHint',labelKey,`${prefix}-${key}-info`):'';
             return compact?`<div class="field title-measurement" data-field="${key}"><div class="field-label"><label class="sr-only" for="${prefix}-${key}">${this.t(labelKey)}</label>${units}${info}</div>${input}</div>`:`<div class="field" data-field="${key}"><div class="field-label"><label for="${prefix}-${key}">${this.t(labelKey)}</label>${info}</div><div class="measurement-entry">${input}${units}</div></div>`;
         };
-        return `<form id="${prefix}-form" class="clinical-entry-form${compact?' individual-compact-form':''}" novalidate><div class="form-grid entry-core-grid${compact?' entry-flow-grid':''}${compact&&ig?' entry-flow-preterm':''}">${compact?'':`<h3 class="entry-group-title">${this.t('uiIdentity')}</h3>`}${compact&&!ig?'<div class="entry-primary-row">':''}
-            ${field('caseId', 'text', 'maxlength="100" autocomplete="off"')}${field('name', 'text', `maxlength="100" autocomplete="off" placeholder="${this.t('namePlaceholder')}"`)}
+        return `<form id="${prefix}-form" class="clinical-entry-form${compact?' individual-compact-form':''}" novalidate><div class="form-grid entry-core-grid${compact?' entry-flow-grid':''}${compact&&ig?' entry-flow-preterm':''}">${compact||shared?'':`<h3 class="entry-group-title">${this.t('uiIdentity')}</h3>`}${compact&&!ig?'<div class="entry-primary-row">':''}
+            ${shared?'':field('caseId', 'text', 'maxlength="100" autocomplete="off"')+field('name', 'text', `maxlength="100" autocomplete="off" placeholder="${this.t('namePlaceholder')}"`)}
             ${compact?'':`<h3 class="entry-group-title">${this.t('uiAgeSex')}</h3>`}<div class="field${compact?' title-age':''}" data-field="ageMode">${compact?`<div class="field-label"><label class="sr-only" for="${prefix}-ageMode">${this.t('ageShort')}</label>`:label('ageMode',ageHelp)}<select id="${prefix}-ageMode" name="ageMode" aria-describedby="${prefix}-ageMode-hint"${compact?` data-title-choice data-choice-birth-label="${this.esc(this.t('birthDate'))}"`:''}>${(ig?['days','dates','pma']:['days','totalMonths','months','dates']).map(mode => `<option value="${mode}" ${data.ageMode === mode ? 'selected' : ''}>${this.t(mode)}</option>`).join('')}</select>${compact?this.infoButton(ageHelp,'ageMode',`${prefix}-ageMode-info`)+'</div>':''}<p id="${prefix}-ageMode-hint" class="sr-only">${this.t(ageHelp)}</p>${compact?'':'</div>'}
             <div class="age-fields" data-age="months" ${data.ageMode !== 'months' ? 'hidden' : ''}>${field('ageYears','number','min="0" max="19" step="1" inputmode="numeric"')}${field('ageMonths','number','min="0" max="11" step="1" inputmode="numeric"')}</div>
             <div class="age-fields" data-age="totalMonths" ${data.ageMode!=='totalMonths'?'hidden':''}>${field('ageTotalMonths','text','inputmode="decimal" autocomplete="off"')}</div>
@@ -1276,7 +1331,7 @@ class WorkspaceApp {
         const hide=key=>active===key?'':' hidden';
         const overview=this.batchKpisHTML();
         const nav=this.viewNav('batch',[['entry','uiEntry','plus'],['results','batchList','batch'],['quality','qualityTitle','check'],['statistics','uiStatistics','chart']],active);
-        return `<div class="workspace-grid batch-workspace clinical-workspace">${nav}<section class="card" id="measure-card" data-workspace-panel="batch" data-view="entry"${hide('entry')}><div class="card-top"><h2>${this.t('formTitle')}</h2><div class="toolbar compact-toolbar form-top-actions">${this.toolButton('addBatch','plus','',{primary:true,submit:true,showLabel:true,attrs:'form="batch-form"'})}</div></div>${this.formHTML('batch',this.state.batchDraft,true)}<section class="csv-tools" aria-labelledby="csv-tools-toggle"><div class="csv-tools-heading"><div class="csv-heading-label"><button type="button" class="csv-tools-toggle" id="csv-tools-toggle" data-action="toggle-csv" aria-expanded="${!!this.state.paste}" aria-controls="csv-tools-body csv-heading-actions"><span>${this.t('csvTools')}</span></button>${this.infoButton('csvHelp','csvTools','csv-help-button')}</div><div id="csv-heading-actions" class="toolbar compact-toolbar csv-heading-actions"${this.state.paste?'':' hidden'}><label class="icon-button action-with-label file-label desktop-format-action" title="${this.esc(this.t('importCSV'))}">${this.icon('csv')}${this.actionLabelHTML('importCSV',true)}<input class="file-input" type="file" id="csv-file" aria-label="${this.esc(this.t('importCSV'))}" accept=".csv,text/csv"></label>${this.toolButton('csvTemplate','csv','csv-template',{showLabel:true,labelKey:'csvTemplateShort'})}<button id="csv-parse-button" class="btn" data-action="parse-csv">${this.t('parseCSV')}</button></div></div><div id="csv-tools-body" class="csv-tools-body"${this.state.paste?'':' hidden'}><div class="field"><label for="paste-data">${this.t('pasteLabel')}</label><textarea id="paste-data" rows="3">${this.esc(this.state.paste)}</textarea></div><p id="csv-progress" role="status" aria-live="polite"></p></div></section></section>
+        return `<div class="workspace-grid batch-workspace clinical-workspace">${nav}<section class="card" id="measure-card" data-workspace-panel="batch" data-view="entry"${hide('entry')}><div class="card-top"><h2>${this.t('formTitle')}</h2><div class="toolbar compact-toolbar form-top-actions">${this.toolButton('addBatch','plus','',{primary:true,submit:true,showLabel:true,attrs:'form="batch-form"'})}</div></div>${this.formHTML('batch',this.state.batchDraft,true)}<section class="csv-tools" aria-labelledby="csv-tools-toggle"><div class="csv-tools-heading"><div class="csv-heading-label"><button type="button" class="csv-tools-toggle" id="csv-tools-toggle" data-action="toggle-csv" aria-expanded="${!!this.state.paste}" aria-controls="csv-tools-body csv-heading-actions"><span>${this.t('csvTools')}</span></button>${this.infoButton('csvHelp','csvTools','csv-help-button')}</div><div id="csv-heading-actions" class="toolbar compact-toolbar csv-heading-actions"${this.state.paste?'':' hidden'}><label class="icon-button action-with-label file-label desktop-format-action" title="${this.esc(this.t('importCSV'))}">${this.icon('csv')}${this.actionLabelHTML('importCSV',true)}<input class="file-input" type="file" id="csv-file" aria-label="${this.esc(this.t('importCSV'))}" accept=".csv,text/csv"></label>${this.toolButton('csvTemplate','csv','csv-template',{showLabel:true,labelKey:'csvTemplateShort'})}<button id="csv-parse-button" class="btn" data-action="parse-csv">${this.t('parseCSV')}</button><button class="btn" data-action="mass-csv">${this.t('massCsvTitle')}</button></div></div><div id="csv-tools-body" class="csv-tools-body"${this.state.paste?'':' hidden'}><div class="field"><label for="paste-data">${this.t('pasteLabel')}</label><textarea id="paste-data" rows="3">${this.esc(this.state.paste)}</textarea></div><p id="csv-progress" role="status" aria-live="polite"></p></div></section></section>
           <section class="card batch-results-card" id="batch-results-card"${active==='entry'?' hidden':''}><div class="card-top"><div class="batch-heading"><h2 id="batch-results-title" class="flow-focus" tabindex="-1">${this.t('batchList')} <span class="batch-count">(${this.number(view.total,0)})</span></h2>${this.batchContextNotes().length?this.infoButton('batchContext','batchList','batch-context-info'):''}</div><div class="batch-filter-bar batch-header-filters" data-workspace-panel="batch" data-view="results"${hide('results')}><label><span class="sr-only">${this.t('uiSearchLot')}</span><input placeholder="${this.esc(this.t('uiSearchLot'))}" id="batch-search" type="search" value="${this.esc(this.batchSearch||'')}" autocomplete="off"></label></div><div class="toolbar compact-toolbar batch-actions">${this.toolButton('computeBatch','run','calculate-batch',{primary:true,disabled,showLabel:true,labelKey:'calculateShort'})}${this.toolButton('exportCSV','csv','csv-results',{disabled,showLabel:true,labelKey:'csvShort'})}${this.toolButton('exportPDF','pdf','export-pdf',{disabled:disabled||this.pdfBusy,showLabel:true,labelKey:'pdfShort'})}${this.toolButton('exportPDFCompact','compact','export-pdf',{disabled:disabled||this.pdfBusy,attrs:'data-layout="compact"',showLabel:true,labelKey:'pdfCompactShort'})}${this.toolButton('print','print','print',{disabled,showLabel:true})}${this.toolButton('saveNow','save','save',{showLabel:true,labelKey:'saveShort'})}</div></div><div id="batch-view-results" data-workspace-panel="batch" data-view="results"${hide('results')}>${overview}<div class="batch-browser" id="batch-browser-live">${this.batchBrowserHTML()}</div></div><div id="batch-view-quality" data-workspace-panel="batch" data-view="quality"${hide('quality')}><div data-lot-quality>${view.total?this.qualityHTML({open:true}):`<p class="hint">${this.t('emptyBatch')}</p>`}</div></div><div id="batch-view-statistics" data-workspace-panel="batch" data-view="statistics"${hide('statistics')}>${view.total?this.lotSummaryHTML({compactHelp:true}):`<p class="hint">${this.t('emptyBatch')}</p>`}</div></section></div><div id="batch-print" class="print-only"></div>`;
     }
     qualityHTML({open=false}={}) {
@@ -1741,11 +1796,11 @@ class WorkspaceApp {
     }
     queueSave(reason='automatic',force=false) {
         const source=this.state,revision=this.saveRevision||0,request=this.saveRequest=(this.saveRequest||0)+1;
-        const workspace = HistoryManager.clone(this.state);
-        const current=()=>this.state===source&&this.saveRequest===request&&(this.saveRevision||0)===revision;
+        const workspace = HistoryManager.clone(this.state),history=this.history;
+        const current=()=>this.history===history&&this.state===source&&this.saveRequest===request&&(this.saveRevision||0)===revision;
         this.saveState='saving';this.updateSaveStatus();
         this.saving = this.saving.catch(()=>{}).then(async()=>{
-            try { const snapshot=await this.history.save(workspace,reason,force); if(current()){this.saveState=HistoryManager.hasWork(workspace)?'saved':'ready';this.updateSaveStatus();} return snapshot; }
+            try { const snapshot=await history.save(workspace,reason,force); if(current()){this.saveState=HistoryManager.hasWork(workspace)?'saved':'ready';this.updateSaveStatus();} return snapshot; }
             catch (error) { if(current()){this.saveState='unsaved';this.updateSaveStatus();}throw error; }
         });
         // The caller can await a durable save; background failures are visible and handled.
@@ -1779,6 +1834,9 @@ class WorkspaceApp {
     updateToast(){const el=document.getElementById('toast');if(el){el.textContent=this.toastKey?(this.t(this.toastKey)===this.toastKey?this.t('error'):this.t(this.toastKey)):'';el.setAttribute('role',this.toastIsError?'alert':'status');}}
     toast(key,error=false) { this.toastKey=key;this.toastIsError=error;this.updateToast();clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>{this.toastKey=null;this.updateToast();},6500); }
     async action(action,button) {
+        if(action==='mass-csv-export'){await this.massCSVExport(button);return;}
+        if(action==='mass-csv-backup-save'){await this.massCSVBackupSave(button);return;}
+        if(action.startsWith('mass-csv')){await this.massCSVAction(action,button);return;}
         if(action==='start-context-tour'){this.startContextTour();return;}
         if(action==='dismiss-update-notice'){this.dismissUpdateNotice();return;}
         if(this.batchDeleting||this.batchInlineEdit?.busy)return;
@@ -1788,6 +1846,44 @@ class WorkspaceApp {
         if(this.batchInlineEdit&&this.batchInlineEdit.workspace===this.state&&this.batchInlineEdit.entry===this.state.batch[this.batchInlineEdit.index]){this.toast('batchInlineFinish',true);return;}
         if(action==='batch-kpi-filter'){if(!button.disabled)this.setBatchKpiFilter(button.dataset.value);return;}
         this.readForms();
+        if(action==='collaboration-account'){
+            if(!globalThis.CollaborationAccountPanel||!globalThis.supabase?.createClient||!globalThis.CollaborationClient)return;
+            const dialog=document.getElementById('collaboration-dialog');if(!dialog)return;
+            button.closest?.('dialog')?.close();
+            this.accountPanel??=new globalThis.CollaborationAccountPanel(dialog,Object.freeze({
+                empty:()=>({...this.emptyDraft('who'),careProtocol:''}),
+                form:d=>WorkspaceApp.collaborationFragment(this.formHTML('collab-entry',d)),
+                read:f=>WorkspaceApp.readFormFields(f),
+                openCalendar:b=>this.openCalendar(b),
+                calendarValue:(value,format)=>WorkspaceApp.validCalendarInput(value)?WorkspaceApp.displayCalendarInput(value,format):null,
+                profile:(d,p)=>WorkspaceApp.draftForProfile(d,p),
+                age:(d,m)=>WorkspaceApp.draftForAgeMode(d,m),
+                decimal:v=>ClinicalEngine.decimal(v,'measureUnitInvalid'),
+                convert:(v,places)=>ClinicalEngine.shiftDecimal(v,places),
+                project:d=>window.CollaborationObservation.project(d,ClinicalEngine),
+                personalSelection:offset=>{
+                    const state=this.state,storage=this.storage,includeSingle=!this.singleEditing&&!state.stale;
+                    if(!this.engine||ReleaseGuard.failed||storage.scope?.kind!=='personal')throw Error('referenceInvalid');
+                    return window.CollaborationObservation.personalTransferSelection(storage.scope,state,offset,()=>this.state===state&&this.storage===storage&&storage.scope.kind==='personal'&&!ReleaseGuard.failed,ClinicalEngine,includeSingle);
+                },
+                calculate:o=>{if(!this.engine||ReleaseGuard.failed)throw Error('referenceInvalid');return this.engine.calculate(o);},
+                proof:async(o,entry)=>{
+                    if(!this.engine||ReleaseGuard.failed)throw Error('referenceInvalid');
+                    const evidence=window.CollaborationObservation;
+                    const data=Object.fromEntries(evidence.evidenceData.map(path=>[path,this.collaborationReferenceHashes?.[path]]));
+                    const scripts=Object.fromEntries(evidence.evidenceScripts.map(path=>{
+                        const nodes=Array.from(document.querySelectorAll('script[src]')).filter(node=>node.getAttribute('src')===path);
+                        if(nodes.length!==1||!ReleaseGuard.isReleaseResource(nodes[0]))throw Error('releaseInvalid');
+                        return [path,nodes[0].getAttribute('integrity')];
+                    }));
+                    const serialized=evidence.snapshot(o,entry.result,{appVersion:WorkspaceApp.version,data,scripts});
+                    return Object.freeze({serialized,digest:await evidence.digest(serialized)});
+                },
+                result:e=>WorkspaceApp.collaborationFragment(this.resultsHTML(e,false,true)),
+                label:k=>this.t(k)
+            }));
+            this.accountPanel.open(this.prefs.language,button.isConnected?button:document.getElementById('menu-button'));return;
+        }
         if(action==='batch-delete-row'||action==='batch-delete-selected'){await this.deleteBatchRows(action==='batch-delete-row'?[Number(button.dataset.index)]:[...this.batchSelectionSet()]);return;}
         button.closest?.('.mobile-actions-dialog')?.close();
         if(['new','page'].includes(action))button.closest?.('.mobile-navigation-dialog')?.close();
@@ -1860,7 +1956,14 @@ class WorkspaceApp {
             const pending=this.pendingCSV;if(!pending||pending.workspace!==this.state||pending.epoch!==this.renderEpoch||this.page!=='batch'){this.pendingCSV=null;this.toast('csvCancelled');return;}
             const mapping={};for(const field of CSVManager.fields){const value=document.getElementById('csv-map-'+field)?.value;if(value)mapping[field]=value;}
             const options={mapping};for(const key of ['weightUnit','heightUnit','muacUnit','dateFormat','oedemaCodes'])options[key]=document.getElementById('csv-'+key).value;
-            try{CSVManager.options(pending.text,options);}catch(_){this.toast('csvMappingInvalid',true);return;}await this.addCSV(pending.text,options);
+            try{CSVManager.options(pending.text,options);}catch(_){this.toast('csvMappingInvalid',true);return;}
+            if(pending.mass){
+                if(this.massCSVOpening||this.massCSVRun)return;
+                this.massCSVOpening=true;const source=pending.mass;let store;
+                try{store=await PersonalCSVStage.open();if(this.pendingCSV!==pending||!document.getElementById('workspace-dialog').open)return;await this.massCSVStage(store,source.file,source.profile,source.jobId,options);}catch(e){this.massCSVError(e);}finally{store?.close();this.massCSVOpening=false;}
+                return;
+            }
+            await this.addCSV(pending.text,options);
         }
         else if(action==='csv-template'&&this.state.batchDraft.growthProfile==='intergrowth')this.download('name,caseId,growthProfile,ageMode,postmenstrualDays,weight,height,headCircumference,gender,position,oedema\r\nExemple fictif,PRETERM-001,intergrowth,pma,224,1600,42,29,M,L,n\r\n','zscore-intergrowth-modele.csv','text/csv');
         else if(action==='csv-template')this.download('name,caseId,ageYears,ageMonths,weight,height,gender,position,oedema,muac\r\nExemple fictif,TEST-001,1,0,8500,75,M,L,n,130\r\n','zscore-modele.csv','text/csv');
@@ -1912,7 +2015,7 @@ class WorkspaceApp {
             const page=Number(button.dataset.page);
             if(this.previewedVersion&&Number.isInteger(page)&&page>=0){this.previewPage=page;this.renderVersionPreview(true);}
         }
-        else if(action==='close-dialog'){if(this.batchCorrection?.busy)return;document.querySelectorAll('#workspace-dialog input[type="password"]').forEach(input=>{input.value='';});this.encryptedPending=null;document.getElementById('workspace-dialog').close();}
+        else if(action==='close-dialog'){if(this.batchCorrection?.busy)return;document.querySelectorAll('#workspace-dialog input[type="password"]').forEach(input=>{input.value='';});this.encryptedPending=null;this.pendingCSV=null;if(this.massCSVRun)this.massCSVRun.stop=true;document.getElementById('workspace-dialog').close();}
         else if(action==='restore'){const selected=this.previewedVersion||this.sessions.find(s=>s.id===button.dataset.id);if(selected?.id===button.dataset.id&&selected.metadata?.workspace)await this.restore(selected);else this.toast('historyReadFailed',true);}
         else if(action==='commit-import'){
             if(!this.preparedImport)return;button.disabled=true;
@@ -2049,13 +2152,196 @@ class WorkspaceApp {
         }catch(error){report.printWindow?.close();this.toast(error.message==='pdfInvalid'?'pdfInvalid':'pdfUnavailable',true);}
         finally{this.pdfBusy=false;document.querySelectorAll('[data-action="export-pdf"]').forEach(button=>{button.disabled=this.page==='batch'&&!this.state.batch.length;});}
     }
+    // A separate pilot workspace keeps old work/backup formats untouched.
+    // It is deliberately marked synthetic-only until archive integration.
+    async massCSVAction(action,button){
+        if(this.storage.scope?.kind!=='personal'||this.csvBusy||this.csvReading||this.batchComputing||this.batchDeleting||this.batchInlineEdit||this.pdfBusy)return;
+        if(action==='mass-csv-stop'){if(this.massCSVRun)this.massCSVRun.stop=true;return;}
+        if(this.massCSVRun||this.massCSVOpening)return;
+        this.massCSVOpening=true;
+        const originalDialog=button.closest?.('dialog'),active=()=>button.isConnected!==false&&(!originalDialog||originalDialog.open);
+        let store;
+        try{
+            store=await PersonalCSVStage.open();if(!active())return;
+            if(action==='mass-csv'||action==='mass-csv-list'||action==='mass-csv-next'){
+                await this.massCSVList(store,action==='mass-csv-next'?button.dataset.after:null);return;
+            }
+            if(action==='mass-csv-backup-open'||action==='mass-csv-restore-open'){
+                const restoring=action==='mass-csv-restore-open';
+                const job=restoring?null:await store.job(button.dataset.job);
+                if(!restoring&&job?.status!=='verified')throw Error('csvStageConflict');
+                if(!active())return;
+                const field=(id,k)=>'<div class="field"><label for="'+id+'">'+this.esc(this.t(k))+'</label><input id="'+id+'" type="password" minlength="12" maxlength="1024" autocomplete="'+(restoring?'off':'new-password')+'"></div>';
+                const file=restoring?'<div class="field"><label for="mass-archive-file">'+this.esc(this.t('massCsvArchiveFile'))+'</label><input id="mass-archive-file" type="file" accept=".enc"></div>':'';
+                this.dialog('massCsvTitle','<p class="notice">'+this.esc(this.t('massCsvArchiveHelp'))+'</p>'+file+field('mass-archive-password','backupPassword')+(restoring?'':field('mass-archive-confirm','backupPasswordConfirm'))+'<p id="mass-csv-status" role="status"></p>','<button class="btn primary" data-action="'+(restoring?'mass-csv-restore-run':'mass-csv-backup-save')+'"'+(job?' data-job="'+this.esc(job.jobId)+'"':'')+'>'+this.esc(this.t(restoring?'massCsvArchiveRestore':'massCsvArchiveSave'))+'</button>');
+                return;
+            }
+            if(action==='mass-csv-restore-run'){
+                const file=document.getElementById('mass-archive-file')?.files?.[0],input=document.getElementById('mass-archive-password');
+                const password=input?.value||'';if(input)input.value='';
+                if(!file)throw Error('encryptedInvalid');
+                await this.massCSVTask((cancelled,progress)=>MassCSVArchive.restore(store,file,password,{cancelled,progress}));
+                await this.massCSVList(store);return;
+            }
+            if(action==='mass-csv-abandon'){
+                const job=await store.job(button.dataset.job);
+                if(!job||!['staging','restoring'].includes(job.status)||!active())throw Error('csvStageConflict');
+                if(!window.confirm(this.t('massCsvAbandonConfirm').replace('{count}',this.number(job.rows,0))))return;
+                await store.abandon(job.jobId,job);this.toast('massCsvAbandoned');
+                await this.massCSVList(store);return;
+            }
+            if(action==='mass-csv-new'||action==='mass-csv-resume'){
+                const job=action==='mass-csv-resume'?await store.job(button.dataset.job):null;
+                if(action==='mass-csv-resume'&&job?.status!=='staging')throw Error('csvStageConflict');
+                if(!active())return;
+                this.massCSVJob=job?.jobId||crypto.randomUUID();this.massCSVResumeConfig=job?.configuration||null;
+                const options=[['who','profileWHO'],['us','profileUS'],['intergrowth','profileINTERGROWTH']].map(([v,k])=>'<option value="'+v+'"'+(v===(this.massCSVResumeConfig?.growthProfile||this.state.batchDraft.growthProfile||'who')?' selected':'')+'>'+this.esc(this.t(k))+'</option>').join('');
+                this.dialog('massCsvTitle','<p class="notice">'+this.esc(this.t('massCsvHelp'))+'</p><p><bdi>'+this.esc(this.massCSVJob)+'</bdi></p><div class="field"><label for="mass-csv-source">'+this.esc(this.t('massCsvChoose'))+'</label><input id="mass-csv-source" type="file" accept=".csv,text/csv"></div><div class="field"><label for="mass-csv-profile">'+this.esc(this.t('massCsvProfile'))+'</label><select id="mass-csv-profile"'+(this.massCSVResumeConfig?' disabled':'')+'>'+options+'</select></div><p id="mass-csv-status" role="status"></p>','<button class="btn primary" data-action="mass-csv-stage">'+this.esc(this.t('massCsvStage'))+'</button>');
+                return;
+            }
+            if(action==='mass-csv-stage'){
+                const file=document.getElementById('mass-csv-source')?.files?.[0],profile=document.getElementById('mass-csv-profile')?.value,jobId=this.massCSVJob;
+                if(!file||!['who','us','intergrowth'].includes(profile))throw Error('csvInvalid');
+                const resume=this.massCSVResumeConfig;
+                if(resume){if(profile!==resume.growthProfile||resume.extended!==!!this.engine?.older)throw Error('csvStageConflict');await this.massCSVStage(store,file,profile,jobId,resume);return;}
+                const {text,info}=await CSVManager.inspectFile(file);
+                if(!active())return;
+                if(info.needsMapping){this.csvMappingDialog(text,info,{file,profile,jobId});return;}
+                await this.massCSVStage(store,file,profile,jobId,{});return;
+            }
+            if(action==='mass-csv-search'||action==='mass-csv-search-next'){
+                const jobId=button.dataset.job;
+                const field=action==='mass-csv-search-next'?this.massCSVSearch?.field:document.getElementById('mass-csv-search-field')?.value;
+                const query=action==='mass-csv-search-next'?this.massCSVSearch?.query:document.getElementById('mass-csv-search-query')?.value;
+                const after=action==='mass-csv-search-next'?this.massCSVSearch?.after:null;
+                if(action==='mass-csv-search-next'&&this.massCSVSearch?.jobId!==jobId)throw Error('csvStageConflict');
+                await this.massCSVFind(store,jobId,field,query,after);return;
+            }
+            if(action==='mass-csv-view'||action==='mass-csv-page'){
+                await this.massCSVView(store,button.dataset.job,Number(button.dataset.block||0),Number(button.dataset.page||0));return;
+            }
+            if(action==='mass-csv-compute'){
+                if(!this.engine||ReleaseGuard.failed)throw Error('referenceInvalid');
+                const jobId=button.dataset.job,provenance=this.massCSVProvenance();
+                await this.massCSVTask(async(cancelled,progress)=>CSVManager.calculateStage(store,jobId,provenance,o=>this.engine.calculate(o),{cancelled,progress}));
+                await this.massCSVList(store);return;
+            }
+            if(action==='mass-csv-export'){
+                // File picker must be invoked by the direct click handler below.
+                return;
+            }
+        }catch(e){this.massCSVError(e);}
+        finally{store?.close();this.massCSVOpening=false;}
+    }
+    massCSVError(e){
+        const key=e?.name==='QuotaExceededError'||e?.code==='QuotaExceededError'?'massCsvQuota':e?.message==='csvStageIdentityCollision'?'massCsvIdentityCollision':e?.message==='csvStageStorage'?'massCsvDisk':e?.message==='csvStageConflict'?'massCsvConflict':e?.message==='csvCancelled'?'csvCancelled':['encryptedInvalid','encryptedAuthenticationFailed','backupPasswordInvalid','backupPasswordMismatch','segmentTooLarge'].includes(e?.message)?e.message:'massCsvInvalid';
+        this.toast(key,true);
+        const status=document.getElementById('mass-csv-status');if(status)status.textContent=this.t(key)+(e?.csvLine?' — '+this.t('massCsvSourceLine').replace('{line}',e.csvLine):'')+(Number.isSafeInteger(e?.csvCheckpoint)?' — '+this.t('massCsvCheckpoint').replace('{count}',this.number(e.csvCheckpoint,0)):'');
+    }
+    async massCSVTask(work){
+        const dialog=document.getElementById('workspace-dialog'),run={stop:false},page=this.page,workspace=this.state;
+        this.massCSVRun=run;
+        const cancelled=()=>run.stop||!dialog.open||this.page!==page||this.state!==workspace||ReleaseGuard.failed;
+        this.dialog('massCsvTitle','<p>'+this.esc(this.t('massCsvBusy'))+'</p><p id="mass-csv-status" role="status" aria-live="polite"></p>','<button class="btn" data-action="mass-csv-stop">'+this.esc(this.t('massCsvStop'))+'</button>');
+        try{
+            const result=await work(cancelled,n=>{const e=document.getElementById('mass-csv-status');if(e)e.textContent=this.number(n,0);});
+            if(cancelled())throw Error('csvCancelled');
+            this.toast('massCsvDone');return result;
+        }finally{this.massCSVRun=null;}
+    }
+    async massCSVStage(store,file,profile,jobId,options){
+        await this.massCSVTask((cancelled,progress)=>CSVManager.stageFile(file,jobId,store,{...options,growthProfile:profile,extended:!!this.engine?.older,requireExisting:!!this.massCSVResumeConfig,cancelled,progress}));
+        this.pendingCSV=null;
+        await this.massCSVList(store);
+    }
+    massCSVProvenance(){
+        const data=Object.entries(this.collaborationReferenceHashes||{}).filter(([k])=>k!=='data/interface-translations.json').sort();
+        if(data.length!==8||data.some(([,v])=>!/^[a-f0-9]{64}$/.test(v)))throw Error('referenceInvalid');
+        const names=['pcima-niger','pcima-niger-2025','nutrition-assessment','supplementary-growth','growth-profile','clinical-engine','reference-2007','reference-cdc','reference-intergrowth','intergrowth-visit','intergrowth-result','growth-engine'];
+        const scripts=names.map(name=>{
+            const path='js/services/'+name+'.js',nodes=[...document.querySelectorAll('script[src]')].filter(n=>n.getAttribute('src')===path);
+            if(nodes.length!==1||!ReleaseGuard.isReleaseResource(nodes[0]))throw Error('referenceInvalid');
+            return [path,nodes[0].getAttribute('integrity')];
+        });
+        return JSON.stringify({engine:GrowthEngine.version,data,scripts});
+    }
+    async massCSVList(store,after=null){
+        const {jobs,next}=await store.listJobs(after);
+        let capacity='—';
+        try{const estimate=await navigator.storage.estimate();if(Number.isFinite(estimate.quota)&&Number.isFinite(estimate.usage))capacity=this.formatBytes(Math.max(0,estimate.quota-estimate.usage));}catch(_){}
+        const nativeSave=typeof window.showSaveFilePicker==='function';
+        const btn=(action,job,label)=>'<button class="btn" data-action="'+action+'" data-job="'+this.esc(job.jobId)+'"'+(!nativeSave&&['mass-csv-export','mass-csv-backup-open'].includes(action)?' disabled':'')+'>'+this.esc(this.t(label))+'</button>';
+        const html=jobs.map(job=>'<section class="card"><p><bdi dir="ltr">'+this.esc(job.jobId)+'</bdi></p><p>'+this.esc(this.t(job.status==='verified'?'massCsvVerified':'massCsvIncomplete'))+' · '+this.number(job.rows,0)+' · '+this.esc(this.t('massCsvComputed'))+' : '+this.number(job.calculatedRows||0,0)+'</p><div class="toolbar">'+(job.status==='verified'?btn('mass-csv-view',job,'massCsvBrowse')+(job.calculatedRows===job.rows?btn('mass-csv-export',job,'massCsvExport'):btn('mass-csv-compute',job,'massCsvCompute'))+btn('mass-csv-backup-open',job,'massCsvArchiveSave'):(job.status==='restoring'?btn('mass-csv-restore-open',job,'massCsvArchiveRestore'):btn('mass-csv-resume',job,'massCsvResume'))+btn('mass-csv-abandon',job,'massCsvAbandon'))+'</div></section>').join('');
+        this.dialog('massCsvTitle','<p class="notice">'+this.esc(this.t('massCsvHelp'))+'</p><p>'+this.esc(this.t('massCsvCapacity'))+' : '+capacity+'</p><p class="hint">'+this.esc(this.t('massCsvExportHelp'))+'</p>'+(!nativeSave?'<p class="notice">'+this.esc(this.t('massCsvUnsupported'))+'</p>':'')+'<h3>'+this.esc(this.t('massCsvJobs'))+'</h3>'+html,'<button class="btn primary" data-action="mass-csv-new">'+this.esc(this.t('massCsvNew'))+'</button><button class="btn" data-action="mass-csv-restore-open">'+this.esc(this.t('massCsvArchiveRestore'))+'</button>'+(after?'<button class="btn" data-action="mass-csv-list">'+this.esc(this.t('massCsvBack'))+'</button>':'')+(next?'<button class="btn" data-action="mass-csv-next" data-after="'+this.esc(next)+'">'+this.esc(this.t('massCsvNext'))+'</button>':''));
+    }
+    massCSVSearchHTML(jobId,field='caseId',query=''){
+        const option=(v,k)=>'<option value="'+v+'"'+(v===field?' selected':'')+'>'+this.esc(this.t(k))+'</option>';
+        return '<div class="form-grid"><div class="field"><label for="mass-csv-search-field">'+this.esc(this.t('massCsvSearch'))+'</label><select id="mass-csv-search-field">'+option('caseId','caseId')+option('name','name')+'</select></div><div class="field"><label for="mass-csv-search-query">'+this.esc(this.t('massCsvPrefix'))+'</label><input id="mass-csv-search-query" type="search" maxlength="200" value="'+this.esc(query)+'" autocomplete="off"></div></div><button class="btn" data-action="mass-csv-search" data-job="'+this.esc(jobId)+'">'+this.esc(this.t('massCsvSearch'))+'</button>';
+    }
+    async massCSVFind(store,jobId,field,query,after=null){
+        const found=await store.search(jobId,field,query,after);
+        this.massCSVSearch={jobId,field,query,after:found.next};
+        const rows=found.entries.map(x=>({child:x.child,result:x.result}));
+        const html=rows.length?'<div class="table-scroll">'+this.tableHTML(rows)+'</div>':'<p>'+this.esc(this.t('massCsvNoMatches'))+'</p>';
+        const nav='<button class="btn" data-action="mass-csv-view" data-job="'+this.esc(jobId)+'">'+this.esc(this.t('massCsvBrowse'))+'</button>'+(found.next?'<button class="btn" data-action="mass-csv-search-next" data-job="'+this.esc(jobId)+'">'+this.esc(this.t('massCsvNextMatches'))+'</button>':'')+'<button class="btn" data-action="mass-csv-list">'+this.esc(this.t('massCsvBack'))+'</button>';
+        this.dialog('massCsvTitle',this.massCSVSearchHTML(jobId,field,query)+html,nav);
+    }
+    async massCSVView(store,jobId,ordinal,page){
+        const job=await store.job(jobId),block=await store.readBlock(jobId,ordinal);
+        const pages=Math.ceil(block.entries.length/8);
+        if(!Number.isSafeInteger(page)||page<0||page>=pages)throw Error('csvStageConflict');
+        const entries=block.entries.slice(page*8,page*8+8).map((child,i)=>({child,result:block.results?.[page*8+i]||null}));
+        const nav=(o,p,label)=>'<button class="btn" data-action="mass-csv-page" data-job="'+this.esc(jobId)+'" data-block="'+o+'" data-page="'+p+'">'+this.esc(label)+'</button>';
+        let previous=page?nav(ordinal,page-1,'‹'):ordinal?nav(ordinal-1,0,'‹ '+this.t('massCsvBlock')):'';
+        const next=page+1<pages?nav(ordinal,page+1,'›'):ordinal+1<job.blocks?nav(ordinal+1,0,this.t('massCsvBlock')+' ›'):'';
+        this.dialog('massCsvTitle',this.massCSVSearchHTML(jobId)+'<p>'+this.number(job.rows,0)+' · '+this.esc(this.t('massCsvBlock'))+' '+this.number(ordinal+1,0)+' / '+this.number(job.blocks,0)+'</p><p>'+this.number(block.first+page*8,0)+'–'+this.number(block.first+page*8+entries.length-1,0)+'</p><div class="table-scroll">'+this.tableHTML(entries,{offset:block.first+page*8-1})+'</div>',previous+next+'<button class="btn" data-action="mass-csv-list">'+this.esc(this.t('massCsvBack'))+'</button>');
+    }
+    async massCSVBackupSave(button){
+        if(this.massCSVRun||this.massCSVOpening||this.storage.scope?.kind!=='personal')return;
+        if(typeof window.showSaveFilePicker!=='function'){this.toast('massCsvUnsupported',true);return;}
+        const input=document.getElementById('mass-archive-password'),confirm=document.getElementById('mass-archive-confirm');
+        const password=input?.value||'';
+        if(password!==confirm?.value){this.massCSVError(Error('backupPasswordMismatch'));return;}
+        if(password.length<12||new TextEncoder().encode(password).length>1024){this.massCSVError(Error('backupPasswordInvalid'));return;}
+        input.value='';confirm.value='';
+        this.massCSVOpening=true;let store,sink;
+        try{
+            const jobId=button.dataset.job;
+            const handle=await window.showSaveFilePicker({suggestedName:'zscore-'+jobId+'.zscore-large.enc',types:[{description:'Z-Score large archive',accept:{'application/octet-stream':['.enc']}}]});
+            store=await PersonalCSVStage.open();sink=await handle.createWritable();
+            await this.massCSVTask(async(cancelled,progress)=>{
+                const meta=await MassCSVArchive.write(store,jobId,sink,password,{cancelled,progress});
+                if(cancelled())throw Error('csvCancelled');
+                await sink.close();sink=null;return meta;
+            });
+            await this.massCSVList(store);
+        }catch(e){try{await sink?.abort();}catch(_){}if(e?.name!=='AbortError')this.massCSVError(e);}
+        finally{store?.close();this.massCSVOpening=false;}
+    }
+    async massCSVExport(button){
+        if(this.massCSVRun||this.massCSVOpening||this.storage.scope?.kind!=='personal')return;
+        if(typeof window.showSaveFilePicker!=='function'){this.toast('massCsvUnsupported',true);return;}
+        this.massCSVOpening=true;let store,sink;
+        try{
+            const jobId=button.dataset.job;
+            const handle=await window.showSaveFilePicker({suggestedName:'zscore-'+jobId+'.csv',types:[{description:'CSV',accept:{'text/csv':['.csv']}}]});
+            store=await PersonalCSVStage.open();sink=await handle.createWritable();
+            await this.massCSVTask(async(cancelled,progress)=>{
+                const rows=await CSVManager.writeStageCSV(store,jobId,sink,{cancelled,progress});
+                if(cancelled())throw Error('csvCancelled');
+                await sink.close();sink=null;return rows;
+            });
+            await this.massCSVList(store);
+        }catch(e){try{await sink?.abort();}catch(_){}if(e?.name!=='AbortError')this.massCSVError(e);}
+        finally{store?.close();this.massCSVOpening=false;}
+    }
     updateCSVControls(){
         for(const id of ['csv-file','paste-data','csv-parse-button']){
             const control=document.getElementById(id);if(control)control.disabled=!!(this.csvBusy||this.csvReading);
         }
     }
-    csvMappingDialog(text,info){
-        this.pendingCSV={text,workspace:this.state,epoch:this.renderEpoch};
+    csvMappingDialog(text,info,mass=null){
+        this.pendingCSV={text,workspace:this.state,epoch:this.renderEpoch,mass};
         const select=(id,label,values,selected)=>`<div class="field"><label for="${id}">${this.esc(label)}</label><select id="${id}">${values.map(([v,label])=>`<option value="${this.esc(v)}"${v===selected?' selected':''}>${this.esc(label)}</option>`).join('')}</select></div>`;
         const mappedFields=list=>list.map(field=>select('csv-map-'+field,this.t(field),[['',this.t('csvIgnore')],...info.headers.map(h=>[h,h])],info.mapping[field]||'')).join('');
         const fields=mappedFields(CSVManager.fields.filter(field=>!NutritionUI.inputFields.includes(field)||field==='muac'));

@@ -1,0 +1,50 @@
+{
+  "ok": true,
+  "package": "@supabase/supabase-js@2.120.0",
+  "staticAudit": {
+    "bundleBytes": 222811,
+    "bundleSha256": "41d8bb734a812c41b876a55beb410fe817b5f3910effa2c0cae5199efdd1e474",
+    "urlsFoundInBundle": [
+      "http://localhost:9999",
+      "https://developer.mozilla.org/en-US/docs/Web/API/LockManager/request",
+      "https://github.com/orgs/supabase/discussions/45715",
+      "https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/migrations/lockless-coordination.md",
+      "https://github.com/supabase/supabase-js/blob/master/packages/core/realtime-js/migrations/httpsend-server-version.md"
+    ],
+    "cdnUrlCount": 0,
+    "dynamicScriptInjectionCount": 0,
+    "sourceMappingUrls": [],
+    "secretScanHits": 0
+  },
+  "runtimeCheck": {
+    "sdkExported": true,
+    "lazyInitVerified": true,
+    "signInAal1Verified": true,
+    "aal1RpcBlocked": true,
+    "totpUpgradeAal2Verified": true,
+    "aal2RpcVerified": true,
+    "signOutVerified": true,
+    "offlineFailureHandled": true,
+    "loadStorageProbes": [
+      "localStorage.set:lswt-0.25418503818148350.6202100598341949",
+      "localStorage.remove:lswt-0.25418503818148350.6202100598341949",
+      "localStorage.get:supabase.gotrue-js.locks.debug"
+    ],
+    "runtimeStorageWrites": 0,
+    "cookieWrites": 0,
+    "scriptElementsCreated": 0,
+    "capturedRequests": [
+      "POST https://gvzblriartwetmjbrmid.supabase.co/auth/v1/token?grant_type=password",
+      "GET https://gvzblriartwetmjbrmid.supabase.co/auth/v1/user",
+      "GET https://gvzblriartwetmjbrmid.supabase.co/auth/v1/user",
+      "GET https://gvzblriartwetmjbrmid.supabase.co/auth/v1/user",
+      "POST https://gvzblriartwetmjbrmid.supabase.co/auth/v1/factors/81000000-0000-4000-8000-000000000002/challenge",
+      "POST https://gvzblriartwetmjbrmid.supabase.co/auth/v1/factors/81000000-0000-4000-8000-000000000002/verify",
+      "GET https://gvzblriartwetmjbrmid.supabase.co/auth/v1/user",
+      "GET https://gvzblriartwetmjbrmid.supabase.co/auth/v1/user",
+      "POST https://gvzblriartwetmjbrmid.supabase.co/rest/v1/rpc/collab_platform_is_admin",
+      "POST https://gvzblriartwetmjbrmid.supabase.co/auth/v1/logout?scope=local",
+      "POST https://gvzblriartwetmjbrmid.supabase.co/auth/v1/token?grant_type=password"
+    ]
+  }
+}

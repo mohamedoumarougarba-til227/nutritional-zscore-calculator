@@ -17,7 +17,7 @@
     "check:public": "node tools/scripts/check-public-files.cjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": "24.x"
   },
   "devDependencies": {
     "fake-indexeddb": "6.2.5"

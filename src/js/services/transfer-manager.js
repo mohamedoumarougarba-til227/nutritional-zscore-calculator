@@ -3,8 +3,10 @@ class TransferManager {
     static stores=['children','results','sessions','settings'];
     static lineLimit=16*1024*1024;
     static registryKey='zscore-transfer-registry-v1';
-    static stageName(name){return typeof name==='string'&&/^ZScoreTransfer-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(name);}
+    static stageName(name,scope){const prefix=scope?.stagePrefix??'ZScoreTransfer-';return typeof name==='string'&&name.startsWith(prefix)&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(name.slice(prefix.length));}
     constructor(storage){this.storage=storage;this.stages=new WeakMap();}
+    get local(){return this.storage.local??globalThis.localStorage;}
+    localKeys(){return typeof this.local.keys==='function'?this.local.keys():Object.keys(this.local);}
     static async hash(previous,line){
         const bytes=new TextEncoder().encode(previous+'\n'+line),hash=await crypto.subtle.digest('SHA-256',bytes);
         return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
@@ -39,8 +41,8 @@ class TransferManager {
             HistoryManager.checkWorkspace(snapshot.metadata.workspace);
             journals.push({snapshot,signature:JSON.stringify(snapshot.metadata.workspace)});
         }
-        for(const key of Object.keys(localStorage))if(key.startsWith('zscore-work-v5-')){
-            const raw=localStorage.getItem(key);
+        for(const key of this.localKeys())if(key.startsWith('zscore-work-v5-')){
+            const raw=this.local.getItem(key);
             try{const snapshot=HistoryManager.parse(raw);HistoryManager.checkWorkspace(snapshot?.metadata?.workspace);journals.push({snapshot,signature:JSON.stringify(snapshot.metadata.workspace)});}
             catch(_){recovery.push({kind:'recovery',key,raw});}
         }
@@ -69,8 +71,8 @@ class TransferManager {
         }
         buffer+=decoder.decode();if(buffer){if(new TextEncoder().encode(buffer).length>this.lineLimit)throw new Error('transferRecordTooLarge');yield buffer;}
     }
-    static openStage(){return new Promise((resolve,reject)=>{
-        const request=indexedDB.open('ZScoreTransfer-'+crypto.randomUUID(),1);
+    static openStage(scope){return new Promise((resolve,reject)=>{
+        const request=indexedDB.open((scope?.stagePrefix??'ZScoreTransfer-')+crypto.randomUUID(),1);
         request.onupgradeneeded=()=>request.result.createObjectStore('lines',{keyPath:'seq'});
         request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(new Error('transferStorageRequired'));
     });}
@@ -85,12 +87,15 @@ class TransferManager {
             catch(_){reject(new Error('importInvalid'));}
         };tx.onerror=tx.onabort=()=>reject(new Error('importStorageFailed'));
     });}
-    static registry(){
-        const raw=localStorage.getItem(this.registryKey);if(!raw)return [];
-        const rows=HistoryManager.parse(raw);if(!Array.isArray(rows)||rows.length>50000||rows.some(r=>!r||!this.stageName(r.name)||!Number.isFinite(Date.parse(r.createdAt))))throw new Error('stageDiscoveryPartial');return rows;
+    static registry(scope){
+        const local=scope?scope.local(globalThis.localStorage):globalThis.localStorage;
+        const raw=local.getItem(this.registryKey);if(!raw)return [];
+        const rows=HistoryManager.parse(raw);if(!Array.isArray(rows)||rows.length>50000||rows.some(r=>!r||!this.stageName(r.name,scope)||!Number.isFinite(Date.parse(r.createdAt))))throw new Error('stageDiscoveryPartial');return rows;
     }
-    static remember(name){
-        try{const rows=this.registry();if(!rows.some(r=>r.name===name)){rows.push({name,createdAt:new Date().toISOString()});localStorage.setItem(this.registryKey,JSON.stringify(rows));}return true;}
+    static remember(name,scope){
+        if(!this.stageName(name,scope))return false;
+        const local=scope?scope.local(globalThis.localStorage):globalThis.localStorage;
+        try{const rows=this.registry(scope);if(!rows.some(r=>r.name===name)){rows.push({name,createdAt:new Date().toISOString()});local.setItem(this.registryKey,JSON.stringify(rows));}return true;}
         catch(_){return false;} // An unreadable registry is preserved, never replaced with an empty one.
     }
     static metadata(db,key,info){return new Promise((resolve,reject)=>{
@@ -103,23 +108,23 @@ class TransferManager {
         for(const key of ['base','ready','imported','failed']){const r=store.get('meta-'+key);r.onsuccess=()=>{description[key]=r.result?.info;};}
         tx.oncomplete=()=>resolve(description);tx.onabort=tx.onerror=()=>reject(new Error('importStorageFailed'));
     });}
-    static openExisting(name){return new Promise((resolve,reject)=>{
-        if(!this.stageName(name))return reject(new Error('stageUnavailable'));
+    static openExisting(name,scope){return new Promise((resolve,reject)=>{
+        if(!this.stageName(name,scope))return reject(new Error('stageUnavailable'));
         const request=indexedDB.open(name);
         request.onupgradeneeded=()=>request.transaction.abort(); // Do not create a missing copy or upgrade its schema.
         request.onerror=()=>reject(new Error('stageUnavailable'));
         request.onsuccess=()=>{const db=request.result;if(db.version!==1||!db.objectStoreNames.contains('lines')){db.close();reject(new Error('stageUnavailable'));}else resolve(db);};
     });}
     async listStages(page=0,size=10){
-        let registered=[],directory=[],enumerated=false;try{registered=TransferManager.registry();}catch(_){}
+        let registered=[],directory=[],enumerated=false;try{registered=TransferManager.registry(this.storage.scope);}catch(_){}
         try{if(typeof indexedDB.databases==='function'){directory=await indexedDB.databases();enumerated=true;}}catch(_){}
-        const dates=new Map(registered.map(r=>[r.name,r.createdAt])),names=[...new Set([...registered.map(r=>r.name),...directory.map(r=>r.name).filter(TransferManager.stageName)])];
+        const dates=new Map(registered.map(r=>[r.name,r.createdAt])),names=[...new Set([...registered.map(r=>r.name),...directory.map(r=>r.name).filter(name=>TransferManager.stageName(name,this.storage.scope))])];
         names.sort((a,b)=>String(dates.get(b)||'').localeCompare(String(dates.get(a)||''))||a.localeCompare(b));
         size=Math.min(100,Math.max(1,Number.isInteger(size)?size:10));const pages=Math.max(1,Math.ceil(names.length/size));page=Math.min(pages-1,Math.max(0,Number.isInteger(page)?page:0));
         const imported=await this.storage.importFingerprints(),items=[];
         for(const name of names.slice(page*size,(page+1)*size)){
             let db;try{
-                db=await TransferManager.openExisting(name);const description=await TransferManager.describe(db);let header,footer;
+                db=await TransferManager.openExisting(name,this.storage.scope);const description=await TransferManager.describe(db);let header,footer;
                 try{header=HistoryManager.parse(await TransferManager.readLine(db,0));TransferManager.header(header);}catch(_){}
                 try{footer=HistoryManager.parse(await TransferManager.readLine(db,description.last));}catch(_){}
                 const base=description.base||{},complete=header&&footer?.kind==='end'&&/^[0-9a-f]{64}$/.test(footer.checksum||'')&&description.lines>=2&&description.last===description.lines-1;
@@ -140,7 +145,7 @@ class TransferManager {
     }
     async resume(name,onProgress=()=>{}){
         if(!this.storage.db)throw new Error('transferStorageRequired');
-        const db=await TransferManager.openExisting(name),validator=TransferManager.validator(),previews=[];let hash='',header,ended=false;
+        const db=await TransferManager.openExisting(name,this.storage.scope),validator=TransferManager.validator(),previews=[];let hash='',header,ended=false;
         try{
             const description=await TransferManager.describe(db);
             if(!description.lines||description.last!==description.lines-1||description.lines>250002)throw new Error('importInvalid');
@@ -197,9 +202,9 @@ class TransferManager {
     }
     async prepare(file,onProgress=()=>{},options={}){
         if(!this.storage.db)throw new Error('transferStorageRequired');
-        const db=await TransferManager.openStage();let seq=0;
+        const db=await TransferManager.openStage(this.storage.scope);let seq=0;
         try{
-            if(!TransferManager.remember(db.name)){
+            if(!TransferManager.remember(db.name,this.storage.scope)){
                 try{if(typeof indexedDB.databases!=='function'||!(await indexedDB.databases()).some(r=>r.name===db.name))throw new Error('stageDiscoveryPartial');}
                 catch(_){throw new Error('stageDiscoveryPartial');}
             }
