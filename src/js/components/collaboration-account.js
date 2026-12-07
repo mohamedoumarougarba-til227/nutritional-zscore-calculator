@@ -686,8 +686,12 @@ class CollaborationAccountPanel{
     }
     open(lang,opener){
         this.#lang=locale(lang);this.#opener=opener;
-        if(!this.#client)this.#client=new window.CollaborationClient({publishableKey:PUBLISHABLE_KEY,createClient:(url,key,opts)=>window.supabase.createClient(url,key,{...opts,global:{fetch:boundedFetch(window.fetch.bind(window))}})});
+        if(!this.#client){
+            let authStorage=null;try{authStorage=window.localStorage;}catch{}
+            this.#client=new window.CollaborationClient({publishableKey:PUBLISHABLE_KEY,authStorage,createClient:(url,key,opts)=>window.supabase.createClient(url,key,{...opts,global:{fetch:boundedFetch(window.fetch.bind(window))}})});
+        }
         this.#render();if(!this.#dialog.open)this.#dialog.showModal();this.#syncAuthToast(this.#dialog.querySelector('[data-collab-status]'));
+        if(this.#client.state.phase==='signed_out'&&this.#view==='login'&&this.#client.hasStoredSession)void this.#run(async()=>{const state=await this.#client.restoreSession();if(state.accountId)await this.#afterAuth();});
     }
     #t(key){return labels[this.#lang][key]??labels.en[key]??key;}
     #clearToastTimer(){clearTimeout(this.#toastTimer);this.#toastTimer=null;}

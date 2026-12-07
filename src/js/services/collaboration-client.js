@@ -2,8 +2,19 @@
 (()=>{
 // Transport adapter for the official Supabase JS SDK. Not loaded by the public UI until
 // the SDK bundle, its provenance, Auth configuration and browser tests are qualified.
-// No tokens/passwords in persistent storage, no service-role key, no auto sign-in.
+// Normal browser sessions may use dedicated SDK token storage. Recovery sessions remain ephemeral.
+// No password, OTP, clinical data or service-role key is written to that storage.
 const ZSCORE_COLLAB_URL='https://gvzblriartwetmjbrmid.supabase.co';
+const COLLAB_AUTH_STORAGE_KEY='zscore-collab-auth-v1';
+const COLLAB_AUTH_KEYS=Object.freeze([COLLAB_AUTH_STORAGE_KEY,COLLAB_AUTH_STORAGE_KEY+'-code-verifier',COLLAB_AUTH_STORAGE_KEY+'-user']);
+function scopedAuthStorage(backing){
+    let active=true,failed=false;const memory=new Map();
+    const allowed=key=>COLLAB_AUTH_KEYS.includes(key);
+    const read=key=>{if(!active||!allowed(key))return null;if(!failed)try{return backing.getItem(key);}catch{failed=true;}return memory.get(key)??null;};
+    const write=(key,value)=>{if(!active||!allowed(key))return;memory.set(key,value);if(!failed)try{backing.setItem(key,value);}catch{failed=true;}};
+    const remove=key=>{if(!active||!allowed(key))return;memory.delete(key);try{backing.removeItem(key);}catch{failed=true;}};
+    return {adapter:{getItem:read,setItem:write,removeItem:remove},close(preserve=false){if(!preserve)for(const key of COLLAB_AUTH_KEYS)remove(key);active=false;memory.clear();}};
+}
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const safeText=(v,max)=>typeof v==='string'&&v.length<=max&&v.trim().length>0;
 const emailValue=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
@@ -1155,22 +1166,47 @@ class DurableClinicalQueue {
 }
 
 class CollaborationClient {
-    #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;#accountEmail=null;
-    constructor({createClient,publishableKey}={}){
+    #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;#accountEmail=null;#storage=null;#authStore=null;
+    constructor({createClient,publishableKey,authStorage=null}={}){
         assert(typeof createClient==='function','sdk_unavailable');
         assert(typeof publishableKey==='string'&&/^sb_publishable_[A-Za-z0-9_-]{16,256}$/.test(publishableKey),'invalid_public_key');
         this.#factory=createClient;this.#key=publishableKey;
+        this.#storage=authStorage&&['getItem','setItem','removeItem'].every(k=>typeof authStorage[k]==='function')?authStorage:null;
     }
     get state(){return this.#state;}
     get accountEmail(){return this.#state.accountId?this.#accountEmail:null;}
     #set(phase,accountId=null,aal=null){this.#state=Object.freeze({phase,accountId,aal});return this.#state;}
-    #client(){
-        if(!this.#sdk)this.#sdk=this.#factory(ZSCORE_COLLAB_URL,this.#key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,flowType:'pkce'}});
+    get hasStoredSession(){try{return !!this.#storage?.getItem(COLLAB_AUTH_STORAGE_KEY);}catch{return false;}}
+    #client(persistent=false){
+        if(!this.#sdk){
+            const persist=Boolean(persistent&&this.#storage);
+            this.#authStore=persist?scopedAuthStorage(this.#storage):null;
+            const auth={persistSession:persist,autoRefreshToken:persist,detectSessionInUrl:false,flowType:'pkce'};
+            if(persist){auth.storageKey=COLLAB_AUTH_STORAGE_KEY;auth.storage=this.#authStore.adapter;}
+            this.#sdk=this.#factory(ZSCORE_COLLAB_URL,this.#key,{auth});
+        }
         return this.#sdk;
     }
-    #discard(){
-        const sdk=this.#sdk;this.#sdk=null;this.#recovery=false;this.#enrollment=null;this.#accountEmail=null;this.#set('signed_out');
-        try{sdk?.auth?.stopAutoRefresh?.();}catch(_){/* No persisted session to clear. */}
+    #clearSavedSession(){if(this.#storage)for(const key of COLLAB_AUTH_KEYS)try{this.#storage.removeItem(key);}catch{}}
+    #discard({preserveStored=false}={}){
+        const sdk=this.#sdk,store=this.#authStore;this.#sdk=null;this.#authStore=null;this.#recovery=false;this.#enrollment=null;this.#accountEmail=null;this.#set('signed_out');
+        store?.close(preserveStored);
+        try{const cleanup=typeof sdk?.auth?.dispose==='function'?sdk.auth.dispose():sdk?.auth?.stopAutoRefresh?.();Promise.resolve(cleanup).catch(()=>{});}catch{}
+    }
+    async restoreSession(){
+        return this.#exclusive(async()=>{
+            this.#signedOut();
+            if(!this.hasStoredSession)return this.#state;
+            const sdk=this.#client(true);
+            try{
+                const stored=await this.#authResult(sdk.auth.getSession());
+                if(!stored?.session){this.#discard();return this.#state;}
+                // The local record is never proof of identity. Refresh also checks revocation.
+                const refreshed=await this.#authResult(sdk.auth.refreshSession());
+                assert(refreshed?.session,'unverified_session');
+                return await this.#inspect();
+            }catch(e){this.#discard({preserveStored:e?.code==='network_unavailable'||e?.code==='rate_limited'});throw e;}
+        });
     }
     async #exclusive(fn){
         assert(!this.#busy,'operation_in_progress');
@@ -1193,12 +1229,13 @@ class CollaborationClient {
         try{
             const {user}=await this.#authResult(sdk.auth.getUser());
             assert(uuid(user?.id)&&user.email_confirmed_at&&!user.is_anonymous,'unverified_session');
+            assert(!this.#state.accountId||this.#state.accountId===user.id,'unverified_session');
             const aal=await this.#authResult(sdk.auth.mfa.getAuthenticatorAssuranceLevel());
             assert(['aal1','aal2'].includes(aal?.currentLevel),'unverified_session');
             const needsFactor=aal.currentLevel==='aal1'&&await this.#hasVerifiedFactor(sdk);
             this.#accountEmail=emailValue(user.email)?user.email:null;
             return this.#set(this.#recovery?'recovery':needsFactor?'mfa_required':'ready',user.id,aal.currentLevel);
-        }catch(e){this.#discard();throw e;}
+        }catch(e){this.#discard({preserveStored:e?.code==='network_unavailable'||e?.code==='rate_limited'});throw e;}
     }
     #signedOut(){assert(this.#state.phase==='signed_out','sign_out_first');}
     async signUp(email,password,language='fr'){
@@ -1218,7 +1255,7 @@ class CollaborationClient {
         assert(emailValue(email)&&passwordValue(password,1));
         return this.#exclusive(async()=>{
             this.#signedOut();
-            try{await this.#authResult(this.#client().auth.signInWithPassword({email:email.trim(),password}));return await this.#inspect();}
+            try{await this.#authResult(this.#client(true).auth.signInWithPassword({email:email.trim(),password}));return await this.#inspect();}
             catch(e){this.#discard();throw e;}
         });
     }
@@ -1226,6 +1263,7 @@ class CollaborationClient {
         assert(emailValue(email));
         return this.#exclusive(async()=>{
             this.#signedOut();
+            this.#clearSavedSession();
             try{await this.#authResult(this.#client().auth.resetPasswordForEmail(email.trim()));return {phase:'check_email'};}
             finally{this.#discard();}
         });
@@ -1235,8 +1273,10 @@ class CollaborationClient {
         return this.#exclusive(async()=>{
             this.#signedOut();
             try{
-                await this.#authResult(this.#client().auth.verifyOtp({email:email.trim(),token:code,type:purpose==='signup'?'email':'recovery'}));
-                this.#recovery=purpose==='recovery';return await this.#inspect();
+                this.#recovery=purpose==='recovery';
+                if(this.#recovery)this.#clearSavedSession();
+                await this.#authResult(this.#client(!this.#recovery).auth.verifyOtp({email:email.trim(),token:code,type:purpose==='signup'?'email':'recovery'}));
+                return await this.#inspect();
             }catch(e){this.#discard();throw e;}
         });
     }
@@ -1383,7 +1423,7 @@ class CollaborationClient {
             const sdk=this.#sdk;
             try{if(sdk){const r=await sdk.auth.signOut({scope:allDevices?'global':'local'});if(r?.error)throw fail('remote_signout_unconfirmed');}return {phase:'signed_out'};}
             catch(_){throw fail('remote_signout_unconfirmed');}
-            finally{this.#discard();}
+            finally{this.#clearSavedSession();this.#discard();}
         });
     }
     async rpc(name,args={}){

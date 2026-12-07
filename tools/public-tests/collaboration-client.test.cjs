@@ -897,3 +897,44 @@ test('optional MFA does not bypass an enrolled factor and checks fresh state on 
 
 
 test('dashboard account email comes from confirmed provider identity and clears on sign-out',async()=>{const {client,sdk}=fixture({aal:'aal2'});sdk.auth.getUser=async()=>ok({user:{id,email:'verified@example.invalid',email_confirmed_at:'now',is_anonymous:false}});await client.signIn('input@example.invalid','test-password');assert.equal(client.accountEmail,'verified@example.invalid');await client.signOut();assert.equal(client.accountEmail,null);});
+
+
+// Browser storage is injected; only the official SDK's account session key is durable.
+function durableFixture(backing,{aal='aal1',verified=false,network=false,revoked=false}={}){
+ const calls=[];let options;const account={id,email:'test@example.invalid',email_confirmed_at:'now',is_anonymous:false};
+ const session={access_token:'synthetic-access',refresh_token:'synthetic-refresh',user:account};
+ const ok=data=>({data,error:null});
+ const sdk={auth:{
+   signInWithPassword:async()=>{calls.push('signin');options.storage?.setItem(options.storageKey,JSON.stringify(session));return ok({session});},
+   getSession:async()=>{calls.push('getSession');const raw=options.storage?.getItem(options.storageKey);return ok({session:raw?JSON.parse(raw):null});},
+   refreshSession:async()=>{calls.push('refreshSession');if(network)return {error:{name:'AuthRetryableFetchError'}};if(revoked)return {error:{code:'refresh_token_not_found'}};return ok({session});},
+   getUser:async()=>{calls.push('getUser');return ok({user:account});},
+   verifyOtp:async()=>{calls.push('otp');options.storage?.setItem(options.storageKey,JSON.stringify(session));return ok({session});},
+   signOut:async()=>{calls.push('logout');return {error:{message:'synthetic remote failure'}};},
+   stopAutoRefresh:()=>{},
+   mfa:{getAuthenticatorAssuranceLevel:async()=>ok({currentLevel:aal}),listFactors:async()=>ok({all:verified?[{id:factor,status:'verified'}]:[],totp:verified?[{id:factor,status:'verified'}]:[]})}
+ },rpc:async()=>{calls.push('rpc');return ok(true);}};
+ const client=new CollaborationClient({publishableKey:'sb_publishable_synthetic_only_1234567890',authStorage:backing,createClient:(_url,_key,o)=>{options=o.auth;return sdk;}});
+ return {client,calls,get options(){return options;}};
+}
+function fakeAuthStorage(){const data=new Map();return {data,getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};}
+test('browser login persists only scoped SDK session, restores via server and renews on reload',async()=>{
+ const storage=fakeAuthStorage();storage.setItem('unrelated-personal-data','keep');
+ const a=durableFixture(storage);await a.client.signIn('test@example.invalid','12345678');
+ assert.equal(a.options.persistSession,true);assert.equal(a.options.autoRefreshToken,true);assert.equal(a.options.detectSessionInUrl,false);
+ assert(a.client.hasStoredSession);a.options.storage.setItem('unrelated-personal-data','do not overwrite');assert.equal(storage.getItem('unrelated-personal-data'),'keep');
+ const b=durableFixture(storage);assert.equal(b.client.state.phase,'signed_out');await b.client.restoreSession();assert.equal(b.client.state.phase,'ready');assert.deepEqual(b.calls.slice(0,3),['getSession','refreshSession','getUser']);await b.client.rpc('collab_platform_is_admin');
+ await assert.rejects(b.client.signOut(),{code:'remote_signout_unconfirmed'});assert.equal(b.client.hasStoredSession,false);assert.equal(storage.getItem('unrelated-personal-data'),'keep');
+ b.options.storage.setItem(b.options.storageKey,'late refresh');assert.equal(b.client.hasStoredSession,false);
+ assert.equal((await durableFixture(storage).client.restoreSession()).phase,'signed_out');
+});
+test('restoration rejects revoked sessions and honors MFA, temporary network failure preserves only stored tokens',async()=>{
+ const storage=fakeAuthStorage(),a=durableFixture(storage);await a.client.signIn('test@example.invalid','12345678');
+ const offline=durableFixture(storage,{network:true});await assert.rejects(offline.client.restoreSession(),{code:'network_unavailable'});assert.equal(offline.client.state.phase,'signed_out');assert(offline.client.hasStoredSession);
+ const mfa=durableFixture(storage,{verified:true});await mfa.client.restoreSession();assert.equal(mfa.client.state.phase,'mfa_required');await assert.rejects(mfa.client.rpc('collab_platform_is_admin'),{code:'mfa_required'});
+ const revoked=durableFixture(storage,{revoked:true});await assert.rejects(revoked.client.restoreSession(),{code:'authentication_failed'});assert.equal(revoked.client.hasStoredSession,false);
+});
+test('recovery OTP session is never durable; signup OTP may be restored only after server verification',async()=>{
+ const storage=fakeAuthStorage(),recovery=durableFixture(storage);await recovery.client.verifyEmailCode('test@example.invalid','123456','recovery');assert.equal(recovery.options.persistSession,false);assert.equal(recovery.client.state.phase,'recovery');assert.equal(recovery.client.hasStoredSession,false);await assert.rejects(recovery.client.rpc('collab_platform_is_admin'),{code:'mfa_required'});
+ const signup=durableFixture(storage);await signup.client.verifyEmailCode('test@example.invalid','123456','signup');assert.equal(signup.options.persistSession,true);assert.equal(signup.client.hasStoredSession,true);
+});
