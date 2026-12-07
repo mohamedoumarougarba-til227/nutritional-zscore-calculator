@@ -1,0 +1,41 @@
+name: Optional MFA qualification
+on:
+  push:
+    branches: ['qualification/optional-mfa-20261207']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Client tests and candidate build
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --include=dev
+          npm run build:release
+          npm test
+          npm run check:release
+          npm run verify:public
+      - name: Isolated database and versioned candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/zscore-optional-mfa"
+          mkdir -p "$root"
+          npx --yes supabase@2.122.1 init --workdir "$root"
+          mkdir -p "$root/supabase/migrations"
+          cp -a supabase/migrations/. "$root/supabase/migrations/"
+          npx --yes supabase@2.122.1 migration new optional_mfa --workdir "$root"
+          cp .github/qualification/optional-mfa-candidate.sql "$root"/supabase/migrations/*_optional_mfa.sql
+          npx --yes supabase@2.122.1 start --workdir "$root"
+          npx --yes supabase@2.122.1 migration list --local --workdir "$root"
+          docker exec -i supabase_db_zscore-optional-mfa psql -U postgres -d postgres -v ON_ERROR_STOP=1 < .github/qualification/optional-mfa-test.sql
+      - name: Stop isolated stack
+        if: always()
+        run: npx --yes supabase@2.122.1 stop --workdir "$RUNNER_TEMP/zscore-optional-mfa" || true

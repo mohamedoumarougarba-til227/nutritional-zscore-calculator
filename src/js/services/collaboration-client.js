@@ -1181,6 +1181,12 @@ class CollaborationClient {
         if(result?.error)throw authError(result.error);
         assert(result&&Object.hasOwn(result,'data'),'authentication_failed');return result.data;
     }
+    async #hasVerifiedFactor(sdk){
+        const factors=await this.#authResult(sdk.auth.mfa.listFactors());
+        const all=factors?.all??factors?.totp;
+        assert(Array.isArray(all),'invalid_response');
+        return all.some(f=>f?.status==='verified');
+    }
     async #inspect(){
         const sdk=this.#client();
         try{
@@ -1188,7 +1194,8 @@ class CollaborationClient {
             assert(uuid(user?.id)&&user.email_confirmed_at&&!user.is_anonymous,'unverified_session');
             const aal=await this.#authResult(sdk.auth.mfa.getAuthenticatorAssuranceLevel());
             assert(['aal1','aal2'].includes(aal?.currentLevel),'unverified_session');
-            return this.#set(this.#recovery?'recovery':aal.currentLevel==='aal2'?'ready':'mfa_required',user.id,aal.currentLevel);
+            const needsFactor=aal.currentLevel==='aal1'&&await this.#hasVerifiedFactor(sdk);
+            return this.#set(this.#recovery?'recovery':needsFactor?'mfa_required':'ready',user.id,aal.currentLevel);
         }catch(e){this.#discard();throw e;}
     }
     #signedOut(){assert(this.#state.phase==='signed_out','sign_out_first');}
@@ -1252,7 +1259,8 @@ class CollaborationClient {
             await this.#inspect();
             assert(!this.#enrollment,'enrollment_in_progress');
             const sdk=this.#client(),existing=await this.#authResult(sdk.auth.mfa.listFactors());
-            assert(!(existing?.totp||[]).some(f=>f.status==='verified')||this.#state.aal==='aal2','mfa_required');
+            assert(Array.isArray(existing?.all??existing?.totp),'invalid_response');
+            assert(!(existing.all??existing.totp).some(f=>f?.status==='verified')||this.#state.aal==='aal2','mfa_required');
             const result=await this.#authResult(sdk.auth.mfa.enroll({factorType:'totp',friendlyName:'Z-Score Niger'}));
             assert(uuid(result?.id)&&typeof result?.totp?.secret==='string'&&/^[A-Z2-7]{16,128}$/i.test(result.totp.secret),'invalid_factor');
             this.#enrollment=result.id;
@@ -1350,8 +1358,7 @@ class CollaborationClient {
         return this.#exclusive(async()=>{
             assert(this.#state.accountId,'sign_in_required');await this.#inspect();
             const sdk=this.#client();
-            const factors=await this.#authResult(sdk.auth.mfa.listFactors());
-            if(!this.#recovery||(factors?.totp||[]).some(f=>f.status==='verified'))assert(this.#state.aal==='aal2','mfa_required');
+            if(await this.#hasVerifiedFactor(sdk))assert(this.#state.aal==='aal2','mfa_required');
             const params={password};if(nonce!==null)params.nonce=nonce;
             await this.#authResult(sdk.auth.updateUser(params));
             try{const r=await sdk.auth.signOut({scope:'global'});if(r?.error)throw fail('remote_signout_unconfirmed');}
@@ -1363,8 +1370,8 @@ class CollaborationClient {
     async requestReauthentication(){
         return this.#exclusive(async()=>{
             assert(this.#state.accountId,'sign_in_required');await this.#inspect();
-            const sdk=this.#client(),factors=await this.#authResult(sdk.auth.mfa.listFactors());
-            if(!this.#recovery||(factors?.totp||[]).some(f=>f.status==='verified'))assert(this.#state.aal==='aal2','mfa_required');
+            const sdk=this.#client();
+            if(await this.#hasVerifiedFactor(sdk))assert(this.#state.aal==='aal2','mfa_required');
             await this.#authResult(sdk.auth.reauthenticate());return {phase:'check_email'};
         });
     }
