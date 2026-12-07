@@ -28,7 +28,8 @@ assert(files.get('/panel.js').includes("const ORIGIN='"+api.origin+"';"));
 assert(!files.get('/panel.js').includes('.supabase.co')&&!files.get('/client.js').includes('.supabase.co'),'hosted API must not appear in served client/panel');
 files.set('/legacy-client.js',legacySource);
 files.set('/legacy.html','<!doctype html><html lang="en"><meta charset="utf-8"><title>Legacy R0.58 client fixture</title><script src="/sdk.js"></script><script src="/legacy-client.js"></script></html>');
-files.set('/current.html','<!doctype html><html lang="en"><meta charset="utf-8"><title>Current R0.60 client fixture</title><script src="/sdk.js"></script><script src="/client.js"></script></html>');
+files.set('/encrypted-backup.js',readFileSync('src/js/services/encrypted-backup.js','utf8'));
+files.set('/current.html','<!doctype html><html lang="en"><meta charset="utf-8"><title>Current R0.60 client fixture</title><script src="/sdk.js"></script><script src="/encrypted-backup.js"></script><script src="/client.js"></script></html>');
 const server=createServer((req,res)=>{
  const body=files.get(req.url);if(body===undefined){res.writeHead(404);return res.end();}
  res.writeHead(200,{'Content-Type':(req.url==='/'||req.url.endsWith('.html'))?'text/html; charset=utf-8':'text/javascript; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self'; connect-src "+api.origin+"; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'",'Cache-Control':'no-store'});
@@ -121,12 +122,13 @@ try{
    await send('Page.navigate',{url:'http://127.0.0.1:8542/'+route});
    await wait('typeof CollaborationClient==="function"&&typeof CollaborationObservation==="object"','client scripts loaded');
    await invoke(async ({email,password,key})=>{
-     window.dropTerminalResponse=false;
+     window.dropTerminalResponse=false;window.dropQueueResponse=false;
      window.realClient=new CollaborationClient({publishableKey:key,createClient:(url,k,opts)=>supabase.createClient(url,k,{...opts,global:{fetch:async(input,init)=>{
        const u=new URL(typeof input==='string'?input:input.url);
        if(!['127.0.0.1','localhost'].includes(u.hostname)||u.port!=='54321'||u.protocol!=='http:')throw Error('nonlocal request');
        const res=await fetch(input,init);
        if(window.dropTerminalResponse&&u.pathname==='/rest/v1/rpc/collab_segmented_restore_terminal'&&res.ok){window.dropTerminalResponse=false;throw Error('synthetic lost response after successful real HTTP');}
+       if(window.dropQueueResponse&&u.pathname==='/rest/v1/rpc/collab_change_shared_contribution_in_lot'&&res.ok){window.dropQueueResponse=false;throw Error('synthetic lost queued response after successful real HTTP');}
        return res;
      }}})});
      await realClient.signIn(email,password);
@@ -204,8 +206,53 @@ try{
  assert.equal(await invoke(async(scope)=>CollaborationObservation.SegmentedPublicationJournal.run(scope,async saved=>saved),scope),null);
  assert.equal(pg("select count(*) from zscore_private.segmented_restore_publications where organization_id='"+scope.organizationId+"'::uuid and request_id='"+record.refs.request_key+"'::uuid"),'0');
  console.log('PASS current client recovers exact proof after navigation, rejects altered proof, acknowledges and clears only journal');
- await evaluate('realClient.signOut()');
  console.log('RESULT 3 real client compatibility and journal groups PASS');
+
+ stage='real encrypted queue and lost HTTP reply';
+ const queue=await invoke(async(scope)=>{
+   const c=realClient,O=CollaborationObservation,Q=O.DurableClinicalQueue,sc={target_org:scope.organizationId,target_service:scope.serviceId};
+   const lot=await c.rpc('collab_create_shared_lot',{...sc,lot_name:'Queue synthetic lot',request_key:crypto.randomUUID()});
+   const observation={schemaVersion:1,growthProfile:'who',ageMode:'months',measurementDate:'2026-11-01',ageYears:2,ageMonths:3,gender:'F',position:'H',oedema:'n',weight:12000,height:88,muac:130,careProtocol:'niger2025',maternalRisk:'n'};
+   const contribution=await c.rpc('collab_create_shared_contribution',{...sc,target_lot:lot,subject_key:crypto.randomUUID(),visit_key:crypto.randomUUID(),observation,request_key:crypto.randomUUID()});
+   const item={account:scope.accountId,org:scope.organizationId,service:scope.serviceId,lot,name:'collab_change_shared_contribution',payload:{...sc,target_contribution:contribution.id,operation:'submit',expected_revision:1,new_observation:null,reason:null,request_key:crypto.randomUUID()}};
+   const phrase='Synthetic queue phrase '+crypto.randomUUID();
+   const out=await Q.using(async store=>{
+     const entry=await Q.enqueue(store,scope,lot,item,phrase,{requireEmpty:true});
+     const raw=await store.peek(await Q.slot(scope,lot));
+     if(!(raw.blob instanceof Blob)|| (await raw.blob.text()).includes(item.payload.target_contribution))throw Error('queue plaintext');
+     let denied=false;try{await Q.replayNext(store,c,scope,lot,phrase,{verify:()=>true});}catch(e){denied=e.code==='invalid_input';}
+     if(!denied)throw Error('unconfirmed replay permitted');
+     window.dropQueueResponse=true;
+     let lost=false;try{await Q.replayNext(store,c,scope,lot,phrase,{confirmed:true,expectedToken:entry.token,verify:()=>true,dispatch:i=>O.scopedClinicalTransport(c,scope,lot,i)});}catch{lost=true;}
+     if(!lost)throw Error('queue loss not injected');
+     const preserved=await Q.peek(store,scope,lot,phrase);if(preserved.token!==entry.token)throw Error('head changed');
+     return {token:entry.token,request:entry.item.payload.request_key};
+   });
+   return {...out,lot,phrase,contribution:contribution.id};
+ },scope);
+ const countSql="select count(*) from zscore_private.shared_contribution_events where organization_id='"+scope.organizationId+"'::uuid and contribution_id='"+queue.contribution+"'::uuid and request_id='"+queue.request+"'::uuid and action='submit'";
+ assert.equal(pg(countSql),'1');
+ console.log('PASS encrypted IndexedDB queue retained after genuine successful HTTP response loss');
+ await evaluate('realClient.signOut()');
+ assert.equal(await openClient('current.html'),accountId);
+ const replay=await invoke(async({scope,queue})=>{
+   const c=realClient,O=CollaborationObservation,Q=O.DurableClinicalQueue;
+   return Q.using(async store=>{
+     let bad=false;try{await Q.peek(store,scope,queue.lot,'Incorrect synthetic phrase');}catch(e){bad=e.code==='recovery_invalid';}if(!bad)throw Error('wrong passphrase accepted');
+     const saved=await Q.peek(store,scope,queue.lot,queue.phrase);
+     if(saved.token!==queue.token||saved.item.payload.request_key!==queue.request)throw Error('head changed across reload');
+     const options={confirmed:true,expectedToken:saved.token,dispatch:i=>O.scopedClinicalTransport(c,scope,queue.lot,i)};
+     let invalid=false;try{await Q.replayNext(store,c,scope,queue.lot,queue.phrase,{...options,verify:()=>false});}catch(e){invalid=e.code==='invalid_response';}
+     if(!invalid||!await Q.status(store,scope,queue.lot))throw Error('invalid reply removed queue');
+     const result=await Q.replayNext(store,c,scope,queue.lot,queue.phrase,{...options,verify:(r,i)=>r.id===i.payload.target_contribution&&r.status==='submitted'&&r.revision===i.payload.expected_revision+1});
+     return {removed:result.removed,requestKey:result.requestKey,remaining:await Q.status(store,scope,queue.lot)};
+   });
+ },{scope,queue});
+ assert.equal(replay.removed,true);assert.equal(replay.requestKey,queue.request);assert.equal(replay.remaining,false);assert.equal(pg(countSql),'1');
+ console.log('PASS encrypted queue reload, wrong password refusal, invalid response retained, exact UUID replay and one server event');
+ console.log('RESULT 2 real encrypted queue groups PASS');
+
+ await evaluate('realClient.signOut()');
 
 }catch(e){console.error('Browser stage failed: '+stage+' — '+e.message);console.error('Browser response paths/status only: '+JSON.stringify(responses.slice(-30)));console.error('Browser transport failures: '+JSON.stringify(failures.slice(-12)));try{console.error('Browser form diagnostic: '+JSON.stringify(await readDiagnostic()));}catch{}process.exitCode=1;}
 finally{try{pg('update zscore_private.clinical_gate set synthetic_enabled=false where singleton');assert.equal(pg('select synthetic_enabled from zscore_private.clinical_gate'),'f');}catch{process.exitCode=1;console.error('Synthetic gate close verification failed');}ws?.close();chrome.kill();await new Promise(r=>server.close(r));}
