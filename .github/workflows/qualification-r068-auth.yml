@@ -14,8 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        otp: [8]
-        variant: [baseline]
+        otp: [6, 7, 8, 9, 10]
+        variant: [candidate]
     env:
       OTP_LENGTH: ${{ matrix.otp }}
       OTP_VARIANT: ${{ matrix.variant }}
@@ -79,6 +79,12 @@ jobs:
           else:
               setval('auth.email.template.confirmation','subject','"Synthetic confirmation"')
               setval('auth.email.template.confirmation','content_path','"./supabase/templates/confirmation.html"')
+          (templates/'recovery.html').write_text('<p>Reset password. ZSCORE_RECOVERY: {{ .Token }}</p>')
+          if not re.search(r'(?m)^\[auth\.email\.template\.recovery\][ \t]*$',s):
+              s+='\n[auth.email.template.recovery]\nsubject = "Synthetic recovery"\ncontent_path = "./supabase/templates/recovery.html"\n'
+          else:
+              setval('auth.email.template.recovery','subject','"Synthetic recovery"')
+              setval('auth.email.template.recovery','content_path','"./supabase/templates/recovery.html"')
           p.write_text(s)
           PY
           supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > "$RUNNER_TEMP/zscore-start.log" 2>&1 || { echo "Local stack failed to start"; tail -n 15 "$RUNNER_TEMP/zscore-start.log" | grep -Ei 'error|failed|unhealthy|no space' | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/[redacted]/g' || true; exit 1; }
@@ -108,6 +114,9 @@ jobs:
       - name: Apply candidate only to ephemeral runner checkout
         if: matrix.variant == 'candidate'
         run: node .github/qualification/r068-otp-candidate.mjs
+      - name: Targeted Auth and UI unit regression
+        if: matrix.otp == 8
+        run: node --test tools/public-tests/collaboration-client.test.cjs tools/public-tests/collaboration-account.test.cjs
       - name: Actual browser OTP and TOTP contracts
         run: node .github/qualification/r068-otp-browser.mjs
       - name: Close synthetic gate and stop isolated stack

@@ -9,7 +9,7 @@ const api=new URL(status.API_URL);
 assert(['localhost','127.0.0.1'].includes(api.hostname)&&api.port==='54321'&&api.protocol==='http:');
 const key=status.PUBLISHABLE_KEY;
 assert(typeof key==='string'&&/^sb_publishable_[A-Za-z0-9_-]{16,256}$/.test(key),'local publishable key missing');
-const otpLength=Number(process.env.OTP_LENGTH);const variant=process.env.OTP_VARIANT;assert([6,8].includes(otpLength)&&['baseline','candidate'].includes(variant));
+const otpLength=Number(process.env.OTP_LENGTH);const variant=process.env.OTP_VARIANT;assert([6,7,8,9,10].includes(otpLength)&&['baseline','candidate'].includes(variant));
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 const pg=sql=>execFileSync('psql',['-XqAt','-v','ON_ERROR_STOP=1','-c',sql],{encoding:'utf8',env:{...process.env,PGHOST:'127.0.0.1',PGPORT:'54322',PGDATABASE:'postgres',PGUSER:'postgres',PGPASSWORD:'postgres'}}).trim();
 const legacySha='972d7bc4e91ae20907f575d4310366c91491586b';
@@ -84,9 +84,9 @@ try{
  const field=await evaluate('(()=>{const i=document.querySelector("input[name=code]");return {pattern:i.pattern,maxLength:i.maxLength,type:i.type};})()');
  assert.equal(field.type,'text','OTP must preserve leading zeros');
  const check=async code=>evaluate('(()=>{const i=document.querySelector("input[name=code]");i.value='+JSON.stringify(code)+';return i.checkValidity();})()');
- assert.equal(await check('12345'),false);assert.equal(await check('1234567'),false);assert.equal(await check('123456789'),false);
+ assert.equal(await check('12345'),false);assert.equal(await check('12345678901'),false);assert.equal(await check('12345a'),false);for(const n of [6,7,8,9,10])assert.equal(await check('0'+'1'.repeat(n-1)),true);assert.equal(field.maxLength,10);
  assert.equal(await check('012345'),true);
- assert.equal(await check('01234567'),variant==='candidate');
+ assert.equal(await check('01234567'),true);
  if(otpLength===8&&variant==='baseline'){
    assert.equal(await check(otp),false,'baseline unexpectedly accepts 8 digits');
    const denied=await evaluate('(async()=>{const c=new CollaborationClient({createClient:(...args)=>supabase.createClient(...args),publishableKey:'+JSON.stringify(key)+'});try{await c.verifyEmailCode('+JSON.stringify(email)+','+JSON.stringify(otp)+',"signup");return false;}catch(e){return e.code==="invalid_input";}})()');
@@ -113,6 +113,35 @@ try{
  await submit({totp:currentCode()});
  await wait('document.querySelector("input[name=profile]")!==null','AAL2 organizations view');
  console.log('PASS real browser SDK TOTP enrollment and challenge');
+ stage='browser recovery with existing MFA';
+ await send('Page.reload');await wait('document.querySelector("input[name=password]")!==null','reloaded sign in');
+ await evaluate('(()=>{const f=document.querySelector("dialog form");const input=f.elements.namedItem("email");input.value='+JSON.stringify(email)+';const button=f.querySelector("[data-label=password] button");if(!button)throw Error("forgot button");button.click();return true;})()');
+ await wait('!document.querySelector("input[name=password]")&&document.querySelector("input[name=email]")','recovery request form');
+ await submit({email});
+ await wait('document.querySelector("input[name=code]")!==null','recovery code form');
+ let recovery;
+ for(let i=0;i<30&&!recovery;i++){
+  const list=await(await fetch('http://127.0.0.1:54324/api/v1/messages')).json();
+  for(const m of list.messages?.filter(x=>x.To?.some(y=>y.Address===email))||[]){
+   const d=await(await fetch('http://127.0.0.1:54324/api/v1/message/'+encodeURIComponent(m.ID))).json();
+   const body=String(d.Text??'')+' '+String(d.HTML??'');
+   if(/reset|recover/i.test(body)){recovery=body.match(new RegExp('ZSCORE_RECOVERY:\\s*(\\d{'+otpLength+'})(?!\\d)'))?.[1];if(recovery)break;}
+  }
+  if(!recovery)await pause(1000);
+ }
+ assert(recovery,'recovery OTP missing');
+ await submit({email,code:recovery});
+ await wait('document.querySelector("input[name=totp]")!==null','existing MFA required before password reset');
+ assert.equal(await evaluate('document.querySelector("input[name=newPassword]")===null'),true);
+ while(Math.floor(Date.now()/30000)===lastStep||Date.now()%30000>25000)await pause(500);
+ await submit({totp:currentCode()});
+ await wait('document.querySelector("input[name=newPassword]")!==null','password reset after MFA');
+ const newPassword='T!'+randomBytes(24).toString('hex');
+ await submit({newPassword,confirmPassword:newPassword,nonce:''});
+ await wait('document.querySelector("input[name=password]")!==null','signed out after reset');
+ const signIn=await fetch(new URL('/auth/v1/token?grant_type=password',api),{method:'POST',headers:{apikey:key,'content-type':'application/json'},body:JSON.stringify({email,password:newPassword})});
+ assert.equal(signIn.status,200,'new password login failed');
+ console.log('PASS actual panel recovery OTP, existing MFA, password reset and fresh password login');
  }
  console.log('RESULT OTP contract '+variant+' '+otpLength+' PASS');
 }catch(e){console.error('Browser stage failed: '+stage+' — '+e.message);console.error('Browser response paths/status only: '+JSON.stringify(responses.slice(-30)));console.error('Browser transport failures: '+JSON.stringify(failures.slice(-12)));try{console.error('Browser form diagnostic: '+JSON.stringify(await readDiagnostic()));}catch{}process.exitCode=1;}
