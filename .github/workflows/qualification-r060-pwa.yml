@@ -1,0 +1,29 @@
+name: Signed R0.60 full PWA offline qualification
+on:
+  push:
+    branches: [qualification/r060-pwa-20261207]
+permissions:
+  contents: read
+concurrency:
+  group: qualification-r060-pwa
+  cancel-in-progress: false
+jobs:
+  pwa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Verify exact signed application baseline
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor 5dd06f508c47e7199f71267ae9bbf83d642db9e3 HEAD
+          test -z "$(git diff --name-only 5dd06f508c47e7199f71267ae9bbf83d642db9e3 HEAD -- src supabase tools package.json package-lock.json)"
+          node -e "const m=require('./src/release-manifest.json');if(m.id!=='03c509cb6a5dfa6875a474b9d5e60832792c50e0754d0efdf23fd38d7076ffc3')process.exit(1)"
+      - name: Full unmodified shell and service worker in Chrome
+        run: node .github/qualification/r060-pwa.mjs
