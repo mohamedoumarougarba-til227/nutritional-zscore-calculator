@@ -829,3 +829,54 @@ test('terminal abandonment requires explicit confirmation and exact scoped outco
     await J.run(scope,async(saved,reserve,ack)=>{assert.deepEqual(saved,record);assert.throws(()=>ack({...terminal,account_id:crypto.randomUUID()}),{code:'invalid_response'});assert.throws(()=>ack({...terminal,refs:{...refs,request_key:crypto.randomUUID()}}),{code:'invalid_response'});result=terminal;assert.deepEqual(await J.terminal(client,scope,saved,{abandon:true,confirmed:true}),terminal);ack(terminal);},opts);
     assert.equal(map.size,0);
 });
+
+test('H25 detail filter RPC accepts only bounded dates and exact filter fields',()=>{
+ const p={target_org:id,target_service:factor,from_date:'2026-12-01',to_date:'2026-12-08',target_lot:null,target_member:id,current_status:'validated',event_action:'validate'};
+ assert.deepEqual(validatedRpc('collab_service_activity_detail',p),p);
+ for(const bad of [{...p,actor_id:id},{...p,event_action:'edit'},{...p,current_status:'draft'},{...p,to_date:'2028-01-01'}])assert.throws(()=>validatedRpc('collab_service_activity_detail',bad),{code:'invalid_input'});
+});
+
+test('email OTP supports all provider lengths with leading zeros, TOTP and nonce stay strict',async()=>{
+ for(const purpose of ['signup','recovery'])for(const n of [6,7,8,9,10]){
+  const {client,calls}=fixture();const token='0'+'1'.repeat(n-1);
+  await client.verifyEmailCode('test@example.invalid',token,purpose);
+  assert.equal(calls.find(x=>x[0]==='otp')[1].token,token);
+  assert.equal(calls.find(x=>x[0]==='otp')[1].type,purpose==='signup'?'email':'recovery');
+ }
+ for(const code of ['12345','12345678901','12 3456','12345a','１２３４５６',123456]){
+  const {client,calls}=fixture();await assert.rejects(client.verifyEmailCode('test@example.invalid',code,'signup'),{code:'invalid_input'});assert.equal(calls.length,0);
+ }
+ const {client,calls}=fixture();await client.signIn('test@example.invalid','test-password');
+ for(const n of [7,8,9,10])await assert.rejects(client.verifyTotp(factor,'1'.repeat(n)),{code:'invalid_input'});
+ assert.equal(calls.filter(x=>x[0]==='verify').length,0);
+ await client.verifyTotp(factor,'012345');assert.equal(client.state.phase,'ready');
+ for(const n of [7,9,10])await assert.rejects(client.changePassword('new-test-password','1'.repeat(n)),{code:'invalid_input'});
+});
+
+test('email change rejects AAL1, binds exact account and pending addresses, retains partial confirmation then revokes sessions',async()=>{
+ const a=fixture();await a.client.signIn('old@example.invalid','test-password');await assert.rejects(a.client.requestEmailChange('new@example.invalid'),{code:'mfa_required'});assert(!a.calls.some(x=>x[0]==='update'));
+ const {client,sdk,calls}=fixture({aal:'aal2'});let email='old@example.invalid',pending=null,first=false;
+ sdk.auth.getUser=async()=>ok({user:{id,email,new_email:pending,email_confirmed_at:'now',is_anonymous:false}});
+ sdk.auth.updateUser=async p=>{calls.push(['update',p]);pending=p.email;return ok({});};
+ sdk.auth.verifyOtp=async p=>{calls.push(['otp',p]);if(!first){first=true;return ok({user:null,session:null});}email=pending;pending=null;return ok({user:{id}});};
+ await client.signIn(email,'test-password');await assert.rejects(client.requestEmailChange(email),{code:'invalid_input'});
+ const ctx=await client.requestEmailChange('new@example.invalid');assert.equal(ctx.current,email);assert.equal(ctx.pending,'new@example.invalid');
+ await assert.rejects(client.requestEmailChange('other@example.invalid'),{code:'email_change_uncertain'});
+ await assert.rejects(client.confirmEmailChange('old','12345678',{...ctx,accountId:factor}),{code:'email_change_uncertain'});
+ await assert.rejects(client.confirmEmailChange('old','12345',ctx),{code:'invalid_input'});assert.equal(calls.filter(x=>x[0]==='otp').length,0);
+ assert.equal((await client.confirmEmailChange('old','01234567',ctx)).completed,false);assert.equal(client.state.phase,'ready');
+ assert.equal((await client.confirmEmailChange('new','0123456789',ctx)).completed,true);assert.equal(client.state.phase,'signed_out');assert.deepEqual(calls.at(-1),['logout',{scope:'global'}]);
+});
+
+test('session backup schedule is opt-in, scope bound, no traffic before due or after stop',async()=>{
+ const {AutomaticServiceBackup}=require('../../src/js/services/collaboration-client.js');
+ const scope={kind:'organization',accountId:id,organizationId:factor,serviceId:challenge};
+ let calls=0;const directory={kind:'directory',getFileHandle:async()=>{calls++;throw Error('unexpected file access');}};
+ const job=new AutomaticServiceBackup(scope,directory,24,1000);
+ const locks={request:async()=>{calls++;return null;}},client={state:{phase:'ready',accountId:id}};
+ assert.equal(await job.tick(client,{active:()=>true,clock:()=>999,locks}),null);
+ assert.equal(await job.tick(client,{active:()=>false,clock:()=>1000,locks}),null);
+ assert.equal(await job.tick({state:{phase:'ready',accountId:factor}},{active:()=>true,clock:()=>1000,locks}),null);
+ assert.equal(calls,0);job.stop();assert.equal(await job.tick(client,{active:()=>true,clock:()=>1000,locks}),null);assert.equal(calls,0);
+ assert.throws(()=>new AutomaticServiceBackup(scope,directory,0),{code:'invalid_input'});
+});

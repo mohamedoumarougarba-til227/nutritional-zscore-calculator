@@ -9,7 +9,7 @@ fr:{account:'Compte collaboratif',pilot:'Accès collaboratif en qualification',w
 en:{account:'Collaborative account',pilot:'Collaborative access under qualification',warning:'Account and organization features are available for testing only. Do not enter patient data. Your personal records remain on this device.',login:'Sign in',signup:'Create account',recover:'Forgot password',confirm:'Confirm email',email:'Email address',password:'Password',newPassword:'New password (minimum 12 characters)',code:'Email code (6 digits)',totp:'Code from your authenticator app',verify:'Verify',resend:'Resend code',back:'Back',close:'Close',busy:'Working…',sent:'If the request is eligible, an email will be sent. Check your inbox.',mfa:'Two-factor authentication required',setup:'Set up TOTP',secret:'Add a time-based Z-Score Niger account to an authenticator app using this setup key. Do not share the key.',cancel:'Cancel setup',logout:'Sign out',logoutAll:'Sign out all devices',logoutConfirm:'Sign out on all devices?',ready:'Verified account · MFA active',orgs:'My organizations',services:'Services',refresh:'Refresh',next:'Next page',first:'First page',empty:'No entries on this page.',name:'Organization name',profile:'Your display name',serviceName:'Service name',createOrg:'Create organization',createService:'Create service',quota:'Creation quota',orgLimit:'Organizations created',svcLimit:'Services created',unverified:'Unverified',verified:'Verified',owner:'Owner',admin:'Administrator',member:'Member',manager:'Manager',contributor:'Contributor',reader:'Reader',none:'No service authorization',personal:'Calculations and backups remain personal. No automatic transfer.',changePassword:'Change password',reauth:'Request security code',nonce:'Security code (if requested)',changed:'Password changed. Sign in again.',retry:'The previous request has an uncertain outcome. Retry with the same values before starting another.',generic:'Operation unavailable. Check your connection and permissions, then retry.',invalid:'Check the fields.',mfaError:'Invalid code or insufficient authentication.',rate:'Limit reached. Try again later.',remote:'Local session closed. Remote sign-out is unconfirmed.',conflict:'Conflict or outdated request. Refresh before proceeding.',platform:'Quota administration',accounts:'Accounts',limitOrgs:'Organization quota (blank = default)',limitServices:'Service quota (blank = default)',reason:'Reason for change',saveQuota:'Save override',quotaSaved:'Quota saved.',noTarget:'Select an account',created:'Creation confirmed.'},
 ar:{account:'الحساب التعاوني',pilot:'وصول تعاوني قيد التحقق',warning:'وظائف الحساب والمؤسسات متاحة للاختبار فقط. لا تدخل بيانات المرضى. تبقى سجلاتك الشخصية على هذا الجهاز.',login:'تسجيل الدخول',signup:'إنشاء حساب',recover:'نسيت كلمة المرور',confirm:'تأكيد البريد الإلكتروني',email:'البريد الإلكتروني',password:'كلمة المرور',newPassword:'كلمة مرور جديدة (12 حرفًا على الأقل)',code:'رمز البريد الإلكتروني (6 أرقام)',totp:'رمز تطبيق المصادقة',verify:'تحقق',resend:'إعادة إرسال الرمز',back:'رجوع',close:'إغلاق',busy:'جارٍ التنفيذ…',sent:'إذا كان الطلب مؤهلًا فستتلقى رسالة بريد إلكتروني. تحقق من بريدك.',mfa:'المصادقة الثنائية مطلوبة',setup:'إعداد TOTP',secret:'أضف حساب Z-Score Niger إلى تطبيق المصادقة باستخدام مفتاح الإعداد الزمني هذا. لا تشارك المفتاح.',cancel:'إلغاء الإعداد',logout:'تسجيل الخروج',logoutAll:'تسجيل الخروج من كل الأجهزة',logoutConfirm:'هل تريد تسجيل الخروج من كل الأجهزة؟',ready:'حساب مؤكد · مصادقة ثنائية نشطة',orgs:'مؤسساتي',services:'الخدمات',refresh:'تحديث',next:'الصفحة التالية',first:'الصفحة الأولى',empty:'لا توجد عناصر في هذه الصفحة.',name:'اسم المؤسسة',profile:'اسمك المعروض',serviceName:'اسم الخدمة',createOrg:'إنشاء مؤسسة',createService:'إنشاء خدمة',quota:'حصة الإنشاء',orgLimit:'المؤسسات المنشأة',svcLimit:'الخدمات المنشأة',unverified:'غير موثقة',verified:'موثقة',owner:'المالك',admin:'المشرف',member:'عضو',manager:'المسؤول',contributor:'المساهم',reader:'القارئ',none:'لا صلاحية خدمة',personal:'تبقى الحسابات والنسخ الاحتياطية شخصية. لا نقل تلقائي.',changePassword:'تغيير كلمة المرور',reauth:'طلب رمز الأمان',nonce:'رمز الأمان (عند الطلب)',changed:'تم تغيير كلمة المرور. سجل الدخول مرة أخرى.',retry:'نتيجة الطلب السابق غير مؤكدة. أعد المحاولة بالقيم نفسها قبل بدء طلب آخر.',generic:'العملية غير متاحة. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.',invalid:'تحقق من الحقول.',mfaError:'رمز غير صالح أو مصادقة غير كافية.',rate:'تم بلوغ الحد. حاول لاحقًا.',remote:'أغلقت الجلسة المحلية. لم يتأكد تسجيل الخروج البعيد.',conflict:'تعارض أو طلب قديم. حدّث قبل المتابعة.',platform:'إدارة الحصص',accounts:'الحسابات',limitOrgs:'حصة المؤسسات (فارغ = افتراضي)',limitServices:'حصة الخدمات (فارغ = افتراضي)',reason:'سبب التغيير',saveQuota:'حفظ التجاوز',quotaSaved:'تم حفظ الحصة.',noTarget:'اختر حسابًا',created:'تم تأكيد الإنشاء.'}
 };
-const extraLabels={"fr":{"loginTitle":"Bienvenue","loginIntro":"Connectez-vous à votre espace de travail.","signupTitle":"Créer votre compte","signupIntro":"Un compte gratuit pour collaborer avec votre équipe.","recoverTitle":"Mot de passe oublié ?","recoverIntro":"Saisissez votre adresse pour recevoir un code de réinitialisation.","verifyTitle":"Vérifiez votre adresse","verifyIntro":"Saisissez le code reçu par e-mail.","recoveryTitle":"Vérifiez votre identité","mfaTitle":"Sécurisez votre compte","mfaIntro":"Utilisez votre application d’authentification pour continuer.","passwordTitle":"Choisir un nouveau mot de passe","confirmPassword":"Confirmer le mot de passe","passwordRule":"12 caractères minimum","passwordMatch":"Les deux mots de passe correspondent","passwordMismatch":"Les mots de passe ne correspondent pas.","show":"Afficher","hide":"Masquer","emailHint":"nom@exemple.com","codeHint":"000000","passwordHint":"Votre mot de passe","noAccount":"Pas encore de compte ?","hasAccount":"Déjà un compte ?","confirmLink":"J’ai déjà reçu un code","resendWait":"Renvoyer dans","sendCode":"Envoyer le code","backLogin":"Retour à la connexion","chooseFactor":"Méthode de vérification","forgot":"Mot de passe oublié ?","pilotShort":"Accès d’essai · aucune donnée patient","brandSub":"Espace collaboratif"},"en":{"loginTitle":"Welcome back","loginIntro":"Sign in to your workspace.","signupTitle":"Create your account","signupIntro":"A free account to collaborate with your team.","recoverTitle":"Forgot password?","recoverIntro":"Enter your email to receive a reset code.","verifyTitle":"Verify your email","verifyIntro":"Enter the code sent to your email.","recoveryTitle":"Verify your identity","mfaTitle":"Secure your account","mfaIntro":"Use your authenticator app to continue.","passwordTitle":"Choose a new password","confirmPassword":"Confirm password","passwordRule":"At least 12 characters","passwordMatch":"Passwords match","passwordMismatch":"Passwords do not match.","show":"Show","hide":"Hide","emailHint":"name@example.com","codeHint":"000000","passwordHint":"Your password","noAccount":"New here?","hasAccount":"Already registered?","confirmLink":"I already have a code","resendWait":"Resend in","sendCode":"Send code","backLogin":"Back to sign in","chooseFactor":"Verification method","forgot":"Forgot password?","pilotShort":"Testing access · no patient data","brandSub":"Collaborative workspace"},"ar":{"loginTitle":"مرحبًا بعودتك","loginIntro":"سجّل الدخول إلى مساحة عملك.","signupTitle":"إنشاء حسابك","signupIntro":"حساب مجاني للتعاون مع فريقك.","recoverTitle":"نسيت كلمة المرور؟","recoverIntro":"أدخل بريدك الإلكتروني لتلقي رمز إعادة التعيين.","verifyTitle":"تأكيد بريدك الإلكتروني","verifyIntro":"أدخل الرمز المرسل إلى بريدك الإلكتروني.","recoveryTitle":"تحقق من هويتك","mfaTitle":"أمّن حسابك","mfaIntro":"استخدم تطبيق المصادقة للمتابعة.","passwordTitle":"اختر كلمة مرور جديدة","confirmPassword":"تأكيد كلمة المرور","passwordRule":"12 حرفًا على الأقل","passwordMatch":"كلمتا المرور متطابقتان","passwordMismatch":"كلمتا المرور غير متطابقتين.","show":"إظهار","hide":"إخفاء","emailHint":"name@example.com","codeHint":"000000","passwordHint":"كلمة مرورك","noAccount":"ليس لديك حساب؟","hasAccount":"لديك حساب بالفعل؟","confirmLink":"لدي رمز بالفعل","resendWait":"إعادة الإرسال بعد","sendCode":"إرسال الرمز","backLogin":"العودة إلى تسجيل الدخول","chooseFactor":"طريقة التحقق","forgot":"نسيت كلمة المرور؟","pilotShort":"وصول تجريبي · بدون بيانات مرضى","brandSub":"مساحة العمل التعاونية"}};
+const extraLabels={"fr":{"loginTitle":"Bienvenue","loginIntro":"Connectez-vous à votre espace de travail.","signupTitle":"Créer votre compte","signupIntro":"Un compte gratuit pour collaborer avec votre équipe.","recoverTitle":"Mot de passe oublié ?","recoverIntro":"Saisissez votre adresse pour recevoir un code de réinitialisation.","verifyTitle":"Vérifiez votre adresse","verifyIntro":"Saisissez le code reçu par e-mail.","recoveryTitle":"Vérifiez votre identité","mfaTitle":"Sécurisez votre compte","mfaIntro":"Utilisez votre application d’authentification pour continuer.","passwordTitle":"Choisir un nouveau mot de passe","confirmPassword":"Confirmer le mot de passe","passwordRule":"12 caractères minimum","passwordMatch":"Les deux mots de passe correspondent","passwordMismatch":"Les mots de passe ne correspondent pas.","show":"Afficher","hide":"Masquer","emailHint":"nom@exemple.com","codeHint":"000000","autoBackupTitle":"Sauvegarde automatique de session","autoBackupHelp":"Choisissez un dossier local autorisé. Une archive chiffrée vérifiée est créée immédiatement, puis selon l’intervalle tant que cet espace reste ouvert, visible et connecté. Aucune suppression ni sauvegarde lorsque l’application est fermée. Gardez une copie indépendante.","autoBackupInterval":"Intervalle","autoBackupStart":"Choisir le dossier et démarrer","autoBackupStop":"Arrêter les sauvegardes","autoBackupNext":"Prochaine sauvegarde au plus tôt","autoBackupDone":"Archive automatique créée et relue","emailCodeHint":"Code à 6–10 chiffres","emailChangeTitle":"Modifier l’adresse e-mail","emailChangeIntro":"Vérifiez les deux boîtes de réception. Les données et droits du compte restent liés au même identifiant.","emailChangeCurrent":"Adresse actuelle","emailChangePending":"Nouvelle adresse en attente","emailChangeTwo":"Confirmez un code pour chaque adresse. Si un code a déjà été validé, choisissez l’autre adresse. Après confirmation complète, reconnectez-vous.","emailChangeOldCode":"Code ancienne adresse","emailChangeNewCode":"Code nouvelle adresse","newEmail":"Nouvelle adresse e-mail","emailChangeSent":"Demande en cours. Vérifiez les deux boîtes de réception.","emailChangePartial":"Code accepté. Le changement reste en attente de l’autre confirmation.","emailChangeDone":"Adresse modifiée. Reconnectez-vous avec la nouvelle adresse.","emailChangeRemote":"Adresse modifiée, révocation distante non confirmée. Reconnectez-vous et vérifiez vos sessions.","emailChangeUncertain":"État non confirmé. Reconnectez-vous et vérifiez l’adresse actuelle et la demande en attente.","emailCodeError":"Code incorrect ou expiré. Vérifiez le dernier courriel reçu ou demandez un nouveau code.","activityDetailTitle":"Détail filtré et tendances","activityDetailHelp":"Activité UTC : membre = auteur de l’événement, statut = état actuel de la contribution. Les choix de lot et de membre viennent des pages affichées. Aucun dossier patient n’est inclus.","activityAll":"Tous","target_lot":"Lot","target_member":"Auteur de l’événement","current_status":"Statut actuel","event_action":"Type d’événement","activityAllSubmissions":"Soumissions (toutes)","activityDaily":"Activité par jour","passwordHint":"Votre mot de passe","noAccount":"Pas encore de compte ?","hasAccount":"Déjà un compte ?","confirmLink":"J’ai déjà reçu un code","resendWait":"Renvoyer dans","sendCode":"Envoyer le code","backLogin":"Retour à la connexion","chooseFactor":"Méthode de vérification","forgot":"Mot de passe oublié ?","pilotShort":"Accès d’essai · aucune donnée patient","brandSub":"Espace collaboratif"},"en":{"loginTitle":"Welcome back","loginIntro":"Sign in to your workspace.","signupTitle":"Create your account","signupIntro":"A free account to collaborate with your team.","recoverTitle":"Forgot password?","recoverIntro":"Enter your email to receive a reset code.","verifyTitle":"Verify your email","verifyIntro":"Enter the code sent to your email.","recoveryTitle":"Verify your identity","mfaTitle":"Secure your account","mfaIntro":"Use your authenticator app to continue.","passwordTitle":"Choose a new password","confirmPassword":"Confirm password","passwordRule":"At least 12 characters","passwordMatch":"Passwords match","passwordMismatch":"Passwords do not match.","show":"Show","hide":"Hide","emailHint":"name@example.com","codeHint":"000000","autoBackupTitle":"Session automatic backup","autoBackupHelp":"Choose an authorized local folder. A verified encrypted archive is created now, then at the selected interval while this workspace remains open, visible and online. No deletion or backup when the app is closed. Keep an independent copy.","autoBackupInterval":"Interval","autoBackupStart":"Choose folder and start","autoBackupStop":"Stop backups","autoBackupNext":"Next backup no earlier than","autoBackupDone":"Automatic archive written and verified","emailCodeHint":"6–10 digit code","emailChangeTitle":"Change email address","emailChangeIntro":"Check both inboxes. Account data and permissions remain linked to the same account ID.","emailChangeCurrent":"Current email","emailChangePending":"Pending new email","emailChangeTwo":"Confirm one code for each address. If a code has already been confirmed, choose the other address. Sign in again after completion.","emailChangeOldCode":"Old email code","emailChangeNewCode":"New email code","newEmail":"New email address","emailChangeSent":"Request pending. Check both inboxes.","emailChangePartial":"Code accepted. The other confirmation is still required.","emailChangeDone":"Email changed. Sign in with your new address.","emailChangeRemote":"Email changed, remote sign-out not confirmed. Sign in again and check your sessions.","emailChangeUncertain":"State unconfirmed. Sign in again and check your current and pending email.","emailCodeError":"Incorrect or expired code. Check the latest email or request a new code.","activityDetailTitle":"Filtered detail and trends","activityDetailHelp":"UTC activity: member = event actor; status = current contribution status. Lot and member choices come from the displayed pages. No patient record is included.","activityAll":"All","target_lot":"Lot","target_member":"Event actor","current_status":"Current status","event_action":"Event type","activityAllSubmissions":"All submissions","activityDaily":"Daily activity","passwordHint":"Your password","noAccount":"New here?","hasAccount":"Already registered?","confirmLink":"I already have a code","resendWait":"Resend in","sendCode":"Send code","backLogin":"Back to sign in","chooseFactor":"Verification method","forgot":"Forgot password?","pilotShort":"Testing access · no patient data","brandSub":"Collaborative workspace"},"ar":{"loginTitle":"مرحبًا بعودتك","loginIntro":"سجّل الدخول إلى مساحة عملك.","signupTitle":"إنشاء حسابك","signupIntro":"حساب مجاني للتعاون مع فريقك.","recoverTitle":"نسيت كلمة المرور؟","recoverIntro":"أدخل بريدك الإلكتروني لتلقي رمز إعادة التعيين.","verifyTitle":"تأكيد بريدك الإلكتروني","verifyIntro":"أدخل الرمز المرسل إلى بريدك الإلكتروني.","recoveryTitle":"تحقق من هويتك","mfaTitle":"أمّن حسابك","mfaIntro":"استخدم تطبيق المصادقة للمتابعة.","passwordTitle":"اختر كلمة مرور جديدة","confirmPassword":"تأكيد كلمة المرور","passwordRule":"12 حرفًا على الأقل","passwordMatch":"كلمتا المرور متطابقتان","passwordMismatch":"كلمتا المرور غير متطابقتين.","show":"إظهار","hide":"إخفاء","emailHint":"name@example.com","codeHint":"000000","autoBackupTitle":"نسخ احتياطي تلقائي أثناء الجلسة","autoBackupHelp":"اختر مجلدًا محليًا مصرحًا به. تُنشأ نسخة مشفرة ومتحقق منها فورًا ثم حسب الفاصل الزمني ما دام مكان العمل مفتوحًا ومرئيًا ومتصلًا. لا حذف ولا نسخ عند إغلاق التطبيق. احتفظ بنسخة مستقلة.","autoBackupInterval":"الفاصل الزمني","autoBackupStart":"اختيار المجلد والبدء","autoBackupStop":"إيقاف النسخ الاحتياطية","autoBackupNext":"موعد النسخ التالي على الأقل","autoBackupDone":"تم إنشاء النسخة التلقائية والتحقق منها","emailCodeHint":"رمز من 6 إلى 10 أرقام","emailChangeTitle":"تغيير عنوان البريد الإلكتروني","emailChangeIntro":"تحقق من صندوقي البريد. تظل البيانات والصلاحيات مرتبطة بمعرّف الحساب نفسه.","emailChangeCurrent":"العنوان الحالي","emailChangePending":"العنوان الجديد قيد الانتظار","emailChangeTwo":"أكد رمزًا لكل عنوان. إذا أكدت أحد الرمزين فاختر العنوان الآخر. سجّل الدخول مجددًا بعد اكتمال العملية.","emailChangeOldCode":"رمز العنوان القديم","emailChangeNewCode":"رمز العنوان الجديد","newEmail":"عنوان البريد الإلكتروني الجديد","emailChangeSent":"الطلب قيد الانتظار. تحقق من صندوقي البريد.","emailChangePartial":"تم قبول الرمز. لا يزال التأكيد الآخر مطلوبًا.","emailChangeDone":"تم تغيير البريد. سجّل الدخول بالعنوان الجديد.","emailChangeRemote":"تم تغيير البريد ولم يتم تأكيد إنهاء الجلسات البعيدة. سجّل الدخول وتحقق من جلساتك.","emailChangeUncertain":"الحالة غير مؤكدة. سجّل الدخول وتحقق من العنوان الحالي والطلب المعلّق.","emailCodeError":"الرمز غير صحيح أو منتهي الصلاحية. تحقق من أحدث رسالة أو اطلب رمزًا جديدًا.","activityDetailTitle":"التفاصيل المصفّاة والاتجاهات","activityDetailHelp":"النشاط بالتوقيت العالمي: العضو هو منفذ الحدث والحالة هي الحالة الحالية للمساهمة. خيارات الدفعة والعضو من الصفحات المعروضة. لا توجد سجلات مرضى.","activityAll":"الكل","target_lot":"الدفعة","target_member":"منفذ الحدث","current_status":"الحالة الحالية","event_action":"نوع الحدث","activityAllSubmissions":"كل عمليات الإرسال","activityDaily":"النشاط اليومي","passwordHint":"كلمة مرورك","noAccount":"ليس لديك حساب؟","hasAccount":"لديك حساب بالفعل؟","confirmLink":"لدي رمز بالفعل","resendWait":"إعادة الإرسال بعد","sendCode":"إرسال الرمز","backLogin":"العودة إلى تسجيل الدخول","chooseFactor":"طريقة التحقق","forgot":"نسيت كلمة المرور؟","pilotShort":"وصول تجريبي · بدون بيانات مرضى","brandSub":"مساحة العمل التعاونية"}};
 for(const lang of Object.keys(extraLabels))Object.assign(labels[lang],extraLabels[lang]);
 const membershipLabels={
  fr:{members:'Membres de l’organisation',editMember:'Modifier le membre',memberRole:'Rôle administratif',memberStatus:'Statut',active:'Actif',suspended:'Suspendu',revoked:'Révoqué',saveMember:'Enregistrer la modification',memberSaved:'Modification confirmée.',memberScope:'Ces rôles ne donnent pas automatiquement accès aux données cliniques.',memberRevoke:'Confirmer la révocation ? Les accès aux services seront également retirés.'},
@@ -370,6 +370,22 @@ function safeActivity(value,params,account,group){
     return Object.freeze({...value,rows:Object.freeze(rows)});
 }
 
+function safeActivityDetail(value,params,account,group){
+    const keys=['first_submissions','submissions','validations','refusals','correction_requests'],fields=['organization_id','service_id','account_id','scope','from_date','to_date','timezone','target_lot','target_member','current_status','event_action','metrics','days'];
+    const count=n=>Number.isSafeInteger(n)&&n>=0,valid=m=>keys.every(k=>count(m[k]))&&m.first_submissions<=m.submissions;
+    if(!transferExact(value,fields)||value.organization_id!==params.target_org||value.service_id!==params.target_service||value.account_id!==account||value.scope!==(group?'service':'self')||value.timezone!=='UTC'||!['from_date','to_date','target_lot','target_member','current_status','event_action'].every(k=>value[k]===params[k])||!transferExact(value.metrics,keys)||!valid(value.metrics)||!Array.isArray(value.days))throw coded('invalid_response');
+    const n=(Date.parse(params.to_date)-Date.parse(params.from_date))/86400000;
+    if(!Number.isInteger(n)||n<1||n>366||value.days.length!==n)throw coded('invalid_response');
+    const total=Object.fromEntries(keys.map(k=>[k,0]));
+    const days=value.days.map((d,i)=>{
+        const date=new Date(Date.parse(params.from_date)+i*86400000).toISOString().slice(0,10);
+        if(!transferExact(d,['day',...keys])||d.day!==date||!valid(d))throw coded('invalid_response');
+        for(const k of keys){total[k]+=d[k];if(!count(total[k]))throw coded('invalid_response');}
+        return Object.freeze({...d});
+    });
+    if(keys.some(k=>total[k]!==value.metrics[k]))throw coded('invalid_response');
+    return Object.freeze({...value,metrics:Object.freeze({...value.metrics}),days:Object.freeze(days)});
+}
 const orgActivityMetrics=Object.freeze(['first_submissions','submissions','validations','refusals','correction_requests']);
 function organizationActivitySummary(rows){
     if(!Array.isArray(rows)||rows.length>PAGE)throw coded('invalid_response');
@@ -632,9 +648,9 @@ class CollaborationAccountPanel{
     #ownershipOffers=[];#ownershipOpen=false;
     #clinicalTarget=null;#clinicalContext=null;
     #workspace=null;#workspaceContext=null;#lots=[];#lotCursor=null;
-    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;#transferPreview=null;#transferInbox=null;#transferWrite=new PendingTransferWrite();#sessionRecovery=new SessionCreationRecovery();#durablePassword=null;#durablePending=false;#durableAvailable=false;#durableCleanup=false;#activity=null;#backup=null;
+    #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;#transferPreview=null;#transferInbox=null;#transferWrite=new PendingTransferWrite();#sessionRecovery=new SessionCreationRecovery();#durablePassword=null;#durablePending=false;#durableAvailable=false;#durableCleanup=false;#activity=null;#backup=null;#autoBackupTimer=null;
     #queuePending=false;#queueAvailable=false;#queueHead=null;#queuePassword=null;#orgActivity=null;#notifications=null;#pendingInvites=null;#platformOverview=null;
-    #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;
+    #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;#emailChange=null;#emailSide='old';
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog,clinicalUI=null){
         this.#dialog=dialog;this.#clinicalUI=clinicalUI;
@@ -666,7 +682,7 @@ class CollaborationAccountPanel{
         input.name=key;input.type=type;input.value=value;input.required=required;input.maxLength=max;input.autocomplete=autocomplete;
         const secret=type==='password';if(type==='email'||secret||['code','totp','nonce'].includes(key))input.dir='ltr';
         if(type==='email'){input.placeholder=this.#t('emailHint');input.spellcheck=false;input.autocapitalize='none';}
-        if(['code','totp','nonce'].includes(key)){input.inputMode='numeric';input.pattern=key==='nonce'?'(?:[0-9]{6}|[0-9]{8})':'[0-9]{6}';input.placeholder=this.#t('codeHint');}
+        if(['code','totp','nonce'].includes(key)){input.inputMode='numeric';input.pattern=key==='code'?'[0-9]{6,10}':key==='nonce'?'(?:[0-9]{6}|[0-9]{8})':'[0-9]{6}';input.placeholder=this.#t(key==='code'?'emailCodeHint':'codeHint');if(key==='code'){const hint=this.#el('span',this.#t('emailCodeHint'),'hint');hint.id='collab-email-code-hint';row.append(hint);input.setAttribute('aria-describedby',hint.id);}}
         if(secret)input.placeholder=this.#t('passwordHint');
         if(['newPassword','confirmPassword'].includes(key))input.minLength=12;
         const control=this.#el('div','','collab-control');if(type==='email'||secret){const icon=this.#el('span','','collab-input-icon');icon.append(this.#glyph(type==='email'?'mail':'lock'));control.append(icon);control.classList.add('has-icon');}control.append(input);
@@ -699,9 +715,9 @@ class CollaborationAccountPanel{
     #clearInvitations(){this.#invitations=[];this.#inviteCursor=null;this.#inviteOpen=false;this.#inviteDelivery=null;}
     #clearOwnership(){this.#ownershipOffers=[];this.#ownershipOpen=false;}
     #clearLot(){this.#transferPreview=null;this.#queuePending=false;this.#queueAvailable=false;this.#queueHead=null;this.#queuePassword=null;this.#durablePassword=null;this.#durablePending=false;this.#durableAvailable=false;this.#durableCleanup=false;this.#transferInbox=null;this.#transferWrite.clear();this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
-    #clearWorkspace(){this.#activity=null;this.#notifications=null;this.#backup=null;this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#lots=[];this.#lotCursor=null;}
+    #clearWorkspace(){this.#stopAutomaticBackup();this.#activity=null;this.#notifications=null;this.#backup=null;this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#lots=[];this.#lotCursor=null;}
     #clearSpaces(){this.#platformOverview=null;this.#pendingInvites=null;this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
-    #afterSignout(){this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
+    #afterSignout(){this.#emailChange=null;this.#emailSide='old';this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
     #error(e){const key=e?.code;
         if(key==='pending_request')return 'retry';
         if(key==='recovery_invalid')return 'recoveryInvalid';
@@ -710,8 +726,11 @@ class CollaborationAccountPanel{
         if(key==='queue_unlock_required')return 'queueRequired';
         if(key==='recovery_storage')return 'durableUnavailable';
         if(['invalid_input','invalid_response','weak_password','invalid_credentials','invalid_public_key'].includes(key))return 'invalid';
+        if(key==='otp_expired'&&['verifySignup','verifyRecovery','emailChange'].includes(this.#view))return 'emailCodeError';
         if(['mfa_required','mfa_verification_failed','otp_expired','unverified_session','invalid_factor'].includes(key))return 'mfaError';
         if(['rate_limited','quota_or_rate_limit'].includes(key))return 'rate';
+        if(key==='email_changed_remote_signout_unconfirmed')return 'emailChangeRemote';
+        if(key==='email_change_uncertain')return 'emailChangeUncertain';
         if(['remote_signout_unconfirmed','password_changed_remote_signout_unconfirmed'].includes(key))return 'remote';
         if(['revision_conflict','request_conflict'].includes(key))return 'conflict';
         return 'generic';
@@ -753,7 +772,7 @@ class CollaborationAccountPanel{
         if(['verifySignup','verifyRecovery'].includes(this.#view)){
             const purpose=this.#view==='verifySignup'?'signup':'recovery';
             this.#heading(body,purpose==='signup'?'verifyTitle':'recoveryTitle','verifyIntro');
-            const form=this.#form(body,'verify',[['email','email',this.#email,true,254,'email'],['code','text','',true,6,'one-time-code']],async d=>{this.#email=d.email.trim();await this.#client.verifyEmailCode(this.#email,d.code,purpose);await this.#afterAuth();});
+            const form=this.#form(body,'verify',[['email','email',this.#email,true,254,'email'],['code','text','',true,10,'one-time-code']],async d=>{this.#email=d.email.trim();await this.#client.verifyEmailCode(this.#email,d.code,purpose);await this.#afterAuth();});
             const resend=this.#inline(form,'code','resend',()=>{const email=form.elements.namedItem('email');if(!email.reportValidity())return;this.#email=email.value.trim();void this.#run(async()=>{this.#cooldown();if(purpose==='signup')await this.#client.resendConfirmation(this.#email);else await this.#client.requestRecovery(this.#email);this.#message='sent';});});
             this.#resendLabel(resend);this.#alternate(body,null,'backLogin',()=>this.#switch('login'));return;
         }
@@ -793,6 +812,31 @@ class CollaborationAccountPanel{
         this.#heading(body,'passwordTitle');
         const form=this.#form(body,'changePassword',[['newPassword','password','',true,128,'new-password'],['confirmPassword','password','',true,128,'new-password'],['nonce','text','',false,8,'one-time-code']],async d=>{await this.#client.changePassword(d.newPassword,d.nonce||null);this.#afterSignout();this.#message='changed';});
         if(!recovery){this.#inline(form,'nonce','reauth',()=>void this.#run(async()=>{await this.#client.requestReauthentication();this.#message='sent';}));this.#alternate(body,null,'back',()=>this.#switch('spaces'));}
+    }
+    #emailChangeView(body){
+        this.#heading(body,'emailChangeTitle','emailChangeIntro');
+        const ctx=this.#emailChange;
+        if(!ctx||ctx.accountId!==this.#client.state.accountId){this.#alternate(body,null,'back',()=>this.#switch('spaces'));return;}
+        const line=this.#p(body,this.#t('emailChangeCurrent')+' : '+ctx.current,'hint');line.dir='auto';
+        if(!ctx.pending){
+            this.#form(body,'sendCode',[['newEmail','email','',true,254,'email']],async d=>{this.#emailChange=await this.#client.requestEmailChange(d.newEmail);this.#emailSide='old';this.#cooldown();this.#message='emailChangeSent';});
+        }else{
+            this.#p(body,this.#t('emailChangePending')+' : '+ctx.pending,'hint').dir='auto';
+            this.#p(body,this.#t('emailChangeTwo'),'notice');
+            const buttons=this.#el('div','','toolbar');body.append(buttons);
+            for(const side of ['old','new']){
+                const b=this.#button(buttons,side==='old'?'emailChangeOldCode':'emailChangeNewCode',()=>{this.#emailSide=side;this.#render();this.#dialog.querySelector('input[name=code]')?.focus();});
+                b.dataset.emailSide=side;b.setAttribute('aria-pressed',String(this.#emailSide===side));
+            }
+            const f=this.#form(body,'verify',[['code','text','',true,10,'one-time-code']],async d=>{
+                const side=this.#emailSide;
+                const result=await this.#client.confirmEmailChange(side,d.code,ctx);
+                if(result.completed){this.#afterSignout();this.#message='emailChangeDone';}
+                else{this.#emailChange=result.context;this.#emailSide=side==='old'?'new':'old';this.#message='emailChangePartial';}
+            });
+            const resend=this.#link(f,'resend',()=>void this.#run(async()=>{this.#emailChange=await this.#client.requestEmailChange(ctx.pending);this.#cooldown();this.#message='emailChangeSent';}));this.#resendLabel(resend);
+        }
+        this.#alternate(body,null,'back',()=>{this.#emailChange=null;this.#switch('spaces');});
     }
     #page(parent,rows,cursor,load){
         const toolbar=this.#el('div','','toolbar');parent.append(toolbar);
@@ -1003,6 +1047,7 @@ class CollaborationAccountPanel{
     #backupCurrent(b){return !!b&&this.#backup===b&&this.#workspace?.scope===b.scope&&this.#client.state.phase==='ready'&&this.#client.state.accountId===b.scope.accountId;}
     #backupAllowed(ctx,kind){return ctx?.synthetic&&['owner','admin'].includes(ctx.orgRole)&&ctx.permissions.read_all&&ctx.permissions[kind]===true;}
     async #openBackup(){
+        this.#stopAutomaticBackup();
         const scope=this.#workspace?.scope;
         if(!scope||this.#lot||this.#sessionRecovery.forAccount(scope.accountId))throw coded('forbidden');
         const ctx=await this.#freshContext();
@@ -1013,6 +1058,55 @@ class CollaborationAccountPanel{
             try{await window.CollaborationObservation.SegmentedPublicationJournal.run(scope,saved=>{if(this.#backupCurrent(b))b.v2Journal=saved;});}
             catch(_){if(this.#backupCurrent(b))b.v2JournalUnavailable=true;}
         }
+    }
+    #stopAutomaticBackup(){
+        clearInterval(this.#autoBackupTimer);this.#autoBackupTimer=null;
+        this.#backup?.auto?.stop();
+    }
+    #automaticBackupActive(b){
+        return this.#backupCurrent(b)&&this.#dialog.open&&document.visibilityState==='visible'&&navigator.onLine!==false&&!this.#lot&&!b.pending&&!b.v2&&!b.v2Journal&&!b.v2JournalUnavailable&&this.#backupAllowed(this.#workspaceContext,'export')&&this.#backupAllowed(this.#workspaceContext,'restore');
+    }
+    async #startAutomaticBackup(b,hours){
+        if(!this.#automaticBackupActive(b)||typeof window.showDirectoryPicker!=='function'||!navigator.locks)throw coded('forbidden');
+        // User activation must reach the native directory picker before any await.
+        let directory;
+        try{directory=await window.showDirectoryPicker({mode:'readwrite'});}
+        catch(e){if(e?.name==='AbortError')return;throw coded('backup_file_unconfirmed');}
+        if(!this.#automaticBackupActive(b))throw coded('forbidden');
+        this.#stopAutomaticBackup();
+        b.auto=new window.CollaborationObservation.AutomaticServiceBackup(b.scope,directory,hours);
+        await this.#runAutomaticBackup(b);
+        if(b.auto.status.stopped||!this.#backupCurrent(b))return;
+        this.#autoBackupTimer=setInterval(()=>{
+            if(!this.#backupCurrent(b)||!this.#dialog.open){this.#stopAutomaticBackup();return;}
+            if(!this.#busy&&this.#automaticBackupActive(b)&&Date.now()>=b.auto.status.nextAt&&!b.auto.status.stopped)void this.#run(()=>this.#runAutomaticBackup(b));
+        },60000);
+    }
+    async #runAutomaticBackup(b){
+        try{
+            const ctx=await this.#freshContext();
+            if(!this.#automaticBackupActive(b)||!this.#backupAllowed(ctx,'export')||!this.#backupAllowed(ctx,'restore'))throw coded('forbidden');
+            const result=await b.auto.tick(this.#client,{active:()=>this.#automaticBackupActive(b),progress:n=>{
+                const status=this.#dialog.querySelector('[data-collab-status]');if(status&&this.#automaticBackupActive(b))status.textContent=this.#t('busy')+' — '+n.toLocaleString(this.#lang);
+            }});
+            if(result)this.#message='autoBackupDone';
+        }catch(e){this.#stopAutomaticBackup();throw e;}
+    }
+    #automaticBackupView(body,b,ctx){
+        if(!this.#backupAllowed(ctx,'restore')||!this.#backupAllowed(ctx,'export')||typeof window.showDirectoryPicker!=='function'||!navigator.locks)return;
+        const card=this.#el('section','','card');card.append(this.#el('h3',this.#t('autoBackupTitle')));this.#p(card,this.#t('autoBackupHelp'),'hint');
+        const state=b.auto?.status;
+        if(state?.last)this.#p(card,this.#t('autoBackupDone')+' · '+new Date(state.last.at).toLocaleString(this.#lang)+' · '+state.last.filename,'notice').dir='auto';
+        if(state&&!state.stopped){
+            this.#p(card,this.#t('autoBackupNext')+' : '+new Date(state.nextAt).toLocaleString(this.#lang),'hint');
+            this.#button(card,'autoBackupStop',()=>{this.#stopAutomaticBackup();this.#render();});
+        }else{
+            const form=this.#el('form','','collab-form'),label=this.#el('label',this.#t('autoBackupInterval')),interval=this.#el('select');interval.id='collab-auto-backup-interval';label.htmlFor=interval.id;
+            for(const h of [1,6,24]){const o=this.#el('option',h.toLocaleString(this.#lang)+' h');o.value=String(h);interval.append(o);}interval.value='24';form.append(label,interval);
+            const button=this.#el('button',this.#t('autoBackupStart'),'btn');button.type='submit';button.disabled=this.#busy;form.append(button);
+            form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy)void this.#run(()=>this.#startAutomaticBackup(b,Number(interval.value)));});card.append(form);
+        }
+        body.append(card);
     }
     async #saveSegmentedServiceBackup(safety=false){
         const b=this.#backup,v=b?.v2;
@@ -1320,6 +1414,7 @@ class CollaborationAccountPanel{
             }
         }
         if(this.#backupAllowed(ctx,'export')){
+            this.#automaticBackupView(body,b,ctx);
             this.#p(body,this.#t('backupV2Help'),'hint');
             if(typeof window.showSaveFilePicker==='function')this.#button(body,'backupV2',()=>void this.#run(()=>this.#saveSegmentedServiceBackup()),true);
             else this.#p(body,this.#t('backupV2Unsupported'),'hint');
@@ -1361,6 +1456,43 @@ class CollaborationAccountPanel{
         if(this.#workspace?.scope!==scope||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
         this.#activity={scope,period:{...period},offset,report};
     }
+    async #loadActivityDetail(filters){
+        const a=this.#activity,scope=this.#workspace?.scope;
+        if(!a||a.scope!==scope||this.#lot)throw coded('forbidden');
+        a.detail=null;
+        const ctx=await this.#freshContext();
+        const group=ctx.permissions.read_all&&(['owner','admin'].includes(ctx.orgRole)||ctx.serviceRole==='manager');
+        const params={...this.#params(),...activityBounds(a.period.from,a.period.to),...filters};
+        const data=safeActivityDetail(await this.#client.rpc('collab_service_activity_detail',params),params,scope.accountId,group);
+        const latest=await this.#freshContext();
+        const sameGroup=latest.permissions.read_all&&(['owner','admin'].includes(latest.orgRole)||latest.serviceRole==='manager');
+        if(this.#activity!==a||this.#workspace?.scope!==scope||this.#client.state.phase!=='ready'||group!==sameGroup)throw coded('forbidden');
+        a.detail={filters:{...filters},report:data};
+    }
+    #activityDetailView(body,a){
+        const section=this.#el('section','','card');section.append(this.#el('h3',this.#t('activityDetailTitle')));
+        this.#p(section,this.#t('activityDetailHelp'),'hint');
+        const form=this.#el('form','','collab-form'),filters=a.detail?.filters??{};
+        const select=(key,options)=>{
+            const row=this.#el('div','','collab-field'),label=this.#el('label',this.#t(key)),input=this.#el('select');input.id='collab-detail-'+key;input.name=key;label.htmlFor=input.id;
+            for(const [v,caption] of [['',this.#t('activityAll')],...options]){const o=this.#el('option',caption);o.value=v;input.append(o);}
+            input.value=filters[key]??'';row.append(label,input);form.append(row);
+        };
+        select('target_lot',this.#lots.map(l=>[l.id,l.name]));
+        select('target_member',a.report.rows.map(r=>[r.user_id,r.display_name||r.user_id]));
+        select('current_status',['submitted','correction','validated','refused','archived'].map(k=>[k,this.#t(k)]));
+        select('event_action',[['submit',this.#t('activityFirst')+' / '+this.#t('activityResubmit')],['validate',this.#t('activityValidate')],['refuse',this.#t('activityRefuse')],['request_correction',this.#t('activityCorrection')]]);
+        const button=this.#el('button',this.#t('activityApply'),'btn primary');button.type='submit';button.disabled=this.#busy;form.append(button);
+        form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy){const f=Object.fromEntries(new FormData(form));void this.#run(()=>this.#loadActivityDetail(Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v||null]))));}});
+        section.append(form);
+        if(a.detail){
+            const r=a.detail.report,metricLabels={first_submissions:'activityFirst',submissions:'activityAllSubmissions',validations:'activityValidate',refusals:'activityRefuse',correction_requests:'activityCorrection'};
+            const list=this.#el('dl');for(const k of Object.keys(metricLabels))list.append(this.#el('dt',this.#t(metricLabels[k])),this.#el('dd',r.metrics[k].toLocaleString(this.#lang)));section.append(list);
+            const details=this.#el('details');details.append(this.#el('summary',this.#t('activityDaily')+' · UTC'));
+            for(const d of r.days){const row=this.#el('div','','collab-list-row');row.append(this.#el('strong',d.day),this.#el('span',Object.keys(metricLabels).map(k=>this.#t(metricLabels[k])+': '+d[k].toLocaleString(this.#lang)).join(' · '),'hint'));details.append(row);}section.append(details);
+        }
+        body.append(section);
+    }
     #activityView(body){
         const a=this.#activity;
         if(!a||a.scope!==this.#workspace?.scope)return;
@@ -1380,6 +1512,7 @@ class CollaborationAccountPanel{
             this.#p(section,this.#t('activityFirst')+' : '+row.first_submissions.toLocaleString(this.#lang)+' · '+this.#t('activityResubmit')+' : '+(row.submissions-row.first_submissions).toLocaleString(this.#lang),'hint');body.append(section);
         }
         if(!r.rows.length)this.#p(body,this.#t('empty'),'hint');
+        this.#activityDetailView(body,a);
         this.#p(body,this.#t('activityPage')+' : '+(r.rows.length?a.offset+1:0)+'–'+(a.offset+r.rows.length)+' / '+r.eligible,'hint');
         if(a.offset>0)this.#button(body,'activityPrevious',()=>void this.#run(()=>this.#loadActivity(a.period,Math.max(0,a.offset-PAGE))));
         if(r.rows.length===PAGE&&a.offset+PAGE<r.eligible&&a.offset+PAGE<=10000)this.#button(body,'next',()=>void this.#run(()=>this.#loadActivity(a.period,a.offset+PAGE)));
@@ -2338,6 +2471,7 @@ class CollaborationAccountPanel{
         }
         if(this.#platform)this.#button(body,'platform',()=>void this.#run(async()=>{this.#view='platform';await this.#loadAccounts(null);}));
         this.#button(body,'changePassword',()=>this.#switch('password'));
+        this.#button(body,'emailChangeTitle',()=>void this.#run(async()=>{this.#emailChange=await this.#client.emailChangeContext();this.#emailSide='old';this.#view='emailChange';}));
     }
     async #loadAccounts(after){this.#accounts=safeRows(await this.#client.rpc('collab_platform_list_accounts',{after_user:after,page_size:PAGE}),'account');this.#accountCursor=after;this.#target=null;}
     async #loadPlatformOverview(){
@@ -2373,12 +2507,12 @@ class CollaborationAccountPanel{
         this.#button(body,'back',()=>this.#switch('spaces'));
     }
     #render(){
-        const d=this.#dialog;clearInterval(this.#resendTimer);this.#resendTimer=null;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';d.classList.toggle('collab-auth-compact',this.#client.state.phase!=='ready'||this.#view==='password');
+        const d=this.#dialog;clearInterval(this.#resendTimer);this.#resendTimer=null;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';d.classList.toggle('collab-auth-compact',this.#client.state.phase!=='ready'||['password','emailChange'].includes(this.#view));
         const top=this.#el('div','','dialog-top collab-top'),brand=this.#el('div','','collab-brand'),mark=this.#el('span','Z','brand-mark collab-mark'),name=this.#el('div'),h=this.#el('h2','Z-Score Niger');h.id='collaboration-dialog-title';mark.setAttribute('aria-hidden','true');name.append(h,this.#el('small',this.#t('brandSub')));brand.append(mark,name);top.append(brand);
         const close=this.#button(top,'close',()=>{if(!this.#busy&&!this.#enrollment&&this.#mayLeaveClinical())d.close();});close.textContent='×';close.classList.add('collab-close');close.setAttribute('aria-label',this.#t('close'));close.disabled=this.#busy||!!this.#enrollment;d.append(top);
         const body=this.#el('div','','dialog-body collab-body');d.append(body);
         const warning=this.#el('details','','collab-pilot');warning.append(this.#el('summary',this.#t('pilotShort')),this.#el('p',this.#t('warning')));body.append(warning);
-        const status=this.#p(body,this.#message?this.#t(this.#message):'','collab-status');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');if(this.#message&&!['sent','created','quotaSaved','changed','memberSaved','inviteSent','inviteAccepted','inviteRevoked','inviteCopied','ownerOffered','ownerAccepted','ownerCancelled','clinicalSaved','lotCreated','savedContribution','actionSaved','writeRefresh','writeAccessChanged','recoveryPrepared','recoveryLoaded','sessionRecoveryLoaded','transferSent','transferDecided','transferRefresh'].includes(this.#message))status.classList.add('is-error');
+        const status=this.#p(body,this.#message?this.#t(this.#message):'','collab-status');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');if(this.#message&&!['sent','created','quotaSaved','changed','memberSaved','inviteSent','inviteAccepted','inviteRevoked','inviteCopied','ownerOffered','ownerAccepted','ownerCancelled','clinicalSaved','lotCreated','savedContribution','actionSaved','writeRefresh','writeAccessChanged','recoveryPrepared','recoveryLoaded','sessionRecoveryLoaded','transferSent','transferDecided','transferRefresh','emailChangeSent','emailChangePartial','emailChangeDone','autoBackupDone'].includes(this.#message))status.classList.add('is-error');
         const state=this.#client.state;
         this.#sessionRecovery.discardOtherAccount(state.accountId);
         if(state.phase!=='ready'||(this.#workspace&&state.accountId!==this.#workspace.scope.accountId))this.#clearWorkspace();
@@ -2388,6 +2522,7 @@ class CollaborationAccountPanel{
         else{
             if(state.phase!=='ready')this.#mfa(body,state);
             else if(this.#view==='password')this.#password(body);
+            else if(this.#view==='emailChange')this.#emailChangeView(body);
             else if(this.#view==='joinInvitation')this.#joinInvitation(body);
             else if(this.#view==='workspace')this.#workspaceView(body);
             else if(this.#view==='contributions')this.#contributionView(body);

@@ -9,6 +9,7 @@ const safeText=(v,max)=>typeof v==='string'&&v.length<=max&&v.trim().length>0;
 const emailValue=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 const passwordValue=(v,min=12)=>typeof v==='string'&&v.length>=min&&v.length<=128;
 const otpValue=v=>typeof v==='string'&&/^\d{6}$/.test(v);
+const emailOtpValue=v=>typeof v==='string'&&/^[0-9]{6,10}$/.test(v);
 const fail=code=>Object.assign(new Error(code),{code});
 const authError=e=>{
     const code=e?.code;
@@ -79,6 +80,7 @@ const rpcFields=Object.freeze({
     collab_segmented_restore_terminal:{target_org:'uuid',target_service:'uuid',target_session:'uuid',target_plan:'uuid',expected_digest:'hex',target_safety_session:'uuid',target_safety_plan:'uuid',expected_safety_digest:'hex',request_key:'uuid',abandon:'boolean'},
     collab_segmented_restore_publication_receipt:{target_org:'uuid',target_service:'uuid',request_key:'uuid'},
     collab_segmented_restore_publication_available:{target_org:'uuid',target_service:'uuid'},
+    collab_service_activity_detail:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',target_lot:'uuid?',target_member:'uuid?',current_status:'activityStatus?',event_action:'activityAction?'},
     collab_service_activity:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_offset:'activityOffset',page_size:'page50'},
     collab_service_notification_feed:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',page_size:'page50'},
     collab_service_notification_page:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',page_size:'page50',after_kind:'notificationKind?',after_object:'uuid?',after_revision:'positiveRevision?'},
@@ -655,6 +657,43 @@ class SegmentedServiceBackup {
     }
 }
 
+// Opt-in, device-local automation while the authorized workspace is open.
+// No timer or credentials survive close/reload. Never overwrite or purge files.
+class AutomaticServiceBackup {
+    #scope;#directory;#interval;#next;#running=false;#stopped=false;#last=null;
+    constructor(scope,directory,hours,now=Date.now()){
+        assert(scope?.kind==='organization'&&[scope.accountId,scope.organizationId,scope.serviceId].every(uuid)&&directory?.kind==='directory'&&typeof directory.getFileHandle==='function'&&[1,6,24].includes(hours)&&Number.isFinite(now),'invalid_input');
+        this.#scope=Object.freeze({...scope});this.#directory=directory;this.#interval=hours*3600000;this.#next=now;
+    }
+    get status(){return Object.freeze({nextAt:this.#next,running:this.#running,stopped:this.#stopped,last:this.#last});}
+    stop(){this.#stopped=true;}
+    async tick(client,{active,clock=Date.now,locks=globalThis.navigator?.locks,progress=()=>{}}={}){
+        assert(typeof active==='function'&&typeof clock==='function'&&locks&&typeof locks.request==='function','invalid_input');
+        const current=()=>!this.#stopped&&active()&&client?.state?.phase==='ready'&&client.state.accountId===this.#scope.accountId;
+        if(this.#running||this.#stopped||clock()<this.#next||!current())return null;
+        this.#running=true;
+        try{
+            const name='zscore-auto-'+this.#scope.accountId+'-'+this.#scope.organizationId+'-'+this.#scope.serviceId;
+            return await locks.request(name,{mode:'exclusive',ifAvailable:true},async lock=>{
+                if(!lock||!current())return null;
+                if(typeof this.#directory.queryPermission==='function')assert(await this.#directory.queryPermission({mode:'readwrite'})==='granted','backup_file_unconfirmed');
+                const filename='zscore-service-auto-'+crypto.randomUUID()+'.zscore-service2.enc';
+                try{await this.#directory.getFileHandle(filename,{create:false});throw fail('backup_file_unconfirmed');}
+                catch(e){if(e?.name!=='NotFoundError')throw e;}
+                const handle=await this.#directory.getFileHandle(filename,{create:true});
+                assert((await handle.getFile()).size===0,'backup_file_unconfirmed');
+                if(!current())throw fail('backup_cancelled');
+                const manifest=await SegmentedServiceBackup.writeFile(client,this.#scope,handle,{requestKey:crypto.randomUUID(),cancelled:()=>!current(),progress});
+                const actual=await SegmentedServiceBackup.verifySafetyFile(client,this.#scope,await handle.getFile(),manifest,{cancelled:()=>!current(),progress});
+                if(!current())throw fail('backup_cancelled');
+                this.#last=Object.freeze({filename,backupId:actual.backup_id,digest:actual.digest,at:clock()});
+                this.#next=this.#last.at+this.#interval;return this.#last;
+            });
+        }catch(e){this.stop();throw e;}
+        finally{this.#running=false;}
+    }
+}
+
 async function verifySafetyBackup(file,expected,scope){
     assert(file instanceof Blob&&file.size>0&&file.size<=1550000,'invalid_input');
     let raw;try{raw=JSON.parse(await file.text());}catch(_){throw fail('invalid_input');}
@@ -779,6 +818,8 @@ function validateField(type,value){
     case 'notificationKind':return notificationKinds.includes(value);
     case 'backupCipher':return backupCipher(value);
     case 'serviceSegment':return serviceSegmentShape(value);
+    case 'activityStatus':return ['submitted','correction','validated','refused','archived'].includes(value);
+    case 'activityAction':return ['submit','validate','refuse','request_correction'].includes(value);
     case 'activityOffset':return Number.isInteger(value)&&value>=0&&value<=10000;
     case 'revision':return Number.isSafeInteger(value)&&value>=0;
     case 'positiveRevision':return Number.isSafeInteger(value)&&value>=1;
@@ -803,7 +844,7 @@ function validatedRpc(name,args){
     assert(Object.keys(args).length===keys.length&&keys.every(k=>Object.hasOwn(args,k)&&validateField(spec[k],args[k])));
     if(name==='collab_service_notification_page')assert([args.after_kind,args.after_object,args.after_revision].every(v=>v===null)||[args.after_kind,args.after_object,args.after_revision].every(v=>v!==null));
     if(name==='collab_service_restore_receipts')assert(args.target_request===null||args.after_request===null);
-    if(name==='collab_service_activity'||name==='collab_organization_management_overview'){const days=(Date.parse(args.to_date)-Date.parse(args.from_date))/86400000;assert(days>0&&days<=366);}
+    if(name==='collab_service_activity'||name==='collab_service_activity_detail'||name==='collab_organization_management_overview'){const days=(Date.parse(args.to_date)-Date.parse(args.from_date))/86400000;assert(days>0&&days<=366);}
     if(name==='collab_change_shared_contribution'||name==='collab_change_shared_contribution_in_lot'){
         assert(args.operation==='edit'?args.new_observation!==null:args.new_observation===null);
         assert(args.operation==='submit'?args.reason===null:args.reason!==null);
@@ -1181,7 +1222,7 @@ class CollaborationClient {
         });
     }
     async verifyEmailCode(email,code,purpose){
-        assert(emailValue(email)&&otpValue(code)&&['signup','recovery'].includes(purpose));
+        assert(emailValue(email)&&emailOtpValue(code)&&['signup','recovery'].includes(purpose));
         return this.#exclusive(async()=>{
             this.#signedOut();
             try{
@@ -1242,6 +1283,58 @@ class CollaborationClient {
             const state=await this.#inspect();assert(state.aal==='aal2','mfa_required');return state;
         });
     }
+    async #emailChangeUser(){
+        const account=this.#state.accountId;
+        assert(this.#state.phase==='ready'&&account&&!this.#recovery,'mfa_required');
+        await this.#inspect();
+        assert(this.#state.phase==='ready'&&this.#state.accountId===account,'mfa_required');
+        const {user}=await this.#authResult(this.#client().auth.getUser());
+        assert(user?.id===account&&user.email_confirmed_at&&emailValue(user.email)&&!user.is_anonymous,'unverified_session');
+        const pending=typeof user.new_email==='string'&&user.new_email!==''?user.new_email:null;
+        assert(pending===null||emailValue(pending),'invalid_response');
+        return Object.freeze({accountId:account,current:user.email,pending});
+    }
+    async emailChangeContext(){return this.#exclusive(()=>this.#emailChangeUser());}
+    async requestEmailChange(newEmail){
+        assert(emailValue(newEmail));const next=newEmail.trim();
+        return this.#exclusive(async()=>{
+            const before=await this.#emailChangeUser();
+            assert(before.current.toLowerCase()!==next.toLowerCase(),'invalid_input');
+            // Do not silently replace an outstanding request for a different address.
+            assert(before.pending===null||before.pending.toLowerCase()===next.toLowerCase(),'email_change_uncertain');
+            await this.#authResult(this.#client().auth.updateUser({email:next}));
+            const after=await this.#emailChangeUser();
+            assert(after.accountId===before.accountId&&after.current===before.current&&after.pending?.toLowerCase()===next.toLowerCase(),'email_change_uncertain');
+            return after;
+        });
+    }
+    async confirmEmailChange(side,code,expected){
+        assert(['old','new'].includes(side)&&emailOtpValue(code)&&expected&&uuid(expected.accountId)&&emailValue(expected.current)&&emailValue(expected.pending));
+        return this.#exclusive(async()=>{
+            const before=await this.#emailChangeUser();
+            assert(before.accountId===expected.accountId&&before.current===expected.current&&before.pending===expected.pending,'email_change_uncertain');
+            const sdk=this.#client(),address=side==='old'?before.current:before.pending;
+            let reply;
+            try{reply=await this.#authResult(sdk.auth.verifyOtp({email:address,token:code,type:'email_change'}));}
+            catch(e){if(e.code==='network_unavailable')throw fail('email_change_uncertain');throw e;}
+            // Never use a session returned by an email token to authorize another account.
+            if(reply?.user?.id&&reply.user.id!==before.accountId){this.#discard();throw fail('unverified_session');}
+            let user;
+            try{({user}=await this.#authResult(sdk.auth.getUser()));}catch(e){this.#discard();throw fail('email_change_uncertain');}
+            if(user?.id!==before.accountId||!user.email_confirmed_at||!emailValue(user.email)||user.is_anonymous){this.#discard();throw fail('unverified_session');}
+            if(user.email.toLowerCase()===before.pending.toLowerCase()&&!user.new_email){
+                try{const r=await sdk.auth.signOut({scope:'global'});if(r?.error)throw Error('logout');}
+                catch{throw fail('email_changed_remote_signout_unconfirmed');}
+                finally{this.#discard();}
+                return {completed:true};
+            }
+            if(user.email!==before.current||user.new_email!==before.pending){this.#discard();throw fail('email_change_uncertain');}
+            // The remaining verification uses an authenticated AAL2 session, not a token-only session.
+            await this.#inspect();
+            assert(this.#state.phase==='ready'&&this.#state.accountId===before.accountId,'mfa_required');
+            return {completed:false,context:before};
+        });
+    }
     async changePassword(password,nonce=null){
         assert(passwordValue(password)&&(nonce===null||(typeof nonce==='string'&&/^(?:\d{6}|\d{8})$/.test(nonce))));
         return this.#exclusive(async()=>{
@@ -1261,14 +1354,6 @@ class CollaborationClient {
         return this.#exclusive(async()=>{
             assert(this.#state.phase==='ready','mfa_required');await this.#inspect();assert(this.#state.phase==='ready','mfa_required');
             await this.#authResult(this.#client().auth.reauthenticate());return {phase:'check_email'};
-        });
-    }
-    async requestEmailChange(email){
-        assert(emailValue(email));
-        return this.#exclusive(async()=>{
-            assert(this.#state.phase==='ready','mfa_required');await this.#inspect();assert(this.#state.phase==='ready','mfa_required');
-            await this.#authResult(this.#client().auth.updateUser({email:email.trim()}));
-            return {phase:'check_email'};
         });
     }
     async signOut({allDevices=false}={}){
@@ -1295,7 +1380,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage});}
 
 })();
