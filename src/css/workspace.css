@@ -1369,12 +1369,21 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 #collaboration-dialog .collab-code-field .hint{font-size:11px}
 
 /* Authentication operation notices stay outside form fields and do not resize the dialog. */
-#collaboration-dialog .collab-auth-toast{inset:auto 12px auto;top:6px;bottom:auto;width:auto;max-height:64px;overflow:auto;box-sizing:border-box;pointer-events:none;z-index:12}
-#collaboration-dialog .collab-auth-toast[popover]{position:fixed;inset:12px auto auto 50%;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));max-height:64px;margin:0;pointer-events:none}
+#collaboration-dialog .collab-auth-toast{position:fixed;inset:0 auto auto 0;width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:0;transform:none;box-sizing:border-box;pointer-events:none;z-index:21;overflow:visible}
+#collaboration-dialog .collab-auth-toast[popover]{position:fixed;inset:0 auto auto 0;margin:0;transform:none}
 #collaboration-dialog .collab-auth-toast[popover]:not(:popover-open){display:none}
 #collaboration-dialog .collab-code-field .collab-label-row:has(.collab-link){justify-content:center}
 
 /* Information bubbles: viewport-constrained, outside the modal's scrolling body. */
-#collaboration-dialog .collab-info-tip.is-detached{display:block;position:fixed;inset:0 auto auto 0;box-sizing:border-box;width:min(320px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:0;padding:10px;overflow:auto;overflow-wrap:anywhere;z-index:20;pointer-events:none}
+#collaboration-dialog .collab-info-tip.is-detached{display:block;position:fixed;inset:0 auto auto 0;box-sizing:border-box;width:min(320px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:0;padding:10px;overflow:visible;overflow-wrap:anywhere;z-index:20;pointer-events:none}
 #collaboration-dialog .collab-info-tip.is-detached[popover]:not(:popover-open){display:none}
 #collaboration-dialog.collab-info-fallback{overflow:visible}
+
+/* Anchored bubbles, consistent with the floating workspace menu. */
+#collaboration-dialog.collab-status-fallback{overflow:visible}
+#collaboration-dialog .collab-info-tip.is-detached,#collaboration-dialog .collab-auth-toast{border-radius:12px;box-shadow:0 8px 26px #0003;background:var(--surface);border:1px solid var(--control-line)}
+#collaboration-dialog .collab-auth-toast.is-error{border-color:var(--danger);color:var(--danger)}
+#collaboration-dialog :is(.collab-info-tip.is-detached,.collab-auth-toast)[data-side=top]::after,#collaboration-dialog :is(.collab-info-tip.is-detached,.collab-auth-toast)[data-side=bottom]::after{content:"";position:absolute;left:var(--collab-bubble-arrow,50%);width:10px;height:10px;transform:translateX(-50%) rotate(45deg);background:inherit;border:1px solid var(--control-line);pointer-events:none}
+#collaboration-dialog :is(.collab-info-tip.is-detached,.collab-auth-toast)[data-side=top]::after{bottom:-6px;border-top:0;border-left:0}
+#collaboration-dialog :is(.collab-info-tip.is-detached,.collab-auth-toast)[data-side=bottom]::after{top:-6px;border-right:0;border-bottom:0}
+#collaboration-dialog .collab-auth-toast.is-error::after{border-color:var(--danger)}
