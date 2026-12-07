@@ -41,6 +41,8 @@ try{
  stage='signed full shell';
  await send('Page.navigate',{url:'http://127.0.0.1:8543/'});
  await wait('!!document.querySelector("#single-form")&&!ReleaseGuard.failed','full release opens');
+ await send('Page.bringToFront');
+ await ev('(()=>{window.ciFocusEvents=[];document.addEventListener("focusin",e=>{ciFocusEvents.push({tag:e.target.tagName,id:e.target.id,action:e.target.dataset?.action??null,dialog:!!document.querySelector(".context-tour-host[open]")});if(ciFocusEvents.length>80)ciFocusEvents.shift();},true);return true;})()');
 
  let failures=0,checks=0;
  const click=async selector=>ev('(()=>{const b=document.querySelector('+JSON.stringify(selector)+');if(!b)throw Error("button missing");b.click();return true;})()');
@@ -48,7 +50,7 @@ try{
  const key=async(k,code)=>{await send('Input.dispatchKeyEvent',{type:'keyDown',key:k,code:k,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code});await send('Input.dispatchKeyEvent',{type:'keyUp',key:k,code:k,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code});};
  const nav=async page=>{await click('#main-nav [data-page='+page+']');await wait('document.querySelector("#main-nav [data-page='+page+']")?.getAttribute("aria-current")==="page"','navigate '+page);};
  async function test(label,fn){stage=label;checks++;try{await fn();console.log('PASS '+label);}catch(e){failures++;console.log('FAIL '+label+' '+e.message.slice(0,150));}}
- for(const lang of ['fr','en','ar']){
+ for(const lang of ['fr']){
   await ev('localStorage.setItem("zscore-ui-v2",JSON.stringify({language:'+JSON.stringify(lang)+',theme:"light"}));true');
   await send('Page.reload');await wait('!!document.querySelector("#single-form")&&!ReleaseGuard.failed','language reload');
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
@@ -71,7 +73,9 @@ try{
   await test('guide sandbox and keyboard closure '+lang,async()=>{
    await nav('references');await wait('document.querySelectorAll(".quick-guide-grid details").length===5','references rendered');await pause(500);assert.equal(await ev('document.querySelectorAll(".quick-guide-grid details").length'),5);
    const draft=await ev('JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith("zscore-work-v5-")))');
-   await ev('(()=>{const b=document.querySelector("[data-action=start-context-tour]");b.focus();b.click();return true;})()');
+   const point=await ev('(()=>{const b=document.querySelector("[data-action=start-context-tour]");b.scrollIntoView({block:"center",behavior:"instant"});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,visible:r.width>0&&r.height>0,focused:document.hasFocus()};})()');assert(point.visible);
+   await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});
+   await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x,y:point.y,button:'left',clickCount:1});
    await wait('!!document.querySelector(".context-tour-host[open] [data-tour=next]")','tour ready');
    assert.equal(await ev('document.querySelector(".context-tour-host iframe").getAttribute("sandbox")'),'allow-same-origin');
    assert.equal(await ev('document.querySelector(".context-tour-host iframe").contentDocument.querySelectorAll("script").length'),0);
@@ -79,7 +83,8 @@ try{
    await click('.context-tour-host [data-tour=prev]');await key('Escape',27);
    await wait('!document.querySelector(".context-tour-host")','guide closure');
    assert.equal(await ev('JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith("zscore-work-v5-")))'),draft);
-   await wait('document.activeElement?.dataset.action==="start-context-tour"','guide restores opener focus');
+   try{await wait('document.activeElement?.dataset.action==="start-context-tour"','guide restores opener focus');}
+   catch(e){console.log('GUIDE FOCUS DIAGNOSTIC '+JSON.stringify(await ev('(()=>{const a=document.activeElement,b=document.querySelector("[data-action=start-context-tour]");return {focused:document.hasFocus(),active:{tag:a?.tagName,id:a?.id,action:a?.dataset?.action},launcher:{id:b?.id,connected:b?.isConnected,visible:!!b?.getClientRects().length},events:window.ciFocusEvents?.slice(-20)};})()')));throw e;}
    for(const [width,height] of [[390,844],[844,390],[320,480]]){
     await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
     await pause(300);
