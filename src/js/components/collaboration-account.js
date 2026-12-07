@@ -644,7 +644,7 @@ async function confirmedWriteRefresh(refresh,current){
     catch(e){return !current()||['forbidden','mfa_required','unverified_session','invalid_factor'].includes(e?.code)?'scope_changed':'refresh_required';}
 }
 class CollaborationAccountPanel{
-    #dialog;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#toastTimer=null;#infoTimer=null;#activeInfo=null;#backdropPointer=false;#mfaDeferred=false;#orgCreateOpen=false;#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
+    #dialog;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#toastTimer=null;#infoTimer=null;#activeInfo=null;#activeInfoTip=null;#backdropPointer=false;#mfaDeferred=false;#orgCreateOpen=false;#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
     #members=[];#memberCursor=null;#memberTarget=null;#membersOpen=false;#memberService=null;
     #invitations=[];#inviteCursor=null;#inviteOpen=false;#inviteAttempt=new InvitationAttempt();#inviteDelivery=null;
     #ownershipOffers=[];#ownershipOpen=false;
@@ -659,6 +659,8 @@ class CollaborationAccountPanel{
         const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};
         dialog.addEventListener('pointerdown',e=>{this.#backdropPointer=outside(e);if(!e.target.closest?.('.collab-info'))this.#hideInfo();});
         dialog.addEventListener('pointercancel',()=>{this.#backdropPointer=false;});
+        dialog.addEventListener('scroll',e=>{if(this.#activeInfoTip&&!this.#activeInfoTip.contains(e.target))this.#hideInfo();},true);
+        window.addEventListener('resize',()=>this.#hideInfo());
         dialog.addEventListener('click',e=>{const startedOutside=this.#backdropPointer;this.#backdropPointer=false;if(!e.target.closest?.('.collab-info'))this.#hideInfo();if(!startedOutside||!outside(e)||dialog.classList.contains('collab-auth-compact')||this.#busy||this.#enrollment)return;if(this.#mayLeaveClinical())dialog.close();});
         dialog.addEventListener('keydown',e=>{if(e.key==='Escape'&&this.#activeInfo){e.preventDefault();e.stopPropagation();this.#hideInfo();}});
         dialog.addEventListener('cancel',e=>{if(this.#busy||this.#enrollment||!this.#mayLeaveClinical())e.preventDefault();});
@@ -679,8 +681,26 @@ class CollaborationAccountPanel{
     #link(parent,key,fn){
         const b=this.#el('button',this.#t(key),'collab-link');b.type='button';b.disabled=this.#busy;b.addEventListener('click',fn);parent.append(b);return b;
     }
-    #hideInfo(){clearTimeout(this.#infoTimer);this.#infoTimer=null;if(this.#activeInfo){this.#activeInfo.classList.remove('is-visible');this.#activeInfo=null;}}
-    #showInfo(wrap){this.#hideInfo();if(!wrap.isConnected)return;this.#activeInfo=wrap;wrap.classList.add('is-visible');this.#infoTimer=setTimeout(()=>this.#hideInfo(),4000);}
+    #hideInfo(){
+        clearTimeout(this.#infoTimer);this.#infoTimer=null;
+        const wrap=this.#activeInfo,tip=this.#activeInfoTip;this.#activeInfo=null;this.#activeInfoTip=null;
+        if(tip){if(tip.hasAttribute('popover')){try{tip.hidePopover();}catch{}tip.removeAttribute('popover');}tip.classList.remove('is-detached');tip.style.removeProperty('left');tip.style.removeProperty('top');if(wrap?.isConnected)wrap.append(tip);else tip.remove();}
+        this.#dialog.classList.remove('collab-info-fallback');
+    }
+    #showInfo(wrap){
+        this.#hideInfo();if(!wrap.isConnected||!this.#dialog.open)return;
+        const tip=wrap.querySelector('.collab-info-tip'),button=wrap.querySelector('button');if(!tip||!button)return;
+        this.#activeInfo=wrap;this.#activeInfoTip=tip;
+        this.#dialog.append(tip);tip.classList.add('is-detached');
+        let layered=false;if(typeof tip.showPopover==='function'){try{tip.setAttribute('popover','manual');tip.showPopover();layered=tip.matches(':popover-open');}catch{}}
+        if(!layered){tip.removeAttribute('popover');this.#dialog.classList.add('collab-info-fallback');}
+        const a=button.getBoundingClientRect(),b=tip.getBoundingClientRect(),margin=12,gap=8;
+        const x=Math.max(margin,Math.min(a.left+(a.width-b.width)/2,window.innerWidth-b.width-margin));
+        const below=a.bottom+gap,above=a.top-gap-b.height;
+        const y=below+b.height<=window.innerHeight-margin?below:above>=margin?above:Math.max(margin,window.innerHeight-b.height-margin);
+        tip.style.left=x+'px';tip.style.top=y+'px';
+        this.#infoTimer=setTimeout(()=>this.#hideInfo(),4000);
+    }
     #info(key,kind='info'){
         const wrap=this.#el('span','','collab-info'),b=this.#el('button','','collab-icon-button');b.type='button';b.setAttribute('aria-label',this.#t(key));b.append(this.#glyph(kind));
         const tip=this.#el('span',this.#t(key),'collab-info-tip');tip.setAttribute('role','tooltip');tip.id='collab-info-'+key;b.setAttribute('aria-describedby',tip.id);wrap.append(b,tip);
