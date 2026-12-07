@@ -1403,8 +1403,7 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 .collab-email-identity span{overflow-wrap:anywhere;color:var(--muted)}
 #collaboration-dialog .collab-email-confirm-row input{width:100%;min-width:0;text-align:center;letter-spacing:.06em;font-size:14px;min-height:44px;font-variant-numeric:tabular-nums}
 .collab-email-confirmed{font-size:13px;color:var(--accent);text-align:center;font-weight:650}
-.collab-email-resend{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
-#collaboration-dialog .collab-email-resend .btn{width:auto;min-height:36px;font-size:12px;color:var(--accent);border-color:var(--control-line);padding:6px 12px}
-#collaboration-dialog .collab-email-resend .btn:disabled{color:var(--muted)}
+.collab-email-resend{display:flex;align-items:center;justify-content:flex-end;min-width:0}
+#collaboration-dialog .collab-email-resend .collab-link{min-height:32px;padding:2px 0;text-align:end}
 @media(max-width:480px){.collab-email-confirm-row{grid-template-columns:1fr;gap:8px}.collab-email-confirm-row input{max-width:240px;justify-self:center}.collab-email-identity{text-align:start}#collaboration-dialog .collab-labeled-icon{gap:4px;padding:6px}}
 @media(max-width:360px){#collaboration-dialog .collab-org-heading h3{flex-basis:100%}#collaboration-dialog .collab-header-actions{gap:4px}.collab-brand h2{font-size:14px}}

@@ -875,6 +875,8 @@ class CollaborationAccountPanel{
             this.#form(body,'sendCode',[['newEmail','email','',true,254,'email']],async d=>{this.#emailChange=await this.#client.requestEmailChange(d.newEmail);this.#emailConfirmed.clear();this.#cooldown();this.#message='emailChangeSent';});
         }else{
             const form=this.#el('form','','collab-form collab-email-confirm-form');body.append(form);
+            const resendRow=this.#el('div','','collab-email-resend');form.append(resendRow);
+            const resend=this.#link(resendRow,'resend',()=>void this.#run(async()=>{this.#emailChange=await this.#client.requestEmailChange(ctx.pending);this.#emailConfirmed.clear();this.#cooldown();this.#message='emailChangeSent';}));this.#resendLabel(resend);
             for(const side of ['old','new']){
                 const row=this.#el('div','','collab-email-confirm-row'),identity=this.#el('div','','collab-email-identity'),id='collab-email-confirm-'+side;
                 const label=this.#el('label',this.#t(side==='old'?'emailChangeCurrent':'emailChangePending'));label.htmlFor=id;
@@ -894,8 +896,6 @@ class CollaborationAccountPanel{
                     this.#emailChange=result.context;this.#emailConfirmed.add(side);this.#message='emailChangePartial';
                 }});
             });
-            const resendRow=this.#el('div','','collab-email-resend');resendRow.append(this.#el('span',this.#t('emailChangeResend'),'hint'));form.append(resendRow);
-            const resend=this.#button(resendRow,'resend',()=>void this.#run(async()=>{this.#emailChange=await this.#client.requestEmailChange(ctx.pending);this.#emailConfirmed.clear();this.#cooldown();this.#message='emailChangeSent';}));this.#resendLabel(resend);
         }
         this.#alternate(body,null,'back',()=>{this.#emailChange=null;this.#emailConfirmed.clear();this.#switch('spaces');});
     }
