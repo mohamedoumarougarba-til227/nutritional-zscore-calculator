@@ -34,7 +34,7 @@ try{
  const ev=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('browser evaluation failed');return r.result.value;};
  const wait=async(expression,label)=>{for(let i=0;i<225;i++){try{const v=await ev(expression);if(v)return v;}catch{}await pause(200);}throw Error('timeout: '+label);};
  const form=values=>ev('(()=>{for(const [k,v] of Object.entries('+JSON.stringify(values)+')){const e=document.getElementById("single-"+k);if(!e)throw Error("field");e.value=v;}document.getElementById("single-height").dispatchEvent(new Event("input",{bubbles:true}));return true;})()');
- await send('Network.enable');
+ await send('Page.enable');await send('Network.enable');
  await send('Network.setBlockedURLs',{urls:['*supabase.co*','https://*']});
  await send('Page.addScriptToEvaluateOnNewDocument',{source:"if(location.origin==='http://127.0.0.1:8543'){localStorage.setItem('zscore-context-tour-v1','1');if(!localStorage.getItem('zscore-ui-v2'))localStorage.setItem('zscore-ui-v2',JSON.stringify({language:'en',theme:'light'}));}"});
 
@@ -48,12 +48,21 @@ try{
  const click=async selector=>ev('(()=>{const b=document.querySelector('+JSON.stringify(selector)+');if(!b)throw Error("button missing");b.click();return true;})()');
  const change=async(selector,value)=>ev('(()=>{const b=document.querySelector('+JSON.stringify(selector)+');if(!b)throw Error("field missing");b.value='+JSON.stringify(value)+';b.dispatchEvent(new Event("change",{bubbles:true}));return true;})()');
  const key=async(k,code)=>{await send('Input.dispatchKeyEvent',{type:'keyDown',key:k,code:k,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code});await send('Input.dispatchKeyEvent',{type:'keyUp',key:k,code:k,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code});};
- const nav=async page=>{await click('#main-nav [data-page='+page+']');await wait('document.querySelector("#main-nav [data-page='+page+']")?.getAttribute("aria-current")==="page"','navigate '+page);};
+ const nav=async page=>{assert.equal(await ev('!!document.querySelector("dialog[open]")'),false,'cannot navigate behind a modal');await click('#main-nav [data-page='+page+']');await wait('document.querySelector("#main-nav [data-page='+page+']")?.getAttribute("aria-current")==="page"','navigate '+page);};
  async function test(label,fn){stage=label;checks++;try{await fn();console.log('PASS '+label);}catch(e){failures++;console.log('FAIL '+label+' '+e.message.slice(0,150));}}
- for(const lang of ['fr']){
+ for(const lang of ['fr','en','ar']){
   await ev('localStorage.setItem("zscore-ui-v2",JSON.stringify({language:'+JSON.stringify(lang)+',theme:"light"}));true');
   await send('Page.reload');await wait('!!document.querySelector("#single-form")&&!ReleaseGuard.failed','language reload');
   await ev('(()=>{window.ciFocusEvents=[];window.ciGuideTrace=[];document.addEventListener("focusin",e=>{ciFocusEvents.push({tag:e.target.tagName,id:e.target.id,action:e.target.dataset?.action??null,dialog:!!document.querySelector(".context-tour-host[open]")});if(ciFocusEvents.length>100)ciFocusEvents.shift();},true);return true;})()');
+  // Initial first-use guide may already be open before the manual guide test.
+  // Never click navigation behind a modal using DOM automation.
+  await pause(600);
+  if(await ev('!!document.querySelector(".context-tour-host[open]")')){
+    await key('Escape',27);
+    await wait('!document.querySelector(".context-tour-host")','dismiss startup guide before navigation');
+    console.log('PASS explicitly dismissed startup guide before '+lang+' manual navigation');
+  }
+  assert.equal(await ev('!!document.querySelector("dialog[open]")'),false);
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
   await test('A16 date settings and canonical date roundtrip '+lang,async()=>{
    for(const [fmt,value] of [['dmy','05/12/2024'],['mdy','12/05/2024'],['iso','2024-12-05']]){
@@ -72,7 +81,7 @@ try{
    }
   });
   await test('guide sandbox and keyboard closure '+lang,async()=>{
-   await nav('references');await wait('document.querySelectorAll(".quick-guide-grid details").length===5','references rendered');await pause(500);assert.equal(await ev('document.querySelectorAll(".quick-guide-grid details").length'),5);
+   await nav('references');assert.equal(await ev('!!document.querySelector("dialog[open]")'),false);await wait('document.querySelectorAll(".quick-guide-grid details").length===5','references rendered');await pause(500);assert.equal(await ev('document.querySelectorAll(".quick-guide-grid details").length'),5);
    const draft=await ev('JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith("zscore-work-v5-")))');
    const point=await ev('(()=>{const b=document.querySelector("[data-action=start-context-tour]");b.scrollIntoView({block:"center",behavior:"instant"});const r=b.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,visible:r.width>0&&r.height>0,focused:document.hasFocus()};})()');assert(point.visible);
    await send('Input.dispatchMouseEvent',{type:'mousePressed',x:point.x,y:point.y,button:'left',clickCount:1});

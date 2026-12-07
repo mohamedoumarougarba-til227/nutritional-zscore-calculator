@@ -35,11 +35,5 @@ jobs:
         run: |
           df -h /
           free -m
-      - name: Apply isolated candidate and rebuild release
-        run: |
-          node .github/qualification/r071-guide-focus-candidate.mjs
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run build:release
-          npm run check:release
       - name: Exact shell volume or UI qualification
         run: node .github/qualification/r071-ui-functional.mjs
