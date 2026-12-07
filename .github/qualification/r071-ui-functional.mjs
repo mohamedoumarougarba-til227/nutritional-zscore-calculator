@@ -48,7 +48,7 @@ try{
  const key=async(k,code)=>{await send('Input.dispatchKeyEvent',{type:'keyDown',key:k,code:k,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code});await send('Input.dispatchKeyEvent',{type:'keyUp',key:k,code:k,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code});};
  const nav=async page=>{await click('#main-nav [data-page='+page+']');await wait('document.querySelector("#main-nav [data-page='+page+']")?.getAttribute("aria-current")==="page"','navigate '+page);};
  async function test(label,fn){stage=label;checks++;try{await fn();console.log('PASS '+label);}catch(e){failures++;console.log('FAIL '+label+' '+e.message.slice(0,150));}}
- for(const lang of ['fr']){
+ for(const lang of ['fr','en','ar']){
   await ev('localStorage.setItem("zscore-ui-v2",JSON.stringify({language:'+JSON.stringify(lang)+',theme:"light"}));true');
   await send('Page.reload');await wait('!!document.querySelector("#single-form")&&!ReleaseGuard.failed','language reload');
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
