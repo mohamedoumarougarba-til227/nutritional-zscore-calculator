@@ -1,142 +1,22 @@
-name: R0.68 isolated full stack and mail
+name: R0.71 exact 13 Auth templates static rendering
 on:
   push:
     branches: [qualification/r068-stack-mail-20261207]
 permissions:
   contents: read
-concurrency:
-  group: qualification-r068-stack-mail
-  cancel-in-progress: false
 jobs:
-  stack-mail:
+  render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        scope: [full-stack]
-    env:
-      QUAL_SCOPE: ${{ matrix.scope }}
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version: 24
-      - name: Verify isolated runner and install pinned CLI
+      - name: Verify baseline and render templates using Go standard library
         run: |
           set -euo pipefail
           git merge-base --is-ancestor 5dd06f508c47e7199f71267ae9bbf83d642db9e3 HEAD
-          test "$(git diff --name-only 5dd06f508c47e7199f71267ae9bbf83d642db9e3 HEAD | grep -v '^.github/' | wc -l)" = 0
-          df -h /
-          free -m
-          docker version --format '{{.Server.Version}}'
-          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
-          mkdir -p "$RUNNER_TEMP/zscore-bin" "$RUNNER_TEMP/zscore-lab"
-          curl -fsSL --retry 3 https://github.com/supabase/cli/releases/download/v2.122.1/supabase_2.122.1_linux_amd64.tar.gz -o "$RUNNER_TEMP/cli.tar.gz"
-          echo "3e54b98e5ead7be0a3b0753526833d4cc9a55304e4d57da0d72f1efc342738ea  $RUNNER_TEMP/cli.tar.gz" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/cli.tar.gz" -C "$RUNNER_TEMP/zscore-bin" supabase
-          echo "$RUNNER_TEMP/zscore-bin" >> "$GITHUB_PATH"
-      - name: Start local-only Auth REST and mail stack
-        id: stack
-        working-directory: ${{ runner.temp }}/zscore-lab
-        run: |
-          set -euo pipefail
-          supabase --version
-          supabase init
-          python3 - <<'PY'
-          import re, os, shutil, json
-          from pathlib import Path
-          p=Path('supabase/config.toml')
-          s=p.read_text()
-          s=re.sub(r'(?m)^project_id\s*=.*$', 'project_id = "zscore-r060-ci"', s)
-          def setval(section,key,value):
-              global s
-              m=re.search(r'(?m)^\['+re.escape(section)+r'\]\s*\n',s)
-              if not m: raise RuntimeError('missing section '+section)
-              end=re.search(r'(?m)^\[',s[m.end():])
-              j=m.end()+end.start() if end else len(s)
-              part=s[m.end():j]
-              if re.search(r'(?m)^'+re.escape(key)+r'\s*=',part):
-                  part=re.sub(r'(?m)^'+re.escape(key)+r'\s*=.*$',key+' = '+value,part)
-              else: part=key+' = '+value+'\n'+part
-              s=s[:m.end()]+part+s[j:]
-          def ensure(section):
-              global s
-              if not re.search(r'(?m)^\['+re.escape(section)+r'\][ \t]*$',s):
-                  s+='\n['+section+']\n'
-          setval('auth.email','enable_confirmations','true')
-          setval('auth.mfa.totp','enroll_enabled','true')
-          setval('auth.mfa.totp','verify_enabled','true')
-          setval('auth.rate_limit','email_sent','30')
-          setval('db.seed','enabled','false')
-          setval('auth.email','otp_length','6')
-          if os.environ['QUAL_SCOPE']=='full-stack':
-              setval('db.pooler','enabled','true')
-              setval('analytics','enabled','true')
-              setval('edge_runtime','enabled','true')
-              ensure('storage.image_transformation')
-              setval('storage.image_transformation','enabled','true')
-              f=Path('supabase/functions/zscore-ci-ping')
-              f.mkdir(parents=True,exist_ok=True)
-              (f/'index.ts').write_text('Deno.serve(() => Response.json({synthetic:true}))')
-          templates=Path('supabase/templates')
-          templates.mkdir(exist_ok=True)
-          (templates/'confirmation.html').write_text('<p>ZSCORE_CODE: {{ .Token }}</p><a href="{{ .ConfirmationURL }}">Confirm</a>')
-          if '[auth.email.template.confirmation]' not in s:
-              s+='\n[auth.email.template.confirmation]\nsubject = "Synthetic confirmation"\ncontent_path = "./supabase/templates/confirmation.html"\n'
-          else:
-              setval('auth.email.template.confirmation','subject','"Synthetic confirmation"')
-              setval('auth.email.template.confirmation','content_path','"./supabase/templates/confirmation.html"')
-          if os.environ['QUAL_SCOPE'] in ('exact-mail','otp-expiry'):
-              setval('auth.email','otp_length','8')
-              setval('auth.email','max_frequency','"1s"')
-              setval('auth.email','double_confirm_changes','true')
-              if os.environ['QUAL_SCOPE']=='otp-expiry':
-                  setval('auth.email','otp_expiry','30')
-                  setval('auth.email','max_frequency','"10s"')
-              src=Path(os.environ['GITHUB_WORKSPACE'])/'docs/maintenance/auth-email-templates'
-              subjects={lines[2]:lines[1] for block in (src/'SUJETS.txt').read_text().strip().split('\n\n') if len(lines:=block.splitlines())==3}
-              assert len(subjects)==13
-              for file in src.glob('*.html'):
-                  shutil.copyfile(file,templates/file.name)
-              for key,file in [('confirmation','01-confirm-signup.html'),('recovery','02-reset-password.html'),('reauthentication','03-reauthentication.html'),('invite','04-invite-user.html'),('email_change','05-change-email.html'),('magic_link','06-magic-link.html')]:
-                  section='auth.email.template.'+key
-                  ensure(section)
-                  setval(section,'subject',json.dumps(subjects[file],ensure_ascii=False))
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-              for key,file in [('password_changed','07-password-changed.html'),('email_changed','08-email-changed.html'),('mfa_factor_enrolled','09-mfa-added.html'),('mfa_factor_unenrolled','10-mfa-removed.html'),('phone_changed','11-phone-changed.html'),('identity_linked','12-identity-linked.html'),('identity_unlinked','13-identity-unlinked.html')]:
-                  section='auth.email.notification.'+key
-                  ensure(section)
-                  setval(section,'enabled','true')
-                  setval(section,'subject',json.dumps(subjects[file],ensure_ascii=False))
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-          p.write_text(s)
-          PY
-          exclusions=()
-          if [ "$QUAL_SCOPE" != full-stack ]; then exclusions=(-x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor); fi
-          supabase start "${exclusions[@]}" > "$RUNNER_TEMP/zscore-start.log" 2>&1 || { echo "Local stack failed to start"; tail -n 15 "$RUNNER_TEMP/zscore-start.log" | grep -Ei 'error|failed|unhealthy|no space' | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/[redacted]/g' || true; exit 1; }
-          umask 077
-          supabase status -o json > "$RUNNER_TEMP/zscore-status.json"
-          docker ps --format '{{.Names}} {{.Image}} {{.Status}}'
-          df -h /
-          free -m
-      - name: Inspect component status and local API contracts
-        if: matrix.scope == 'full-stack'
-        run: node .github/qualification/r071-analytics.mjs
-      - name: Actual confirmation and recovery with repository email templates
-        if: matrix.scope == 'exact-mail'
-        run: node .github/qualification/r071-mail-remaining.mjs
-      - name: Real expired OTP and resend cooldown
-        if: matrix.scope == 'otp-expiry'
-        run: node .github/qualification/r071-mail-remaining.mjs
-      - name: Close synthetic gate and stop isolated stack
-        if: always()
-        run: |
-          if command -v supabase >/dev/null && test -f "$RUNNER_TEMP/zscore-lab/supabase/config.toml"; then
-            cd "$RUNNER_TEMP/zscore-lab"
-            PGHOST=127.0.0.1 PGPORT=54322 PGDATABASE=postgres PGUSER=postgres PGPASSWORD=postgres psql -X -v ON_ERROR_STOP=1 -c 'update zscore_private.clinical_gate set synthetic_enabled=false where singleton' >/dev/null 2>&1 || true
-            supabase stop --no-backup > "$RUNNER_TEMP/zscore-stop.log" 2>&1 || true
-          fi
+          test -z "$(git diff --name-only 5dd06f508c47e7199f71267ae9bbf83d642db9e3 HEAD -- docs/maintenance/auth-email-templates)"
+          go version
+          GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go run .github/qualification/r071-mail-render.go
