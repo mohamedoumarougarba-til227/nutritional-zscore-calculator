@@ -16,7 +16,8 @@ const legacySource=execFileSync('git',['show',legacySha+':src/js/services/collab
 assert(!legacySource.includes('.supabase.co')&&legacySource.includes("const ZSCORE_COLLAB_URL='"+api.origin+"';"));
 const profile=mkdtempSync(join(process.env.RUNNER_TEMP,'zscore-browser-'));
 const files=new Map([
- ['/','<!doctype html><html lang="en"><meta charset="utf-8"><title>Synthetic collaboration panel</title><body><button id="open">Account</button><dialog id="panel"></dialog><script src="/sdk.js"></script><script src="/client.js"></script><script src="/panel.js"></script><script src="/harness.js"></script></body></html>'],
+ ['/','<!doctype html><html lang="en"><meta charset="utf-8"><title>Synthetic collaboration panel</title><body><button id="open">Account</button><dialog id="panel"></dialog><script src="/sdk.js"></script><script src="/client.js"></script><script src="/storage.js"></script><script src="/panel.js"></script><script src="/harness.js"></script></body></html>'],
+ ['/storage.js',readFileSync('src/js/services/storage-manager.js','utf8')],
  ['/sdk.js',readFileSync('src/vendor/supabase/supabase-2.120.0.umd.js','utf8')],
  ['/client.js',readFileSync('src/js/services/collaboration-client.js','utf8').replace(/const ZSCORE_COLLAB_URL='[^']+';/,"const ZSCORE_COLLAB_URL='"+api.origin+"';")],
  ['/panel.js',readFileSync('src/js/components/collaboration-account.js','utf8').replace(/const PUBLISHABLE_KEY="[^"]+";/,'const PUBLISHABLE_KEY="'+key+'";').replace(/const ORIGIN='[^']+';/,"const ORIGIN='"+api.origin+"';")],
@@ -172,7 +173,7 @@ try{
  await clickText('Activity dashboard');await wait('!!document.querySelector("#collab-detail-target_lot")','filter form');
  async function apply(filters){
   await evaluate('(()=>{const values='+JSON.stringify(filters)+',f=document.querySelector("#collab-detail-target_lot").form;for(const [k,v] of Object.entries(values)){const i=f.elements.namedItem(k);if(!Array.from(i.options).some(o=>o.value===v))throw Error("missing filter "+k);i.value=v;}f.requestSubmit();return true;})()');
-  await wait('(()=>{const f=document.querySelector("#collab-detail-target_lot");return f&&f.form.nextElementSibling?.tagName==="DL";})()','filtered report');
+  await wait('(()=>{const f=document.querySelector("#collab-detail-target_lot");return f&&f.form.nextElementSibling?.tagName==="DL"&&!f.form.querySelector("button[type=submit]").disabled;})()','filtered report');
   return evaluate('Array.from(document.querySelector("#collab-detail-target_lot").form.nextElementSibling.querySelectorAll("dd")).map(d=>d.textContent)');
  }
  const filtered=await apply({target_lot:lot,target_member:scope.accountId,current_status:'submitted',event_action:'submit'});
