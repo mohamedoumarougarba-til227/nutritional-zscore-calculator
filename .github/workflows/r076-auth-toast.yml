@@ -1,0 +1,49 @@
+name: R0.76 account toast UI qualification
+on:
+  push:
+    branches: [qualification/r076-auth-toast-20261207]
+permissions:
+  contents: write
+concurrency:
+  group: r076-auth-toast
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Apply presentation-only correction and qualify real browser geometry
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'mohamedoumarougarba-til227/nutritional-zscore-calculator'
+          test "$GITHUB_REF" = 'refs/heads/qualification/r076-auth-toast-20261207'
+          test "$(git rev-parse refs/remotes/origin/main)" = '2c08c253db177685afa0988e91e478e2d2935b8c'
+          cp .github/qualification/r076-auth-toast*.mjs "$RUNNER_TEMP/"
+          git switch --detach 2c08c253db177685afa0988e91e478e2d2935b8c
+          test -z "$(git status --porcelain)"
+          node "$RUNNER_TEMP/r076-auth-toast-patch.mjs"
+          node --check src/js/components/collaboration-account.js
+          command -v google-chrome
+          node "$RUNNER_TEMP/r076-auth-toast-browser.mjs"
+          npm ci --ignore-scripts --no-audit --no-fund --include=dev
+          npm run build:release
+          git add -u
+          npm run check:release
+          npm test
+          npm run verify:public
+          npm run build:release
+          git diff --exit-code
+          git diff --cached --stat
+          test -z "$(git diff --cached --name-only | grep -Ev '^(src/js/components/collaboration-account.js|src/css/workspace.css|tools/public-tests/collaboration-account.test.cjs|src/(index.html|legal(-en|-ar)?.html|sw.js|release-manifest.json|data/(zscore-sources|who-data-sources).(zip|json)))$' || true)"
+          git -c user.name='Z-Score release preparation' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' -c commit.gpgsign=false commit -m "Fix account modal height with anchored operation toasts"
+          echo "RELEASE_SHA $(git rev-parse HEAD)"
+          echo "RELEASE_TREE $(git rev-parse HEAD^{tree})"
+          test -z "$(git ls-remote origin refs/heads/fix/r076-auth-toast-20261207)"
+          git push origin HEAD:refs/heads/fix/r076-auth-toast-20261207
