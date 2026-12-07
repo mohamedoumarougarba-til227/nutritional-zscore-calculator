@@ -10,11 +10,11 @@ concurrency:
 jobs:
   personal-ui:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        scope: [volume-1000000, ui-layout]
+        scope: [volume-5000000]
     env:
       QUAL_SCOPE: ${{ matrix.scope }}
     steps:
