@@ -1,0 +1,50 @@
+name: Professional presentation labels R0.73
+on:
+  push:
+    branches: [qualification/r073-presentation-labels-20261207]
+permissions:
+  contents: write
+concurrency:
+  group: presentation-labels-r073
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Apply only exact UI text replacements to release baseline
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'mohamedoumarougarba-til227/nutritional-zscore-calculator'
+          test "$GITHUB_REF" = 'refs/heads/qualification/r073-presentation-labels-20261207'
+          cp .github/qualification/r073-presentation-labels.mjs "$RUNNER_TEMP/r073-presentation-labels.mjs"
+          git switch --detach b7dfa7fbb6a8e327da6d10eaa17111feda943311
+          test -z "$(git status --porcelain)"
+          node "$RUNNER_TEMP/r073-presentation-labels.mjs"
+          node --check src/js/components/collaboration-account.js
+          git diff --stat
+          npm ci --ignore-scripts --no-audit --no-fund --include=dev
+          npm run build:release
+          git add -u
+          npm run check:public -- --tracked
+          npm run check:release
+          npm test
+          npm run verify:public
+          npm run audit:licenses
+          npm run build:release
+          git diff --exit-code
+          git diff --cached --stat
+          test -z "$(git diff --cached --name-only | grep -Ev '^(src/js/components/collaboration-account.js|src/data/interface-translations.json|src/(index.html|legal(-en|-ar)?.html|sw.js|release-manifest.json|data/(zscore-sources|who-data-sources).(zip|json)))$' || true)"
+          git -c user.name='Z-Score release preparation' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' -c commit.gpgsign=false commit -m "Polish FR EN AR presentation labels without changing access or scientific logic"
+          test "$(git rev-parse HEAD^)" = 'b7dfa7fbb6a8e327da6d10eaa17111feda943311'
+          echo "LABELS_SHA $(git rev-parse HEAD)"
+          echo "LABELS_TREE $(git rev-parse HEAD^{tree})"
+          test -z "$(git ls-remote origin refs/heads/release/collaborative-r073-labels-20261207)"
+          git push origin HEAD:refs/heads/release/collaborative-r073-labels-20261207
