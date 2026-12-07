@@ -1256,8 +1256,14 @@ class CollaborationClient {
             const result=await this.#authResult(sdk.auth.mfa.enroll({factorType:'totp',friendlyName:'Z-Score Niger'}));
             assert(uuid(result?.id)&&typeof result?.totp?.secret==='string'&&/^[A-Z2-7]{16,128}$/i.test(result.totp.secret),'invalid_factor');
             this.#enrollment=result.id;
-            // Return only the manual secret; the UI must never inject provider SVG or HTML.
-            return {id:result.id,secret:result.totp.secret};
+            // Render the provider QR only as an image data URL, never as inserted SVG markup.
+            const value=result.totp.qr_code;let qr=null;
+            if(typeof value==='string'&&value.length<=262144){
+                let svg=value;const prefix=/^data:image\/svg\+xml(?:;utf-8|;charset=utf-8)?,/i;
+                if(prefix.test(svg)){svg=svg.replace(prefix,'');if(!svg.trimStart().startsWith('<'))try{svg=decodeURIComponent(svg);}catch{svg='';}}
+                if(/^\s*(?:<\?xml[^>]*\?>\s*)?<svg\b/i.test(svg)&&/<\/svg>\s*$/i.test(svg))qr='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+            }
+            return {id:result.id,secret:result.totp.secret,...(qr?{qr}:{})};
         });
     }
     async cancelEnrollment(){

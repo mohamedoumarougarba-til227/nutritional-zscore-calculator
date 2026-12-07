@@ -1323,3 +1323,31 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 .calendar-fallback>.calendar-native{position:static;display:block;width:100%;margin-top:4px;opacity:1;pointer-events:auto}
 .calendar-fallback>.calendar-toggle{bottom:auto;height:36px}
 @media(pointer:coarse){.calendar-control>[data-calendar-date]{padding-right:46px}.calendar-control>.calendar-toggle{width:44px}.calendar-fallback>.calendar-toggle{height:44px}}
+
+/* Compact collaborative account workspaces and MFA enrollment. */
+#collaboration-dialog:not(.collab-auth-compact){width:min(860px,calc(100% - 24px))}
+.collab-header-actions,.collab-heading-row{display:flex;align-items:center;gap:8px;min-width:0}
+.collab-heading-row h3{flex:1;min-width:0}
+#collaboration-dialog .collab-icon-button{display:inline-grid;place-items:center;width:36px;height:36px;min-width:36px;min-height:36px;padding:7px;border:1px solid var(--control-line);border-radius:10px;background:var(--surface);color:var(--accent);flex:none}
+.collab-icon-button svg{width:20px;height:20px}
+.collab-info{position:relative;display:inline-flex;flex:none}
+.collab-info-tip{display:none;position:absolute;z-index:8;inset-inline-end:0;top:calc(100% + 6px);width:min(260px,calc(100vw - 64px));padding:10px;border:1px solid var(--control-line);border-radius:9px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow);font-size:12px;font-weight:400;line-height:1.5;white-space:normal;text-align:start}
+.collab-info:hover .collab-info-tip,.collab-info:focus-within .collab-info-tip{display:block}
+.collab-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+.collab-pair>.btn{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.collab-qr-setup{display:grid;justify-items:center;gap:8px}
+.collab-qr{width:148px;height:148px;object-fit:contain;background:#fff;border-radius:8px;padding:5px}
+.collab-manual-key{width:100%;text-align:center;min-width:0}
+.collab-manual-key .collab-secret{font-size:12px}
+.collab-mfa-form .collab-field{max-width:210px;width:100%;margin-inline:auto;text-align:center}
+.collab-mfa-form .collab-field input{text-align:center;letter-spacing:.12em}
+.collab-mfa-actions .collab-submit{margin:0}
+.collab-org-heading{flex-wrap:wrap}.collab-quota-count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.collab-org-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end}
+#collaboration-dialog .collab-org-form .collab-submit{width:auto;margin:0;min-height:44px;white-space:normal}
+.collab-security-more{font-size:12px;color:var(--muted)}.collab-security-more summary{cursor:pointer}.collab-security-more .btn{margin-top:8px}
+@keyframes collab-refresh-spin{to{transform:rotate(360deg)}}
+.collab-icon-button.is-spinning svg{animation:collab-refresh-spin .75s linear infinite}
+@media(prefers-reduced-motion:reduce){.collab-icon-button.is-spinning svg{animation:none}}
+@media(max-width:680px){.collab-org-form{grid-template-columns:1fr}.collab-qr{width:132px;height:132px}}
+@media(max-width:360px){.collab-pair{grid-template-columns:1fr}}
