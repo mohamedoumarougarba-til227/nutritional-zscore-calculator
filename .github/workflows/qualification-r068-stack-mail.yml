@@ -47,7 +47,7 @@ jobs:
           supabase --version
           supabase init
           python3 - <<'PY'
-          import re, os, shutil
+          import re, os, shutil, json
           from pathlib import Path
           p=Path('supabase/config.toml')
           s=p.read_text()
@@ -94,18 +94,20 @@ jobs:
               setval('auth.email','otp_length','8')
               setval('auth.email','max_frequency','"1s"')
               src=Path(os.environ['GITHUB_WORKSPACE'])/'docs/maintenance/auth-email-templates'
+              subjects={lines[2]:lines[1] for block in (src/'SUJETS.txt').read_text().strip().split('\n\n') if len(lines:=block.splitlines())==3}
+              assert len(subjects)==13
               for file in src.glob('*.html'):
                   shutil.copyfile(file,templates/file.name)
-              for key,file in [('confirmation','01-confirm-signup.html'),('recovery','02-reset-password.html'),('invite','04-invite-user.html'),('email_change','05-change-email.html'),('magic_link','06-magic-link.html')]:
+              for key,file in [('confirmation','01-confirm-signup.html'),('recovery','02-reset-password.html'),('reauthentication','03-reauthentication.html'),('invite','04-invite-user.html'),('email_change','05-change-email.html'),('magic_link','06-magic-link.html')]:
                   section='auth.email.template.'+key
                   ensure(section)
-                  setval(section,'subject','"Synthetic '+key+'"')
+                  setval(section,'subject',json.dumps(subjects[file],ensure_ascii=False))
                   setval(section,'content_path','"./supabase/templates/'+file+'"')
               for key,file in [('password_changed','07-password-changed.html'),('email_changed','08-email-changed.html'),('mfa_factor_enrolled','09-mfa-added.html'),('mfa_factor_unenrolled','10-mfa-removed.html'),('phone_changed','11-phone-changed.html'),('identity_linked','12-identity-linked.html'),('identity_unlinked','13-identity-unlinked.html')]:
                   section='auth.email.notification.'+key
                   ensure(section)
                   setval(section,'enabled','true')
-                  setval(section,'subject','"Synthetic '+key+'"')
+                  setval(section,'subject',json.dumps(subjects[file],ensure_ascii=False))
                   setval(section,'content_path','"./supabase/templates/'+file+'"')
           p.write_text(s)
           PY
@@ -119,10 +121,10 @@ jobs:
           free -m
       - name: Inspect component status and local API contracts
         if: matrix.scope == 'full-stack'
-        run: node .github/qualification/r068-stack.mjs
+        run: node .github/qualification/r070-stack-extra.mjs
       - name: Actual confirmation and recovery with repository email templates
         if: matrix.scope == 'exact-mail'
-        run: node .github/qualification/r068-mail.mjs
+        run: node .github/qualification/r070-mail-extra.mjs
       - name: Close synthetic gate and stop isolated stack
         if: always()
         run: |
