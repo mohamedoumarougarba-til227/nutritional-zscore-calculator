@@ -53,6 +53,7 @@ try{
  for(const lang of ['fr']){
   await ev('localStorage.setItem("zscore-ui-v2",JSON.stringify({language:'+JSON.stringify(lang)+',theme:"light"}));true');
   await send('Page.reload');await wait('!!document.querySelector("#single-form")&&!ReleaseGuard.failed','language reload');
+  await ev('(()=>{window.ciFocusEvents=[];window.ciGuideTrace=[];document.addEventListener("focusin",e=>{ciFocusEvents.push({tag:e.target.tagName,id:e.target.id,action:e.target.dataset?.action??null,dialog:!!document.querySelector(".context-tour-host[open]")});if(ciFocusEvents.length>100)ciFocusEvents.shift();},true);return true;})()');
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
   await test('A16 date settings and canonical date roundtrip '+lang,async()=>{
    for(const [fmt,value] of [['dmy','05/12/2024'],['mdy','12/05/2024'],['iso','2024-12-05']]){
@@ -80,11 +81,13 @@ try{
    assert.equal(await ev('document.querySelector(".context-tour-host iframe").getAttribute("sandbox")'),'allow-same-origin');
    assert.equal(await ev('document.querySelector(".context-tour-host iframe").contentDocument.querySelectorAll("script").length'),0);
    await click('.context-tour-host [data-tour=next]');await wait('!!document.querySelector(".context-tour-host [data-tour=prev]")','tour step');
-   await click('.context-tour-host [data-tour=prev]');await key('Escape',27);
+   await click('.context-tour-host [data-tour=prev]');await pause(250);
+   await ev('document.querySelector(".context-tour-host [data-tour=next]")?.focus();true');
+   await key('Escape',27);
    await wait('!document.querySelector(".context-tour-host")','guide closure');
    assert.equal(await ev('JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith("zscore-work-v5-")))'),draft);
    try{await wait('document.activeElement?.dataset.action==="start-context-tour"','guide restores opener focus');}
-   catch(e){console.log('GUIDE FOCUS DIAGNOSTIC '+JSON.stringify(await ev('(()=>{const a=document.activeElement,b=document.querySelector("[data-action=start-context-tour]");return {focused:document.hasFocus(),active:{tag:a?.tagName,id:a?.id,action:a?.dataset?.action},launcher:{id:b?.id,connected:b?.isConnected,visible:!!b?.getClientRects().length},events:window.ciFocusEvents?.slice(-20)};})()')));throw e;}
+   catch(e){console.log('GUIDE FOCUS DIAGNOSTIC '+JSON.stringify(await ev('(()=>{const a=document.activeElement,b=document.querySelector("[data-action=start-context-tour]");return {focused:document.hasFocus(),active:{tag:a?.tagName,id:a?.id,action:a?.dataset?.action},launcher:{id:b?.id,connected:b?.isConnected,visible:!!b?.getClientRects().length},events:window.ciFocusEvents?.slice(-30),trace:window.ciGuideTrace?.slice(-30)};})()')));throw e;}
    for(const [width,height] of [[390,844],[844,390],[320,480]]){
     await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
     await pause(300);
