@@ -661,8 +661,9 @@ function accountPasswordStrength(value){
 }
 for(const [lang,copy] of Object.entries({"fr":{"optionalMfa":"Configurer la double authentification (facultatif)","optionalMfaHelp":"La double authentification est facultative. Vous pouvez utiliser votre espace sans l’activer. Si vous l’activez, votre code sera demandé à la connexion."},"en":{"optionalMfa":"Set up two-factor authentication (optional)","optionalMfaHelp":"Two-factor authentication is optional. You can use your workspace without it. If enabled, your code will be requested at sign-in."},"ar":{"optionalMfa":"إعداد المصادقة الثنائية (اختياري)","optionalMfaHelp":"المصادقة الثنائية اختيارية. يمكنك استخدام مساحة العمل دون تفعيلها. إذا فعلتها فسيُطلب رمزك عند تسجيل الدخول."}}))Object.assign(labels[lang],copy);
 for(const [lang,copy] of Object.entries({fr:{myInvitations:'Mes invitations'},en:{myInvitations:'My invitations'},ar:{myInvitations:'دعواتي'}}))Object.assign(labels[lang],copy);
+for(const [lang,copy] of Object.entries({fr:{dashboardAccount:'Compte connecté',dashboardNoOrg:'Aucune organisation pour le moment.',dashboardOrgHelp:'Créez une organisation ou rejoignez-en une avec une invitation.',dashboardOpenOrg:'Ouvrir',dashboardSelectedOrg:'Sélectionnée',dashboardCreateService:'Nouveau service',dashboardNoService:'Aucun service pour le moment.',dashboardInviteCode:'Saisir un code d’invitation',dashboardNoInvite:'Aucune invitation en attente.',dashboardCheckInvite:'Actualisez pour vérifier vos invitations.',dashboardOrgNav:'Gestion de l’organisation',dashboardProfile:'Compte et accès'},en:{dashboardAccount:'Signed-in account',dashboardNoOrg:'No organizations yet.',dashboardOrgHelp:'Create an organization or join one with an invitation.',dashboardOpenOrg:'Open',dashboardSelectedOrg:'Selected',dashboardCreateService:'New service',dashboardNoService:'No services yet.',dashboardInviteCode:'Enter an invitation code',dashboardNoInvite:'No pending invitations.',dashboardCheckInvite:'Refresh to check your invitations.',dashboardOrgNav:'Organization management',dashboardProfile:'Account and access'},ar:{dashboardAccount:'الحساب المتصل',dashboardNoOrg:'لا توجد مؤسسات حاليًا.',dashboardOrgHelp:'أنشئ مؤسسة أو انضم إلى مؤسسة بدعوة.',dashboardOpenOrg:'فتح',dashboardSelectedOrg:'محددة',dashboardCreateService:'خدمة جديدة',dashboardNoService:'لا توجد خدمات حاليًا.',dashboardInviteCode:'إدخال رمز دعوة',dashboardNoInvite:'لا توجد دعوات معلقة.',dashboardCheckInvite:'حدّث للتحقق من دعواتك.',dashboardOrgNav:'إدارة المؤسسة',dashboardProfile:'الحساب والوصول'}}))Object.assign(labels[lang],copy);
 class CollaborationAccountPanel{
-    #dialog;#pageHost=null;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#toastTimer=null;#infoTimer=null;#activeInfo=null;#activeInfoTip=null;#backdropPointer=false;#mfaDeferred=false;#orgCreateOpen=false;#myInvitationsOpen=false;#accountSecurityOpen=false;#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
+    #dialog;#pageHost=null;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#toastTimer=null;#infoTimer=null;#activeInfo=null;#activeInfoTip=null;#backdropPointer=false;#mfaDeferred=false;#orgCreateOpen=false;#orgPane='services';#serviceCreateOpen=false;#myInvitationsOpen=false;#accountSecurityOpen=false;#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
     #members=[];#memberCursor=null;#memberTarget=null;#membersOpen=false;#memberService=null;
     #invitations=[];#inviteCursor=null;#inviteOpen=false;#inviteAttempt=new InvitationAttempt();#inviteDelivery=null;
     #ownershipOffers=[];#ownershipOpen=false;
@@ -825,7 +826,7 @@ class CollaborationAccountPanel{
     #clearOwnership(){this.#ownershipOffers=[];this.#ownershipOpen=false;}
     #clearLot(){this.#transferPreview=null;this.#queuePending=false;this.#queueAvailable=false;this.#queueHead=null;this.#queuePassword=null;this.#durablePassword=null;this.#durablePending=false;this.#durableAvailable=false;this.#durableCleanup=false;this.#transferInbox=null;this.#transferWrite.clear();this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
     #clearWorkspace(){this.#stopAutomaticBackup();this.#activity=null;this.#notifications=null;this.#backup=null;this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#lots=[];this.#lotCursor=null;}
-    #clearSpaces(){this.#myInvitationsOpen=false;this.#accountSecurityOpen=false;this.#platformOverview=null;this.#pendingInvites=null;this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
+    #clearSpaces(){this.#orgPane='services';this.#serviceCreateOpen=false;this.#myInvitationsOpen=false;this.#accountSecurityOpen=false;this.#platformOverview=null;this.#pendingInvites=null;this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
     #afterSignout(){this.#resetPasswordCode();this.#mfaDeferred=false;this.#orgCreateOpen=false;this.#emailChange=null;this.#emailConfirmed.clear();this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
     #error(e){const key=e?.code;
         if(key==='pending_request')return 'retry';
@@ -866,6 +867,7 @@ class CollaborationAccountPanel{
         this.#platform=(await this.#client.rpc('collab_platform_is_admin'))===true;this.#loaded=true;
     }
     async #loadServices(org,after){
+        if(this.#org?.id!==org.id){this.#orgPane='services';this.#serviceCreateOpen=false;}
         this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#clearMembers();this.#services=safeRows(await this.#client.rpc('collab_list_my_services',{target_org:org.id,after_id:after,page_size:PAGE}),'service');
         this.#org=org;this.#serviceCursor=after;
         this.#quota=['owner','admin'].includes(org.role)?await this.#client.rpc('collab_my_quota_summary',{target_org:org.id}):null;
@@ -2546,7 +2548,7 @@ class CollaborationAccountPanel{
         const presets=this.#el('div','','toolbar');section.append(presets);
         for(const [key,p] of [['activityDay','day'],['activityWeek','week'],['activityMonth','month'],['activityQuarter','quarter']])this.#button(presets,key,()=>void this.#run(()=>this.#loadOrganizationActivity(org,activityPeriod(p))));
         const a=this.#orgActivity,period=a?.org===org?a.period:activityPeriod('week');
-        const form=this.#el('form','','collab-form'),from=this.#field(form,'activityFrom','date',period.from),to=this.#field(form,'activityTo','date',period.to);
+        const form=this.#el('form','','collab-form collab-org-activity-form'),from=this.#field(form,'activityFrom','date',period.from),to=this.#field(form,'activityTo','date',period.to);
         for(const [input,suffix] of [[from,'org-activity-from'],[to,'org-activity-to']]){const label=form.querySelector('label[for="'+input.id+'"]');input.id='collab-'+suffix;if(label)label.htmlFor=input.id;}
         const submit=this.#el('button',this.#t('activityApply'),'btn primary');submit.type='submit';form.append(submit);
         form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy)void this.#run(()=>this.#loadOrganizationActivity(org,{from:from.value,to:to.value}));});section.append(form);
@@ -2581,23 +2583,57 @@ class CollaborationAccountPanel{
     }
     #spaces(body){
         this.#p(body,this.#t('personal'),'hint collab-dashboard-note');
-        const organizations=this.#el('section','','collab-dashboard-section collab-organizations-section');body.append(organizations);
+        const dashboardGrid=this.#el('div','','collab-overview-grid');body.append(dashboardGrid);
+        const organizations=this.#el('section','','collab-dashboard-section collab-organizations-section');dashboardGrid.append(organizations);
+        const secondary=this.#el('aside','','collab-overview-side');dashboardGrid.append(secondary);
         const heading=this.#el('div','','collab-heading-row collab-org-heading'),h=this.#el('h3',this.#t('orgs'));heading.append(h);const q=this.#accountQuota;if(q&&Number.isSafeInteger(q.organizations_created)&&Number.isSafeInteger(q.organizations_limit)){const count=this.#el('span',q.organizations_created.toLocaleString(this.#lang)+' / '+q.organizations_limit.toLocaleString(this.#lang),'collab-quota-count');count.title=this.#t('orgLimit');heading.append(count);}
         const orgActions=this.#el('div','','collab-org-actions');heading.append(orgActions);
         const refresh=this.#iconButton(orgActions,'refresh','refresh',()=>{refresh.classList.add('is-spinning');void this.#run(()=>this.#loadOrgs(this.#orgCursor));});
-        const create=this.#iconButton(orgActions,'createOrg','plus',()=>{this.#orgCreateOpen=!this.#orgCreateOpen;this.#render();if(this.#orgCreateOpen)this.#dialog.querySelector('input[name=name]')?.focus();});create.setAttribute('aria-expanded',String(this.#orgCreateOpen));organizations.append(heading);
-        for(const o of this.#orgs){const row=this.#el('div','','collab-list-row');const b=this.#el('button',o.name,'btn');b.type='button';b.dir='auto';b.addEventListener('click',()=>void this.#run(()=>this.#loadServices(o,null)));row.append(b,this.#el('span',this.#t(o.role)+' · '+this.#t(o.verification),'hint'));organizations.append(row);}
+        const create=this.#iconButton(orgActions,'createOrg','plus',()=>{this.#orgCreateOpen=!this.#orgCreateOpen;this.#render();if(this.#orgCreateOpen)this.#dialog.querySelector('input[name=name]')?.focus();});create.setAttribute('aria-expanded',String(this.#orgCreateOpen));create.classList.add('primary');organizations.append(heading);
+        const orgList=this.#el('div','','collab-org-cards');organizations.append(orgList);
+        if(!this.#orgs.length){const empty=this.#el('div','','collab-empty-state');empty.append(this.#el('strong',this.#t('dashboardNoOrg')));this.#p(empty,this.#t('dashboardOrgHelp'),'hint');orgList.append(empty);}
+        for(const o of this.#orgs){
+            const selected=this.#org?.id===o.id,row=this.#el('button','','collab-org-card');row.type='button';row.disabled=this.#busy;row.setAttribute('aria-pressed',String(selected));
+            const symbol=this.#el('span',Array.from(o.name.trim())[0]?.toLocaleUpperCase()||'•','collab-org-symbol');symbol.setAttribute('aria-hidden','true');
+            const info=this.#el('span','','collab-org-card-info'),name=this.#el('strong',o.name);name.dir='auto';info.append(name);
+            const details=this.#el('span','','collab-org-meta');details.append(this.#el('span',this.#t(o.role),'collab-role-label'),this.#el('span',this.#t(o.verification),'collab-verification-label'));info.append(details);
+            const action=this.#el('span',this.#t(selected?'dashboardSelectedOrg':'dashboardOpenOrg'),'collab-org-open');
+            row.append(symbol,info,action);row.addEventListener('click',()=>void this.#run(()=>this.#loadServices(o,null)));orgList.append(row);
+        }
         if(this.#orgCursor||this.#orgs.length===PAGE)this.#page(organizations,this.#orgs,this.#orgCursor,a=>this.#loadOrgs(a));
-        if(this.#orgCreateOpen){const form=this.#form(organizations,'createOrg',[['name','text','',true,150],['profile','text','',true,100]],async d=>{await this.#mutate('collab_create_organization',{org_name:d.name.trim(),profile_name:d.profile.trim()},'org');this.#message='created';this.#orgCreateOpen=false;await this.#loadOrgs(null);});form.classList.add('collab-org-form');}
+        if(this.#orgCreateOpen){const form=this.#form(organizations,'createOrg',[['name','text','',true,150],['profile','text','',true,100]],async d=>{await this.#mutate('collab_create_organization',{org_name:d.name.trim(),profile_name:d.profile.trim()},'org');this.#message='created';this.#orgCreateOpen=false;await this.#loadOrgs(null);});form.classList.add('collab-org-form');const cancel=this.#button(form,'cancel',()=>{this.#orgCreateOpen=false;this.#render();});cancel.classList.add('collab-create-cancel');}
         if(this.#org){
-            const o=this.#org,section=this.#el('section','','card');organizations.append(section);
-            section.append(this.#el('h3',this.#t('services')+' — '+o.name));
-            this.#quotaLine(section,this.#quota,'svcLimit','services_created','services_limit');
-            if(!this.#services.length)this.#p(section,this.#t('empty'),'hint');
-            for(const s of this.#services){const r=this.#el('div','','collab-list-row');r.append(this.#el('strong',s.name),this.#el('span',this.#t(s.role??'none'),'hint'));if(['owner','admin'].includes(o.role))this.#button(r,'serviceMembers',()=>void this.#run(()=>this.#loadMembers(o,null,s)));if(s.role)this.#button(r,'workspaceOpen',()=>void this.#run(()=>this.#openWorkspace(o,s)));section.append(r);}
-            this.#page(section,this.#services,this.#serviceCursor,a=>this.#loadServices(o,a));
-            if(['owner','admin'].includes(o.role)){this.#organizationActivityView(section,o);this.#memberSection(section,o);this.#invitationSection(section,o);this.#ownershipSection(section,o);}
-            if(['owner','admin'].includes(o.role))this.#form(section,'createService',[['serviceName','text','',true,150]],async d=>{await this.#mutate('collab_create_service',{target_org:o.id,service_name:d.serviceName.trim()},'service:'+o.id);this.#message='created';await this.#loadServices(o,null);});
+            const o=this.#org,section=this.#el('section','','collab-dashboard-section collab-org-detail');body.append(section);
+            const canManage=['owner','admin'].includes(o.role);
+            const title=this.#el('div','','collab-org-detail-heading'),titleText=this.#el('div');
+            titleText.append(this.#el('span',this.#t('dashboardOrgNav'),'collab-eyebrow'));
+            const orgName=this.#el('h3',o.name);orgName.dir='auto';titleText.append(orgName);title.append(titleText);
+            section.append(title);
+            const panes=canManage?[['services','services'],['activity','orgActivity'],['members','members'],['invites','invitations'],['ownership','ownership']]:[['services','services']];
+            if(!panes.some(([k])=>k===this.#orgPane))this.#orgPane='services';
+            const tabs=this.#el('nav','','collab-org-tabs');tabs.setAttribute('aria-label',this.#t('dashboardOrgNav'));section.append(tabs);
+            for(const [key,label] of panes){const b=this.#button(tabs,label,()=>{this.#orgPane=key;this.#render();this.#dialog.querySelector('.collab-org-tabs [aria-pressed="true"]')?.focus({preventScroll:true});});b.setAttribute('aria-pressed',String(this.#orgPane===key));}
+            const pane=this.#el('div','','collab-org-pane');section.append(pane);
+            if(this.#orgPane==='services'){
+                const serviceHead=this.#el('div','','collab-service-heading'),serviceTitle=this.#el('div');
+                serviceTitle.append(this.#el('h4',this.#t('services')));this.#quotaLine(serviceTitle,this.#quota,'svcLimit','services_created','services_limit');serviceHead.append(serviceTitle);
+                if(canManage){const add=this.#button(serviceHead,'dashboardCreateService',()=>{this.#serviceCreateOpen=!this.#serviceCreateOpen;this.#render();if(this.#serviceCreateOpen)this.#dialog.querySelector('input[name=serviceName]')?.focus();},true);add.setAttribute('aria-expanded',String(this.#serviceCreateOpen));}
+                pane.append(serviceHead);
+                if(canManage&&this.#serviceCreateOpen){const form=this.#form(pane,'createService',[['serviceName','text','',true,150]],async d=>{await this.#mutate('collab_create_service',{target_org:o.id,service_name:d.serviceName.trim()},'service:'+o.id);this.#message='created';this.#serviceCreateOpen=false;await this.#loadServices(o,null);});form.classList.add('collab-service-form');this.#button(form,'cancel',()=>{this.#serviceCreateOpen=false;this.#render();}).classList.add('collab-create-cancel');}
+                const serviceList=this.#el('div','','collab-service-cards');pane.append(serviceList);
+                if(!this.#services.length){const empty=this.#el('div','','collab-empty-state');empty.append(this.#el('strong',this.#t('dashboardNoService')));serviceList.append(empty);}
+                for(const s of this.#services){
+                    const r=this.#el('div','','collab-service-card'),identity=this.#el('div','','collab-service-identity'),name=this.#el('strong',s.name);name.dir='auto';identity.append(name,this.#el('span',this.#t(s.role??'none'),'hint'));r.append(identity);
+                    const actions=this.#el('div','','collab-service-actions');r.append(actions);
+                    if(canManage)this.#button(actions,'serviceMembers',()=>void this.#run(async()=>{this.#orgPane='members';await this.#loadMembers(o,null,s);}));
+                    if(s.role)this.#button(actions,'workspaceOpen',()=>void this.#run(()=>this.#openWorkspace(o,s)),true);
+                    serviceList.append(r);
+                }
+                this.#page(pane,this.#services,this.#serviceCursor,a=>this.#loadServices(o,a));
+            }else if(canManage&&this.#orgPane==='activity')this.#organizationActivityView(pane,o);
+            else if(canManage&&this.#orgPane==='members')this.#memberSection(pane,o);
+            else if(canManage&&this.#orgPane==='invites')this.#invitationSection(pane,o);
+            else if(canManage&&this.#orgPane==='ownership')this.#ownershipSection(pane,o);
         }
         if(this.#platform)this.#button(body,'platform',()=>void this.#run(async()=>{this.#view='platform';await this.#loadAccounts(null);}));
         const invitations=this.#el('details','','collab-dashboard-section collab-dashboard-fold collab-my-invitations');
@@ -2606,16 +2642,17 @@ class CollaborationAccountPanel{
         const inviteActions=this.#el('div','','collab-invitation-content');
         const inviteRefresh=this.#iconButton(inviteActions,'refresh','refresh',()=>{this.#myInvitationsOpen=true;inviteRefresh.classList.add('is-spinning');void this.#run(()=>this.#checkMyInvitations());});
         inviteRefresh.classList.add('collab-invitation-refresh');inviteRefresh.setAttribute('aria-label',this.#t('invitationCheck'));inviteRefresh.title=this.#t('invitationCheck');
-        if(this.#pendingInvites?.account===this.#client.state.accountId){this.#p(inviteActions,this.#t('invitationCount')+' : '+this.#pendingInvites.count.toLocaleString(this.#lang));if(this.#pendingInvites.count)this.#p(inviteActions,this.#t('invitationCodeRequired'),'hint');}
-        this.#button(inviteActions,'inviteAccept',()=>this.#switch('joinInvitation'));
-        invitations.append(inviteActions);body.append(invitations);
+        if(this.#pendingInvites?.account===this.#client.state.accountId){if(this.#pendingInvites.count){this.#p(inviteActions,this.#t('invitationCount')+' : '+this.#pendingInvites.count.toLocaleString(this.#lang));this.#p(inviteActions,this.#t('invitationCodeRequired'),'hint');}else this.#p(inviteActions,this.#t('dashboardNoInvite'),'hint');}
+        else this.#p(inviteActions,this.#t('dashboardCheckInvite'),'hint');
+        const accept=this.#button(inviteActions,'inviteAccept',()=>this.#switch('joinInvitation'));accept.textContent=this.#t('dashboardInviteCode');
+        invitations.append(inviteActions);secondary.append(invitations);
         const more=this.#el('details','','collab-dashboard-section collab-dashboard-fold collab-security-more');
         more.open=this.#accountSecurityOpen;more.append(this.#el('summary',this.#t('accountSecurity')));
         more.addEventListener('toggle',()=>{if(more.isConnected)this.#accountSecurityOpen=more.open;});
         const security=this.#el('div','','collab-pair collab-security-actions');more.append(security);
         this.#button(security,'changePassword',()=>this.#switch('password'));
         this.#button(security,'emailChangeTitle',()=>void this.#run(async()=>{this.#emailChange=await this.#client.emailChangeContext();this.#emailConfirmed.clear();this.#view='emailChange';}));
-        this.#button(security,'logoutAll',()=>{if(this.#mayLeaveClinical()&&window.confirm(this.#t('logoutConfirm')))void this.#run(async()=>{this.#sessionRecovery.clear();try{await this.#client.signOut({allDevices:true});}finally{this.#afterSignout();}});});body.append(more);
+        this.#button(security,'logoutAll',()=>{if(this.#mayLeaveClinical()&&window.confirm(this.#t('logoutConfirm')))void this.#run(async()=>{this.#sessionRecovery.clear();try{await this.#client.signOut({allDevices:true});}finally{this.#afterSignout();}});});secondary.append(more);
     }
     async #loadAccounts(after){this.#accounts=safeRows(await this.#client.rpc('collab_platform_list_accounts',{after_user:after,page_size:PAGE}),'account');this.#accountCursor=after;this.#target=null;}
     async #loadPlatformOverview(){
@@ -2658,7 +2695,7 @@ class CollaborationAccountPanel{
         const brand=this.#el('div','','collab-brand'),name=this.#el('div');
         const actions=this.#el('div','','collab-header-actions');
         if(dashboard){
-            const h=this.#el('h2',this.#t('brandSub'));h.id='collaboration-dialog-title';
+            const h=this.#el('h2',this.#t(this.#pageHost?.isConnected?'dashboardAccount':'brandSub'));h.id='collaboration-dialog-title';
             const identity=this.#el('div','','collab-account-identity');
             identity.append(h);
             const email=this.#client.accountEmail;
