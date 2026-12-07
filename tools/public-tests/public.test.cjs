@@ -667,6 +667,41 @@ test('contextual tour highlights only real status children and separate dropdown
     }
 });
 
+test('workspace scope keeps legacy personal keys and isolates accounts, organizations and services',async()=>{
+    const {StorageManager,WorkspaceScope}=require('../../src/js/services/storage-manager.js');
+    const ids=[1,2,3,4].map(n=>'00000000-0000-4000-8000-00000000000'+n);
+    const personal=WorkspaceScope.personal(),a=WorkspaceScope.organization(...ids.slice(0,3)),b=WorkspaceScope.organization(ids[0],ids[1],ids[3]),c=WorkspaceScope.organization(ids[3],ids[1],ids[2]),d=WorkspaceScope.organization(ids[0],ids[3],ids[2]);
+    const raw=Object.create(null);Object.defineProperties(raw,{getItem:{value:k=>raw[k]??null},setItem:{value:(k,v)=>{raw[k]=String(v);}},removeItem:{value:k=>{delete raw[k];}}});
+    const previous=global.localStorage;global.localStorage=raw;
+    try{
+        assert.ok(Object.isFrozen(a));assert.equal(personal.dbName,'ZScoreNiger-v5');assert.equal(new Set([personal,a,b,c,d].map(x=>x.dbName)).size,5);
+        assert.throws(()=>WorkspaceScope.organization('bad',ids[1],ids[2]));
+        assert.throws(()=>new StorageManager({kind:'personal'}));
+        for(const [index,scope] of [personal,a,b,c,d].entries()){
+            const store=new StorageManager(scope);await store.addArchive({sessions:[{id:'same',name:String(index)}],children:[],results:[],settings:[{key:'same',value:{importFingerprint:String(index)}}]});
+            store.local.setItem('zscore-work-v5-same',String(index));
+        }
+        for(const [index,scope] of [personal,a,b,c,d].entries()){
+            const store=new StorageManager(scope);assert.equal((await store.readArchive()).sessions[0].name,String(index));assert.deepEqual([...await store.importFingerprints()],[String(index)]);
+            assert.equal(store.local.getItem('zscore-work-v5-same'),String(index));
+            assert.equal(store.local.keys().filter(k=>k.startsWith('zscore-current-archive-')).length,1);
+            assert.equal(TransferManager.stageName(scope.stagePrefix+ids[0],scope),true);
+            for(const other of [personal,a,b,c,d].filter(x=>x!==scope))assert.equal(TransferManager.stageName(other.stagePrefix+ids[0],scope),false);
+            assert.equal(TransferManager.remember(scope.stagePrefix+ids[0],scope),true);
+            assert.equal(TransferManager.registry(scope).length,1);
+        }
+        assert.equal(raw['zscore-work-v5-same'],'0');assert.throws(()=>personal.local(raw).getItem(a.prefix+'zscore-work-v5-same'));
+    }finally{global.localStorage=previous;}
+});
+
+test('queued save retains original history service when workspace changes',async()=>{
+    let release;const gate=new Promise(r=>{release=r;}),writes=[];
+    const a={save:async data=>{writes.push(['a',data]);return 'a';}},b={save:async data=>{writes.push(['b',data]);return 'b';}};
+    const app=Object.assign(Object.create(WorkspaceApp.prototype),{state:{draft:{name:'synthetic A'}},history:a,saving:gate,updateSaveStatus(){}});
+    const pending=app.queueSave();app.history=b;app.state={draft:{name:'synthetic B'}};app.saveState='ready';release();
+    assert.equal(await pending,'a');assert.deepEqual(writes,[['a',{draft:{name:'synthetic A'}}]]);assert.equal(app.saveState,'ready');
+});
+
 test('calendar input follows selected display format without changing the stored date',()=>{
     const iso='2026-11-30';
     for(const [format,visible] of [['iso','2026-11-30'],['dmy','30/11/2026'],['mdy','11/30/2026']]){
@@ -692,4 +727,223 @@ test('calendar input follows selected display format without changing the stored
     assert.match(app.calendarInputAttrs(iso),/data-calendar-date="dmy"/);
     assert.match(app.calendarInputAttrs(iso),/value="30\/11\/2026"/);
     assert.equal(WorkspaceApp.readCalendarInput({value:'11/30/2026',dataset:{calendarDate:'mdy'}}),iso);
+});
+
+
+test('progressive CSV blocks preserve quoted fields, UTF-8, CRLF and source digests across byte boundaries',async()=>{
+    const raw='\uFEFFname,ageDays,weight,height,gender,position,oedema\r\n"Éva ""A""",365,8500,75,F,L,n\r\n"Deux\nlignes",365,8500,75,M,L,n\r\n';
+    const file=new Blob([raw]),read=async chunkBytes=>{const blocks=[];for await(const b of CSVManager.streamBlocks(file,{}, {chunkBytes,blockRows:1}))blocks.push(b);return blocks;};
+    const a=await read(1),b=await read(31);
+    assert.equal(a.length,2);
+    assert.deepEqual(a.map(x=>x.sourceDigest),b.map(x=>x.sourceDigest));
+    assert.equal(a[1].previousDigest,a[0].sourceDigest);
+    assert.equal(a[0].entries[0].name,'Éva "A"');
+    assert.equal(a[1].entries[0].name,'Deux\nlignes');
+    assert.deepEqual(a.map(x=>[x.first,x.last]),[[1,1],[2,2]]);
+    await assert.rejects(async()=>{for await(const x of CSVManager.streamBlocks(new Blob([raw+'"bad']))){}},/csvInvalid/);
+});
+
+test('progressive CSV exceeds the old total row cap without a full-file read',async()=>{
+    const count=50001,row='365,8500,75,M,L,n\n',file=new Blob(['ageDays,weight,height,gender,position,oedema\n',row.repeat(count)]);
+    let total=0,prior=null,max=0;
+    const source={size:file.size,slice:(a,b)=>{assert.ok(b-a<=65536);return file.slice(a,b);}};
+    for await(const b of CSVManager.streamBlocks(source)){
+        assert.equal(b.first,total+1);assert.equal(b.last,b.first+b.entries.length-1);
+        assert.equal(b.ordinal,Math.floor(total/500));
+        if(prior)assert.equal(b.previousDigest,prior);
+        prior=b.sourceDigest;total+=b.entries.length;max=Math.max(max,b.entries.length);
+    }
+    assert.equal(total,count);assert.ok(max<=500);
+});
+
+
+test('CSV staging resumes a verified prefix without replacing the original normalized rows',async()=>{
+    const {PersonalCSVStage}=require('../../src/js/services/csv-manager.js');
+    const id='81000000-0000-4000-8000-000000000001';
+    const file=new Blob(['ageDays,weight,height,gender,position,oedema\n','365,8500,75,M,L,n\n'.repeat(7)]);
+    let job=null,blocks=new Map(),stop=false;
+    const store={
+        async begin(spec){if(job){assert.ok(PersonalCSVStage.sameSpec(job,spec),'source or config changed');return job;}job={...spec,status:'staging',blocks:0,rows:0,lastDigest:spec.configDigest};},
+        async append(jobId,b){assert.equal(jobId,id);if(b.ordinal<job.blocks){assert.ok(PersonalCSVStage.matchesBlock(blocks.get(b.ordinal),b));return;}job=PersonalCSVStage.next(job,b);blocks.set(b.ordinal,b);},
+        async finish(jobId,s){assert.equal(jobId,id);job=PersonalCSVStage.finished(job,s);return job;}
+    };
+    await assert.rejects(CSVManager.stageFile(file,id,store,{cancelled:()=>stop,progress:n=>{if(n>=4)stop=true;}},{blockRows:2}),/csvCancelled/);
+    assert.equal(job.rows,4);assert.equal(job.status,'staging');
+    const before=blocks.get(0);stop=false;
+    const complete=await CSVManager.stageFile(file,id,store,{}, {blockRows:2});
+    assert.equal(complete.rows,7);assert.equal(complete.blocks,4);assert.equal(complete.status,'verified');assert.equal(blocks.get(0),before);
+    await assert.rejects(CSVManager.stageFile(new Blob([await file.text(),'365,8501,75,M,L,n\n']),id,store,{}, {blockRows:2}),/source or config changed/);
+    assert.throws(()=>PersonalCSVStage.finished(job,{blocks:4,rows:8,lastDigest:job.lastDigest}),/csvStageConflict/);
+});
+
+
+test('large staged CSV inspection uses bounded file slices and preserves header mapping',async()=>{
+    const file=new Blob(['nom;ageDays;weight;height;gender;position;oedema\nÉva;365;8500;75;F;L;n\n','A;365;8500;75;F;L;n\n'.repeat(80000)]);
+    const {info}=await CSVManager.inspectFile({size:file.size,slice:(a,b)=>{assert.ok(b-a<=65536);return file.slice(a,b);}});
+    assert.equal(info.mapping.name,'nom');assert.equal(info.needsMapping,true);assert.equal(info.sample.length,3);
+});
+test('large staged CSV export emits one header and bounded blocks, rejects unfinished work',async()=>{
+    const child=ClinicalEngine.normalize({ageMode:'days',ageDays:365,weight:8500,height:75,gender:'F',position:'L',oedema:'n'});
+    const chunks=[],result={childId:child.id},job={status:'verified',blocks:2,rows:2,calculatedBlocks:2,calculatedRows:2};
+    const store={job:async()=>job,readBlock:async()=>({entries:[child],results:[result]})};
+    assert.equal(await CSVManager.writeStageCSV(store,'synthetic',{write:async b=>chunks.push(new TextDecoder().decode(b))}),2);
+    assert.equal(chunks.length,3);assert.equal(chunks.join('').trim().split('\r\n').length,3);
+    job.calculatedRows=1;await assert.rejects(CSVManager.writeStageCSV(store,'synthetic',{write:async()=>assert.fail()}),/csvStageConflict/);
+});
+
+
+test('progressive staged calculation preserves identities and completed results across resume',async()=>{
+    const {PersonalCSVStage}=require('../../src/js/services/csv-manager.js');
+    const eng=new GrowthEngine(json('src/data/who-official.json'),json('src/data/who-2007.json'),json('src/data/who-additional.json'),json('src/data/cdc-growth.json'));
+    const input=new Blob(['ageDays,weight,height,gender,position,oedema\n','365,8500,75,F,L,n\n'.repeat(5)]);
+    let job=null,blocks=[],stop=false,calls=0;
+    const store={
+        async begin(spec){job={...spec,status:'staging',blocks:0,rows:0,lastDigest:spec.configDigest};},
+        async append(id,b){job=PersonalCSVStage.next(job,b);blocks.push(b);},
+        async finish(id,s){job=PersonalCSVStage.finished(job,s);return job;},
+        async beginCalculation(id,p){if(job.calculationProvenance&&job.calculationProvenance!==p)throw Error('csvStageConflict');job={...job,calculationProvenance:p,calculatedBlocks:job.calculatedBlocks||0,calculatedRows:job.calculatedRows||0};return job;},
+        async readBlock(id,o){return blocks[o];},
+        async saveCalculation(id,o,p,results){assert.equal(o,job.calculatedBlocks);blocks[o]={...blocks[o],results};job={...job,calculatedBlocks:o+1,calculatedRows:blocks[o].last};return job;},
+        async job(){return job;}
+    };
+    await CSVManager.stageFile(input,'81000000-0000-4000-8000-000000000010',store,{extended:true},{blockRows:2});
+    const calculate=o=>{calls++;return eng.calculate(o);};
+    await assert.rejects(CSVManager.calculateStage(store,'synthetic','fixture',calculate,{cancelled:()=>stop,progress:n=>{if(n===2)stop=true;}}),/csvCancelled/);
+    assert.equal(job.calculatedRows,2);assert.equal(calls,2);const prior=blocks[0].results;
+    stop=false;await CSVManager.calculateStage(store,'synthetic','fixture',calculate);
+    assert.equal(job.calculatedRows,5);assert.equal(calls,5);assert.equal(blocks[0].results,prior);
+    for(const b of blocks)for(let i=0;i<b.entries.length;i++){assert.equal(b.results[i].childId,b.entries[i].id);assert.ok(Number.isFinite(b.results[i].weightForAge.zscore));}
+    await assert.rejects(CSVManager.calculateStage(store,'synthetic','different',calculate),/csvStageConflict/);
+});
+
+
+test('staged CSV search indexes only scoped normalized identity prefixes with stable cursor coordinates',()=>{
+    const {PersonalCSVStage}=require('../../src/js/services/csv-manager.js'),job='81000000-0000-4000-8000-000000000010';
+    const rows=PersonalCSVStage.lookupRows(job,{ordinal:3,entries:[{name:' Éva ',caseId:'TEST-001'},{name:'إبراهيم',caseId:'TEST-001'},{name:'',caseId:''}]});
+    assert.equal(rows.length,4);assert.ok(rows.every(r=>r.jobId===job&&r.ordinal===3));
+    assert.equal(rows.find(r=>r.field==='name'&&r.offset===0).key,'eva');
+    assert.equal(rows.filter(r=>r.field==='caseId'&&r.key==='test-001').length,2);
+    const cursor=[job,'name','eva',3,0];
+    assert.deepEqual(PersonalCSVStage.searchRequest(job,'name','ÉV',cursor),{key:'ev',start:cursor,exclusive:true});
+    assert.throws(()=>PersonalCSVStage.searchRequest(job,'caseId','test',cursor),/csvStageConflict/);
+    assert.throws(()=>PersonalCSVStage.searchRequest(job,'name','',null),/csvInvalid/);
+});
+
+
+test('segmented large import archive preserves original observations/results, authenticates terminal and refuses truncated or wrong-password archives',async()=>{
+    const {MassCSVArchive,PersonalCSVStage}=require('../../src/js/services/csv-manager.js');
+    const eng=new GrowthEngine(json('src/data/who-official.json'),json('src/data/who-2007.json'),json('src/data/who-additional.json'),json('src/data/cdc-growth.json'));
+    const id='81000000-0000-4000-8000-000000000090',password='Synthetic-large-archive-123';
+    const file=new Blob(['ageDays,weight,height,gender,position,oedema\n','365,8500,75,F,L,n\n'.repeat(3)]);
+    let job=null,blocks=[];
+    const src={async begin(spec){job={...spec,status:'staging',blocks:0,rows:0,lastDigest:spec.configDigest};},async append(id,b){job=PersonalCSVStage.next(job,b);blocks.push(b);},async finish(id,s){job=PersonalCSVStage.finished(job,s);return job;},async job(){return job;},async readBlock(id,n){return blocks[n];}};
+    await CSVManager.stageFile(file,id,src,{extended:true},{blockRows:2});
+    blocks[0]={...blocks[0],results:blocks[0].entries.map(c=>eng.calculate(c).result)};
+    job={...job,calculatedBlocks:1,calculatedRows:2,calculationProvenance:'synthetic-engine-v1'};
+    const parts=[],meta=await MassCSVArchive.write(src,id,{write:async b=>parts.push(b)},password),archive=new Blob(parts);
+    assert.equal(meta.rows,3);assert.equal(meta.calculatedRows,2);
+    const target=()=>{let spec,tag,finished=false,saved=[];return {
+        async beginRestore(m,t){if(spec){assert.deepEqual(m,spec);assert.equal(t,tag);}else{spec=m;tag=t;}},
+        async appendRestore(id,b,d,t){assert.equal(t,tag);if(b.ordinal<saved.length){assert.equal(saved[b.ordinal].digest,d);assert.deepEqual(saved[b.ordinal].block,b);}else saved.push({block:b,digest:d});},
+        async finishRestore(m,t){assert.deepEqual(m,spec);assert.equal(t,tag);assert.equal(saved.length,m.blocks);finished=true;return m;},
+        get finished(){return finished;},get saved(){return saved;}
+    };};
+    const dst=target();
+    await assert.rejects(MassCSVArchive.restore(dst,archive.slice(0,-8),password),/encryptedInvalid/);
+    assert.equal(dst.finished,false);assert.equal(dst.saved.length,2);
+    const recovered=await MassCSVArchive.restore(dst,archive,password);
+    assert.deepEqual(recovered,meta);assert.equal(dst.finished,true);
+    assert.deepEqual(dst.saved.map(v=>v.block.entries),blocks.map(b=>b.entries));
+    assert.deepEqual(dst.saved[0].block.results,blocks[0].results);
+    assert.equal(dst.saved[1].block.results,undefined);
+    const wrong=target();await assert.rejects(MassCSVArchive.restore(wrong,archive,'Wrong-passphrase-123'),/encryptedAuthenticationFailed/);assert.equal(wrong.saved.length,0);
+    const tampered=new Uint8Array(await archive.arrayBuffer());tampered[tampered.length-1]^=1;
+    const bad=target();await assert.rejects(MassCSVArchive.restore(bad,new Blob([tampered]),password),/encryptedAuthenticationFailed/);assert.equal(bad.finished,false);
+    const extra=target();await assert.rejects(MassCSVArchive.restore(extra,new Blob([archive,new Uint8Array([0])]),password),/encryptedInvalid/);assert.equal(extra.finished,false);
+});
+
+
+test('disaster-recovery harness accepts only isolated local synthetic database targets and encrypted output',()=>{
+    const {options,pgArgs,pgEnv}=require('../scripts/qualify-disaster-recovery.cjs');
+    const args=['--source-port','58331','--source-db','zscore_qualification_source','--target-port','58336','--target-db','zscore_qualification_recovery','--recipient','A'.repeat(40),'--out','synthetic.gpg'];
+    const o=options(args);
+    assert.deepEqual(pgArgs(o,'target'),['--host=127.0.0.1','--port=58336','--dbname=zscore_qualification_recovery','--no-password']);
+    assert.equal(pgEnv().PGSERVICE,undefined);
+    for(const [i,v] of [[1,'443'],[3,'postgres'],[5,'58331'],[7,'zscore_qualification_source'],[9,'short'],[11,'plain.sql']]){
+        const changed=[...args];changed[i]=v;assert.throws(()=>options(changed));
+    }
+});
+
+
+test('mass CSV offset resume validates complete source and skips normalized prefix, including UTF-8, CRLF and quoted multiline records',async()=>{
+    const {PersonalCSVStage}=require('../../src/js/services/csv-manager.js');
+    const {indexedDB,IDBKeyRange}=require('fake-indexeddb');
+    const oldDB=global.indexedDB,oldRange=global.IDBKeyRange;
+    global.indexedDB=indexedDB;global.IDBKeyRange=IDBKeyRange;
+    const store=await PersonalCSVStage.open(),id=crypto.randomUUID();
+    const file=new Blob(['\uFEFFname,ageDays,weight,height,gender,position,oedema\r\n','"Éva 😀",365,8500,75,F,L,n\r\n','"Deux\r\nlignes",365,8500,75,F,L,n\r\n\r\n','أمل,365,8500,75,F,L,n\r\n','Dernier,365,8500,75,F,L,n']);
+    let stop=false;
+    try{
+        await assert.rejects(CSVManager.stageFile(file,id,store,{cancelled:()=>stop,progress:n=>{if(n===2)stop=true;}},{blockRows:1,chunkBytes:1}),/csvCancelled/);
+        const checkpoint=await store.resumeCheckpoint(id);assert.equal(checkpoint.rows,2);assert.equal(checkpoint.resumeLine,6);
+        assert.match(await file.slice(checkpoint.resumeByte).text(),/^أمل,/);
+        await assert.rejects(CSVManager.stageFile(new Blob([(await file.text()).replace('8500','8501')]),id,store,{}, {blockRows:1,chunkBytes:1}),/csvStageConflict/);
+        await assert.rejects(CSVManager.stageFile(file,id,store,{growthProfile:'us'}, {blockRows:1,chunkBytes:1}),/csvStageConflict/);
+        const prefix=await new Promise((resolve,reject)=>{const t=store.db.transaction('blocks'),r=t.objectStore('blocks').get([id,0]);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+        const original=CSVManager.child;let calls=0;CSVManager.child=function(...args){calls++;return original.apply(this,args);};
+        try{const finished=await CSVManager.stageFile(file,id,store,{requireExisting:true},{blockRows:1,chunkBytes:7});assert.equal(finished.rows,4);assert.equal(calls,2);}
+        finally{CSVManager.child=original;}
+        assert.deepEqual(await store.readBlock(id,0),prefix);
+        assert.equal((await store.readBlock(id,2)).entries[0].name,'أمل');
+        const independent=[];for await(const b of CSVManager.streamBlocks(file,{}, {blockRows:1,chunkBytes:11}))independent.push(b);
+        for(let i=0;i<4;i++)assert.equal((await store.readBlock(id,i)).sourceDigest,independent[i].sourceDigest);
+        assert.equal(await store.resumeCheckpoint(id),null);
+        await assert.rejects(store.abandon(id,await store.job(id)),/csvStageConflict/);
+    }finally{store.close();global.indexedDB=oldDB;global.IDBKeyRange=oldRange;}
+});
+
+test('mass CSV abandonment removes only an explicitly selected unchanged incomplete job and never a verified job',async()=>{
+    const {PersonalCSVStage}=require('../../src/js/services/csv-manager.js');
+    const {indexedDB,IDBKeyRange}=require('fake-indexeddb');
+    const oldDB=global.indexedDB,oldRange=global.IDBKeyRange;global.indexedDB=indexedDB;global.IDBKeyRange=IDBKeyRange;
+    const store=await PersonalCSVStage.open(),id=crypto.randomUUID(),other=crypto.randomUUID(),source=new Blob(['name,ageDays,weight,height,gender,position,oedema\n','Synthetic,365,8500,75,F,L,n\n'.repeat(5)]);
+    let stopped=false;
+    try{
+        await CSVManager.stageFile(source,other,store,{}, {blockRows:1});
+        await assert.rejects(CSVManager.stageFile(source,id,store,{cancelled:()=>stopped,progress:n=>{if(n===2)stopped=true;}},{blockRows:1}),/csvCancelled/);
+        const job=await store.job(id);assert.equal(job.status,'staging');
+        await assert.rejects(store.abandon(id,{...job,rows:1}),/csvStageConflict/);
+        await assert.rejects(store.abandon(other,await store.job(other)),/csvStageConflict/);
+        assert.equal(await store.abandon(id,job),true);assert.equal(await store.job(id),undefined);
+        await assert.rejects(CSVManager.stageFile(source,id,store,{requireExisting:true},{blockRows:1}),/csvStageConflict/);
+        const counts=await new Promise((resolve,reject)=>{const tx=store.db.transaction(['blocks','lookup']),range=IDBKeyRange.bound([id],[id,[]],false,true),a=tx.objectStore('blocks').count(range),b=tx.objectStore('lookup').count(range);tx.oncomplete=()=>resolve([a.result,b.result]);tx.onabort=()=>reject(tx.error);});
+        assert.deepEqual(counts,[0,0]);assert.equal((await store.job(other)).rows,5);assert.equal((await store.readBlock(other,4)).entries[0].name,'Synthetic');
+    }finally{store.close();global.indexedDB=oldDB;global.IDBKeyRange=oldRange;}
+});
+
+test('mass CSV malformed final quoted record reports physical line and last confirmed checkpoint',async()=>{
+    const {PersonalCSVStage}=require('../../src/js/services/csv-manager.js');
+    const file=new Blob(['name,ageDays,weight,height,gender,position,oedema\r\n','"A\r\nB",365,8500,75,F,L,n\r\n','C,365,8500,75,F,L,n\r\n','"unfinished']);
+    const id=crypto.randomUUID();let job;
+    const store={async begin(spec){job={...spec,status:'staging',blocks:0,rows:0,lastDigest:spec.configDigest};},async append(id,b){job=PersonalCSVStage.next(job,b);},async finish(){assert.fail('must not publish');}};
+    await assert.rejects(CSVManager.stageFile(file,id,store,{}, {blockRows:1,chunkBytes:1}),e=>e.message==='csvInvalid'&&e.csvLine===5&&e.csvCheckpoint===1);
+});
+
+test('mass archive duplicate identities produce a distinct error and rollback the entire conflicting block',async()=>{
+    const {PersonalCSVStage,MassCSVArchive}=require('../../src/js/services/csv-manager.js');
+    const {indexedDB,IDBKeyRange}=require('fake-indexeddb');
+    const oldDB=global.indexedDB,oldRange=global.IDBKeyRange;global.indexedDB=indexedDB;global.IDBKeyRange=IDBKeyRange;
+    const store=await PersonalCSVStage.open(),id=crypto.randomUUID(),source=new Blob(['name,ageDays,weight,height,gender,position,oedema\n','Synthetic,365,8500,75,F,L,n\n'.repeat(2)]);
+    let job,blocks=[];
+    const src={async begin(spec){job={...spec,status:'staging',blocks:0,rows:0,lastDigest:spec.configDigest};},async append(id,b){job=PersonalCSVStage.next(job,b);blocks.push(b);},async finish(id,s){job=PersonalCSVStage.finished(job,s);return job;}};
+    try{
+        await CSVManager.stageFile(source,id,src,{}, {blockRows:1});
+        const meta=MassCSVArchive.metadata(job),tag='a'.repeat(64);
+        await store.beginRestore(meta,tag);
+        const first={...blocks[0]},second={...blocks[1],entries:[blocks[0].entries[0]]};
+        await store.appendRestore(id,first,'b'.repeat(64),tag);
+        await assert.rejects(store.appendRestore(id,second,'c'.repeat(64),tag),/csvStageIdentityCollision/);
+        const partial=await store.job(id);assert.equal(partial.rows,1);assert.equal(partial.status,'restoring');
+        assert.equal(await store.abandon(id,partial),true);assert.equal(await store.job(id),undefined);
+    }finally{store.close();global.indexedDB=oldDB;global.IDBKeyRange=oldRange;}
 });

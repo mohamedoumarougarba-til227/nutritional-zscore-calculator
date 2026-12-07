@@ -1,0 +1,527 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {CollaborationAccountPanel,RequestKeys,safeRows,safeMemberRows,memberEditOptions,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch}=require('../../src/js/components/collaboration-account.js');
+const id='81000000-0000-4000-8000-000000000001';
+test('account panel has distinct FR EN AR labels without a client or network initialization',()=>{
+    assert.equal(CollaborationAccountPanel.label('fr'),'Compte collaboratif');assert.equal(CollaborationAccountPanel.label('en'),'Collaborative account');assert.equal(CollaborationAccountPanel.label('ar'),'الحساب التعاوني');
+});
+test('uncertain mutations keep their original request key and reject a changed payload',()=>{
+    const keys=new RequestKeys(),a={name:'one'},b={name:'two'};
+    const first=keys.get('org',a);assert.equal(keys.get('org',a),first);assert.throws(()=>keys.get('org',b),{code:'pending_request'});
+    assert.notEqual(keys.get('other',b),first);keys.complete('org');assert.notEqual(keys.get('org',b),first);
+});
+test('bounded response shape rejects cross-schema or oversized listing payloads',()=>{
+    assert.deepEqual(safeRows([{id,name:'<img src=x>',role:'owner',verification_status:'unverified'}],'org'),[{id,name:'<img src=x>',role:'owner',verification:'unverified'}]);
+    assert.throws(()=>safeRows([{id,name:'a',role:'superadmin',verification_status:'verified'}],'org'),{code:'invalid_response'});
+    assert.throws(()=>safeRows(Array(26).fill({id,name:'a',role:'reader'}),'service'),{code:'invalid_response'});
+});
+test('transport accepts only the pinned Auth/RPC origin and forbids caching, cookies and redirects',async()=>{
+    let init;const send=boundedFetch(async(url,o)=>{init=o;return 'ok';});
+    assert.equal(await send('https://gvzblriartwetmjbrmid.supabase.co/auth/v1/token',{method:'POST'}),'ok');
+    assert.equal(init.cache,'no-store');assert.equal(init.credentials,'omit');assert.equal(init.redirect,'error');
+    await assert.rejects(send('https://elsewhere.invalid/auth/v1/token'),{code:'forbidden_endpoint'});
+    await assert.rejects(send('https://gvzblriartwetmjbrmid.supabase.co/storage/v1/object'),{code:'forbidden_endpoint'});
+});
+
+test('auth UI retains branded mark, compact inline recovery and resend, password confirmation and no secret persistence',()=>{
+ const fs=require('node:fs'),path=require('node:path');const src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ assert.match(src,/#inline\(form,'password','forgot'/);assert.match(src,/#inline\(form,'code','resend'/);assert.match(src,/confirm\.setCustomValidity/);assert.match(src,/delete data\.confirmPassword/);assert.match(src,/brand-mark collab-mark/);assert.match(src,/Date\.now\(\)\+60000/);assert.doesNotMatch(src,/localStorage\.setItem|sessionStorage\.setItem|\.innerHTML\s*=/);
+});
+
+test('recovery must load verified factors before rendering password reset, resend retains deadline and the visibility control is accessible',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.match(s,/if\(!this\.#factorsLoaded\)/);assert.match(s,/this\.#resendUntil=cooldown/);assert.match(s,/toggle\.setAttribute\('aria-label'/);assert.match(s,/createElementNS/);});
+
+test('organization members are bounded, ordered, typed and stripped of unneeded fields',()=>{
+    const b='81000000-0000-4000-8000-000000000002';
+    const row={user_id:id,display_name:'<img src=x>',role:'member',status:'active',revision:1,email:'never displayed'};
+    assert.deepEqual(safeMemberRows([row]),[{id,name:'<img src=x>',role:'member',status:'active',revision:1}]);
+    for(const invalid of [[row,row],[{...row,user_id:b},row],[{...row,role:'platform_admin'}],[{...row,status:'deleted'}],[{...row,revision:0}],[{...row,revision:'1'}],[{...row,display_name:{}}],Array(26).fill(row)])assert.throws(()=>safeMemberRows(invalid),{code:'invalid_response'});
+});
+test('administrative member editor rejects owner, self, revoked and non-admin actors',()=>{
+    const m={id:'81000000-0000-4000-8000-000000000002',role:'member',status:'active',revision:1};
+    assert.deepEqual(memberEditOptions('owner',id,m),{roles:['admin','member'],statuses:['active','suspended','revoked']});
+    assert.deepEqual(memberEditOptions('admin',id,m).roles,['member']);
+    for(const [actor,member] of [['member',m],['admin',{...m,role:'admin'}],['owner',{...m,role:'owner'}],['owner',{...m,id}],['owner',{...m,status:'revoked'}]])assert.equal(memberEditOptions(actor,id,member),null);
+});
+
+test('service roster validates joined roles, null assignment and exact revision',()=>{
+    const row={user_id:id,display_name:null,org_role:'member',org_status:'active',service_role:null,service_status:null,service_revision:0};
+    assert.deepEqual(safeServiceRoster([row]),[{id,name:'',orgRole:'member',orgStatus:'active',serviceRole:null,serviceStatus:null,revision:0}]);
+    assert.equal(safeServiceRoster([{...row,service_role:'reader',service_status:'active',service_revision:1}])[0].revision,1);
+    for(const bad of [{service_revision:1},{service_status:'active'},{service_role:'owner',service_status:'active',service_revision:1},{org_role:'platform'},{service_revision:'0'}])assert.throws(()=>safeServiceRoster([{...row,...bad}]),{code:'invalid_response'});
+});
+test('service editor limits administrative authority, rejects inactive and revoked members',()=>{
+    const m={id:'81000000-0000-4000-8000-000000000002',orgRole:'member',orgStatus:'active',serviceRole:null,serviceStatus:null,revision:0};
+    assert.deepEqual(serviceEditOptions('admin',id,m),{roles:['reader','contributor','manager'],statuses:['active']});
+    assert.equal(serviceEditOptions('admin',id,{...m,orgRole:'admin'}),null);
+    assert.equal(serviceEditOptions('admin',id,{...m,id}),null);
+    assert.equal(serviceEditOptions('owner',id,{...m,orgStatus:'suspended'}),null);
+    assert.equal(serviceEditOptions('owner',id,{...m,serviceRole:'reader',serviceStatus:'revoked',revision:2}),null);
+    assert.deepEqual(serviceEditOptions('owner',id,{...m,serviceRole:'reader',serviceStatus:'suspended',revision:2}).statuses,['active','suspended','revoked']);
+});
+
+test('business invitation code is strictly parsed without URLs or extra fields',()=>{
+    const token='a1'.repeat(32);
+    assert.deepEqual(parseInvitationCode(id+'.'+token),{invitation_id:id,token_hex:token});
+    for(const value of ['https://example.invalid/?token='+token,id+'.'+token+'.x',id+'.'+token.toUpperCase(),id+'.abc'])assert.throws(()=>parseInvitationCode(value),{code:'invalid_input'});
+});
+test('invitation history is bounded, sorted, role-scoped and strips secrets',()=>{
+    const row={id,recipient:'a@example.invalid',service_id:null,org_role:'member',service_role:null,status:'pending',expires_at:'2026-12-03T12:00:00Z',token_hash:'never'};
+    assert.equal(safeInvitationRows([row],'admin')[0].recipient,'a@example.invalid');
+    assert.equal(Object.hasOwn(safeInvitationRows([row],'owner')[0],'token_hash'),false);
+    for(const bad of [[row,row],[{...row,org_role:'admin'}],[{...row,service_role:'reader'}],[{...row,status:'unknown'}],[{...row,expires_at:'invalid'}]])assert.throws(()=>safeInvitationRows(bad,'admin'),{code:'invalid_response'});
+    assert.throws(()=>safeInvitationRows([row],'owner',id),{code:'invalid_response'});
+});
+test('ambiguous invitation creation retries identical digest and request key, secret is not submitted',async()=>{
+    const crypt=require('node:crypto').webcrypto,attempt=new InvitationAttempt(),args={target_org:id,recipient:'a@example.invalid',target_service:null,requested_org_role:'member',requested_service_role:null};
+    await attempt.create(args,crypt);let first;
+    await assert.rejects(attempt.submit(id,p=>{first=p;throw Object.assign(new Error('network'),{code:'request_failed'});}),{code:'request_failed'});
+    assert.equal(attempt.organization,id);
+    await assert.rejects(attempt.create(args,crypt),{code:'pending_request'});
+    const result=await attempt.submit(id,p=>{assert.deepEqual(p,first);assert.equal(Object.hasOwn(p,'token_hex'),false);return id;});
+    assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(parseInvitationCode(result.code).token_hex,'hex')).digest('hex'),first.digest_hex);
+    assert.equal(attempt.organization,null);
+});
+test('definitive invitation rejection clears the pending attempt',async()=>{
+    const attempt=new InvitationAttempt();await attempt.create({target_org:id,recipient:'a@example.invalid'},require('node:crypto').webcrypto);
+    await assert.rejects(attempt.submit(id,()=>{throw Object.assign(new Error('denied'),{code:'forbidden'});}),{code:'forbidden'});
+    assert.equal(attempt.organization,null);
+});
+
+test('ownership offer requires a distinct active administrator and displayed revision',()=>{
+    const target='81000000-0000-4000-8000-000000000002',m={id:target,role:'admin',status:'active',revision:2};
+    assert.equal(canOfferOwnership('owner',id,m),true);
+    for(const bad of [{...m,id},{...m,role:'member'},{...m,status:'suspended'},{...m,revision:0}])assert.equal(canOfferOwnership('owner',id,bad),false);
+    assert.equal(canOfferOwnership('admin',id,m),false);
+    assert.deepEqual(safeOwnershipContext({owner_revision:3,target_revision:2},2),{owner_revision:3,target_revision:2});
+    assert.throws(()=>safeOwnershipContext({owner_revision:3,target_revision:3},2),{code:'revision_conflict'});
+    assert.throws(()=>safeOwnershipContext({owner_revision:0,target_revision:2},2),{code:'invalid_response'});
+});
+test('ownership offer list rejects non-participants, foreign orgs and multiple active offers',()=>{
+    const target='81000000-0000-4000-8000-000000000002',org='81000000-0000-4000-8000-000000000003',other='81000000-0000-4000-8000-000000000004';
+    const offer={id,organization_id:org,offered_by:id,target_user:target,expires_at:'2026-12-03T12:00:00Z'};
+    assert.equal(safeOwnershipOffers([offer],org,target)[0].to,target);
+    assert.equal(safeOwnershipOffers([offer],org,id)[0].from,id);
+    for(const [rows,o,a] of [[[offer],org,other],[[offer],other,id],[[offer,offer],org,id],[[{...offer,target_user:id}],org,id]])assert.throws(()=>safeOwnershipOffers(rows,o,a),{code:'invalid_response'});
+});
+
+test('clinical permission configuration is separate, bounded by role and exact revision',()=>{
+    const member={id:'81000000-0000-4000-8000-000000000002',orgRole:'member',orgStatus:'active',serviceStatus:'active',revision:2};
+    assert.equal(clinicalEditable('owner',id,member),true);assert.equal(clinicalEditable('admin',id,member),true);
+    assert.equal(clinicalEditable('admin',id,{...member,id}),false);
+    assert.equal(clinicalEditable('admin',id,{...member,orgRole:'admin'}),false);
+    assert.equal(clinicalEditable('owner',id,{...member,serviceStatus:'suspended'}),false);
+    const permissions={read_own:false,read_all:false,contribute:false,review:false,export:false,restore:false};
+    const ceilings={...permissions,read_own:true,contribute:true};
+    const ctx={org_revision:1,service_revision:2,authorization_revision:1,stale:true,permissions,ceilings};
+    assert.equal(safeClinicalContext(ctx,2).stale,true);
+    assert.throws(()=>safeClinicalContext(ctx,3),{code:'revision_conflict'});
+    assert.throws(()=>safeClinicalContext({...ctx,permissions:{...permissions,contribute:true}},2),{code:'invalid_response'});
+    assert.deepEqual(checkedPermissions({...permissions,contribute:true},ceilings),{...permissions,contribute:true});
+    assert.throws(()=>checkedPermissions({...permissions,review:true},ceilings),{code:'invalid_input'});
+    assert.throws(()=>checkedPermissions({...permissions,review:true},{...ceilings,review:true}),{code:'invalid_input'});
+});
+
+test('connected workspace rejects mismatched account, organization, service and closed-gate rights',()=>{
+    const {WorkspaceScope}=require('../../src/js/services/storage-manager.js');
+    const org='81000000-0000-4000-8000-000000000002',service='81000000-0000-4000-8000-000000000003',scope=WorkspaceScope.organization(id,org,service);
+    const permissions={read_own:false,read_all:false,contribute:false,review:false,export:false,restore:false};
+    const raw={account_id:id,organization_id:org,service_id:service,org_role:'member',service_role:'contributor',synthetic_enabled:false,permissions};
+    assert.equal(canReadLots(safeWorkspaceContext(raw,scope)),false);
+    for(const bad of [{account_id:org},{organization_id:service},{service_id:org},{permissions:{...permissions,contribute:true}},{synthetic_enabled:'false'}])assert.throws(()=>safeWorkspaceContext({...raw,...bad},scope),{code:'invalid_response'});
+    const ctx=safeWorkspaceContext({...raw,synthetic_enabled:true,permissions:{...permissions,contribute:true}},scope);
+    assert.equal(canReadLots(ctx),true);assert.equal(Object.isFrozen(ctx.permissions),true);
+});
+test('shared lots are bounded, ordered, retain identity and reject invalid provenance',()=>{
+    const other='81000000-0000-4000-8000-000000000002',row={id,name:'Same name',created_by:id,created_at:'2026-12-01T12:00:00Z',revision:1};
+    assert.equal(safeSharedLots([row,{...row,id:other}]).length,2);
+    for(const rows of [[row,row],[{...row,id:other},row],[{...row,created_by:'bad'}],[{...row,revision:0}],[{...row,name:''}],[{...row,created_at:'bad'}]])assert.throws(()=>safeSharedLots(rows),{code:'invalid_response'});
+    assert.throws(()=>safeSharedLots([row],id),{code:'invalid_response'});
+});
+
+test('contribution rows and history reject invalid observations, duplicate IDs and missing revisions',()=>{
+    const {observationShape}=require('../../src/js/services/collaboration-client.js');
+    const observation={schemaVersion:1,growthProfile:'who',ageMode:'months',measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',ageYears:2,ageMonths:0,weight:12000,height:88};
+    const raw={id,subject_id:id,visit_id:id,created_by:id,created_at:'2026-11-01T00:00:00Z',updated_at:'2026-11-01T00:00:00Z',revision:1,status:'draft',observation};
+    const row=safeContributions([raw],null,observationShape)[0];assert.equal(row.author,id);assert.ok(Object.isFrozen(row.observation));assert.throws(()=>safeContributions([raw,raw],null,observationShape),{code:'invalid_response'});assert.throws(()=>safeContributions([{...raw,observation:{...observation,name:'private'}}],null,observationShape),{code:'invalid_response'});
+    const event={revision:1,action:'create',status:'draft',actor_id:id,created_at:raw.created_at,reason:null,observation};assert.equal(safeContributionHistory([event],0,observationShape)[0].revision,1);assert.throws(()=>safeContributionHistory([{...event,revision:2}],0,observationShape),{code:'invalid_response'});assert.throws(()=>safeContributionHistory([{...event,action:'submit'}],0,observationShape),{code:'invalid_response'});
+});
+test('contribution action presentation follows explicit rights, state and author separation',()=>{
+    const ctx={synthetic:true,permissions:{contribute:true,review:true,read_all:true}},other='81000000-0000-4000-8000-000000000002';
+    assert.deepEqual(contributionControls(ctx,id,{author:id,status:'draft'}),['edit','submit']);assert.deepEqual(contributionControls(ctx,id,{author:id,status:'submitted'}),[]);assert.deepEqual(contributionControls(ctx,id,{author:other,status:'submitted'}),['request_correction','validate','refuse']);assert.deepEqual(contributionControls(ctx,id,{author:other,status:'validated'}),['archive']);assert.deepEqual(contributionControls({...ctx,synthetic:false},id,{author:other,status:'submitted'}),[]);
+});
+
+test('clinical fragment reconstruction preserves text and controls but rejects executable or cross-workspace markup',()=>{
+    const {WorkspaceApp}=require('../../src/js/workspace-app.js');
+    const html='http://www.w3.org/1999/xhtml',svg='http://www.w3.org/2000/svg';
+    const el=(localName,attrs={},children=[],namespaceURI=html)=>({nodeType:1,localName,namespaceURI,attributes:Object.entries(attrs).map(([name,value])=>({name,value,namespaceURI:null})),childNodes:children});
+    const text=value=>({nodeType:3,textContent:value});
+    const output=tag=>({tag,attrs:{},children:[],setAttribute(k,v){this.attrs[k]=v;},append(v){this.children.push(v);}});
+    const doc={createElement:output,createElementNS:(ns,tag)=>output(tag),createTextNode:value=>({text:value}),createDocumentFragment:()=>output('fragment')};
+    const copy=(...childNodes)=>WorkspaceApp.copyClinicalNodes({childNodes},doc);
+    const raw='<img src=x onerror=alert(1)>';
+    const safe=copy(el('form',{id:'collab-entry-form',novalidate:''},[el('input',{type:'text',name:'weight',value:raw}),el('button',{'data-action':'show-info',type:'button'},[el('svg',{viewBox:'0 0 24 24',fill:'none'},[el('path',{d:'M1 1'},[],svg)],svg)]),text(raw)]));
+    assert.equal(safe.children[0].children[0].attrs.value,raw);
+    assert.equal(safe.children[0].children[2].text,raw);
+    for(const bad of [el('script'),el('img',{src:'https://example.invalid'}),el('iframe'),el('form',{action:'https://example.invalid'}),el('input',{form:'single-form'}),el('input',{type:'file'}),el('button',{onclick:'alert(1)'}),el('button',{'data-action':'save'}),el('a',{href:'javascript:alert(1)'}),el('svg',{fill:'url(https://example.invalid)'},[],svg),el('foreignObject',{},[],svg)])assert.throws(()=>copy(bad),/invalid_response/);
+});
+
+test('confirmed writes remain acknowledged independently of read-back; lost scope is never refreshed as another account',async()=>{
+    const {confirmedWriteRefresh}=require('../../src/js/components/collaboration-account.js');
+    let writes=0,reads=0,active=true;
+    const write=async()=>{writes++;return {id,revision:1,status:'draft'};};
+    const ack=await write();
+    const read=async()=>{reads++;throw Object.assign(Error('offline'),{code:'request_failed'});};
+    assert.equal(await confirmedWriteRefresh(read,()=>active),'refresh_required');
+    assert.equal(writes,1);assert.equal(ack.revision,1);
+    assert.equal(await confirmedWriteRefresh(async()=>{reads++;},()=>active),'fresh');
+    assert.equal(writes,1);assert.equal(reads,2);
+    assert.equal(await confirmedWriteRefresh(async()=>{throw Object.assign(Error('forbidden'),{code:'forbidden'});},()=>active),'scope_changed');
+    assert.equal(await confirmedWriteRefresh(async()=>{active=false;},()=>active),'scope_changed');
+    const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    assert.match(src,/#refreshConfirmedContribution\(lot,'savedContribution'\)/);
+    assert.equal((src.match(/#refreshConfirmedContribution\(lot,'actionSaved'\)/g)||[]).length,2);
+    assert.match(src,/if\(this\.#lotRefreshPending\)\{this\.#p\(body,this\.#t\('writeRefresh'\),'notice'\);return;\}/);
+});
+
+test('embedded calendar retains native picker in clinical fragment and isolates its events',()=>{
+    const fs=require('node:fs'),path=require('node:path');
+    const read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8');
+    const w=read('src/js/workspace-app.js'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+    assert.match(w,/data-calendar-open[^\n]+<svg viewBox=/);
+    assert.match(w,/data-calendar-native'&&\(tag!=='input'/);
+    assert.match(s,/field\.matches\('\[data-calendar-native\]'\)/);
+    assert.match(s,/event\.stopPropagation\(\);ui\.openCalendar\(calendar\)/);
+    assert.match(c,/\.calendar-control>\[data-calendar-date\]\{[^}]+padding-right:42px/);
+    assert.match(c,/\.calendar-control>\.calendar-toggle\{position:absolute/);
+    assert.match(c,/\.calendar-fallback>\.calendar-native\{position:static/);
+});
+
+test('uncertain clinical write is frozen and retries only within exact account, organization, service and lot',()=>{
+    const {PendingClinicalWrite}=require('../../src/js/components/collaboration-account.js');
+    const other='81000000-0000-4000-8000-000000000002',lot='81000000-0000-4000-8000-000000000003';
+    const scope={accountId:id,organizationId:other,serviceId:id};
+    const args={target_org:other,target_service:id,target_lot:lot,subject_key:id,visit_key:other,observation:{weight:12000}};
+    const pending=new PendingClinicalWrite(),item=pending.begin(scope,lot,'collab_create_shared_contribution',args);
+    args.observation.weight=15000;
+    assert.equal(item.payload.observation.weight,12000);assert.ok(Object.isFrozen(item.payload.observation));assert.ok(Object.isFrozen(item.payload));
+    assert.equal(pending.forScope({...scope},lot),item);
+    for(const bad of [{accountId:other},{organizationId:id},{serviceId:other}])assert.throws(()=>pending.forScope({...scope,...bad},lot),{code:'forbidden'});
+    assert.throws(()=>pending.forScope(scope,other),{code:'forbidden'});
+    assert.throws(()=>pending.begin(scope,lot,'collab_create_shared_contribution',args),{code:'pending_request'});
+    for(const bad of [{id,revision:2,status:'draft'},{id,revision:1,status:'validated'}])assert.throws(()=>pending.accept(item,bad),{code:'invalid_response'});
+    assert.ok(pending.active);
+    assert.deepEqual(pending.accept(item,{id,revision:1,status:'draft'}),{id,revision:1,status:'draft'});assert.equal(pending.active,false);
+    const second=pending.begin(scope,lot,'collab_change_shared_contribution',{target_org:other,target_service:id,target_contribution:other,operation:'validate',expected_revision:2,new_observation:null,reason:'Synthetic'});
+    assert.throws(()=>pending.accept(second,{id,revision:3,status:'validated'}),{code:'invalid_response'});
+    assert.throws(()=>pending.accept(second,{id:other,revision:3,status:'refused'}),{code:'invalid_response'});
+    pending.clear();assert.throws(()=>pending.forScope(scope,lot),{code:'forbidden'});
+});
+test('pending clinical writes take precedence over editors and require explicit leave warning',()=>{
+    const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    assert.match(src,/#mayLeaveClinical\(\)\{return this\.#clinicalRequests\.active\?window\.confirm/);
+    assert.match(src,/if\(this\.#clinicalRequests\.active\)\{\s*this\.#p\(body,this\.#t\('writeUnknown'\)/);
+    assert.match(src,/#clinicalRequests\.accept\(item,await this\.#client\.rpc\(item\.name,item\.payload\)\)/);
+    assert.match(src,/#clearLot\(\)\{[^\n]+#clinicalRequests\.clear\(\)/);
+});
+
+test('historical observations remain recorded inputs and are not silently recalculated',()=>{
+    const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    assert.match(src,/if\(ev\.observation\)this\.#showStoredObservation\(entry,ev\.observation\)/);
+    assert.doesNotMatch(src,/calculate\(ev\.observation\)/);
+    assert.match(src,/proof\.isConnected&&this\.#workspace\?\.scope===scope/);
+});
+
+test('personal transfer preview is local-only and cleared at workspace changes',()=>{
+    const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const block=src.slice(src.indexOf('    async #openTransferPreview('),src.indexOf('    #contributionView(body){'));
+    assert.match(block,/#freshContext\(\)/);assert.match(block,/state\.page\.prepare\(state\.scope,state\.lot\.id/);
+    assert.match(block,/this\.#transferPreview!==state\|\|this\.#workspace\?\.scope!==state\.scope/);
+    assert.doesNotMatch(block,/\.rpc\(|localStorage|indexedDB|#clinicalMutation\(/);
+    assert.match(src,/#clearLot\(\)\{this\.#transferPreview=null/);
+});
+
+test('recovering a pending creation retains the original UUID and cannot overwrite a pending operation',()=>{
+    const {PendingClinicalWrite}=require('../../src/js/components/collaboration-account.js'),{recoveryItem}=require('../../src/js/services/collaboration-client.js');
+    const scope={kind:'organization',accountId:id,organizationId:id,serviceId:id};
+    const observation={schemaVersion:1,growthProfile:'who',ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12500,height:88};
+    const first=new PendingClinicalWrite(),item=first.begin(scope,id,'collab_create_shared_contribution',{target_org:id,target_service:id,target_lot:id,subject_key:id,visit_key:id,observation});
+    const next=new PendingClinicalWrite(),restored=next.restore(scope,id,structuredClone(item),recoveryItem);
+    assert.equal(restored.payload.request_key,item.payload.request_key);
+    assert.throws(()=>next.restore(scope,id,item,recoveryItem),{code:'pending_request'});
+    assert.equal(next.forScope(scope,id),restored);
+    next.accept(restored,{id,revision:1,status:'draft'});assert.equal(next.active,false);
+    const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const block=src.slice(src.indexOf('    async #restoreClinicalRecovery('),src.indexOf('    #contributionView(body){'));
+    assert.match(block,/#clinicalRequests\.restore\(/);assert.doesNotMatch(block,/\.rpc\(|#retryClinicalWrite\(|localStorage|indexedDB/);
+});
+
+test('transfer inbox checks ownership, exact item ordering and terminal receipt consistency',()=>{
+    const {safeTransferRows,safeTransferItems,safeTransferReceipt}=require('../../src/js/components/collaboration-account.js');
+    const other='81000000-0000-4000-8000-000000000002',date='2026-12-03T00:00:00Z';
+    const raw={id,submitted_by:other,created_at:date,item_count:2,source_kind:'personal_local',source_author:'unverified',status:'partial'};
+    assert.throws(()=>safeTransferRows([raw],null,id,false),{code:'invalid_response'});
+    const row=safeTransferRows([raw],null,id,true)[0];assert.equal(row.count,2);
+    assert.throws(()=>safeTransferRows([raw,raw],null,id,true),{code:'invalid_response'});
+    assert.throws(()=>safeTransferRows([{...raw,source_author:'verified'}],null,id,true),{code:'invalid_response'});
+    const receipt={id,status:'partial',submitted_by:other,reviewer_id:id,source_author:'unverified',reason:'Synthetic',created_at:date,item_count:2,accepted:[{ordinal:2,contribution_id:id}]};
+    assert.equal(safeTransferReceipt(receipt,row).accepted[0].ordinal,2);
+    assert.throws(()=>safeTransferReceipt({...receipt,accepted:[]},row),{code:'invalid_response'});
+    assert.throws(()=>safeTransferReceipt({...receipt,reviewer_id:other},row),{code:'invalid_response'});
+    assert.throws(()=>safeTransferReceipt(null,row),{code:'revision_conflict'});
+    assert.equal(safeTransferReceipt(null,{...row,status:'pending'}),null);
+    const items=[{ordinal:1,subject_id:id,visit_id:id,observation:{weight:12000}},{ordinal:2,subject_id:id,visit_id:other,observation:{weight:13000}}];
+    assert.equal(safeTransferItems(items,row,o=>Number.isFinite(o.weight)).length,2);
+    assert.throws(()=>safeTransferItems(items.slice().reverse(),row,()=>true),{code:'invalid_response'});
+    assert.throws(()=>safeTransferItems([items[0],{...items[1],visit_id:id}],row,()=>true),{code:'invalid_response'});
+    const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const block=src.slice(src.indexOf('    async #loadTransferInbox('),src.indexOf('    async #openTransferPreview('));
+    assert.match(block,/#freshContext\(\)/);assert.doesNotMatch(block,/collab_review_personal_transfer|collab_submit_personal_transfer|localStorage|indexedDB/);
+});
+
+test('transfer writes preserve request and exact selection until validated acknowledgement',()=>{
+    const {PendingTransferWrite}=require('../../src/js/components/collaboration-account.js');
+    const scope={accountId:id,organizationId:id,serviceId:id},base={target_org:id,target_service:id,target_lot:id,request_key:id};
+    const pending=new PendingTransferWrite(),args={...base,items:[{subject_key:id,visit_key:id,observation:{weight:12000}}]};
+    const item=pending.begin(scope,id,'collab_submit_personal_transfer',args,1);
+    args.items[0].observation.weight=13000;assert.equal(item.payload.items[0].observation.weight,12000);
+    assert.ok(Object.isFrozen(item.payload.items[0].observation));assert.equal(pending.forScope(scope,id),item);
+    assert.throws(()=>pending.accept(item,{id,status:'pending',item_count:2}),{code:'invalid_response'});
+    assert.ok(pending.active);pending.accept(item,{id,status:'pending',item_count:1});assert.ok(!pending.active);
+    const review=pending.begin(scope,id,'collab_review_personal_transfer',{...base,target_transfer:id,accepted_ordinals:[2],reason:'Synthetic'},2);
+    assert.throws(()=>pending.accept(review,{id,status:'accepted',accepted_count:1,refused_count:1}),{code:'invalid_response'});
+    assert.throws(()=>pending.forScope({...scope,accountId:'81000000-0000-4000-8000-000000000002'},id),{code:'forbidden'});
+    assert.deepEqual(pending.accept(review,{id,status:'partial',accepted_count:1,refused_count:1}),{id,status:'partial',accepted_count:1,refused_count:1});
+});
+
+test('session expiry recovery preserves encrypted creation only in the exact originating scope',async()=>{
+    const {SessionCreationRecovery,PendingClinicalWrite}=require('../../src/js/components/collaboration-account.js'),{recoveryItem}=require('../../src/js/services/collaboration-client.js');
+    const other='81000000-0000-4000-8000-000000000002',scope={kind:'organization',accountId:id,organizationId:id,serviceId:other};
+    const obs={schemaVersion:1,growthProfile:'who',ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12500,height:88};
+    const pending=new PendingClinicalWrite(),item=pending.begin(scope,id,'collab_create_shared_contribution',{target_org:id,target_service:other,target_lot:id,subject_key:id,visit_key:other,observation:obs});
+    const sealed=new SessionCreationRecovery();
+    await sealed.seal(scope,id,item,recoveryItem);pending.clear();
+    assert.ok(sealed.matches(scope,id));assert.ok(!sealed.matches(scope,other));assert.ok(!JSON.stringify(sealed).includes('12500'));
+    await assert.rejects(()=>sealed.open({...scope,accountId:other},id,recoveryItem),{code:'forbidden'});
+    await assert.rejects(()=>sealed.open(scope,other,recoveryItem),{code:'forbidden'});
+    const restored=await sealed.open(scope,id,recoveryItem);assert.deepEqual(restored,item);
+    assert.equal(restored.payload.request_key,item.payload.request_key);
+    sealed.discardOtherAccount(other);assert.ok(!sealed.forAccount(id));
+    await assert.rejects(()=>sealed.open(scope,id,recoveryItem),{code:'forbidden'});
+    sealed.clear();
+});
+
+test('activity periods use UTC calendar boundaries and reject malformed or foreign response data',()=>{
+    const {activityPeriod,activityBounds,safeActivity}=require('../../src/js/components/collaboration-account.js');
+    const now=new Date('2026-12-04T13:00:00Z');
+    assert.deepEqual(activityPeriod('week',now),{from:'2026-11-30',to:'2026-12-04'});
+    assert.deepEqual(activityPeriod('quarter',now),{from:'2026-10-01',to:'2026-12-04'});
+    assert.deepEqual(activityBounds('2026-12-04','2026-12-04'),{from_date:'2026-12-04',to_date:'2026-12-05'});
+    for(const args of [['2026-02-30','2026-03-01'],['2026-12-04','2026-12-03'],['2024-01-01','2026-01-01']])assert.throws(()=>activityBounds(...args),{code:'invalid_input'});
+    const params={...activityBounds('2026-12-01','2026-12-04'),page_size:25,page_offset:0};
+    const result={scope:'self',from_date:params.from_date,to_date:params.to_date,timezone:'UTC',eligible:1,zero:1,first_submissions:0,submissions:0,validations:0,refusals:0,correction_requests:0,rows:[{user_id:id,display_name:'Synthetic',first_submissions:0,submissions:0}]};
+    assert.equal(safeActivity(result,params,id,false).zero,1);
+    const other='81000000-0000-4000-8000-000000000002';
+    for(const bad of [{scope:'service'},{zero:2},{first_submissions:1},{rows:[{...result.rows[0],user_id:other}]},{rows:[{...result.rows[0],observation:{}}]}])assert.throws(()=>safeActivity({...result,...bad},params,id,false),{code:'invalid_response'});
+});
+
+
+test('evidenced creation and correction acknowledgements must match the frozen digest and revision',()=>{
+    const {PendingClinicalWrite}=require('../../src/js/components/collaboration-account.js');
+    const other='81000000-0000-4000-8000-000000000002',scope={accountId:id,organizationId:id,serviceId:other},p=new PendingClinicalWrite();
+    const args={target_org:id,target_service:other,target_lot:id,target_contribution:null,subject_key:id,visit_key:other,expected_revision:0,reason:null,observation:{weight:12500},evidence_text:'fixture',evidence_digest:'a'.repeat(64)};
+    assert.throws(()=>p.begin(scope,other,'collab_write_evidenced_observation',args),{code:'forbidden'});
+    const first=p.begin(scope,id,'collab_write_evidenced_observation',args);
+    const ack={id,revision:1,status:'draft',evidence_digest:args.evidence_digest,verification:'client_unverified'};
+    assert.throws(()=>p.accept(first,{...ack,evidence_digest:'b'.repeat(64)}),{code:'invalid_response'});assert.ok(p.active);
+    assert.throws(()=>p.accept(first,{...ack,verification:'verified'}),{code:'invalid_response'});p.accept(first,ack);
+    const second=p.begin(scope,id,'collab_write_evidenced_observation',{...args,target_contribution:id,subject_key:null,visit_key:null,expected_revision:2,reason:'synthetic'});
+    assert.throws(()=>p.accept(second,{...ack,revision:3,status:'validated'}),{code:'invalid_response'});
+    p.accept(second,{...ack,revision:3,status:'correction'});assert.equal(p.active,false);
+});
+
+
+test('tab recovery preserves transfer submission and review identity without replacing an unresolved capsule',async()=>{
+    const {SessionCreationRecovery,PendingTransferWrite}=require('../../src/js/components/collaboration-account.js'),{sessionRecoveryItem}=require('../../src/js/services/collaboration-client.js');
+    const other='81000000-0000-4000-8000-000000000002',subject='81000000-0000-8000-8000-000000000003',visit='81000000-0000-8000-8000-000000000004';
+    const scope={kind:'organization',accountId:id,organizationId:id,serviceId:other};
+    const obs={schemaVersion:1,growthProfile:'who',ageMode:'months',ageYears:2,ageMonths:3,measurementDate:'2026-11-01',gender:'F',position:'H',oedema:'n',weight:12500,height:88};
+    const first=new PendingTransferWrite(),sealed=new SessionCreationRecovery();
+    const p=first.begin(scope,id,'collab_submit_personal_transfer',{target_org:id,target_service:other,target_lot:id,request_key:other,items:[{subject_key:subject,visit_key:visit,observation:obs}]},1);
+    await sealed.seal(scope,id,p,sessionRecoveryItem);
+    assert.ok(sealed.matchesItem(scope,id,p));
+    const next=new PendingTransferWrite(),review=next.begin(scope,id,'collab_review_personal_transfer',{target_org:id,target_service:other,target_lot:id,target_transfer:other,accepted_ordinals:[],reason:'Synthetic refusal',request_key:id},1);
+    await assert.rejects(()=>sealed.seal(scope,id,review,sessionRecoveryItem),{code:'pending_request'});
+    first.clear();const restored=first.restore(scope,id,await sealed.open(scope,id,sessionRecoveryItem),sessionRecoveryItem);
+    assert.deepEqual(restored,p);assert.equal(restored.payload.request_key,other);
+    await assert.rejects(()=>sealed.open({...scope,serviceId:id},id,sessionRecoveryItem),{code:'forbidden'});
+    first.accept(restored,{id,status:'pending',item_count:1});sealed.clear();
+    await sealed.seal(scope,id,review,sessionRecoveryItem);next.clear();
+    const resumed=next.restore(scope,id,await sealed.open(scope,id,sessionRecoveryItem),sessionRecoveryItem);
+    assert.deepEqual(resumed,review);assert.throws(()=>next.accept(resumed,{id:other,status:'accepted',accepted_count:1,refused_count:0}),{code:'invalid_response'});
+    next.accept(resumed,{id:other,status:'refused',accepted_count:0,refused_count:1});sealed.clear();
+});
+
+
+test('organization activity adds only authorized action counts, never persons or denied services',()=>{
+    const {organizationActivitySummary:S}=require('../../src/js/components/collaboration-account.js');
+    const a='81000000-0000-4000-8000-000000000001',b='81000000-0000-4000-8000-000000000002';
+    const metrics={first_submissions:2,submissions:3,validations:1,refusals:0,correction_requests:1};
+    assert.deepEqual(S([{service:a,metrics},{service:b,metrics:null}]),{accessible:1,total:2,metrics});
+    assert.throws(()=>S([{service:a,metrics},{service:a,metrics}]),{code:'invalid_response'});
+    assert.throws(()=>S([{service:a,metrics:{...metrics,eligible:5}}]),{code:'invalid_response'});
+    assert.throws(()=>S([{service:a,metrics:{...metrics,first_submissions:4}}]),{code:'invalid_response'});
+    assert.throws(()=>S([{service:a,metrics:{...metrics,submissions:Number.MAX_SAFE_INTEGER}},{service:b,metrics}]),{code:'invalid_response'});
+});
+
+test('queued clinical replay checks current permissions and original authoritative response',()=>{
+    const {queueOperationAllowed:A,verifyQueuedReply:V}=require('../../src/js/components/collaboration-account.js');
+    const {validateQueueOperation}=require('../../src/js/services/collaboration-client.js');
+    const a='81000000-0000-4000-8000-000000000001',o='81000000-0000-4000-8000-000000000002',s='81000000-0000-4000-8000-000000000003';
+    const scope={kind:'organization',accountId:a,organizationId:o,serviceId:s},lot=a;
+    const item={account:a,org:o,service:s,lot,name:'collab_change_shared_contribution',payload:{target_org:o,target_service:s,target_contribution:a,operation:'validate',expected_revision:2,new_observation:null,reason:'synthetic review',request_key:o}};
+    const ctx={synthetic:true,permissions:{contribute:true,read_own:true,review:false,read_all:false}};
+    assert.equal(A(ctx,item),false);
+    assert.equal(A({...ctx,permissions:{review:true,read_all:true}},item),true);
+    assert.equal(A({...ctx,synthetic:false,permissions:{review:true,read_all:true}},item),false);
+    assert.equal(V(scope,lot,item,{id:a,revision:3,status:'validated'},validateQueueOperation),true);
+    assert.throws(()=>V(scope,lot,item,{id:a,revision:4,status:'validated'},validateQueueOperation),{code:'invalid_response'});
+});
+
+
+test('queued transition verifies exact record membership in current lot before transport',async()=>{
+    const {uuidPredecessor:P,checkQueuedLot:C}=require('../../src/js/components/collaboration-account.js');
+    const scope={accountId:id,organizationId:id,serviceId:id},lot=id,target='81000000-0000-4000-8000-000000000002';
+    assert.equal(P(target),id);assert.equal(P('00000000-0000-0000-0000-000000000000'),null);
+    assert.equal(P('81000000-0000-4000-8000-000000000000'),'81000000-0000-4000-7fff-ffffffffffff');
+    const item={name:'collab_change_shared_contribution',payload:{target_contribution:target}};
+    const row={id:target,subject_id:id,visit_id:id,created_by:id,created_at:'2026-12-06T00:00:00Z',updated_at:'2026-12-06T00:00:00Z',revision:2,status:'submitted',observation:{}};
+    let result=[row],active=true;
+    const client={async rpc(n,p){assert.equal(n,'collab_list_shared_contributions');assert.deepEqual(p,{target_org:id,target_service:id,target_lot:lot,after_id:id,page_size:1});return result;}};
+    assert.equal(await C(client,scope,lot,item,()=>true,()=>active),true);
+    result=[];assert.equal(await C(client,scope,lot,item,()=>true,()=>active),false);
+    result=[{...row,id:'81000000-0000-4000-8000-000000000003'}];assert.equal(await C(client,scope,lot,item,()=>true,()=>active),false);
+    result=[row];active=false;assert.equal(await C(client,scope,lot,item,()=>true,()=>active),false);
+});
+
+test('new writes fail closed if either recovery store cannot be inspected',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const guard=s.slice(s.indexOf('async #guardNewDurable('),s.indexOf('async #prepareDurable('));
+    assert.match(guard,/await this\.#readDurableStatus\(scope,lot\)/);
+    assert.match(guard,/if\(!this\.#durableAvailable\)throw coded\('recovery_storage'\)/);
+    assert.match(guard,/if\(!this\.#queueAvailable\)throw coded\('recovery_storage'\)/);
+});
+
+
+test('ordinary clinical and transfer paths use queue persistence before dispatch, legacy retries remain separate',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const dispatch=s.slice(s.indexOf('async #dispatchNewQueued('),s.indexOf('async #queueReplay('));
+    assert.ok(dispatch.indexOf('Q.enqueue(')<dispatch.indexOf('Q.replayNext('));
+    assert.match(dispatch,/requireEmpty:true/);assert.match(dispatch,/expectedToken:entry.token/);
+    const clinical=s.slice(s.indexOf('async #clinicalMutation('),s.indexOf('async #retryClinicalWrite('));
+    assert.match(clinical,/#dispatchNewQueued\(/);assert.doesNotMatch(clinical,/\.rpc\(/);
+    const transfers=s.slice(s.indexOf('async #sendTransfer('),s.indexOf('async #retryTransferWrite('));
+    assert.equal((transfers.match(/#dispatchNewQueued\(/g)||[]).length,2);assert.doesNotMatch(transfers,/#retryTransferWrite\(/);
+});
+test('v2 safety action refuses nonempty destination and rereads the saved file without publishing',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const save=s.slice(s.indexOf('async #saveSegmentedServiceBackup('),s.indexOf('async #captureServiceBackup('));
+    assert.match(save,/await handle.getFile\(\)\)\.size!==0/);
+    assert.ok(save.indexOf('helper.writeFile(')<save.indexOf('helper.verifySafetyFile('));
+    assert.doesNotMatch(save,/\.publish\(/);
+});
+
+
+test('ordinary queue transport uses bound lot RPC and publication requires an exact safety plan and durable journal',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    assert.match(s,/dispatch:queued=>window\.CollaborationObservation\.scopedClinicalTransport/);
+    assert.match(s,/dispatch:item=>window\.CollaborationObservation\.scopedClinicalTransport/);
+    const block=s.slice(s.indexOf('async #segmentedPublication('),s.indexOf('async #cancelSegmentedStage('));
+    assert.ok(block.indexOf('reserve(J.expected(')<block.indexOf('J.request('));
+    assert.match(block,/collab_segmented_restore_publication_available/);
+    assert.match(block,/action==='publish'\)throw coded\('pending_request'\)/);
+});
+
+
+test('service notifications clear on workspace change and render only strict validated feed after current authorization',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    assert.match(s,/#clearWorkspace\(\)\{[^\n]*#notifications=null/);
+    const block=s.slice(s.indexOf('async #loadNotifications('),s.indexOf('#workspaceView(body){'));
+    assert.match(block,/safeServiceNotificationPage\(await this\.#client\.rpc\('collab_service_notification_page'/);
+    assert.match(block,/review!==\(latest.permissions.review&&latest.permissions.read_all\)/);
+    assert.doesNotMatch(block,/innerHTML|\.reason|\.observation/);
+});
+test('v2 cancellation and legacy restoration check shared publication journal before mutation',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const cancel=s.slice(s.indexOf('async #cancelSegmentedStage('),s.indexOf('#segmentedRestoreView(body,b){'));
+    assert.ok(cancel.indexOf('SegmentedPublicationJournal.run(')<cancel.indexOf('SegmentedServiceBackup.cancelStage('));
+    const legacy=s.slice(s.indexOf('async #restoreServiceBackup('),s.indexOf('async #prepareSegmentedRestore('));
+    assert.ok(legacy.indexOf('SegmentedPublicationJournal.run(')<legacy.indexOf("rpc('collab_restore_service_backup'"));
+});
+
+
+test('notification dates are inclusive rolling UTC windows, including month and year boundaries',()=>{
+    const {notificationFromDate:from}=require('../../src/js/components/collaboration-account.js');
+    const now=new Date('2026-12-06T23:59:59Z');
+    assert.equal(from(1,now),'2026-12-06');
+    assert.equal(from(7,now),'2026-11-30');
+    assert.equal(from(30,now),'2026-11-07');
+    assert.equal(from(7,new Date('2027-01-01T00:01:00Z')),'2026-12-26');
+    assert.equal(from(30,new Date('2024-03-01T00:01:00Z')),'2024-02-01');
+    assert.equal(from(1,new Date('2026-12-07T00:30:00+01:00')),'2026-12-06');
+    assert.throws(()=>from(0,now),{code:'invalid_input'});
+    assert.throws(()=>from(31,now),{code:'invalid_input'});
+    assert.throws(()=>from(7,new Date(NaN)),{code:'invalid_input'});
+});
+
+test('H23/H24/H26 local SQL regression guards catch malformed delimiters and fixture privilege omissions',()=>{
+    const fs=require('node:fs'),path=require('node:path'),root=path.join(__dirname,'../..');
+    const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+    // Focused lexical regression, NOT a PostgreSQL parser or SQL execution.
+    for(const p of ['supabase/candidates/segmented_restore_publication.sql','supabase/tests/lot_bound_contribution_transition_local.sql','supabase/tests/service_notification_feed_local.sql','supabase/tests/local_transfer_evidence_workflow.sql','supabase/tests/segmented_restore_publication_local.sql']){
+        const sql=read(p);
+        assert.doesNotMatch(sql,/\b(?:as|do)\s+\$(?!\$|[A-Za-z_][A-Za-z0-9_]*\$)|\bend\$(?!\$|[A-Za-z_][A-Za-z0-9_]*\$)/i,p);
+        const tags=sql.match(/\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/g)||[];
+        const counts=new Map();for(const tag of tags)counts.set(tag,(counts.get(tag)||0)+1);
+        for(const [tag,n] of counts)assert.equal(n%2,0,p+' unpaired '+tag);
+    }
+    const transfer=read('supabase/tests/local_transfer_evidence_workflow.sql');
+    assert.doesNotMatch(transfer,/exception when insufficient_privilege then null;end if;/i);
+    assert.match(transfer,/visible_after is distinct from visible_before/);
+    assert.match(read('supabase/tests/segmented_restore_publication_local.sql'),/grant execute on function pg_temp\.capture\(uuid,uuid\),pg_temp\.stage_plan\(uuid,uuid,jsonb\) to authenticated;/i);
+    const feed=read('supabase/candidates/service_notification_feed.sql');
+    assert.match(feed,/today-from_date>29/);
+    assert.equal((feed.match(/created_at<\(today\+1\)::timestamp/g)||[]).length,2);
+});
+
+
+test('notification state actions bind current page, account and scope, invite count has no recipient input',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const block=s.slice(s.indexOf('async #changeNotificationRead('),s.indexOf('#workspaceView(body){'));
+    assert.match(block,/n.feed.items.includes\(item\)/);
+    assert.match(block,/this.#notifications!==n\|\|this.#workspace\?\.scope!==scope/);
+    assert.match(block,/collab_set_service_notification_read/);assert.match(block,/collab_set_service_notification_preference/);
+    assert.match(block,/f.items.at\(-1\),f.only_unread/);
+    const invite=s.slice(s.indexOf('async #checkMyInvitations('),s.indexOf('#spaces(body){'));
+    assert.match(invite,/rpc\('collab_my_pending_invitation_count'\)/);
+    assert.doesNotMatch(invite,/email|token/);
+});
+
+
+test('organization management overview validates full totals separately from visible page and denied services',()=>{
+    const {safeOrganizationOverview:O}=require('../../src/js/components/collaboration-account.js');
+    const svc='81000000-0000-4000-8000-000000000002',other='81000000-0000-4000-8000-000000000003';
+    const params={target_org:id,from_date:'2026-12-01',to_date:'2026-12-07',after_id:null,page_size:1};
+    const metrics={first_submissions:1,submissions:1,validations:0,refusals:0,correction_requests:0,contributions:1,submitted:1,correction:0,validated:0,refused:0,archived:0,lots:1,pending_transfers:0};
+    const data={organization_id:id,account_id:id,from_date:params.from_date,to_date:params.to_date,timezone:'UTC',total_services:3,accessible_services:2,active_members:4,pending_invitations:1,metrics:{...metrics,first_submissions:2,submissions:2,contributions:2,submitted:2,lots:2},eligible_people:3,zero_people:1,rows:[{service:svc,metrics}]};
+    assert.equal(O(data,params,id,[{id:svc,role:'manager'}]).metrics.contributions,2);
+    for(const bad of [{account_id:other},{eligible_people:5},{accessible_services:0},{rows:[{service:other,metrics}]},{metrics:{...metrics,submitted:2}},{metrics:{...data.metrics,observation:{}}}])assert.throws(()=>O({...data,...bad},params,id,[{id:svc,role:'manager'}]),{code:'invalid_response'});
+    assert.throws(()=>O(data,params,id,[{id:svc,role:null}]),{code:'invalid_response'});
+    const empty={...data,accessible_services:0,metrics:null,eligible_people:null,zero_people:null,rows:[{service:svc,metrics:null}]};
+    assert.equal(O(empty,params,id,[{id:svc,role:null}]).metrics,null);
+});
+test('platform overview only accepts non-clinical exact aggregates bound to the current administrator',()=>{
+    const {safePlatformOverview:P}=require('../../src/js/components/collaboration-account.js');
+    const report={account_id:id,accounts:4,confirmed_accounts:3,organizations:2,verified:1,unverified:0,suspended:1,services:3,pending_invitations:1,quota_overrides:0,application_relation_bytes:32768};
+    assert.deepEqual(P(report,id),report);
+    for(const bad of [{confirmed_accounts:5},{organizations:3},{application_relation_bytes:-1},{contributions:4},{account_id:'81000000-0000-4000-8000-000000000002'}])assert.throws(()=>P({...report,...bad},id),{code:'invalid_response'});
+});

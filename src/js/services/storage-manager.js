@@ -3,9 +3,47 @@
  * Manages local data persistence using IndexedDB and localStorage
  */
 
+/** Immutable storage address. This is isolation, not authentication or encryption.
+ * Organization caches must not be activated before authorization and cache protection.
+ */
+class WorkspaceScope {
+    constructor(kind, accountId, organizationId, serviceId) {
+        const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+        if(kind==='personal'){
+            if([accountId,organizationId,serviceId].some(v=>v!==undefined))throw new TypeError('Invalid personal scope');
+            this.kind=kind;this.key='personal';this.prefix='';
+            this.dbName='ZScoreNiger-v5';this.stagePrefix='ZScoreTransfer-';
+        }else if(kind==='organization'){
+            if(![accountId,organizationId,serviceId].every(v=>typeof v==='string'&&uuid.test(v)))throw new TypeError('Invalid organization scope');
+            const ids=[accountId,organizationId,serviceId].map(v=>v.toLowerCase());
+            [this.accountId,this.organizationId,this.serviceId]=ids;
+            this.kind=kind;this.key=ids.join(':');this.prefix='zscore-space-v1:'+this.key+':';
+            this.dbName='ZScoreNiger-space-v1-'+ids.join('-');
+            this.stagePrefix='ZScoreTransfer-space-v1-'+ids.join('-')+'-';
+        }else throw new TypeError('Unknown workspace scope');
+        Object.freeze(this);
+    }
+    static personal(){return new WorkspaceScope('personal');}
+    static organization(accountId,organizationId,serviceId){return new WorkspaceScope('organization',accountId,organizationId,serviceId);}
+    local(storage){
+        const prefix=this.prefix, key=k=>{
+            if(typeof k!=='string'||!k||k.startsWith('zscore-space-v1:'))throw new TypeError('Invalid local workspace key');
+            return prefix+k;
+        };
+        return Object.freeze({
+            keys:()=>Object.keys(storage).filter(k=>prefix?k.startsWith(prefix):!k.startsWith('zscore-space-v1:')).map(k=>k.slice(prefix.length)),
+            getItem:k=>storage.getItem(key(k)),
+            setItem:(k,v)=>storage.setItem(key(k),v),
+            removeItem:k=>storage.removeItem(key(k))
+        });
+    }
+}
+
 class StorageManager {
-    constructor() {
-        this.dbName = 'ZScoreNiger-v5';
+    constructor(scope=WorkspaceScope.personal()) {
+        if(!(scope instanceof WorkspaceScope))throw new TypeError('Invalid workspace scope');
+        Object.defineProperty(this,'scope',{value:scope,enumerable:true});
+        this.dbName = scope.dbName;
         this.dbVersion = 1;
         this.db = null;
         this.isInitialized = false;
@@ -18,6 +56,8 @@ class StorageManager {
             settings: 'settings'
         };
     }
+
+    get local(){return this.scope.local(globalThis.localStorage);}
 
     /**
      * Initialize the storage manager
@@ -117,17 +157,17 @@ class StorageManager {
                 transaction.onerror = transaction.onabort = () => reject(new Error('Lecture de la sauvegarde impossible'));
             });
         } else {
-            for (const key of Object.keys(localStorage)) {
+            for (const key of this.local.keys()) {
                 const name = key.startsWith('zscore-current-session_') ? 'sessions' : key.startsWith('zscore-current-child_') ? 'children' : key.startsWith('zscore-current-result_') ? 'results' : null;
-                if (name) records[name].push(JSON.parse(localStorage.getItem(key)));
+                if (name) records[name].push(JSON.parse(this.local.getItem(key)));
             }
-            const settings = localStorage.getItem('zscore-current-settings');
+            const settings = this.local.getItem('zscore-current-settings');
             if (settings) records.settings.push({ key: 'userSettings', value: JSON.parse(settings) });
         }
         // Each fallback import is committed as one JSON item, so a quota failure cannot partially import it.
-        for (const key of Object.keys(localStorage)) {
+        for (const key of this.local.keys()) {
             if (!key.startsWith('zscore-current-archive-')) continue;
-            const extra = JSON.parse(localStorage.getItem(key));
+            const extra = JSON.parse(this.local.getItem(key));
             for (const name of names) records[name].push(...extra[name]);
         }
         return records;
@@ -169,12 +209,12 @@ class StorageManager {
                 try{visitor(name,cursor.value);cursor.continue();}catch(error){tx.abort();reject(error);}
             };}
         });
-        else for(const key of Object.keys(localStorage)){
+        else for(const key of this.local.keys()){
             const name=key.startsWith('zscore-current-session_')?'sessions':key.startsWith('zscore-current-child_')?'children':key.startsWith('zscore-current-result_')?'results':key==='userSettings'?'settings':null;
-            if(name){const value=JSON.parse(localStorage.getItem(key));visitor(name,name==='settings'?{key:'userSettings',value}:value);}
+            if(name){const value=JSON.parse(this.local.getItem(key));visitor(name,name==='settings'?{key:'userSettings',value}:value);}
         }
-        for(const key of Object.keys(localStorage))if(key.startsWith('zscore-current-archive-')){
-            const records=JSON.parse(localStorage.getItem(key));for(const name of names)for(const record of records[name]||[])visitor(name,record);
+        for(const key of this.local.keys())if(key.startsWith('zscore-current-archive-')){
+            const records=JSON.parse(this.local.getItem(key));for(const name of names)for(const record of records[name]||[])visitor(name,record);
         }
     }
 
@@ -185,7 +225,7 @@ class StorageManager {
             request.onsuccess=()=>{const cursor=request.result;if(cursor){visit(cursor.value);cursor.continue();}};
             tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(new Error('historyReadFailed'));
         });
-        for(const key of Object.keys(localStorage))if(key.startsWith('zscore-current-archive-'))for(const record of JSON.parse(localStorage.getItem(key)).settings||[])visit(record);
+        for(const key of this.local.keys())if(key.startsWith('zscore-current-archive-'))for(const record of JSON.parse(this.local.getItem(key)).settings||[])visit(record);
         return fingerprints;
     }
 
@@ -218,15 +258,15 @@ class StorageManager {
                 }
             });
         }else{
-            for(const key of Object.keys(localStorage)){
+            for(const key of this.local.keys()){
                 const name=key.startsWith('zscore-current-session_')?'sessions':key.startsWith('zscore-current-child_')?'children':key.startsWith('zscore-current-result_')?'results':null;
-                if(name)consume(name,JSON.parse(localStorage.getItem(key)),{kind:'stored',key});
+                if(name)consume(name,JSON.parse(this.local.getItem(key)),{kind:'stored',key});
             }
-            const settings=localStorage.getItem('zscore-current-settings');if(settings)consume('settings',{key:'userSettings',value:JSON.parse(settings)},{kind:'stored'});
+            const settings=this.local.getItem('zscore-current-settings');if(settings)consume('settings',{key:'userSettings',value:JSON.parse(settings)},{kind:'stored'});
         }
-        for(const key of Object.keys(localStorage)){
+        for(const key of this.local.keys()){
             if(!key.startsWith('zscore-current-archive-'))continue;
-            const extra=JSON.parse(localStorage.getItem(key));
+            const extra=JSON.parse(this.local.getItem(key));
             for(const name of names)for(const record of extra[name]||[])consume(name,record,{kind:'stored',key,group:true});
         }
         return {rows,origins,linkedChildren,stats};
@@ -245,13 +285,13 @@ class StorageManager {
             });
         }else{
             for(const name of names)for(const id of wanted[name]||[]){
-                const prefix={sessions:'zscore-current-session_',children:'zscore-current-child_',results:'zscore-current-result_'}[name],raw=localStorage.getItem(prefix+id);
+                const prefix={sessions:'zscore-current-session_',children:'zscore-current-child_',results:'zscore-current-result_'}[name],raw=this.local.getItem(prefix+id);
                 if(raw)found[name].set(id,JSON.parse(raw));
             }
         }
-        const keys=origin?.group&&wanted.sessions?.length&&!wanted.children?.length&&!wanted.results?.length?[origin.key]:Object.keys(localStorage).filter(key=>key.startsWith('zscore-current-archive-'));
+        const keys=origin?.group&&wanted.sessions?.length&&!wanted.children?.length&&!wanted.results?.length?[origin.key]:this.local.keys().filter(key=>key.startsWith('zscore-current-archive-'));
         for(const key of keys){
-            const raw=localStorage.getItem(key);if(!raw)continue;const extra=JSON.parse(raw);
+            const raw=this.local.getItem(key);if(!raw)continue;const extra=JSON.parse(raw);
             for(const name of names)for(const record of extra[name]||[])if((wanted[name]||[]).includes(record.id))found[name].set(record.id,record);
         }
         return Object.fromEntries(names.map(name=>[name,(wanted[name]||[]).map(id=>found[name].get(id)).filter(Boolean)]));
@@ -262,7 +302,7 @@ class StorageManager {
         const names = Object.values(this.stores);
         if (!this.db) {
             const key = 'zscore-current-archive-' + crypto.randomUUID();
-            localStorage.setItem(key, JSON.stringify(records));
+            this.local.setItem(key, JSON.stringify(records));
             return;
         }
         await new Promise((resolve, reject) => {
@@ -281,4 +321,4 @@ class StorageManager {
     }
 
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={StorageManager};else window.StorageManager=StorageManager;
+if(typeof module!=='undefined'&&module.exports)module.exports={StorageManager,WorkspaceScope};else {window.StorageManager=StorageManager;window.WorkspaceScope=WorkspaceScope;}

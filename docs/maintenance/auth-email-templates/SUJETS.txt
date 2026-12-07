@@ -1,0 +1,51 @@
+Confirm signup
+Z-Score Niger | Confirmation du compte / Confirm account / تأكيد الحساب
+01-confirm-signup.html
+
+Reset password
+Z-Score Niger | Réinitialisation / Password reset / إعادة التعيين
+02-reset-password.html
+
+Reauthentication
+Z-Score Niger | Code de sécurité / Security code / رمز الأمان
+03-reauthentication.html
+
+Invite user
+Z-Score Niger | Invitation / Invitation / دعوة
+04-invite-user.html
+
+Change email address
+Z-Score Niger | Confirmation de changement d’adresse / Confirm email change / تأكيد تغيير البريد
+05-change-email.html
+
+Magic link / OTP
+Z-Score Niger | Code de connexion / Sign-in code / رمز الدخول
+06-magic-link.html
+
+Password changed
+Z-Score Niger | Alerte : mot de passe modifié / Password changed / تغيرت كلمة المرور
+07-password-changed.html
+
+Email address changed
+Z-Score Niger | Alerte : adresse modifiée / Email changed / تغير البريد
+08-email-changed.html
+
+Verification method added
+Z-Score Niger | Sécurité : méthode ajoutée / MFA added / إضافة طريقة تحقق
+09-mfa-added.html
+
+Verification method removed
+Z-Score Niger | Alerte : méthode retirée / MFA removed / إزالة طريقة تحقق
+10-mfa-removed.html
+
+Phone number changed
+Z-Score Niger | Alerte : téléphone modifié / Phone changed / تغير الهاتف
+11-phone-changed.html
+
+Sign-in method linked
+Z-Score Niger | Alerte : connexion liée / Sign-in method linked / ربط طريقة دخول
+12-identity-linked.html
+
+Sign-in method removed
+Z-Score Niger | Alerte : connexion retirée / Sign-in method removed / إزالة طريقة دخول
+13-identity-unlinked.html

@@ -1,0 +1,153 @@
+{
+  "format": 1,
+  "purpose": "Vendored official Supabase JS browser UMD bundle for lazy auth/RPC integration; no CDN or runtime downloads",
+  "upstream": "@supabase/supabase-js",
+  "version": "2.120.0",
+  "publishedAt": "2026-11-30T11:53:42.419Z",
+  "upstreamRepository": "https://github.com/supabase/supabase-js",
+  "upstreamCommit": "164e009e40f1a3e9293ca49af495ed4831e85360",
+  "slsaAttestationUrl": "https://registry.npmjs.org/-/npm/v1/attestations/@supabase%2fsupabase-js@2.120.0",
+  "registryIntegrityVerified": true,
+  "npmAuditVulnerabilities": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+  },
+  "lockfile": {
+    "path": "lock/package-lock.json",
+    "bytes": 4225,
+    "sha256": "6fbcabe7a6065b37327150852faf99e09c16737e81ae48a03d2326c0668e02a5"
+  },
+  "downloads": [
+    {
+      "package": "@supabase/auth-js",
+      "version": "2.120.0",
+      "license": "MIT",
+      "url": "https://registry.npmjs.org/@supabase/auth-js/-/auth-js-2.120.0.tgz",
+      "file": "supabase-auth-js-2.120.0.tgz",
+      "bytes": 509244,
+      "sha256": "aab8e1b475be365edab501319b8e94e08eab90dea7a925697efbf1ebb8710a80",
+      "integrity": "sha512-gORJ9uYl2pmREaLi54wGWeFisPibvbYPEzMrzH1DKbdGBDiDRJ1Us0nVGkwCBQ9xt24ETD5TO+3tjKHaVNd2Gg==",
+      "acquiredBy": "npm pack --ignore-scripts"
+    },
+    {
+      "package": "@supabase/functions-js",
+      "version": "2.120.0",
+      "license": "MIT",
+      "url": "https://registry.npmjs.org/@supabase/functions-js/-/functions-js-2.120.0.tgz",
+      "file": "supabase-functions-js-2.120.0.tgz",
+      "bytes": 71065,
+      "sha256": "38cffa1de8fd48522408c6f508d9e9f9cf4b1fda462fc57b3e5ac3e49b30bc8a",
+      "integrity": "sha512-67++k8ZFik1Yg4101cuCJ0hrYKyFMZTjUaqrq+l2fFk1EEfeyiBkiTBeGjSEvJKp+3PtNsFT6YuXFIElHSRp+w==",
+      "acquiredBy": "npm pack --ignore-scripts"
+    },
+    {
+      "package": "@supabase/phoenix",
+      "version": "0.4.5",
+      "license": "MIT",
+      "url": "https://registry.npmjs.org/@supabase/phoenix/-/phoenix-0.4.5.tgz",
+      "file": "supabase-phoenix-0.4.5.tgz",
+      "bytes": 163069,
+      "sha256": "a0e7c10c6f874bcf147755687515cf72f79edd332f003baa9eaabe9f817ed334",
+      "integrity": "sha512-aAn9H9ovVyeApKy11OWOrrOGq8DV68yWeH4ud2lN9fzn4aO8Zb5GLL9m1pUg9nLqIcT+ZDfAcsZe0E/nqdv2lw==",
+      "acquiredBy": "npm pack --ignore-scripts"
+    },
+    {
+      "package": "@supabase/postgrest-js",
+      "version": "2.120.0",
+      "license": "MIT",
+      "url": "https://registry.npmjs.org/@supabase/postgrest-js/-/postgrest-js-2.120.0.tgz",
+      "file": "supabase-postgrest-js-2.120.0.tgz",
+      "bytes": 313384,
+      "sha256": "ad2aadc79b7205c910782d79f38a9ad965da411704dd1822a3c73414693eeaf7",
+      "integrity": "sha512-ApkAXcTuDEFqbOqHt0hjxvK/+bp7uUJ11xoDJeeoVpMmGy//O9+ubeFQIboo0aV8q32QU6IhChNB8g2WGVrMBw==",
+      "acquiredBy": "npm pack --ignore-scripts"
+    },
+    {
+      "package": "@supabase/realtime-js",
+      "version": "2.120.0",
+      "license": "MIT",
+      "url": "https://registry.npmjs.org/@supabase/realtime-js/-/realtime-js-2.120.0.tgz",
+      "file": "supabase-realtime-js-2.120.0.tgz",
+      "bytes": 131606,
+      "sha256": "f849ed495e36f84dc470e684124247c80b87d60818f10ed3a10a12d1e7424091",
+      "integrity": "sha512-7cR0pLGlc4hVNROTNeF0WidA+s/UgHKDqADY0fYdCif2rhQxkPmLYIwFnStkI+l9F4tbK+8LX0lsI671a/97Mw==",
+      "acquiredBy": "npm pack --ignore-scripts"
+    },
+    {
+      "package": "@supabase/storage-js",
+      "version": "2.120.0",
+      "license": "MIT",
+      "url": "https://registry.npmjs.org/@supabase/storage-js/-/storage-js-2.120.0.tgz",
+      "file": "supabase-storage-js-2.120.0.tgz",
+      "bytes": 220744,
+      "sha256": "dffaf9c49a46c93ac16abfc9f5065d9a294114ee1ad5f328cef771f9e1c96695",
+      "integrity": "sha512-NzjmKCVs8WLrvxCoNM1ubIdxT1rOv3X9CtBp3u6/FhhFxJfbGEd56Z92LyfurBcGRv5avVgrnO4O8hS1tL7UNw==",
+      "acquiredBy": "npm pack --ignore-scripts"
+    },
+    {
+      "package": "@supabase/supabase-js",
+      "version": "2.120.0",
+      "license": "MIT",
+      "url": "https://registry.npmjs.org/@supabase/supabase-js/-/supabase-js-2.120.0.tgz",
+      "file": "supabase-supabase-js-2.120.0.tgz",
+      "bytes": 186819,
+      "sha256": "6a117574ed33494a1e71e18b0955c62543689ac692c8b77a0f8a8bb2afb1ca50",
+      "integrity": "sha512-OYTEJXaNElU3rx1lyIIsaA2kiGGN0yKDCWRhoYfL528hHyHAjiHaQw8Hulte+xRTaUkYLOCs2USyaGiL9xgRlA==",
+      "acquiredBy": "npm pack --ignore-scripts"
+    },
+    {
+      "package": "iceberg-js",
+      "version": "0.8.1",
+      "license": "MIT",
+      "url": "https://registry.npmjs.org/iceberg-js/-/iceberg-js-0.8.1.tgz",
+      "file": "iceberg-js-0.8.1.tgz",
+      "bytes": 35844,
+      "sha256": "a243d02997e6d2f46ba981093d9df44dc99aae6403ddade2dbea96a9e2546781",
+      "integrity": "sha512-1dhVQZXhcHje7798IVM+xoo/1ZdVfzOMIc8/rgVSijRK38EDqOJoGula9N/8ZI5RD8QTxNQtK/Gozpr+qUqRRA==",
+      "acquiredBy": "npm pack --ignore-scripts"
+    },
+    {
+      "package": "tslib",
+      "version": "2.8.1",
+      "license": "0BSD",
+      "url": "https://registry.npmjs.org/tslib/-/tslib-2.8.1.tgz",
+      "file": "tslib-2.8.1.tgz",
+      "bytes": 18477,
+      "sha256": "66f635d5eeabae44807534976913a102cf615b9a045368359c9f79ae6ee2119e",
+      "integrity": "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==",
+      "acquiredBy": "npm pack --ignore-scripts"
+    }
+  ],
+  "sourcesManifestSHA256": "b7a94a2d5d156292aebca924e12279fb47dfd6a3bc56268bf601331e4fff6f25",
+  "sourceFileCount": 552,
+  "selected": [
+    {
+      "path": "vendor-ready/supabase-2.120.0.umd.js",
+      "targetPath": "vendor/supabase/supabase-2.120.0.umd.js",
+      "bytes": 222811,
+      "sha256": "41d8bb734a812c41b876a55beb410fe817b5f3910effa2c0cae5199efdd1e474",
+      "sriSha256": "sha256-Qdi7c0qBLEG4dqVb60EP6Be185EO/6LAyuUZnv3R5HQ=",
+      "sriSha384": "sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
+    },
+    {
+      "path": "vendor-ready/supabase-2.120.0.umd.js.LICENSE.txt",
+      "targetPath": "vendor/supabase/supabase-2.120.0.umd.js.LICENSE.txt",
+      "bytes": 1065,
+      "sha256": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936",
+      "sriSha256": "sha256-M03Wgg4urqsgZOfFkAG4EFZnKKKKQafB2/abvuF9CTY=",
+      "sriSha384": "sha384-1OoeMQHJk9w9LYfOTwEiTwvWY9LxP7/4eNz3eO4qdWKnTc7vouDoy6mMkhxBz4oo"
+    },
+    {
+      "path": "vendor-ready/NOTICE-supabase.txt",
+      "targetPath": "vendor/supabase/NOTICE-supabase.txt",
+      "bytes": 13391,
+      "sha256": "c4df6ea388d2dbb3263500b9516fd95dccc1e790fdfac504518436483a7f3d26",
+      "sriSha256": "sha256-xN9uo4jS27MmNQC5UW/ZXczB55D9+sUEUYQ2SDp/PSY=",
+      "sriSha384": "sha384-79fxxiCj7ieqrvbLomj4n/J1r9nUmQeI23OM3ZWgWm5ecS5AdWnjqiea0WhykZap"
+    }
+  ]
+}
