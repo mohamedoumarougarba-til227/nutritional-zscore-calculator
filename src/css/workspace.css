@@ -1452,3 +1452,23 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
  #collaboration-dialog .collab-org-actions .collab-labeled-icon{font-size:10px;padding:4px;gap:2px}
  #collaboration-dialog .collab-org-actions svg{width:13px;height:13px}
 }
+
+/* Dashboard groups: organizations stay visible, secondary actions are disclosed on demand. */
+#collaboration-dialog .collab-dashboard-section{min-width:0}
+#collaboration-dialog .collab-organizations-section{display:grid;gap:10px}
+#collaboration-dialog .collab-dashboard-fold{position:relative;border-top:1px solid var(--line);padding-block-start:10px;font-size:inherit;color:var(--ink)}
+#collaboration-dialog .collab-dashboard-fold>summary{cursor:pointer;font-size:14px;font-weight:650;line-height:1.4;min-height:36px;padding-block:8px;box-sizing:border-box}
+#collaboration-dialog .collab-my-invitations[open]>summary{padding-inline-end:112px}
+#collaboration-dialog .collab-invitation-content{display:grid;gap:8px;padding-block-start:6px}
+#collaboration-dialog .collab-invitation-refresh{position:absolute;inset-block-start:10px;inset-inline-end:0}
+#collaboration-dialog .collab-invitation-content>.btn:not(.collab-invitation-refresh){width:100%;white-space:normal}
+#collaboration-dialog .collab-security-actions{padding-block-start:6px}
+#collaboration-dialog .collab-security-actions>.btn{margin:0;white-space:normal}
+#collaboration-dialog .collab-security-actions>.btn:last-child{grid-column:1/-1}
+@media(max-width:680px){
+ #collaboration-dialog .collab-dashboard-fold>summary{font-size:13px}
+ #collaboration-dialog .collab-organizations-section{gap:8px}
+ #collaboration-dialog .collab-security-actions{grid-template-columns:1fr}
+ #collaboration-dialog .collab-dashboard-fold{padding-block-start:7px}
+ #collaboration-dialog .collab-invitation-refresh{inset-block-start:7px}
+}
