@@ -15,11 +15,13 @@ const files=new Map([
  ['/','<!doctype html><html lang="en"><meta charset="utf-8"><title>Synthetic collaboration panel</title><body><button id="open">Account</button><dialog id="panel"></dialog><script src="/sdk.js"></script><script src="/client.js"></script><script src="/panel.js"></script><script src="/harness.js"></script></body></html>'],
  ['/sdk.js',readFileSync('src/vendor/supabase/supabase-2.120.0.umd.js','utf8')],
  ['/client.js',readFileSync('src/js/services/collaboration-client.js','utf8').replace(/const ZSCORE_COLLAB_URL='[^']+';/,"const ZSCORE_COLLAB_URL='"+api.origin+"';")],
- ['/panel.js',readFileSync('src/js/components/collaboration-account.js','utf8').replace(/const PUBLISHABLE_KEY="[^"]+";/,'const PUBLISHABLE_KEY="'+key+'";')],
+ ['/panel.js',readFileSync('src/js/components/collaboration-account.js','utf8').replace(/const PUBLISHABLE_KEY="[^"]+";/,'const PUBLISHABLE_KEY="'+key+'";').replace(/const ORIGIN='[^']+';/,"const ORIGIN='"+api.origin+"';")],
  ['/harness.js',"window.panel=new CollaborationAccountPanel(document.querySelector('#panel'));window.panel.open('en',document.querySelector('#open'));"]
 ]);
 assert(files.get('/client.js').includes("const ZSCORE_COLLAB_URL='"+api.origin+"';"));
 assert(files.get('/panel.js').includes('const PUBLISHABLE_KEY="'+key+'";'));
+assert(files.get('/panel.js').includes("const ORIGIN='"+api.origin+"';"));
+assert(!files.get('/panel.js').includes('.supabase.co')&&!files.get('/client.js').includes('.supabase.co'),'hosted API must not appear in served client/panel');
 const server=createServer((req,res)=>{
  const body=files.get(req.url);if(body===undefined){res.writeHead(404);return res.end();}
  res.writeHead(200,{'Content-Type':req.url==='/'?'text/html; charset=utf-8':'text/javascript; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self'; connect-src "+api.origin+"; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'",'Cache-Control':'no-store'});
@@ -31,7 +33,7 @@ const chrome=spawn(executable,['--headless','--no-sandbox','--disable-gpu','--di
 let launchError='',launchLog='';
 chrome.on('error',e=>{launchError=e.code??'spawn error';});
 chrome.stderr.on('data',b=>{launchLog=(launchLog+b.toString()).slice(-5000);});
-let ws;let stage='Chrome launch';
+let ws;let stage='Chrome launch';const responses=[],failures=[];let readDiagnostic=async()=>null;
 try{
  let pages;
  for(let i=0;i<150;i++){
@@ -43,12 +45,17 @@ try{
  ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);
  await new Promise((r,j)=>{ws.onopen=r;ws.onerror=()=>j(Error('CDP open'));});
  let serial=0;const pending=new Map();
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error('CDP command failed')):p.resolve(m.result);}};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error('CDP command failed')):p.resolve(m.result);}
+ if(m.method==='Network.responseReceived'){const u=new URL(m.params.response.url);if(u.origin===api.origin)responses.push([u.pathname.replace(/\/[0-9a-f-]{36}(?=\/|$)/gi,'/:id'),m.params.response.status]);}
+ if(m.method==='Network.loadingFailed')failures.push([m.params.errorText,m.params.blockedReason??null]);
+ };
  function send(method,params={}){return new Promise((resolve,reject)=>{const id=++serial,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout'));},15000);pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));});}
  const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('browser evaluation failed');return r.result.value;};
  const wait=async(expression,label)=>{for(let i=0;i<150;i++){try{const v=await evaluate(expression);if(v)return v;}catch{}await pause(200);}throw Error('browser assertion timeout: '+label);};
  const submit=async values=>evaluate('(()=>{const fields='+JSON.stringify(values)+';const f=document.querySelector("dialog form");for(const [k,v] of Object.entries(fields)){const input=f.elements.namedItem(k);if(!input)throw Error("missing field");input.value=v;}f.requestSubmit();return true;})()');
  const click=async selector=>evaluate('document.querySelector('+JSON.stringify(selector)+').click()');
+ readDiagnostic=()=>evaluate('({status:document.querySelector("[data-collab-status]")?.textContent||"",fields:Array.from(document.querySelectorAll("dialog input")).map(x=>x.name),invalid:Array.from(document.querySelectorAll("dialog input:invalid")).map(x=>x.name)})');
+ await send('Network.enable');
  await send('Page.navigate',{url:'http://127.0.0.1:8542/'});
  await wait('document.querySelector("input[name=password]")!==null','login form');
  stage='browser signup';
@@ -100,5 +107,5 @@ try{
  await wait('document.querySelector("input[name=password]")!==null','reload signed out');
  console.log('PASS FR/AR RTL, no persistent Auth token and logout/reload');
  console.log('RESULT 4 actual browser panel groups PASS');
-}catch(e){console.error('Browser stage failed: '+stage+' — '+e.message);process.exitCode=1;}
+}catch(e){console.error('Browser stage failed: '+stage+' — '+e.message);console.error('Browser response paths/status only: '+JSON.stringify(responses.slice(-30)));console.error('Browser transport failures: '+JSON.stringify(failures.slice(-12)));try{console.error('Browser form diagnostic: '+JSON.stringify(await readDiagnostic()));}catch{}process.exitCode=1;}
 finally{ws?.close();chrome.kill();await new Promise(r=>server.close(r));}
