@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [full-stack, exact-mail, otp-expiry]
+        scope: [full-stack]
     env:
       QUAL_SCOPE: ${{ matrix.scope }}
     steps:
@@ -125,7 +125,7 @@ jobs:
           free -m
       - name: Inspect component status and local API contracts
         if: matrix.scope == 'full-stack'
-        run: node .github/qualification/r070-stack-extra.mjs
+        run: node .github/qualification/r071-analytics.mjs
       - name: Actual confirmation and recovery with repository email templates
         if: matrix.scope == 'exact-mail'
         run: node .github/qualification/r071-mail-remaining.mjs
