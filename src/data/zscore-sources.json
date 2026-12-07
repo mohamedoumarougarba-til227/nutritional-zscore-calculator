@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 12550943,
-  "sha256": "101c09ccf5f3ed98147f50bf7d220b9cca44b959881081494e4dbe11e91ea6cf",
+  "bytes": 12551069,
+  "sha256": "89a691d13000875352e8294c0392e13baa3b7e0e1396f2ba9bcce8b825727da7",
   "files": [
     {
       "file": ".gitattributes",
@@ -383,8 +383,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 286491,
-      "sha256": "f6123125240516455d31b5ac49782364abe7a2ed6f3b2c6092ff63e7ef99b359"
+      "bytes": 286537,
+      "sha256": "81e1191496065a03e269a25921ab93c9e5f1af0ff1ec4fad0f1a0f696c59c4e4"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -423,8 +423,8 @@
     },
     {
       "file": "src/js/components/collaboration-account.js",
-      "bytes": 308891,
-      "sha256": "cf73442009244722ab60448bd6a085fb55508c88e9ef196e30754adafa05f263"
+      "bytes": 308971,
+      "sha256": "cab5895877659cd36d79c75d7f16ac645a0f93c5c3c2d1f6bd279aa357118945"
     },
     {
       "file": "src/js/components/growth-chart.js",
