@@ -41,8 +41,32 @@ if ! docker exec -i -u postgres "$db" pg_restore -U supabase_admin -d zscore_rec
 fi
 PGDATABASE=zscore_recovery psql -XqAt -v ON_ERROR_STOP=1 -f "$dir/catalog.sql" > "$dir/catalog-after"
 PGDATABASE=zscore_recovery psql -XqAt -v ON_ERROR_STOP=1 -f "$dir/data.sql" > "$dir/data-after"
-if ! cmp "$dir/catalog-before" "$dir/catalog-after"; then
-  diff -u "$dir/catalog-before" "$dir/catalog-after" | head -80 || true
+# PostgreSQL pg_dump/pg_restore re-parses associative AND expressions.
+# Only the three observed, exact source/destination forms are whitelisted.
+# Any changed operand, other expression, owner, policy or privilege still fails.
+python3 - "$dir/catalog-before" "$dir/catalog-after" <<'PY'
+import pathlib,sys
+a,b=map(pathlib.Path,sys.argv[1:])
+pairs={
+'zscore_private.personal_transfer_decisions_reason_check':('CHECK ((((char_length(TRIM(BOTH FROM reason)) >= 1) AND (char_length(TRIM(BOTH FROM reason)) <= 500)) AND (octet_length(reason) <= 2000)))','CHECK (((char_length(TRIM(BOTH FROM reason)) >= 1) AND (char_length(TRIM(BOTH FROM reason)) <= 500) AND (octet_length(reason) <= 2000)))'),
+'zscore_private.shared_contribution_events_reason_check':('CHECK (((reason IS NULL) OR (((char_length(TRIM(BOTH FROM reason)) >= 1) AND (char_length(TRIM(BOTH FROM reason)) <= 500)) AND (octet_length(reason) <= 2000))))','CHECK (((reason IS NULL) OR ((char_length(TRIM(BOTH FROM reason)) >= 1) AND (char_length(TRIM(BOTH FROM reason)) <= 500) AND (octet_length(reason) <= 2000))))'),
+'zscore_private.shared_lots_name_check':('CHECK ((((char_length(TRIM(BOTH FROM name)) >= 1) AND (char_length(TRIM(BOTH FROM name)) <= 150)) AND (octet_length(name) <= 600)))','CHECK (((char_length(TRIM(BOTH FROM name)) >= 1) AND (char_length(TRIM(BOTH FROM name)) <= 150) AND (octet_length(name) <= 600)))')}
+def canonical(p):
+    out=[]
+    for line in p.read_text().splitlines():
+        k,sep,v=line.partition('|')
+        if k in pairs:
+            assert v in pairs[k], 'unexpected check definition: '+k
+            line=k+sep+pairs[k][1]
+        out.append(line)
+    return '\n'.join(out)+'\n'
+aa,bb=canonical(a),canonical(b)
+a.with_suffix('.normalized').write_text(aa)
+b.with_suffix('.normalized').write_text(bb)
+print('CHECK canonicalization restricted to three exact associative AND definitions')
+PY
+if ! cmp "$dir/catalog-before.normalized" "$dir/catalog-after.normalized"; then
+  diff -u "$dir/catalog-before.normalized" "$dir/catalog-after.normalized" | head -80 || true
   exit 1
 fi
 if ! cmp "$dir/data-before" "$dir/data-after"; then
