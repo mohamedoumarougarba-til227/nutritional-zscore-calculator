@@ -23,6 +23,24 @@ await test('Storage private synthetic bucket upload/read/deny/delete',async()=>{
 });
 await test('Edge synthetic invocation',async()=>{let r=await request('/functions/v1/zscore-ci-ping',{auth:anon});assert(r.ok,'edge status '+r.status);assert.equal((await r.json()).synthetic,true);});
 await test('Studio local HTTP availability',async()=>{const u=new URL(s.STUDIO_URL);assert(['127.0.0.1','localhost'].includes(u.hostname)&&u.protocol==='http:');const r=await fetch(u,{redirect:'manual',signal:AbortSignal.timeout(15000)});assert(r.status>=200&&r.status<400,'studio status '+r.status);});
-await test('Pooler local transaction',async()=>{const v=execFileSync('psql',['-XAt','-v','ON_ERROR_STOP=1','-c','begin; select 42; commit;'],{encoding:'utf8',env:{...process.env,PGHOST:'127.0.0.1',PGPORT:'54329',PGDATABASE:'postgres',PGUSER:'postgres',PGPASSWORD:'postgres'}});assert(v.split(/\s+/).includes('42'),'pooler result');});
+await test('Pooler local transaction and rejection of unknown tenant',async()=>{
+ const env={...process.env,PGHOST:'127.0.0.1',PGPORT:'54322',PGDATABASE:'_supabase',PGUSER:'postgres',PGPASSWORD:'postgres',PGCONNECT_TIMEOUT:'5'};
+ const tenant=execFileSync('psql',['-XqAt','-v','ON_ERROR_STOP=1','-c','select external_id from _supavisor.tenants order by external_id limit 1'],{encoding:'utf8',env}).trim();
+ assert(/^[a-zA-Z0-9_-]{1,100}$/.test(tenant),'local tenant metadata absent');
+ const opts={encoding:'utf8',env:{...env,PGPORT:'54329',PGDATABASE:'postgres',PGUSER:'postgres.'+tenant}};
+ const v=execFileSync('psql',['-XAt','-v','ON_ERROR_STOP=1','-c','begin; select 42; commit;'],opts);assert(v.split(/\s+/).includes('42'),'pooler result');
+ let denied=false;try{execFileSync('psql',['-XAt','-c','select 1'],{...opts,stdio:'pipe',env:{...opts.env,PGUSER:'postgres.zscore_unknown_tenant'}});}catch{denied=true;}assert(denied,'unknown tenant accepted');
+});
+await test('Imgproxy authenticated image transform',async()=>{
+ const bucket='zscore-ci-image',object='pixel.png';
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJxkAAAAASUVORK5CYII=','base64');
+ let r=await request('/storage/v1/bucket',{method:'POST',body:JSON.stringify({id:bucket,name:bucket,public:false})});assert(r.ok,'bucket '+r.status);
+ r=await request('/storage/v1/object/'+bucket+'/'+object,{method:'POST',body:png,type:'image/png'});assert(r.ok,'upload '+r.status);
+ try{
+  r=await request('/storage/v1/render/image/authenticated/'+bucket+'/'+object+'?width=16&height=16');assert(r.ok&&r.headers.get('content-type')?.startsWith('image/'),'transform '+r.status);
+  assert((await r.arrayBuffer()).byteLength>0,'empty transform');
+  r=await request('/storage/v1/render/image/authenticated/'+bucket+'/'+object+'?width=16&height=16',{auth:anon});assert(!r.ok,'private transform exposed');
+ }finally{await request('/storage/v1/object/'+bucket,{method:'DELETE',body:JSON.stringify({prefixes:[object]})});await request('/storage/v1/bucket/'+bucket,{method:'DELETE'});}
+});
 console.log('RESULT Q1 preliminary component and API qualification failures '+failures);
 if(failures)process.exitCode=1;
