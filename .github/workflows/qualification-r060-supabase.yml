@@ -15,13 +15,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24
       - name: Verify isolated runner and install pinned CLI
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "5dd06f508c47e7199f71267ae9bbf83d642db9e3"
+          git merge-base --is-ancestor 5dd06f508c47e7199f71267ae9bbf83d642db9e3 HEAD
           test "$(git diff --name-only 5dd06f508c47e7199f71267ae9bbf83d642db9e3 HEAD | grep -v '^.github/' | wc -l)" = 0
           df -h /
           free -m
@@ -85,7 +86,7 @@ jobs:
           done
           test "$(psql -XAt -c 'select synthetic_enabled from zscore_private.clinical_gate')" = f
           test "$(psql -XAt -c 'select count(*) from auth.users')" = 0
-          docker kill --signal=USR1 supabase_rest_zscore-r060-ci >/dev/null
+          psql -X -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema';" >/dev/null
           sleep 2
       - name: Exact H23 fixture on real Supabase database
         if: steps.schema.outcome == 'success' && !cancelled()
@@ -101,9 +102,9 @@ jobs:
         run: node .github/qualification/r060-auth-http.mjs
       - name: Close synthetic gate and stop isolated stack
         if: always()
-        working-directory: ${{ runner.temp }}/zscore-lab
         run: |
-          if command -v supabase >/dev/null && test -f supabase/config.toml; then
+          if command -v supabase >/dev/null && test -f "$RUNNER_TEMP/zscore-lab/supabase/config.toml"; then
+            cd "$RUNNER_TEMP/zscore-lab"
             PGHOST=127.0.0.1 PGPORT=54322 PGDATABASE=postgres PGUSER=postgres PGPASSWORD=postgres psql -X -v ON_ERROR_STOP=1 -c 'update zscore_private.clinical_gate set synthetic_enabled=false where singleton' >/dev/null 2>&1 || true
             supabase stop --no-backup > "$RUNNER_TEMP/zscore-stop.log" 2>&1 || true
           fi

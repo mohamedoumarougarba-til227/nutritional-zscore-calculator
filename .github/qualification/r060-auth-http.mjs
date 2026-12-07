@@ -8,7 +8,7 @@ const api=new URL(status.API_URL);
 assert(['127.0.0.1','localhost'].includes(api.hostname)&&api.port==='54321'&&api.protocol==='http:','local API required');
 const key=status.ANON_KEY;
 assert(typeof key==='string'&&key.length>20,'local anon key required');
-const pg=(sql)=>execFileSync('psql',['-XAt','-v','ON_ERROR_STOP=1','-c',sql],{encoding:'utf8',env:{...process.env,PGHOST:'127.0.0.1',PGPORT:'54322',PGDATABASE:'postgres',PGUSER:'postgres',PGPASSWORD:'postgres'}}).trim();
+const pg=(sql)=>execFileSync('psql',['-XqAt','-v','ON_ERROR_STOP=1','-c',sql],{encoding:'utf8',env:{...process.env,PGHOST:'127.0.0.1',PGPORT:'54322',PGDATABASE:'postgres',PGUSER:'postgres',PGPASSWORD:'postgres'}}).trim();
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let passes=0;
 const pass=name=>{passes++;console.log('PASS '+name);};
