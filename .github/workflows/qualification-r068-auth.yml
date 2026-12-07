@@ -118,9 +118,9 @@ jobs:
         if: matrix.otp == 8
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npm test
           npm run build:release
           npm run check:release
+          npm test
       - name: Actual browser OTP and TOTP contracts
         run: node .github/qualification/r068-otp-browser.mjs
       - name: Close synthetic gate and stop isolated stack
