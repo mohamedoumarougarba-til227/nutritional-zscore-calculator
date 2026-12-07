@@ -15,12 +15,12 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){res.statusCode=500;res.end(String(e));}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+const chrome=spawn('/opt/google/chrome/chrome',['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-sync','--remote-debugging-address=127.0.0.1','--remote-debugging-port=9222','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
+let launchLog='',launchError='';chrome.on('error',e=>{launchError=e.code||String(e)});chrome.stderr.on('data',b=>{launchLog=(launchLog+b.toString()).slice(-5000)});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 let ws;
 try{
- let port;for(let i=0;i<100;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];break}catch{await delay(100)}}assert(port,'Chrome debugger port');
- const page=(await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(t=>t.type==='page');
+ let page;for(let i=0;i<100;i++){if(launchError||chrome.exitCode!==null)break;try{page=(await (await fetch('http://127.0.0.1:9222/json/list',{signal:AbortSignal.timeout(1000)})).json()).find(t=>t.type==='page');if(page)break}catch{}await delay(200)}if(!page)throw Error('Chrome CDP unavailable '+launchError+' '+launchLog);
  ws=new WebSocket(page.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.addEventListener('open',r,{once:true});ws.addEventListener('error',j,{once:true})});
  let id=0;const pending=new Map();
  ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){const [r,j]=pending.get(m.id);pending.delete(m.id);m.error?j(Error(JSON.stringify(m.error))):r(m.result)}});
