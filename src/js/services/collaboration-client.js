@@ -14,7 +14,7 @@ const fail=code=>Object.assign(new Error(code),{code});
 const authError=e=>{
     const code=e?.code;
     if(['over_email_send_rate_limit','over_request_rate_limit','too_many_requests'].includes(code)||e?.status===429)return fail('rate_limited');
-    if(['invalid_credentials','email_not_confirmed','otp_expired','mfa_verification_failed','weak_password','reauthentication_needed'].includes(code))return fail(code);
+    if(['invalid_credentials','email_not_confirmed','otp_expired','mfa_verification_failed','weak_password','reauthentication_needed','reauthentication_not_valid'].includes(code))return fail(code);
     if(e?.name==='AuthRetryableFetchError'||e?.status===0)return fail('network_unavailable');
     return fail('authentication_failed');
 };
@@ -1362,8 +1362,10 @@ class CollaborationClient {
     }
     async requestReauthentication(){
         return this.#exclusive(async()=>{
-            assert(this.#state.phase==='ready','mfa_required');await this.#inspect();assert(this.#state.phase==='ready','mfa_required');
-            await this.#authResult(this.#client().auth.reauthenticate());return {phase:'check_email'};
+            assert(this.#state.accountId,'sign_in_required');await this.#inspect();
+            const sdk=this.#client(),factors=await this.#authResult(sdk.auth.mfa.listFactors());
+            if(!this.#recovery||(factors?.totp||[]).some(f=>f.status==='verified'))assert(this.#state.aal==='aal2','mfa_required');
+            await this.#authResult(sdk.auth.reauthenticate());return {phase:'check_email'};
         });
     }
     async signOut({allDevices=false}={}){
