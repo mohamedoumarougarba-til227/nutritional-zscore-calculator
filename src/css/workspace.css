@@ -1699,3 +1699,32 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
  #collaboration-dialog .collab-metric dd{font-size:18px}
  #collaboration-dialog .collab-service-empty,#collaboration-dialog .collab-select-empty{min-height:130px;padding:18px 10px}
 }
+
+/* Compact active-organization selector and two-column mobile period choices. */
+#collaboration-dialog .collab-list-selected{display:none}
+#collaboration-dialog .is-list-collapsed .collab-list-toggle-label{font-size:0}
+#collaboration-dialog .collab-org-periods>.btn[aria-pressed="true"]{color:var(--accent);background:var(--accent-soft);border-color:var(--accent);font-weight:700}
+#collaboration-dialog .collab-org-card:focus-visible,#collaboration-dialog .collab-list-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#collaboration-dialog .collab-org-information{display:grid;gap:6px}
+@media(min-width:1100px) and (min-height:580px){
+ #collaboration-dialog.collab-page-mode.collab-dashboard .collab-top{z-index:2}
+ #collaboration-dialog .collab-org-detail{min-height:100%;height:auto}
+}
+@media(max-width:760px){
+ #collaboration-dialog .collab-list-toolbar{justify-content:stretch}
+ #collaboration-dialog .collab-list-toggle{width:100%;justify-content:flex-start;min-height:40px}
+ #collaboration-dialog .is-list-collapsed.has-selection .collab-list-toggle{padding:9px;gap:9px;text-align:start;border:0;background:transparent}
+ #collaboration-dialog .is-list-collapsed.has-selection .collab-list-toggle-label{display:none}
+ #collaboration-dialog .is-list-collapsed:not(.has-selection) .collab-list-toggle-label{font-size:13px}
+ #collaboration-dialog .is-list-collapsed.has-selection .collab-list-selected{display:grid;flex:1;gap:3px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+ #collaboration-dialog .collab-list-selected strong{font-size:13px;line-height:1.35}
+ #collaboration-dialog .collab-list-selected small{font-size:11px;color:var(--muted)}
+ #collaboration-dialog .is-list-collapsed.has-selection .collab-org-detail-heading{display:none}
+ #collaboration-dialog .collab-org-tabs>.btn{flex-direction:column;justify-content:center;gap:4px;padding:6px 9px;min-height:51px}
+ #collaboration-dialog .collab-org-tabs svg{width:19px;height:19px}
+ #collaboration-dialog .collab-org-periods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #collaboration-dialog .collab-org-periods>.btn{font-size:12px;padding:7px 6px;min-height:38px;white-space:normal}
+ #collaboration-dialog .collab-members-area .collab-list-row{display:flex;flex-direction:column;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:9px}
+ #collaboration-dialog .collab-members-area .collab-list-row>.btn{align-self:flex-end}
+ #collaboration-dialog .collab-top>.collab-security-more .collab-security-actions{width:min(260px,calc(100vw - 44px))}
+}
