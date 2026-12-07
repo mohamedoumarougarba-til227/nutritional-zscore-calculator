@@ -63,6 +63,10 @@ jobs:
                   part=re.sub(r'(?m)^'+re.escape(key)+r'\s*=.*$',key+' = '+value,part)
               else: part=key+' = '+value+'\n'+part
               s=s[:m.end()]+part+s[j:]
+          def ensure(section):
+              global s
+              if not re.search(r'(?m)^\['+re.escape(section)+r'\][ \t]*$',s):
+                  s+='\n['+section+']\n'
           setval('auth.email','enable_confirmations','true')
           setval('auth.mfa.totp','enroll_enabled','true')
           setval('auth.mfa.totp','verify_enabled','true')
@@ -73,60 +77,7 @@ jobs:
               setval('db.pooler','enabled','true')
               setval('analytics','enabled','true')
               setval('edge_runtime','enabled','true')
-              if not re.search(r'(?m)^\[storage\.image_transformation\]\s*
-              f=Path('supabase/functions/zscore-ci-ping')
-              f.mkdir(parents=True,exist_ok=True)
-              (f/'index.ts').write_text('Deno.serve(() => Response.json({synthetic:true}))')
-          templates=Path('supabase/templates')
-          templates.mkdir(exist_ok=True)
-          (templates/'confirmation.html').write_text('<p>ZSCORE_CODE: {{ .Token }}</p><a href="{{ .ConfirmationURL }}">Confirm</a>')
-          if '[auth.email.template.confirmation]' not in s:
-              s+='\n[auth.email.template.confirmation]\nsubject = "Synthetic confirmation"\ncontent_path = "./supabase/templates/confirmation.html"\n'
-          else:
-              setval('auth.email.template.confirmation','subject','"Synthetic confirmation"')
-              setval('auth.email.template.confirmation','content_path','"./supabase/templates/confirmation.html"')
-          if os.environ['QUAL_SCOPE']=='exact-mail':
-              setval('auth.email','otp_length','8')
-              setval('auth.email','max_frequency','"1s"')
-              src=Path(os.environ['GITHUB_WORKSPACE'])/'docs/maintenance/auth-email-templates'
-              for file in src.glob('*.html'):
-                  shutil.copyfile(file,templates/file.name)
-              for key,file in [('confirmation','01-confirm-signup.html'),('recovery','02-reset-password.html'),('invite','04-invite-user.html'),('email_change','05-change-email.html'),('magic_link','06-magic-link.html')]:
-                  section='auth.email.template.'+key
-                  if not re.search(r'(?m)^\['+re.escape(section)+r'\]\s*
-                  setval(section,'subject','"Synthetic '+key+'"')
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-              for key,file in [('password_changed','07-password-changed.html'),('email_changed','08-email-changed.html'),('mfa_factor_enrolled','09-mfa-added.html'),('mfa_factor_unenrolled','10-mfa-removed.html'),('phone_changed','11-phone-changed.html'),('identity_linked','12-identity-linked.html'),('identity_unlinked','13-identity-unlinked.html')]:
-                  section='auth.email.notification.'+key
-                  if '['+section+']' not in s: s+='\n['+section+']\n'
-                  setval(section,'enabled','true')
-                  setval(section,'subject','"Synthetic '+key+'"')
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-          p.write_text(s)
-          PY
-          exclusions=()
-          if [ "$QUAL_SCOPE" = exact-mail ]; then exclusions=(-x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor); fi
-          supabase start "${exclusions[@]}" > "$RUNNER_TEMP/zscore-start.log" 2>&1 || { echo "Local stack failed to start"; tail -n 15 "$RUNNER_TEMP/zscore-start.log" | grep -Ei 'error|failed|unhealthy|no space' | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/[redacted]/g' || true; exit 1; }
-          umask 077
-          supabase status -o json > "$RUNNER_TEMP/zscore-status.json"
-          docker ps --format '{{.Names}} {{.Image}} {{.Status}}'
-          df -h /
-          free -m
-      - name: Inspect component status and local API contracts
-        if: matrix.scope == 'full-stack'
-        run: node .github/qualification/r068-stack.mjs
-      - name: Actual confirmation and recovery with repository email templates
-        if: matrix.scope == 'exact-mail'
-        run: node .github/qualification/r068-mail.mjs
-      - name: Close synthetic gate and stop isolated stack
-        if: always()
-        run: |
-          if command -v supabase >/dev/null && test -f "$RUNNER_TEMP/zscore-lab/supabase/config.toml"; then
-            cd "$RUNNER_TEMP/zscore-lab"
-            PGHOST=127.0.0.1 PGPORT=54322 PGDATABASE=postgres PGUSER=postgres PGPASSWORD=postgres psql -X -v ON_ERROR_STOP=1 -c 'update zscore_private.clinical_gate set synthetic_enabled=false where singleton' >/dev/null 2>&1 || true
-            supabase stop --no-backup > "$RUNNER_TEMP/zscore-stop.log" 2>&1 || true
-          fi
-,s): s+='\n[storage.image_transformation]\n'
+              ensure('storage.image_transformation')
               setval('storage.image_transformation','enabled','true')
               f=Path('supabase/functions/zscore-ci-ping')
               f.mkdir(parents=True,exist_ok=True)
@@ -147,242 +98,12 @@ jobs:
                   shutil.copyfile(file,templates/file.name)
               for key,file in [('confirmation','01-confirm-signup.html'),('recovery','02-reset-password.html'),('invite','04-invite-user.html'),('email_change','05-change-email.html'),('magic_link','06-magic-link.html')]:
                   section='auth.email.template.'+key
-                  if '['+section+']' not in s: s+='\n['+section+']\n'
+                  ensure(section)
                   setval(section,'subject','"Synthetic '+key+'"')
                   setval(section,'content_path','"./supabase/templates/'+file+'"')
               for key,file in [('password_changed','07-password-changed.html'),('email_changed','08-email-changed.html'),('mfa_factor_enrolled','09-mfa-added.html'),('mfa_factor_unenrolled','10-mfa-removed.html'),('phone_changed','11-phone-changed.html'),('identity_linked','12-identity-linked.html'),('identity_unlinked','13-identity-unlinked.html')]:
                   section='auth.email.notification.'+key
-                  if '['+section+']' not in s: s+='\n['+section+']\n'
-                  setval(section,'enabled','true')
-                  setval(section,'subject','"Synthetic '+key+'"')
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-          p.write_text(s)
-          PY
-          exclusions=()
-          if [ "$QUAL_SCOPE" = exact-mail ]; then exclusions=(-x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor); fi
-          supabase start "${exclusions[@]}" > "$RUNNER_TEMP/zscore-start.log" 2>&1 || { echo "Local stack failed to start"; tail -n 15 "$RUNNER_TEMP/zscore-start.log" | grep -Ei 'error|failed|unhealthy|no space' | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/[redacted]/g' || true; exit 1; }
-          umask 077
-          supabase status -o json > "$RUNNER_TEMP/zscore-status.json"
-          docker ps --format '{{.Names}} {{.Image}} {{.Status}}'
-          df -h /
-          free -m
-      - name: Inspect component status and local API contracts
-        if: matrix.scope == 'full-stack'
-        run: node .github/qualification/r068-stack.mjs
-      - name: Actual confirmation and recovery with repository email templates
-        if: matrix.scope == 'exact-mail'
-        run: node .github/qualification/r068-mail.mjs
-      - name: Close synthetic gate and stop isolated stack
-        if: always()
-        run: |
-          if command -v supabase >/dev/null && test -f "$RUNNER_TEMP/zscore-lab/supabase/config.toml"; then
-            cd "$RUNNER_TEMP/zscore-lab"
-            PGHOST=127.0.0.1 PGPORT=54322 PGDATABASE=postgres PGUSER=postgres PGPASSWORD=postgres psql -X -v ON_ERROR_STOP=1 -c 'update zscore_private.clinical_gate set synthetic_enabled=false where singleton' >/dev/null 2>&1 || true
-            supabase stop --no-backup > "$RUNNER_TEMP/zscore-stop.log" 2>&1 || true
-          fi
-,s): s+='\n['+section+']\n'
-                  setval(section,'subject','"Synthetic '+key+'"')
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-              for key,file in [('password_changed','07-password-changed.html'),('email_changed','08-email-changed.html'),('mfa_factor_enrolled','09-mfa-added.html'),('mfa_factor_unenrolled','10-mfa-removed.html'),('phone_changed','11-phone-changed.html'),('identity_linked','12-identity-linked.html'),('identity_unlinked','13-identity-unlinked.html')]:
-                  section='auth.email.notification.'+key
-                  if not re.search(r'(?m)^\['+re.escape(section)+r'\]\s*
-                  setval(section,'enabled','true')
-                  setval(section,'subject','"Synthetic '+key+'"')
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-          p.write_text(s)
-          PY
-          exclusions=()
-          if [ "$QUAL_SCOPE" = exact-mail ]; then exclusions=(-x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor); fi
-          supabase start "${exclusions[@]}" > "$RUNNER_TEMP/zscore-start.log" 2>&1 || { echo "Local stack failed to start"; tail -n 15 "$RUNNER_TEMP/zscore-start.log" | grep -Ei 'error|failed|unhealthy|no space' | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/[redacted]/g' || true; exit 1; }
-          umask 077
-          supabase status -o json > "$RUNNER_TEMP/zscore-status.json"
-          docker ps --format '{{.Names}} {{.Image}} {{.Status}}'
-          df -h /
-          free -m
-      - name: Inspect component status and local API contracts
-        if: matrix.scope == 'full-stack'
-        run: node .github/qualification/r068-stack.mjs
-      - name: Actual confirmation and recovery with repository email templates
-        if: matrix.scope == 'exact-mail'
-        run: node .github/qualification/r068-mail.mjs
-      - name: Close synthetic gate and stop isolated stack
-        if: always()
-        run: |
-          if command -v supabase >/dev/null && test -f "$RUNNER_TEMP/zscore-lab/supabase/config.toml"; then
-            cd "$RUNNER_TEMP/zscore-lab"
-            PGHOST=127.0.0.1 PGPORT=54322 PGDATABASE=postgres PGUSER=postgres PGPASSWORD=postgres psql -X -v ON_ERROR_STOP=1 -c 'update zscore_private.clinical_gate set synthetic_enabled=false where singleton' >/dev/null 2>&1 || true
-            supabase stop --no-backup > "$RUNNER_TEMP/zscore-stop.log" 2>&1 || true
-          fi
-,s): s+='\n[storage.image_transformation]\n'
-              setval('storage.image_transformation','enabled','true')
-              f=Path('supabase/functions/zscore-ci-ping')
-              f.mkdir(parents=True,exist_ok=True)
-              (f/'index.ts').write_text('Deno.serve(() => Response.json({synthetic:true}))')
-          templates=Path('supabase/templates')
-          templates.mkdir(exist_ok=True)
-          (templates/'confirmation.html').write_text('<p>ZSCORE_CODE: {{ .Token }}</p><a href="{{ .ConfirmationURL }}">Confirm</a>')
-          if '[auth.email.template.confirmation]' not in s:
-              s+='\n[auth.email.template.confirmation]\nsubject = "Synthetic confirmation"\ncontent_path = "./supabase/templates/confirmation.html"\n'
-          else:
-              setval('auth.email.template.confirmation','subject','"Synthetic confirmation"')
-              setval('auth.email.template.confirmation','content_path','"./supabase/templates/confirmation.html"')
-          if os.environ['QUAL_SCOPE']=='exact-mail':
-              setval('auth.email','otp_length','8')
-              setval('auth.email','max_frequency','"1s"')
-              src=Path(os.environ['GITHUB_WORKSPACE'])/'docs/maintenance/auth-email-templates'
-              for file in src.glob('*.html'):
-                  shutil.copyfile(file,templates/file.name)
-              for key,file in [('confirmation','01-confirm-signup.html'),('recovery','02-reset-password.html'),('invite','04-invite-user.html'),('email_change','05-change-email.html'),('magic_link','06-magic-link.html')]:
-                  section='auth.email.template.'+key
-                  if '['+section+']' not in s: s+='\n['+section+']\n'
-                  setval(section,'subject','"Synthetic '+key+'"')
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-              for key,file in [('password_changed','07-password-changed.html'),('email_changed','08-email-changed.html'),('mfa_factor_enrolled','09-mfa-added.html'),('mfa_factor_unenrolled','10-mfa-removed.html'),('phone_changed','11-phone-changed.html'),('identity_linked','12-identity-linked.html'),('identity_unlinked','13-identity-unlinked.html')]:
-                  section='auth.email.notification.'+key
-                  if '['+section+']' not in s: s+='\n['+section+']\n'
-                  setval(section,'enabled','true')
-                  setval(section,'subject','"Synthetic '+key+'"')
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-          p.write_text(s)
-          PY
-          exclusions=()
-          if [ "$QUAL_SCOPE" = exact-mail ]; then exclusions=(-x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor); fi
-          supabase start "${exclusions[@]}" > "$RUNNER_TEMP/zscore-start.log" 2>&1 || { echo "Local stack failed to start"; tail -n 15 "$RUNNER_TEMP/zscore-start.log" | grep -Ei 'error|failed|unhealthy|no space' | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/[redacted]/g' || true; exit 1; }
-          umask 077
-          supabase status -o json > "$RUNNER_TEMP/zscore-status.json"
-          docker ps --format '{{.Names}} {{.Image}} {{.Status}}'
-          df -h /
-          free -m
-      - name: Inspect component status and local API contracts
-        if: matrix.scope == 'full-stack'
-        run: node .github/qualification/r068-stack.mjs
-      - name: Actual confirmation and recovery with repository email templates
-        if: matrix.scope == 'exact-mail'
-        run: node .github/qualification/r068-mail.mjs
-      - name: Close synthetic gate and stop isolated stack
-        if: always()
-        run: |
-          if command -v supabase >/dev/null && test -f "$RUNNER_TEMP/zscore-lab/supabase/config.toml"; then
-            cd "$RUNNER_TEMP/zscore-lab"
-            PGHOST=127.0.0.1 PGPORT=54322 PGDATABASE=postgres PGUSER=postgres PGPASSWORD=postgres psql -X -v ON_ERROR_STOP=1 -c 'update zscore_private.clinical_gate set synthetic_enabled=false where singleton' >/dev/null 2>&1 || true
-            supabase stop --no-backup > "$RUNNER_TEMP/zscore-stop.log" 2>&1 || true
-          fi
-,s): s+='\n['+section+']\n'
-                  setval(section,'enabled','true')
-                  setval(section,'subject','"Synthetic '+key+'"')
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-          p.write_text(s)
-          PY
-          exclusions=()
-          if [ "$QUAL_SCOPE" = exact-mail ]; then exclusions=(-x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor); fi
-          supabase start "${exclusions[@]}" > "$RUNNER_TEMP/zscore-start.log" 2>&1 || { echo "Local stack failed to start"; tail -n 15 "$RUNNER_TEMP/zscore-start.log" | grep -Ei 'error|failed|unhealthy|no space' | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/[redacted]/g' || true; exit 1; }
-          umask 077
-          supabase status -o json > "$RUNNER_TEMP/zscore-status.json"
-          docker ps --format '{{.Names}} {{.Image}} {{.Status}}'
-          df -h /
-          free -m
-      - name: Inspect component status and local API contracts
-        if: matrix.scope == 'full-stack'
-        run: node .github/qualification/r068-stack.mjs
-      - name: Actual confirmation and recovery with repository email templates
-        if: matrix.scope == 'exact-mail'
-        run: node .github/qualification/r068-mail.mjs
-      - name: Close synthetic gate and stop isolated stack
-        if: always()
-        run: |
-          if command -v supabase >/dev/null && test -f "$RUNNER_TEMP/zscore-lab/supabase/config.toml"; then
-            cd "$RUNNER_TEMP/zscore-lab"
-            PGHOST=127.0.0.1 PGPORT=54322 PGDATABASE=postgres PGUSER=postgres PGPASSWORD=postgres psql -X -v ON_ERROR_STOP=1 -c 'update zscore_private.clinical_gate set synthetic_enabled=false where singleton' >/dev/null 2>&1 || true
-            supabase stop --no-backup > "$RUNNER_TEMP/zscore-stop.log" 2>&1 || true
-          fi
-,s): s+='\n[storage.image_transformation]\n'
-              setval('storage.image_transformation','enabled','true')
-              f=Path('supabase/functions/zscore-ci-ping')
-              f.mkdir(parents=True,exist_ok=True)
-              (f/'index.ts').write_text('Deno.serve(() => Response.json({synthetic:true}))')
-          templates=Path('supabase/templates')
-          templates.mkdir(exist_ok=True)
-          (templates/'confirmation.html').write_text('<p>ZSCORE_CODE: {{ .Token }}</p><a href="{{ .ConfirmationURL }}">Confirm</a>')
-          if '[auth.email.template.confirmation]' not in s:
-              s+='\n[auth.email.template.confirmation]\nsubject = "Synthetic confirmation"\ncontent_path = "./supabase/templates/confirmation.html"\n'
-          else:
-              setval('auth.email.template.confirmation','subject','"Synthetic confirmation"')
-              setval('auth.email.template.confirmation','content_path','"./supabase/templates/confirmation.html"')
-          if os.environ['QUAL_SCOPE']=='exact-mail':
-              setval('auth.email','otp_length','8')
-              setval('auth.email','max_frequency','"1s"')
-              src=Path(os.environ['GITHUB_WORKSPACE'])/'docs/maintenance/auth-email-templates'
-              for file in src.glob('*.html'):
-                  shutil.copyfile(file,templates/file.name)
-              for key,file in [('confirmation','01-confirm-signup.html'),('recovery','02-reset-password.html'),('invite','04-invite-user.html'),('email_change','05-change-email.html'),('magic_link','06-magic-link.html')]:
-                  section='auth.email.template.'+key
-                  if not re.search(r'(?m)^\['+re.escape(section)+r'\]\s*
-                  setval(section,'subject','"Synthetic '+key+'"')
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-              for key,file in [('password_changed','07-password-changed.html'),('email_changed','08-email-changed.html'),('mfa_factor_enrolled','09-mfa-added.html'),('mfa_factor_unenrolled','10-mfa-removed.html'),('phone_changed','11-phone-changed.html'),('identity_linked','12-identity-linked.html'),('identity_unlinked','13-identity-unlinked.html')]:
-                  section='auth.email.notification.'+key
-                  if '['+section+']' not in s: s+='\n['+section+']\n'
-                  setval(section,'enabled','true')
-                  setval(section,'subject','"Synthetic '+key+'"')
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-          p.write_text(s)
-          PY
-          exclusions=()
-          if [ "$QUAL_SCOPE" = exact-mail ]; then exclusions=(-x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor); fi
-          supabase start "${exclusions[@]}" > "$RUNNER_TEMP/zscore-start.log" 2>&1 || { echo "Local stack failed to start"; tail -n 15 "$RUNNER_TEMP/zscore-start.log" | grep -Ei 'error|failed|unhealthy|no space' | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/[redacted]/g' || true; exit 1; }
-          umask 077
-          supabase status -o json > "$RUNNER_TEMP/zscore-status.json"
-          docker ps --format '{{.Names}} {{.Image}} {{.Status}}'
-          df -h /
-          free -m
-      - name: Inspect component status and local API contracts
-        if: matrix.scope == 'full-stack'
-        run: node .github/qualification/r068-stack.mjs
-      - name: Actual confirmation and recovery with repository email templates
-        if: matrix.scope == 'exact-mail'
-        run: node .github/qualification/r068-mail.mjs
-      - name: Close synthetic gate and stop isolated stack
-        if: always()
-        run: |
-          if command -v supabase >/dev/null && test -f "$RUNNER_TEMP/zscore-lab/supabase/config.toml"; then
-            cd "$RUNNER_TEMP/zscore-lab"
-            PGHOST=127.0.0.1 PGPORT=54322 PGDATABASE=postgres PGUSER=postgres PGPASSWORD=postgres psql -X -v ON_ERROR_STOP=1 -c 'update zscore_private.clinical_gate set synthetic_enabled=false where singleton' >/dev/null 2>&1 || true
-            supabase stop --no-backup > "$RUNNER_TEMP/zscore-stop.log" 2>&1 || true
-          fi
-,s): s+='\n['+section+']\n'
-                  setval(section,'subject','"Synthetic '+key+'"')
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-              for key,file in [('password_changed','07-password-changed.html'),('email_changed','08-email-changed.html'),('mfa_factor_enrolled','09-mfa-added.html'),('mfa_factor_unenrolled','10-mfa-removed.html'),('phone_changed','11-phone-changed.html'),('identity_linked','12-identity-linked.html'),('identity_unlinked','13-identity-unlinked.html')]:
-                  section='auth.email.notification.'+key
-                  if not re.search(r'(?m)^\['+re.escape(section)+r'\]\s*
-                  setval(section,'enabled','true')
-                  setval(section,'subject','"Synthetic '+key+'"')
-                  setval(section,'content_path','"./supabase/templates/'+file+'"')
-          p.write_text(s)
-          PY
-          exclusions=()
-          if [ "$QUAL_SCOPE" = exact-mail ]; then exclusions=(-x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor); fi
-          supabase start "${exclusions[@]}" > "$RUNNER_TEMP/zscore-start.log" 2>&1 || { echo "Local stack failed to start"; tail -n 15 "$RUNNER_TEMP/zscore-start.log" | grep -Ei 'error|failed|unhealthy|no space' | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/[redacted]/g' || true; exit 1; }
-          umask 077
-          supabase status -o json > "$RUNNER_TEMP/zscore-status.json"
-          docker ps --format '{{.Names}} {{.Image}} {{.Status}}'
-          df -h /
-          free -m
-      - name: Inspect component status and local API contracts
-        if: matrix.scope == 'full-stack'
-        run: node .github/qualification/r068-stack.mjs
-      - name: Actual confirmation and recovery with repository email templates
-        if: matrix.scope == 'exact-mail'
-        run: node .github/qualification/r068-mail.mjs
-      - name: Close synthetic gate and stop isolated stack
-        if: always()
-        run: |
-          if command -v supabase >/dev/null && test -f "$RUNNER_TEMP/zscore-lab/supabase/config.toml"; then
-            cd "$RUNNER_TEMP/zscore-lab"
-            PGHOST=127.0.0.1 PGPORT=54322 PGDATABASE=postgres PGUSER=postgres PGPASSWORD=postgres psql -X -v ON_ERROR_STOP=1 -c 'update zscore_private.clinical_gate set synthetic_enabled=false where singleton' >/dev/null 2>&1 || true
-            supabase stop --no-backup > "$RUNNER_TEMP/zscore-stop.log" 2>&1 || true
-          fi
-,s): s+='\n['+section+']\n'
+                  ensure(section)
                   setval(section,'enabled','true')
                   setval(section,'subject','"Synthetic '+key+'"')
                   setval(section,'content_path','"./supabase/templates/'+file+'"')
