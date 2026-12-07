@@ -1332,7 +1332,7 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 .collab-icon-button svg{width:20px;height:20px}
 .collab-info{position:relative;display:inline-flex;flex:none}
 .collab-info-tip{display:none;position:absolute;z-index:8;inset-inline-end:0;top:calc(100% + 6px);width:min(260px,calc(100vw - 64px));padding:10px;border:1px solid var(--control-line);border-radius:9px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow);font-size:12px;font-weight:400;line-height:1.5;white-space:normal;text-align:start}
-.collab-info:hover .collab-info-tip,.collab-info:focus-within .collab-info-tip{display:block}
+.collab-info.is-visible .collab-info-tip{display:block}
 .collab-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
 .collab-pair>.btn{min-width:0;white-space:normal;overflow-wrap:anywhere}
 .collab-qr-setup{display:grid;justify-items:center;gap:8px}
@@ -1351,3 +1351,19 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 @media(prefers-reduced-motion:reduce){.collab-icon-button.is-spinning svg{animation:none}}
 @media(max-width:680px){.collab-org-form{grid-template-columns:1fr}.collab-qr{width:132px;height:132px}}
 @media(max-width:360px){.collab-pair{grid-template-columns:1fr}}
+
+/* Authentication code entry and single timed help bubbles. */
+#collaboration-dialog .collab-mfa-heading{justify-content:flex-start;gap:5px;position:relative;align-items:center}
+#collaboration-dialog .collab-mfa-heading h3{flex:0 1 auto}
+#collaboration-dialog .collab-mfa-heading .collab-info{position:static}
+#collaboration-dialog .collab-mfa-heading .collab-icon-button{width:24px;height:24px;min-width:24px;min-height:24px;padding:3px;border:0;border-radius:50%;background:transparent}
+#collaboration-dialog .collab-mfa-heading .collab-icon-button svg{width:16px;height:16px}
+#collaboration-dialog .collab-mfa-heading .collab-info-tip{inset-inline-end:0;top:calc(100% + 5px);width:min(280px,100%);z-index:9}
+#collaboration-dialog .collab-code-field{width:100%;max-width:none;text-align:center;gap:9px}
+#collaboration-dialog .collab-code-field .collab-label-row{justify-content:center;text-align:center;gap:4px 8px}
+#collaboration-dialog .collab-code-field .collab-label-row label{flex-basis:100%;font-weight:500;font-size:14px;line-height:1.4}
+#collaboration-dialog .collab-code-field .collab-control{width:min(100%,238px);margin-inline:auto}
+#collaboration-dialog .collab-code-field input{text-align:center;letter-spacing:.16em;font-variant-numeric:tabular-nums;min-height:46px}
+#collaboration-dialog .collab-code-field input[name=totp]{letter-spacing:.32em}
+#collaboration-dialog .collab-code-field:has(input[name=totp]) .collab-control{width:min(100%,184px)}
+#collaboration-dialog .collab-code-field .hint{font-size:11px}

@@ -150,6 +150,7 @@ fr:{backupTitle:'Sauvegardes du service',backupIntro:'Archive chiffrée liée à
 en:{backupTitle:'Service backups',backupIntro:'Encrypted archive bound to this project and service. Accounts and permissions are not restored. Format limit: 1 MiB of data and 2,048 rows per table.',backupCreate:'Prepare backup',backupDownload:'Download encrypted archive',backupFile:'Service archive (.zscore-service.enc)',backupInspect:'Check and preview restore',backupMissing:'Missing items',backupConflict:'Conflicts',backupSafety:'Prepare safety backup',backupSafetyDownload:'Download safety backup',backupSafetyFile:'Select the saved safety file',backupSafetyVerify:'Verify safety file',backupSafetyVerified:'Safety file read back and identical to the generated archive.',backupReinspect:'Check current state without restoring',backupReinspectHelp:'Current state after inspection. This does not by itself establish the outcome of the previous request.',backupRestore:'Restore missing items',backupConfirm:'Confirm restoration with the verified safety file. Existing items will not be overwritten.',backupBlocked:'Conflicts prevent restoration. Nothing has been changed.',backupUnknown:'Outcome unconfirmed: retry the same request or inspect the archive again before a new attempt.',backupExit:'Leave? The request may have succeeded. Inspect the archive before restoring again.',backupRetry:'Retry the same restore',backupDone:'Restore confirmed — items added:',backupCounts:'Lots / contributions / events / evidence / requests / items / decisions / materializations',backupBack:'Back to service'},
 ar:{backupTitle:'النسخ الاحتياطية للخدمة',backupIntro:'أرشيف مشفر مرتبط بهذا المشروع وهذه الخدمة. لا تُستعاد الحسابات والصلاحيات. حد هذا التنسيق: 1 ميبي بايت و2048 صفًا لكل جدول.',backupCreate:'إعداد نسخة احتياطية',backupDownload:'تنزيل الأرشيف المشفر',backupFile:'أرشيف الخدمة (.zscore-service.enc)',backupInspect:'فحص ومعاينة الاستعادة',backupMissing:'العناصر المفقودة',backupConflict:'التعارضات',backupSafety:'إعداد نسخة أمان',backupSafetyDownload:'تنزيل نسخة الأمان',backupSafetyFile:'اختر ملف الأمان المحفوظ',backupSafetyVerify:'التحقق من ملف الأمان',backupSafetyVerified:'تمت قراءة ملف الأمان وهو مطابق للأرشيف المنشأ.',backupReinspect:'فحص الحالة الحالية دون استعادة',backupReinspectHelp:'الحالة الحالية بعد الفحص. لا يثبت هذا وحده نتيجة الطلب السابق.',backupRestore:'استعادة العناصر المفقودة',backupConfirm:'أكد الاستعادة باستخدام ملف الأمان الذي تم التحقق منه. لن يتم استبدال العناصر الموجودة.',backupBlocked:'تمنع التعارضات الاستعادة. لم يتغير شيء.',backupUnknown:'النتيجة غير مؤكدة: أعد الطلب نفسه أو افحص الأرشيف قبل محاولة جديدة.',backupExit:'هل تريد الخروج؟ ربما نجح الطلب. افحص الأرشيف قبل استعادة جديدة.',backupRetry:'إعادة طلب الاستعادة نفسه',backupDone:'تم تأكيد الاستعادة — العناصر المضافة:',backupCounts:'الدفعات / المساهمات / الأحداث / الأدلة / الطلبات / العناصر / القرارات / التنفيذ',backupBack:'العودة إلى الخدمة'}
 };for(const lang of Object.keys(backupLabels))if(labels[lang])Object.assign(labels[lang],backupLabels[lang]);
+for(const [lang,copy] of Object.entries({"fr":{"exitTitle":"Sortie","code":"Pour continuer, saisissez le code reçu par e-mail.","totp":"Pour continuer, saisissez le code à 6 chiffres de votre application d’authentification.","mfaVerifyHelp":"Saisissez le code actuel de votre application d’authentification. Ce code change régulièrement."},"en":{"exitTitle":"Exit","code":"To continue, enter the code received by email.","totp":"To proceed, enter the 6-digit code from your authenticator app.","mfaVerifyHelp":"Enter the current code from your authenticator app. This code changes regularly."},"ar":{"exitTitle":"خروج","code":"للمتابعة، أدخل الرمز الذي تلقيته عبر البريد الإلكتروني.","totp":"للمتابعة، أدخل الرمز المكون من 6 أرقام من تطبيق المصادقة.","mfaVerifyHelp":"أدخل الرمز الحالي من تطبيق المصادقة. يتغير هذا الرمز بانتظام."}}))Object.assign(labels[lang],copy);
 const locale=lang=>Object.hasOwn(labels,lang)?lang:'en';
 const isUuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const coded=code=>Object.assign(new Error(code),{code});
@@ -643,7 +644,7 @@ async function confirmedWriteRefresh(refresh,current){
     catch(e){return !current()||['forbidden','mfa_required','unverified_session','invalid_factor'].includes(e?.code)?'scope_changed':'refresh_required';}
 }
 class CollaborationAccountPanel{
-    #dialog;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#toastTimer=null;#mfaDeferred=false;#orgCreateOpen=false;#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
+    #dialog;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#toastTimer=null;#infoTimer=null;#activeInfo=null;#backdropPointer=false;#mfaDeferred=false;#orgCreateOpen=false;#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
     #members=[];#memberCursor=null;#memberTarget=null;#membersOpen=false;#memberService=null;
     #invitations=[];#inviteCursor=null;#inviteOpen=false;#inviteAttempt=new InvitationAttempt();#inviteDelivery=null;
     #ownershipOffers=[];#ownershipOpen=false;
@@ -655,9 +656,13 @@ class CollaborationAccountPanel{
     static label(lang){return labels[locale(lang)].account;}
     constructor(dialog,clinicalUI=null){
         this.#dialog=dialog;this.#clinicalUI=clinicalUI;
-        dialog.addEventListener('click',e=>{if(e.target!==dialog||this.#busy||this.#enrollment)return;const r=dialog.getBoundingClientRect();if((e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)&&this.#mayLeaveClinical())dialog.close();});
+        const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};
+        dialog.addEventListener('pointerdown',e=>{this.#backdropPointer=outside(e);if(!e.target.closest?.('.collab-info'))this.#hideInfo();});
+        dialog.addEventListener('pointercancel',()=>{this.#backdropPointer=false;});
+        dialog.addEventListener('click',e=>{const startedOutside=this.#backdropPointer;this.#backdropPointer=false;if(!e.target.closest?.('.collab-info'))this.#hideInfo();if(!startedOutside||!outside(e)||dialog.classList.contains('collab-auth-compact')||this.#busy||this.#enrollment)return;if(this.#mayLeaveClinical())dialog.close();});
+        dialog.addEventListener('keydown',e=>{if(e.key==='Escape'&&this.#activeInfo){e.preventDefault();e.stopPropagation();this.#hideInfo();}});
         dialog.addEventListener('cancel',e=>{if(this.#busy||this.#enrollment||!this.#mayLeaveClinical())e.preventDefault();});
-        dialog.addEventListener('close',()=>{if(dialog.open)return;this.#clearToastTimer();this.#sessionRecovery.clear();dialog.replaceChildren();this.#clearWorkspace();if(['workspace','contributions'].includes(this.#view))this.#view='spaces';this.#inviteDelivery=null;this.#message='';clearInterval(this.#resendTimer);this.#resendTimer=null;this.#opener?.focus({preventScroll:true});});
+        dialog.addEventListener('close',()=>{if(dialog.open)return;this.#hideInfo();this.#backdropPointer=false;this.#clearToastTimer();this.#sessionRecovery.clear();dialog.replaceChildren();this.#clearWorkspace();if(['workspace','contributions'].includes(this.#view))this.#view='spaces';this.#inviteDelivery=null;this.#message='';clearInterval(this.#resendTimer);this.#resendTimer=null;this.#opener?.focus({preventScroll:true});});
     }
     open(lang,opener){
         this.#lang=locale(lang);this.#opener=opener;
@@ -673,9 +678,15 @@ class CollaborationAccountPanel{
     #link(parent,key,fn){
         const b=this.#el('button',this.#t(key),'collab-link');b.type='button';b.disabled=this.#busy;b.addEventListener('click',fn);parent.append(b);return b;
     }
-    #info(key,kind='info'){const wrap=this.#el('span','','collab-info'),b=this.#el('button','','collab-icon-button');b.type='button';b.title=this.#t(key);b.setAttribute('aria-label',this.#t(key));b.append(this.#glyph(kind));const tip=this.#el('span',this.#t(key),'collab-info-tip');tip.setAttribute('role','tooltip');wrap.append(b,tip);return wrap;}
-    #iconButton(parent,key,kind,fn){const b=this.#button(parent,key,fn);b.classList.add('collab-icon-button');b.replaceChildren(this.#glyph(kind));b.title=this.#t(key);b.setAttribute('aria-label',this.#t(key));return b;}
-    #mfaHeading(body,key){const row=this.#el('div','','collab-heading-row'),h=this.#el('h3',this.#t('mfaTitle'),'collab-heading');h.tabIndex=-1;row.append(h,this.#info(key));body.append(row);}
+    #hideInfo(){clearTimeout(this.#infoTimer);this.#infoTimer=null;if(this.#activeInfo){this.#activeInfo.classList.remove('is-visible');this.#activeInfo=null;}}
+    #showInfo(wrap){this.#hideInfo();if(!wrap.isConnected)return;this.#activeInfo=wrap;wrap.classList.add('is-visible');this.#infoTimer=setTimeout(()=>this.#hideInfo(),4000);}
+    #info(key,kind='info'){
+        const wrap=this.#el('span','','collab-info'),b=this.#el('button','','collab-icon-button');b.type='button';b.setAttribute('aria-label',this.#t(key));b.append(this.#glyph(kind));
+        const tip=this.#el('span',this.#t(key),'collab-info-tip');tip.setAttribute('role','tooltip');tip.id='collab-info-'+key;b.setAttribute('aria-describedby',tip.id);wrap.append(b,tip);
+        b.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')this.#showInfo(wrap);});b.addEventListener('focus',()=>this.#showInfo(wrap));b.addEventListener('click',()=>this.#showInfo(wrap));b.addEventListener('blur',()=>{if(this.#activeInfo===wrap)this.#hideInfo();});return wrap;
+    }
+    #iconButton(parent,key,kind,fn){const b=this.#button(parent,key,fn);b.classList.add('collab-icon-button');b.replaceChildren(this.#glyph(kind));b.title=this.#t(kind==='logout'?'exitTitle':key);b.setAttribute('aria-label',this.#t(key));return b;}
+    #mfaHeading(body,key){const row=this.#el('div','','collab-heading-row collab-mfa-heading'),h=this.#el('h3',this.#t('mfaTitle'),'collab-heading');h.tabIndex=-1;row.append(h,this.#info(key));body.append(row);}
     #signOutLocal(){if(!this.#mayLeaveClinical())return;this.#sessionRecovery.clear();void this.#run(async()=>{if(this.#enrollment)await this.#client.cancelEnrollment();try{await this.#client.signOut();}finally{this.#afterSignout();}});}
     #heading(body,title,intro){const h=this.#el('h3',this.#t(title),'collab-heading');h.tabIndex=-1;body.append(h);if(intro)this.#p(body,this.#t(intro),'collab-intro');}
     #inline(form,key,caption,fn){const row=form.querySelector('[data-label="'+key+'"]');return this.#link(row,caption,fn);}
@@ -687,7 +698,7 @@ class CollaborationAccountPanel{
     #field(form,key,type='text',value='',required=true,max=150,autocomplete='off'){
         const wrap=this.#el('div','','collab-field'),row=this.#el('div','','collab-label-row'),label=this.#el('label',this.#t(key)),input=this.#el('input');
         input.id='collab-field-'+key;label.htmlFor=input.id;row.dataset.label=key;row.append(label);
-        input.name=key;input.type=type;input.value=value;input.required=required;input.maxLength=max;input.autocomplete=autocomplete;
+        input.name=key;input.type=type;input.value=value;input.required=required;input.maxLength=max;input.autocomplete=autocomplete;if(['code','totp'].includes(key))wrap.classList.add('collab-code-field');
         const secret=type==='password';if(type==='email'||secret||['code','totp','nonce'].includes(key))input.dir='ltr';
         if(type==='email'){input.placeholder=this.#t('emailHint');input.spellcheck=false;input.autocapitalize='none';}
         if(['code','totp','nonce'].includes(key)){input.inputMode='numeric';input.pattern=key==='code'?'[0-9]{6,10}':key==='nonce'?'(?:[0-9]{6}|[0-9]{8})':'[0-9]{6}';input.placeholder=this.#t(key==='code'?'emailCodeHint':'codeHint');if(key==='code'){const hint=this.#el('span',this.#t('emailCodeHint'),'hint');hint.id='collab-email-code-hint';row.append(hint);input.setAttribute('aria-describedby',hint.id);}}
@@ -779,7 +790,7 @@ class CollaborationAccountPanel{
     #signedOut(body){
         if(['verifySignup','verifyRecovery'].includes(this.#view)){
             const purpose=this.#view==='verifySignup'?'signup':'recovery';
-            this.#heading(body,purpose==='signup'?'verifyTitle':'recoveryTitle','verifyIntro');
+            this.#heading(body,purpose==='signup'?'verifyTitle':'recoveryTitle');
             const form=this.#form(body,'verify',[['email','email',this.#email,true,254,'email'],['code','text','',true,10,'one-time-code']],async d=>{this.#email=d.email.trim();await this.#client.verifyEmailCode(this.#email,d.code,purpose);await this.#afterAuth();});
             const resend=this.#inline(form,'code','resend',()=>{const email=form.elements.namedItem('email');if(!email.reportValidity())return;this.#email=email.value.trim();void this.#run(async()=>{this.#cooldown();if(purpose==='signup')await this.#client.resendConfirmation(this.#email);else await this.#client.requestRecovery(this.#email);this.#message='sent';});});
             this.#resendLabel(resend);this.#alternate(body,null,'backLogin',()=>this.#switch('login'));return;
@@ -804,7 +815,7 @@ class CollaborationAccountPanel{
         if(!this.#factorsLoaded){this.#mfaHeading(body,'mfaIntro');this.#button(body,'refresh',()=>void this.#run(async()=>{this.#factors=await this.#client.listFactors();this.#factorsLoaded=true;}),true);return;}
         if(state.phase==='recovery'&&(state.aal==='aal2'||!this.#factors.length)){this.#password(body,true);return;}
         if(this.#mfaDeferred&&!this.#factors.length&&!this.#enrollment&&state.phase==='mfa_required'){this.#heading(body,'limitedTitle','limitedHelp');this.#button(body,'setup',()=>{this.#mfaDeferred=false;this.#render();},true);this.#button(body,'close',()=>this.#dialog.close());return;}
-        this.#mfaHeading(body,this.#enrollment?'mfaEnrollHelp':'mfaIntro');
+        this.#mfaHeading(body,this.#enrollment?'mfaEnrollHelp':this.#factors.length?'mfaVerifyHelp':'mfaIntro');
         if(this.#enrollment){
             const setup=this.#el('div','','collab-qr-setup');if(this.#enrollment.qr){const img=this.#el('img','','collab-qr');img.alt=this.#t('qrAlt');img.src=this.#enrollment.qr;img.referrerPolicy='no-referrer';setup.append(img);}
             const manual=this.#el('div','','collab-manual-key');manual.append(this.#el('span',this.#t('manualKey'),'hint'));const code=this.#el('code',this.#enrollment.secret,'collab-secret');code.dir='ltr';manual.append(code);setup.append(manual);body.append(setup);
@@ -2514,7 +2525,7 @@ class CollaborationAccountPanel{
         this.#button(body,'back',()=>this.#switch('spaces'));
     }
     #render(){
-        const d=this.#dialog;this.#clearToastTimer();clearInterval(this.#resendTimer);this.#resendTimer=null;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';d.classList.toggle('collab-auth-compact',this.#client.state.phase!=='ready'||['password','emailChange'].includes(this.#view));
+        const d=this.#dialog;this.#hideInfo();this.#backdropPointer=false;this.#clearToastTimer();clearInterval(this.#resendTimer);this.#resendTimer=null;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';d.classList.toggle('collab-auth-compact',this.#client.state.phase!=='ready'||['password','emailChange'].includes(this.#view));
         const top=this.#el('div','','dialog-top collab-top'),brand=this.#el('div','','collab-brand'),mark=this.#el('span','Z','brand-mark collab-mark'),name=this.#el('div'),h=this.#el('h2','Z-Score Niger');h.id='collaboration-dialog-title';mark.setAttribute('aria-hidden','true');name.append(h,this.#el('small',this.#t('brandSub')));brand.append(mark,name);top.append(brand);
         const actions=this.#el('div','','collab-header-actions');top.append(actions);const current=this.#client.state;if(current.phase==='signed_out'){const close=this.#button(actions,'close',()=>d.close());close.textContent='×';close.classList.add('collab-close');close.setAttribute('aria-label',this.#t('close'));close.title=this.#t('close');}else{if(current.aal==='aal2')actions.append(this.#info('ready','lock'));else if(this.#mfaDeferred)actions.append(this.#info('verifiedNoMfa','lock'));this.#iconButton(actions,'logout','logout',()=>this.#signOutLocal());}d.append(top);
         const body=this.#el('div','','dialog-body collab-body');d.append(body);
