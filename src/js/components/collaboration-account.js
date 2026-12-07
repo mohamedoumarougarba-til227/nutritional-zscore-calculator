@@ -679,7 +679,7 @@ class CollaborationAccountPanel{
         dialog.addEventListener('pointercancel',()=>{this.#backdropPointer=false;});
         dialog.addEventListener('scroll',e=>{if(this.#activeInfoTip&&!this.#activeInfoTip.contains(e.target))this.#hideInfo();},true);
         window.addEventListener('resize',()=>{this.#hideInfo();if(dialog.open)this.#syncAuthToast(dialog.querySelector('[data-collab-status]'));});
-        dialog.addEventListener('click',e=>{this.#backdropPointer=false;if(!e.target.closest?.('.collab-info'))this.#hideInfo();if(outside(e))e.preventDefault();});
+        dialog.addEventListener('click',e=>{const startedOutside=this.#backdropPointer;this.#backdropPointer=false;if(!e.target.closest?.('.collab-info'))this.#hideInfo();if(!outside(e))return;e.preventDefault();if(startedOutside&&dialog.classList.contains('collab-dashboard')&&window.matchMedia('(max-width: 680px)').matches&&!this.#busy&&!this.#enrollment&&this.#mayLeaveClinical())dialog.close();});
         dialog.addEventListener('keydown',e=>{if(e.key==='Escape'&&this.#activeInfo){e.preventDefault();e.stopPropagation();this.#hideInfo();}});
         dialog.addEventListener('cancel',e=>{if(this.#busy||this.#enrollment||!this.#mayLeaveClinical())e.preventDefault();});
         dialog.addEventListener('close',()=>{if(dialog.open)return;this.#myInvitationsOpen=false;this.#accountSecurityOpen=false;this.#resetPasswordCode();this.#hideInfo();this.#backdropPointer=false;this.#clearToastTimer();this.#sessionRecovery.clear();dialog.replaceChildren();this.#clearWorkspace();if(['workspace','contributions'].includes(this.#view))this.#view='spaces';this.#inviteDelivery=null;this.#message='';clearInterval(this.#resendTimer);this.#resendTimer=null;this.#opener?.focus({preventScroll:true});});
@@ -2551,7 +2551,7 @@ class CollaborationAccountPanel{
         this.#pendingInvites={account,count};
     }
     #spaces(body){
-        this.#p(body,this.#t('personal'),'hint');
+        this.#p(body,this.#t('personal'),'hint collab-dashboard-note');
         const organizations=this.#el('section','','collab-dashboard-section collab-organizations-section');body.append(organizations);
         const heading=this.#el('div','','collab-heading-row collab-org-heading'),h=this.#el('h3',this.#t('orgs'));heading.append(h);const q=this.#accountQuota;if(q&&Number.isSafeInteger(q.organizations_created)&&Number.isSafeInteger(q.organizations_limit)){const count=this.#el('span',q.organizations_created.toLocaleString(this.#lang)+' / '+q.organizations_limit.toLocaleString(this.#lang),'collab-quota-count');count.title=this.#t('orgLimit');heading.append(count);}
         const orgActions=this.#el('div','','collab-org-actions');heading.append(orgActions);
@@ -2635,9 +2635,9 @@ class CollaborationAccountPanel{
             const email=this.#client.accountEmail;
             const accountLine=this.#el('div','','collab-account-line');
             if(email){const address=this.#el('span',email,'collab-account-address');address.dir='ltr';accountLine.append(address);}
-            if(current.aal==='aal2')accountLine.append(this.#info('ready','lock'));
-            else this.#iconButton(accountLine,'optionalMfa','lockOff',()=>void this.#run(()=>this.#startOptionalMfa()));
-            this.#iconButton(accountLine,'logout','logout',()=>this.#signOutLocal());
+            if(current.aal==='aal2'){const lock=this.#info('ready','lock');lock.classList.add('collab-dashboard-lock');accountLine.append(lock);}
+            else this.#iconButton(accountLine,'optionalMfa','lockOff',()=>void this.#run(()=>this.#startOptionalMfa())).classList.add('collab-dashboard-lock');
+            this.#iconButton(accountLine,'logout','logout',()=>this.#signOutLocal()).classList.add('collab-dashboard-logout');
             identity.append(accountLine);top.append(identity);
             const close=this.#button(actions,'close',()=>{if(!this.#busy&&!this.#enrollment&&this.#mayLeaveClinical())d.close();});
             close.textContent='×';close.classList.add('collab-close','collab-dashboard-close');close.setAttribute('aria-label',this.#t('close'));close.title=this.#t('close');top.append(actions);

@@ -1437,7 +1437,7 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
  #collaboration-dialog.collab-dashboard .collab-top{padding-block-end:9px}
  #collaboration-dialog.collab-dashboard .collab-account-line{gap:5px;flex-wrap:nowrap}
  #collaboration-dialog.collab-dashboard .collab-account-address{font-size:13px;flex:0 1 auto;overflow-wrap:anywhere}
- #collaboration-dialog.collab-dashboard .collab-header-actions:has(.collab-dashboard-close){display:none}
+ #collaboration-dialog.collab-dashboard .collab-header-actions:has(.collab-dashboard-close){display:flex}
  #collaboration-dialog.collab-dashboard .collab-body{gap:10px;padding:2px}
  #collaboration-dialog .collab-org-heading{grid-template-columns:minmax(0,1fr) auto;gap:3px 6px}
  #collaboration-dialog .collab-org-heading h3{font-size:14px;grid-column:1;grid-row:1}
@@ -1471,4 +1471,45 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
  #collaboration-dialog .collab-security-actions{grid-template-columns:1fr}
  #collaboration-dialog .collab-dashboard-fold{padding-block-start:7px}
  #collaboration-dialog .collab-invitation-refresh{inset-block-start:7px}
+}
+
+/* Mobile account dashboard: clear title/close row, dedicated identity row, coherent cards. */
+@media(max-width:680px){
+ #collaboration-dialog.collab-dashboard:not(.collab-auth-compact){width:calc(100% - 16px);max-width:480px;max-height:calc(100dvh - 20px);padding:14px;gap:12px;border-radius:18px;box-sizing:border-box}
+ #collaboration-dialog.collab-dashboard .collab-top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto auto;align-items:center;gap:10px 6px;padding-block-end:12px}
+ #collaboration-dialog.collab-dashboard .collab-account-identity,
+ #collaboration-dialog.collab-dashboard .collab-account-line,
+ #collaboration-dialog.collab-dashboard .collab-header-actions:has(.collab-dashboard-close){display:contents}
+ #collaboration-dialog.collab-dashboard .collab-account-identity h2{grid-area:1/1;font-size:15px;font-weight:750;color:var(--ink);line-height:1.3}
+ #collaboration-dialog.collab-dashboard .collab-dashboard-logout{grid-area:1/2;min-height:40px;padding:6px 8px}
+ #collaboration-dialog.collab-dashboard .collab-dashboard-close{grid-area:1/3;min-width:40px;width:40px;height:40px;min-height:40px;background:var(--soft);border-radius:10px}
+ #collaboration-dialog.collab-dashboard .collab-account-address{grid-area:2/1/3/3;font-size:15px;line-height:1.4;font-weight:650;overflow-wrap:anywhere;min-width:0;padding:4px 0}
+ #collaboration-dialog.collab-dashboard .collab-dashboard-lock{grid-area:2/3;justify-self:end}
+ #collaboration-dialog.collab-dashboard .collab-dashboard-lock:is(button),#collaboration-dialog.collab-dashboard .collab-dashboard-lock>button{width:40px;height:40px;min-width:40px;min-height:40px}
+ #collaboration-dialog.collab-dashboard .collab-body{gap:9px;padding:1px;scrollbar-gutter:auto}
+ #collaboration-dialog.collab-dashboard .collab-dashboard-note{font-size:12px;line-height:1.45;color:var(--muted);padding:8px 10px;background:var(--soft);border-radius:9px}
+ #collaboration-dialog.collab-dashboard .collab-dashboard-section{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px;box-sizing:border-box}
+ #collaboration-dialog.collab-dashboard .collab-organizations-section{gap:8px}
+ #collaboration-dialog.collab-dashboard .collab-org-heading{gap:3px 5px}
+ #collaboration-dialog.collab-dashboard .collab-org-heading h3{font-size:14px;line-height:1.3;align-self:center;overflow-wrap:normal}
+ #collaboration-dialog.collab-dashboard .collab-org-actions{gap:4px}
+ #collaboration-dialog.collab-dashboard :is(.collab-org-actions,.collab-invitation-content) .collab-labeled-icon{font-size:11px;gap:4px;padding:5px 7px;min-height:40px}
+ #collaboration-dialog.collab-dashboard :is(.collab-org-actions,.collab-invitation-content) .collab-labeled-icon svg{width:15px;height:15px}
+ #collaboration-dialog.collab-dashboard .collab-quota-count{justify-self:start;font-size:11px;line-height:1.3;padding:2px 7px;border-radius:20px;background:var(--soft)}
+ #collaboration-dialog.collab-dashboard .collab-dashboard-fold>summary{font-size:14px;min-height:40px;padding-block:10px;line-height:1.4}
+ #collaboration-dialog.collab-dashboard .collab-dashboard-fold:not([open]){padding-block:3px}
+ #collaboration-dialog.collab-dashboard .collab-my-invitations[open]>summary{padding-inline-end:100px}
+ #collaboration-dialog.collab-dashboard .collab-invitation-refresh{inset-block-start:10px;inset-inline-end:10px}
+ #collaboration-dialog.collab-dashboard .collab-invitation-content{padding-block-start:8px;gap:8px}
+ #collaboration-dialog.collab-dashboard .collab-invitation-content>p{font-size:13px;line-height:1.4;color:var(--muted)}
+ #collaboration-dialog.collab-dashboard .collab-security-actions{gap:7px;padding-block-start:4px}
+ #collaboration-dialog.collab-dashboard :is(.collab-security-actions,.collab-invitation-content)>.btn:not(.collab-invitation-refresh){min-height:44px;border-radius:9px;font-size:13px}
+ #collaboration-dialog.collab-dashboard .collab-org-form{padding-block-start:6px}
+}
+@media(max-width:360px){
+ #collaboration-dialog.collab-dashboard:not(.collab-auth-compact){padding:11px}
+ #collaboration-dialog.collab-dashboard .collab-dashboard-section{padding-inline:8px}
+ #collaboration-dialog.collab-dashboard .collab-org-heading h3{font-size:13px}
+ #collaboration-dialog.collab-dashboard :is(.collab-org-actions,.collab-invitation-content) .collab-labeled-icon{font-size:10.5px;padding-inline:5px;gap:3px}
+ #collaboration-dialog.collab-dashboard .collab-invitation-refresh{inset-inline-end:8px}
 }
