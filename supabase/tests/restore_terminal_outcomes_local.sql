@@ -80,7 +80,7 @@ do $test$declare o uuid:=current_setting('zscore_pub.org')::uuid;s uuid:=current
  oldreceipt:=public.collab_restore_service_backup(o,s,arc->>'ciphertext',arc->>'mac',oldplan->>'plan_digest',(arc->>'backup_id')::uuid,k3);
  if oldreceipt->>'inserted'<>'0' or oldreceipt is distinct from public.collab_restore_service_backup(o,s,arc->>'ciphertext',arc->>'mac',oldplan->>'plan_digest',(arc->>'backup_id')::uuid,k3) then raise exception 'legacy replay changed';end if;
  begin perform public.collab_segmented_restore_terminal(o,s,sid,pid,p->>'digest',ssid,spid,safe->>'digest',k3,true);raise exception 'v1 UUID abandoned by v2';exception when unique_violation then null;end;
- perform set_config('zscore_pub.abandon_key',k::text,true);perform set_config('zscore_pub.terminal_refs',ab->'refs'::text,true);
+ perform set_config('zscore_pub.abandon_key',k::text,true);perform set_config('zscore_pub.terminal_refs',(ab->'refs')::text,true);
 end$test$;
 reset role;
 do $verify$begin
