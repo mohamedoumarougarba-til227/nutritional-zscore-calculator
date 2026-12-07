@@ -1,0 +1,88 @@
+name: Materialize R0.72 release sources
+on:
+  push:
+    branches: [qualification/r072-integrated-20261207]
+permissions:
+  contents: write
+concurrency:
+  group: package-r072-release
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Construct real release tree from signed baseline
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'mohamedoumarougarba-til227/nutritional-zscore-calculator'
+          test "$GITHUB_REF" = 'refs/heads/qualification/r072-integrated-20261207'
+          test "$(git rev-parse refs/remotes/origin/main)" = 44caf3f3e5a8153752830ba28102224a35f5b56e
+          git merge-base --is-ancestor 5dd06f508c47e7199f71267ae9bbf83d642db9e3 HEAD
+          git diff --exit-code 22347dc48866fcaafceb65620a5c729fb4943eb1 HEAD -- .github/qualification
+          mkdir -p "$RUNNER_TEMP/r072-patches" "$RUNNER_TEMP/r072-bin"
+          cp .github/qualification/r072-activity-detail-candidate.mjs .github/qualification/r068-otp-candidate.mjs .github/qualification/r072-account-email-candidate.mjs .github/qualification/r072-backup-session-candidate.mjs .github/qualification/r072-activity-detail.sql "$RUNNER_TEMP/r072-patches/"
+          git switch --detach 5dd06f508c47e7199f71267ae9bbf83d642db9e3
+          test -z "$(git status --porcelain)"
+          for name in r072-activity-detail-candidate r068-otp-candidate r072-account-email-candidate r072-backup-session-candidate; do
+            node "$RUNNER_TEMP/r072-patches/$name.mjs"
+          done
+          curl -fsSL --retry 3 https://github.com/supabase/cli/releases/download/v2.122.1/supabase_2.122.1_linux_amd64.tar.gz -o "$RUNNER_TEMP/cli.tar.gz"
+          echo "3e54b98e5ead7be0a3b0753526833d4cc9a55304e4d57da0d72f1efc342738ea  $RUNNER_TEMP/cli.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/cli.tar.gz" -C "$RUNNER_TEMP/r072-bin" supabase
+          export PATH="$RUNNER_TEMP/r072-bin:$PATH"
+          supabase migration new --help >/dev/null
+          test ! -f supabase/.temp/project-ref
+          for name in lot_bound_contribution_transition segmented_restore_publication service_notification_feed service_notification_state management_overview collaboration_operational_maintenance restore_terminal_outcomes service_activity_detail; do
+            supabase migration new "$name"
+            file=$(find supabase/migrations -maxdepth 1 -name "*_$name.sql")
+            test -n "$file"
+            if [ "$name" = service_activity_detail ]; then source="$RUNNER_TEMP/r072-patches/r072-activity-detail.sql"; else source="supabase/candidates/$name.sql"; fi
+            cp "$source" "$file"
+            cmp "$source" "$file"
+            echo "RELEASE_MIGRATION $(basename "$file") $(sha256sum "$file" | cut -d' ' -f1)"
+            sleep 1.1
+          done
+          test "$(find supabase/migrations -maxdepth 1 -name '*.sql' | wc -l)" = 33
+          python3 - <<'PY'
+          import json,pathlib
+          p=pathlib.Path('tools/git-sync-allowlist.json')
+          d=json.loads(p.read_text())
+          files=d['files']
+          new=[str(f) for f in pathlib.Path('supabase/migrations').glob('*.sql') if str(f) not in files]
+          assert len(new)==8,new
+          files.extend(sorted(new))
+          d['files']=sorted(files)
+          p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n')
+          PY
+          git add src/js/services/collaboration-client.js src/js/components/collaboration-account.js tools/public-tests/collaboration-client.test.cjs tools/git-sync-allowlist.json supabase/migrations
+          npm ci --ignore-scripts --no-audit --no-fund --include=dev
+          npm run build:release
+          git add -u
+          npm run check:public -- --tracked
+          npm run check:release
+          npm test
+          npm run verify:public
+          npm run audit:licenses
+          npm run build:release
+          git diff --exit-code
+          npm run prepare:public
+          git diff --cached --stat
+          git diff --cached --name-only
+          test -z "$(git diff --cached --name-only | grep -Ev '^(src/js/services/collaboration-client.js|src/js/components/collaboration-account.js|tools/public-tests/collaboration-client.test.cjs|tools/git-sync-allowlist.json|supabase/migrations/[^/]+.sql|src/(index.html|legal(-en|-ar)?.html|sw.js|release-manifest.json|data/(zscore-sources|who-data-sources).(zip|json)))$' || true)"
+          git -c user.name='Z-Score release preparation' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' -c commit.gpgsign=false commit -m "Prepare R0.72 collaborative release from four qualified candidates"
+          test "$(git rev-parse HEAD^)" = 5dd06f508c47e7199f71267ae9bbf83d642db9e3
+          echo "RELEASE_SHA $(git rev-parse HEAD)"
+          echo "RELEASE_TREE $(git rev-parse HEAD^{tree})"
+          git diff --name-only 44caf3f3e5a8153752830ba28102224a35f5b56e HEAD
+          # New isolated branch only. Never overwrite an existing ref; never push main.
+          test -z "$(git ls-remote origin refs/heads/release/collaborative-r072-20261207)"
+          git push origin HEAD:refs/heads/release/collaborative-r072-20261207
+          git ls-remote origin refs/heads/release/collaborative-r072-20261207
