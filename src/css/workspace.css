@@ -1728,3 +1728,40 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
  #collaboration-dialog .collab-members-area .collab-list-row>.btn{align-self:flex-end}
  #collaboration-dialog .collab-top>.collab-security-more .collab-security-actions{width:min(260px,calc(100vw - 44px))}
 }
+
+/* Desktop collaborative context belongs to the actual application header. */
+.collab-header-context[hidden]{display:none}
+.collab-header-account:empty{display:none}
+.collab-header-profile{display:none}
+@media(min-width:761px){
+ .workspace-topbar:has(.collab-header-account:not(:empty)) .brand-group{flex:0 1 auto}
+ .workspace-topbar:has(.collab-header-account:not(:empty)) .workspace-heading-actions{min-width:0;flex:0 1 auto;margin-inline-start:auto}
+ .collab-header-context{display:flex;align-items:center;gap:10px;min-width:0;flex:1;font-size:13px;color:var(--muted)}
+ .collab-context-separator{font-size:19px;font-weight:300;opacity:.65}
+ .collab-header-org-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:13px;font-weight:650;min-width:0}
+ .collab-header-account{display:flex;align-items:center;min-width:0}
+ .collab-header-account>.collab-top{display:flex;align-items:center;gap:8px;margin:0;padding:0;min-width:0}
+ .collab-header-account .collab-account-identity{order:2;display:flex;align-items:center;min-width:0}
+ .collab-header-account .collab-account-identity>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .collab-header-account .collab-account-address,.collab-header-account .collab-header-actions{display:none}
+ .collab-header-account .collab-account-line{display:flex;align-items:center;flex-wrap:nowrap;gap:8px}
+ .collab-header-account .collab-icon-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;height:38px;min-width:38px;padding:7px 9px;border:1px solid var(--control-line);border-radius:8px;background:var(--surface);color:var(--accent)}
+ .collab-header-account .collab-labeled-icon{white-space:nowrap;font-size:12px;font-weight:650}
+ .collab-header-account .collab-security-more{order:1;position:relative;margin:0;padding:0;border:0;background:none;min-width:0}
+ .collab-header-account .collab-security-more>summary{display:block;list-style:none;cursor:pointer;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:8px 10px;font-size:13px}
+ .collab-header-account .collab-security-more>summary::-webkit-details-marker{display:none}
+ .collab-header-account .collab-security-label{display:none}
+ .collab-header-account .collab-header-profile{display:flex;align-items:center;gap:7px;min-width:0}
+ .collab-header-account .collab-header-profile svg{width:17px;height:17px;flex:none}
+ .collab-header-account .collab-header-email{font-weight:650;max-width:clamp(90px,19vw,320px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .collab-header-account .collab-security-actions{position:absolute;inset-inline-end:0;top:calc(100% + 8px);z-index:30;display:grid;grid-template-columns:1fr;gap:6px;width:min(290px,80vw);padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
+ .collab-header-account .collab-security-more:not([open])>.collab-security-actions{display:none}
+ .collab-header-account .collab-security-actions>.btn{font-size:13px;min-height:40px;text-align:start;white-space:normal}
+ #collaboration-dialog.collab-page-mode.collab-dashboard[open]{gap:8px}
+}
+@media(min-width:761px) and (max-width:1000px){
+ .collab-header-context{gap:5px}
+ .collab-header-account .collab-header-email{max-width:115px}
+ .collab-header-account .collab-account-line{gap:4px}
+ .collab-header-account>.collab-top{gap:4px}
+}
