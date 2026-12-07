@@ -127,6 +127,7 @@ class WorkspaceApp {
             await this.storage.initialize(); this.sessions = await this.history.catalog();
             if(ReleaseGuard.failed)throw new Error('releaseInvalid');
             this.applyPreferences(); this.render(); this.events();
+            void this.ensureCollaborationPanel()?.prepare(this.prefs.language).then(()=>this.syncCollaborationAvatar());
             window.addEventListener('online', () => this.updateConnection()); window.addEventListener('offline', () => this.updateConnection());
             window.addEventListener('zscore-install-ready',()=>this.updateInstallStatus());
             window.addEventListener('pagehide', () => this.checkpoint());
@@ -435,6 +436,7 @@ class WorkspaceApp {
         this.accountPanel?.parkPage();
         document.getElementById('app-root').innerHTML = this.workspaceHTML();
         if(this.page==='collaboration')this.accountPanel?.attachPage(document.getElementById('collaboration-page'),this.prefs.language);
+        this.syncCollaborationAvatar();
         this.observeHeader();
         this.mountFloatingMenu();
         this.updateConnection(); this.updateSaveStatus(); this.updateToast(); this.syncImportNotice();
@@ -1843,10 +1845,9 @@ class WorkspaceApp {
     }
     updateToast(){const el=document.getElementById('toast');if(el){el.textContent=this.toastKey?(this.t(this.toastKey)===this.toastKey?this.t('error'):this.t(this.toastKey)):'';el.setAttribute('role',this.toastIsError?'alert':'status');}}
     toast(key,error=false) { this.toastKey=key;this.toastIsError=error;this.updateToast();clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>{this.toastKey=null;this.updateToast();},6500); }
-    openCollaborationPage(button){
+    ensureCollaborationPanel(){
         if(!globalThis.CollaborationAccountPanel||!globalThis.supabase?.createClient||!globalThis.CollaborationClient)return;
         const dialog=document.getElementById('collaboration-dialog');if(!dialog)return;
-        button?.closest?.('dialog')?.close();
             this.accountPanel??=new globalThis.CollaborationAccountPanel(dialog,Object.freeze({
                 empty:()=>({...this.emptyDraft('who'),careProtocol:''}),
                 form:d=>WorkspaceApp.collaborationFragment(this.formHTML('collab-entry',d)),
@@ -1879,6 +1880,15 @@ class WorkspaceApp {
                 result:e=>WorkspaceApp.collaborationFragment(this.resultsHTML(e,false,true)),
                 label:k=>this.t(k)
             }));
+        return this.accountPanel;
+    }
+    syncCollaborationAvatar(){
+        const phase=this.accountPanel?.sessionStatus||'signed_out';
+        for(const button of document.querySelectorAll('.collab-avatar'))button.dataset.session=phase;
+    }
+    openCollaborationPage(button){
+        if(!this.ensureCollaborationPanel())return;
+        button?.closest?.('dialog')?.close();
         if(this.page!=='collaboration'){this.page='collaboration';this.render('main');}
         const host=document.getElementById('collaboration-page');
         this.accountPanel.open(this.prefs.language,document.getElementById('collaboration-entry-button'),host);
