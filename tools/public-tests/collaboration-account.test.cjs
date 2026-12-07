@@ -525,3 +525,5 @@ test('platform overview only accepts non-clinical exact aggregates bound to the 
     assert.deepEqual(P(report,id),report);
     for(const bad of [{confirmed_accounts:5},{organizations:3},{application_relation_bytes:-1},{contributions:4},{account_id:'81000000-0000-4000-8000-000000000002'}])assert.throws(()=>P({...report,...bad},id),{code:'invalid_response'});
 });
+
+test('account results use a non-flow anchored toast and do not render the obsolete confidentiality block',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');assert.doesNotMatch(s,/const warning=this\.#el\('details','','collab-pilot'\)/);assert.match(s,/anchor\.append\(submit,status\)/);assert.match(s,/status\.setAttribute\('aria-live','polite'\)/);assert.match(c,/\.collab-toast\{position:absolute/);assert.match(c,/bottom:calc\(100% \+ 8px\)/);});

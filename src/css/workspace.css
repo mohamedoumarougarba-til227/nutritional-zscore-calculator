@@ -1298,6 +1298,13 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 .collab-password-rule{font-size:12px;color:var(--muted)}.collab-password-rule.is-valid{color:var(--accent)}
 .collab-list-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;overflow-wrap:anywhere}
 .collab-secret{display:block;overflow-wrap:anywhere;user-select:all;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+/* Account notices overlay the primary submit area and never participate in layout. */
+#collaboration-dialog .collab-toast-anchor{position:relative;min-width:0;display:grid}
+#collaboration-dialog .collab-toast{position:absolute;z-index:5;inset-inline:0;bottom:calc(100% + 8px);margin:0;pointer-events:none;overflow-wrap:anywhere;max-width:100%;box-shadow:var(--shadow);border:1px solid var(--control-line);background:var(--surface);color:var(--ink);border-inline-start:3px solid var(--accent);font-size:13px;line-height:1.4}
+#collaboration-dialog .collab-toast.is-error{border-color:var(--danger);color:var(--danger);background:var(--surface)}
+#collaboration-dialog .collab-toast-floating{inset-inline:24px;bottom:64px;max-height:35%;overflow:auto;pointer-events:auto}
+@media(max-width:680px){#collaboration-dialog .collab-toast-floating{inset-inline:16px}}
+#collaboration-dialog .collab-toast:empty{display:none}
 .collab-status:empty{display:none}.collab-status:not(:empty){padding:8px 10px;border-radius:8px;background:var(--accent-soft);color:var(--ink);font-size:13px}.collab-status.is-error{color:var(--danger);border:1px solid currentColor;background:var(--surface)}
 @media(max-width:680px){.collab-avatar{display:none!important}#collaboration-dialog{padding:16px;gap:12px;width:calc(100% - 24px)}#collaboration-dialog .collab-body{gap:10px}}
 @media(max-height:550px){#collaboration-dialog{padding:12px;gap:8px}.collab-brand .collab-mark{width:36px;height:36px;font-size:23px}}
