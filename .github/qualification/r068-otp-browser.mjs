@@ -89,7 +89,7 @@ try{
  assert.equal(await check('01234567'),variant==='candidate');
  if(otpLength===8&&variant==='baseline'){
    assert.equal(await check(otp),false,'baseline unexpectedly accepts 8 digits');
-   const denied=await evaluate('(async()=>{const c=new CollaborationClient({publishableKey:'+JSON.stringify(key)+'});try{await c.verifyEmailCode('+JSON.stringify(email)+','+JSON.stringify(otp)+',"signup");return false;}catch(e){return e.code==="invalid_input";}})()');
+   const denied=await evaluate('(async()=>{const c=new CollaborationClient({createClient:(...args)=>supabase.createClient(...args),publishableKey:'+JSON.stringify(key)+'});try{await c.verifyEmailCode('+JSON.stringify(email)+','+JSON.stringify(otp)+',"signup");return false;}catch(e){return e.code==="invalid_input";}})()');
    assert.equal(denied,true,'baseline client did not reject eight-digit OTP');
    assert.equal(pg("select count(*) from auth.users where email='"+email+"' and email_confirmed_at is null"),'1');
    console.log('PASS reproduced baseline eight-digit client and form rejection; account remains unconfirmed');
