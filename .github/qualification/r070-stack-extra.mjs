@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {randomUUID,randomBytes} from 'node:crypto';
-import {createRequire} from 'node:module';
-const require=createRequire(import.meta.url);
-const {createClient}=require('../../src/vendor/supabase/supabase-2.120.0.umd.js');
+import {runInThisContext} from 'node:vm';
+const {createClient}=runInThisContext(readFileSync('src/vendor/supabase/supabase-2.120.0.umd.js','utf8')+'\n;supabase;',{filename:'vendored-supabase.js'});
+assert.equal(typeof createClient,'function');
 const s=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/zscore-status.json','utf8')),api=new URL(s.API_URL);
 assert(['127.0.0.1','localhost'].includes(api.hostname)&&api.port==='54321'&&api.protocol==='http:');
 const admin=s.SERVICE_ROLE_KEY,anon=s.ANON_KEY;assert(admin&&anon);
@@ -14,9 +14,10 @@ const create=async()=>{const email='realtime-'+randomUUID()+'@example.com',passw
 const clients=[];let failed=0;
 async function test(label,fn){try{await fn();console.log('PASS '+label);}catch(e){failed++;console.log('FAIL '+label+' '+String(e.message).slice(0,160));}}
 try{
+  pg("create table public.zscore_ci_realtime(id uuid primary key,owner_id uuid not null, marker text not null);alter table public.zscore_ci_realtime enable row level security;revoke all on public.zscore_ci_realtime from public,anon,authenticated;grant select on public.zscore_ci_realtime to authenticated;create policy own_read on public.zscore_ci_realtime for select to authenticated using ((select auth.uid())=owner_id);alter publication supabase_realtime add table public.zscore_ci_realtime;notify pgrst,'reload schema';");
  await test('Realtime INSERT RLS isolation with genuine local JWTs and REST refusal',async()=>{
   const a=await create(),b=await create();clients.push(a.client,b.client);
-  pg("create table public.zscore_ci_realtime(id uuid primary key,owner_id uuid not null, marker text not null);alter table public.zscore_ci_realtime enable row level security;revoke all on public.zscore_ci_realtime from public,anon,authenticated;grant select on public.zscore_ci_realtime to authenticated;create policy own_read on public.zscore_ci_realtime for select to authenticated using ((select auth.uid())=owner_id);alter publication supabase_realtime add table public.zscore_ci_realtime;notify pgrst,'reload schema';");
+
   const events=[[],[]];
   await Promise.all([a,b].map((x,i)=>new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('subscribe timeout')),25000);x.client.channel('zscore-ci-'+i).on('postgres_changes',{event:'INSERT',schema:'public',table:'zscore_ci_realtime'},payload=>events[i].push(payload.new)).subscribe(status=>{if(status==='SUBSCRIBED'){clearTimeout(timeout);resolve();}else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){clearTimeout(timeout);reject(Error('channel '+status));}});})));
   const id1=randomUUID(),id2=randomUUID();
