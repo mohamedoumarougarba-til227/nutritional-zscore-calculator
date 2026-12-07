@@ -1391,3 +1391,20 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 /* Scannable enrollment image with a white quiet zone in all themes. */
 #collaboration-dialog .collab-qr{width:180px;height:180px;max-width:100%;object-fit:contain;background:#fff;padding:8px;box-sizing:border-box;image-rendering:pixelated}
 #collaboration-dialog .collab-qr-setup [hidden]{display:none!important}
+
+/* Labeled workspace actions and compact dual-address verification. */
+#collaboration-dialog .collab-icon-button.collab-labeled-icon{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:36px;padding:7px 10px;white-space:nowrap;font-size:12px;font-weight:650}
+#collaboration-dialog .collab-labeled-icon svg{flex:none;width:18px;height:18px}
+#collaboration-dialog.collab-email-change{width:min(650px,calc(100% - 24px))}
+.collab-email-confirm-form{gap:12px}
+.collab-email-confirm-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,210px);align-items:center;gap:12px;padding:10px;border:1px solid var(--control-line);border-radius:10px}
+.collab-email-identity{display:grid;gap:4px;min-width:0;font-size:13px}
+.collab-email-identity label{font-weight:650}
+.collab-email-identity span{overflow-wrap:anywhere;color:var(--muted)}
+#collaboration-dialog .collab-email-confirm-row input{width:100%;min-width:0;text-align:center;letter-spacing:.06em;font-size:14px;min-height:44px;font-variant-numeric:tabular-nums}
+.collab-email-confirmed{font-size:13px;color:var(--accent);text-align:center;font-weight:650}
+.collab-email-resend{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+#collaboration-dialog .collab-email-resend .btn{width:auto;min-height:36px;font-size:12px;color:var(--accent);border-color:var(--control-line);padding:6px 12px}
+#collaboration-dialog .collab-email-resend .btn:disabled{color:var(--muted)}
+@media(max-width:480px){.collab-email-confirm-row{grid-template-columns:1fr;gap:8px}.collab-email-confirm-row input{max-width:240px;justify-self:center}.collab-email-identity{text-align:start}#collaboration-dialog .collab-labeled-icon{gap:4px;padding:6px}}
+@media(max-width:360px){#collaboration-dialog .collab-org-heading h3{flex-basis:100%}#collaboration-dialog .collab-header-actions{gap:4px}.collab-brand h2{font-size:14px}}
