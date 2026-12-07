@@ -1256,12 +1256,16 @@ class CollaborationClient {
             const result=await this.#authResult(sdk.auth.mfa.enroll({factorType:'totp',friendlyName:'Z-Score Niger'}));
             assert(uuid(result?.id)&&typeof result?.totp?.secret==='string'&&/^[A-Z2-7]{16,128}$/i.test(result.totp.secret),'invalid_factor');
             this.#enrollment=result.id;
-            // Render the provider QR only as an image data URL, never as inserted SVG markup.
+            // SVGo may prepend XML declarations and generator comments. Keep only the
+            // SVG image, encoded locally; never inject it as markup or request a remote QR.
             const value=result.totp.qr_code;let qr=null;
-            if(typeof value==='string'&&value.length<=262144){
-                let svg=value;const prefix=/^data:image\/svg\+xml(?:;utf-8|;charset=utf-8)?,/i;
-                if(prefix.test(svg)){svg=svg.replace(prefix,'');if(!svg.trimStart().startsWith('<'))try{svg=decodeURIComponent(svg);}catch{svg='';}}
-                if(/^\s*(?:<\?xml[^>]*\?>\s*)?<svg\b/i.test(svg)&&/<\/svg>\s*$/i.test(svg))qr='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+            if(typeof value==='string'&&value.length<=1048576){
+                let svg=value.trim();const prefix=/^data:image\/svg\+xml(?:;utf-8|;charset=utf-8)?,/i;
+                if(prefix.test(svg)){svg=svg.replace(prefix,'').trim();if(!svg.startsWith('<'))try{svg=decodeURIComponent(svg);}catch{svg='';}}
+                svg=svg.replace(/^\uFEFF/,'').trim();
+                // Strip ordinary XML preamble, generator comments and the SVG 1.x external DTD.
+                svg=svg.replace(/^(?:(?:<\?xml[^?]*\?>|<!--[\s\S]*?-->|<!DOCTYPE\s+svg\s+PUBLIC\s+"[^"]*"\s+"[^"]*"\s*>|<!DOCTYPE\s+svg\s+SYSTEM\s+"[^"]*"\s*>)\s*)+/i,'');
+                if(/^<svg\b/i.test(svg)&&/<\/svg>\s*$/i.test(svg)&&!/<!(?:DOCTYPE|ENTITY)\b/i.test(svg))qr='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
             }
             return {id:result.id,secret:result.totp.secret,...(qr?{qr}:{})};
         });

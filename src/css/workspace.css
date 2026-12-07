@@ -1387,3 +1387,7 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 #collaboration-dialog :is(.collab-info-tip.is-detached,.collab-auth-toast)[data-side=top]::after{bottom:-6px;border-top:0;border-left:0}
 #collaboration-dialog :is(.collab-info-tip.is-detached,.collab-auth-toast)[data-side=bottom]::after{top:-6px;border-right:0;border-bottom:0}
 #collaboration-dialog .collab-auth-toast.is-error::after{border-color:var(--danger)}
+
+/* Scannable enrollment image with a white quiet zone in all themes. */
+#collaboration-dialog .collab-qr{width:180px;height:180px;max-width:100%;object-fit:contain;background:#fff;padding:8px;box-sizing:border-box;image-rendering:pixelated}
+#collaboration-dialog .collab-qr-setup [hidden]{display:none!important}
