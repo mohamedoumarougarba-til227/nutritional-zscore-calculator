@@ -175,7 +175,8 @@ try{
   assert.equal((await rpc('collab_service_notification_page',feed,token)).only_unread,false);
   await rpc('collab_service_notification_page',feed,outsider.token,denied);
   pass('Notifications paginated, exact read markers, preferences scoped by account');
-  const transferArgs={...loc,items:[{subject_key:randomUUID(),visit_key:randomUUID(),observation},{subject_key:randomUUID(),visit_key:randomUUID(),observation}],request_key:randomUUID()};
+  const uuid8=()=>{const u=randomUUID();return u.slice(0,14)+'8'+u.slice(15);};
+  const transferArgs={...loc,items:[{subject_key:uuid8(),visit_key:uuid8(),observation},{subject_key:uuid8(),visit_key:uuid8(),observation}],request_key:randomUUID()};
   const transfer=await rpc('collab_submit_personal_transfer',transferArgs,memberToken);
   assert.equal(transfer.status,'pending');assert.deepEqual(await rpc('collab_submit_personal_transfer',transferArgs,memberToken),transfer);
   const review={...loc,target_transfer:transfer.id,accepted_ordinals:[2],reason:'Synthetic partial decision',request_key:randomUUID()};

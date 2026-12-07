@@ -26,12 +26,20 @@ const server=createServer((req,res)=>{
  res.end(body);
 });
 await new Promise(r=>server.listen(8542,'127.0.0.1',r));
-const chrome=spawn('google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--no-first-run','--disable-background-networking','--disable-sync','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+const executable=existsSync('/opt/google/chrome/chrome')?'/opt/google/chrome/chrome':'google-chrome';
+const chrome=spawn(executable,['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-sync','--remote-debugging-address=127.0.0.1','--remote-debugging-port=9222','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
+let launchError='',launchLog='';
+chrome.on('error',e=>{launchError=e.code??'spawn error';});
+chrome.stderr.on('data',b=>{launchLog=(launchLog+b.toString()).slice(-5000);});
 let ws;let stage='Chrome launch';
 try{
- for(let i=0;i<100&&!existsSync(join(profile,'DevToolsActivePort'));i++)await pause(100);
- const port=readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0];
- const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+ let pages;
+ for(let i=0;i<150;i++){
+   if(launchError||chrome.exitCode!==null)break;
+   try{const r=await fetch('http://127.0.0.1:9222/json/list',{signal:AbortSignal.timeout(1000)});const data=await r.json();if(data.some(x=>x.type==='page')){pages=data;break;}}catch{}
+   await pause(200);
+ }
+ if(!pages){console.error('Chrome startup diagnostic: '+(launchError||String(chrome.exitCode))+' '+launchLog.split('\n').filter(x=>/ERROR|FATAL|DevTools listening|error|failed/i.test(x)).slice(-8).join('\n'));throw Error('Chrome CDP unavailable');}
  ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);
  await new Promise((r,j)=>{ws.onopen=r;ws.onerror=()=>j(Error('CDP open'));});
  let serial=0;const pending=new Map();
