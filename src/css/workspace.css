@@ -1513,3 +1513,35 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
  #collaboration-dialog.collab-dashboard :is(.collab-org-actions,.collab-invitation-content) .collab-labeled-icon{font-size:10.5px;padding-inline:5px;gap:3px}
  #collaboration-dialog.collab-dashboard .collab-invitation-refresh{inset-inline-end:8px}
 }
+
+/* Full collaborative page uses the same guarded panel and native auth dialogs. */
+#collaboration-page{min-width:0;max-width:100%}
+#collaboration-page .collab-page-entry{max-width:640px;margin:24px auto;display:grid;gap:14px;justify-items:start}
+#collaboration-page .collab-page-entry h2,#collaboration-page .collab-page-entry p{margin:0}
+#collaboration-page .collab-page-entry p{color:var(--muted)}
+#collaboration-page.has-live-panel>.collab-page-entry{display:none}
+#collaboration-dialog.collab-page-mode[open]{position:static;inset:auto;margin:0;width:100%;max-width:none;max-height:none;overflow:visible;box-shadow:none;background:transparent;border:0;border-radius:0;padding:0;gap:16px}
+#collaboration-dialog.collab-page-mode .collab-top{padding:16px 20px;background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0}
+#collaboration-dialog.collab-page-mode .collab-body{overflow:visible;max-height:none;padding:0;gap:14px;min-width:0}
+#collaboration-dialog.collab-page-mode .collab-dashboard-section{padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0}
+#collaboration-dialog.collab-page-mode .collab-dashboard-fold>summary{min-height:44px;padding-block:10px}
+#collaboration-dialog.collab-page-mode .collab-dashboard-note{padding:10px 14px;background:var(--soft);border-radius:10px;font-size:13px}
+#collaboration-dialog.collab-page-mode .collab-invitation-refresh{inset-block-start:16px;inset-inline-end:16px}
+#collaboration-dialog.collab-page-mode .collab-toast-floating{position:sticky;bottom:12px;inset-inline:auto;max-height:none;align-self:stretch;z-index:6;margin:0}
+#collaboration-dialog.collab-page-mode .collab-dashboard-close{display:none}
+#collaboration-dialog.collab-page-mode .collab-header-actions:empty{display:none}
+#collaboration-dialog.collab-page-mode .collab-list-row{min-width:0}
+#collaboration-dialog.collab-page-mode .collab-list-row>.btn{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:680px){
+ #collaboration-dialog.collab-page-mode[open]{width:100%;max-width:none;max-height:none;padding:0;gap:10px}
+ #collaboration-dialog.collab-page-mode .collab-top{padding:12px;gap:8px}
+ #collaboration-dialog.collab-page-mode.collab-dashboard .collab-top{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto}
+ #collaboration-dialog.collab-page-mode .collab-account-identity h2{grid-area:1/1}
+ #collaboration-dialog.collab-page-mode .collab-dashboard-logout{grid-area:1/2}
+ #collaboration-dialog.collab-page-mode .collab-account-address{grid-area:2/1;overflow-wrap:anywhere}
+ #collaboration-dialog.collab-page-mode .collab-dashboard-lock{grid-area:2/2}
+ #collaboration-dialog.collab-page-mode .collab-dashboard-section{padding:12px}
+ #collaboration-dialog.collab-page-mode .collab-invitation-refresh{inset-block-start:12px;inset-inline-end:12px}
+ #collaboration-dialog.collab-page-mode .collab-body{gap:10px}
+ #collaboration-page .collab-page-entry{margin:8px 0}
+}

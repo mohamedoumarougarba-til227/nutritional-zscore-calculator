@@ -52,7 +52,7 @@ class WorkspaceApp {
     static defaultCareProtocol(profile,protocol){return profile==='who'&&['niger2023','niger2025'].includes(protocol)?protocol:'';}
     emptyDraft(growthProfile=this.prefs?.growthProfile||'who') { return { caseId: '', name: '', ageMode: growthProfile==='intergrowth'?'days':'months', postmenstrualDays:'', gestationalAgeWeeks:'', gestationalAgeDays:'', ageYears: '', ageMonths: '', ageTotalMonths:'', weightUnit:'g',heightUnit:'cm', ageDays: '', birthDate: '', measurementDate: ClinicalEngine.today(), weight: '', height: '', gender: '', position: '', oedema: '', growthProfile, careProtocol:WorkspaceApp.defaultCareProtocol(growthProfile,this.prefs?.careProtocol) }; }
     emptyWorkspace() { return { version: 1, draft: this.emptyDraft(), batchDraft: this.emptyDraft(), single: null, batch: [], paste: '', mode: 'single', stale: false }; }
-    t(key) { const own=table=>table&&Object.hasOwn(table,key)&&typeof table[key]==='string'?table[key]:'';return own(this.translations?.[this.prefs.language])||own(this.translations?.fr)||String(key??''); }
+    t(key) { if(key==='collaboration')return ({fr:'Espace collaboratif',en:'Collaborative workspace',ar:'مساحة العمل التعاونية'})[this.prefs.language]||'Espace collaboratif';const own=table=>table&&Object.hasOwn(table,key)&&typeof table[key]==='string'?table[key]:'';return own(this.translations?.[this.prefs.language])||own(this.translations?.fr)||String(key??''); }
     esc(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     transfers(){return this.transfer||=new TransferManager(this.storage);}
     transferStatus(done=null){const target=document.getElementById('transfer-status');if(target)target.textContent=done===null?'':typeof done==='number'?this.t('transferProgress').replace('{done}',this.number(done,0)):this.t('transferPreparing');}
@@ -156,6 +156,7 @@ class WorkspaceApp {
             return `<svg class="ui-icon" data-format="${name}" viewBox="0 0 32 36" aria-hidden="true" focusable="false"><path d="M7 1h13l7 7v26H7Z" fill="#fff" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/><path d="M20 1v8h7" fill="none" stroke="${color}" stroke-width="1.8"/><rect x="1" y="17" width="30" height="14" rx="2" fill="${color}"/><text x="16" y="27.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="10" fill="#fff">${name.toUpperCase()}</text></svg>`;
         }
         const paths = {
+            collaboration: '<circle cx="12" cy="7" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/>',
             settings: '<path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1 1-3Z"/><circle cx="12" cy="12" r="3"/>',
             export: '<path d="M12 3v12m-4-4 4 4 4-4M4 15v6h16v-6"/>',
             language: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18Z"/>',
@@ -261,7 +262,7 @@ class WorkspaceApp {
     mobileNavigationHTML(){
         const workPage=['single','batch'].includes(this.page);
         const workActions=workPage?this.toolButton('newWork','new','new',{showLabel:true})+this.toolButton('resumeWork','history','page',{showLabel:true,attrs:'data-page="history" data-history-pane="versions"'}):'';
-        return `<div class="dialog-top"><h2 id="header-dialog-title" class="sr-only">${this.esc(this.t('menu'))}</h2><div class="mobile-menu-status">${workPage?'<span class="save-state" data-save-state aria-live="polite"></span>':''}<span id="menu-connection" class="connection-badge" role="status"></span></div><div class="mobile-menu-work-actions">${workActions}</div></div><div class="dialog-body header-options">${['single','batch','history','references','settings'].map(value=>`<button type="button" class="header-choice" data-action="header-page" data-value="${value}" ${this.page===value?'aria-current="page"':''}>${this.icon(value)}<span class="choice-label">${this.esc(this.t(value))}</span>${this.page===value?this.icon('check'):''}</button>`).join('')}${this.accountButtonHTML('menu')}</div>`;
+        return `<div class="dialog-top"><h2 id="header-dialog-title" class="sr-only">${this.esc(this.t('menu'))}</h2><div class="mobile-menu-status">${workPage?'<span class="save-state" data-save-state aria-live="polite"></span>':''}<span id="menu-connection" class="connection-badge" role="status"></span></div><div class="mobile-menu-work-actions">${workActions}</div></div><div class="dialog-body header-options">${['single','batch','history','references','collaboration','settings'].map(value=>`<button type="button" class="header-choice" data-action="header-page" data-value="${value}" ${this.page===value?'aria-current="page"':''}>${this.icon(value)}<span class="choice-label">${this.esc(this.t(value))}</span>${this.page===value?this.icon('check'):''}</button>`).join('')}</div>`;
     }
     openHeaderPanel(kind) {
         if (!['language','theme','growthProfile','careProtocol','menu'].includes(kind)) return;
@@ -409,17 +410,21 @@ class WorkspaceApp {
     accountButtonHTML(kind='toolbar') {
         const label=globalThis.CollaborationAccountPanel?.label(this.prefs.language);if(!label)return '';
         const person='<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 21v-3a7 7 0 0 1 14 0v3"/></svg>';
-        return `<button type="button" class="${kind==='menu'?'header-choice':kind==='toolbar'?'icon-button collab-avatar':'btn'}" data-action="collaboration-account" aria-haspopup="dialog" aria-controls="collaboration-dialog" title="${this.esc(label)}" aria-label="${this.esc(label)}">${person}${kind==='toolbar'?'':`<span>${this.esc(label)}</span>`}</button>`;
+        return `<button type="button" class="${kind==='menu'?'header-choice':kind==='toolbar'?'icon-button collab-avatar':'btn'}" data-action="collaboration-account" title="${this.esc(label)}" aria-label="${this.esc(label)}">${person}${kind==='toolbar'?'':`<span>${this.esc(label)}</span>`}</button>`;
+    }
+    collaborationHTML(){
+        const title=this.t('collaboration'),copy=({fr:['Connectez-vous pour accéder à vos organisations, services et invitations.','Se connecter ou créer un compte'],en:['Sign in to access your organizations, services and invitations.','Sign in or create an account'],ar:['سجّل الدخول للوصول إلى مؤسساتك وخدماتك ودعواتك.','تسجيل الدخول أو إنشاء حساب']})[this.prefs.language]||['Sign in to access your workspace.','Sign in'];
+        return `<section id="collaboration-page" aria-label="${this.esc(title)}"><div class="card collab-page-entry"><h2>${this.esc(title)}</h2><p>${this.esc(copy[0])}</p><button type="button" class="btn primary" data-action="collaboration-account" id="collaboration-entry-button">${this.esc(copy[1])}</button></div></section>`;
     }
     workspaceHTML() {
         return `
             <a class="skip" href="#main">${this.t('skip')}</a>
-            <header class="topbar workspace-topbar"><div class="brand-group"><button id="sidebar-button" class="brand-mark brand-toggle" data-action="toggle-sidebar" aria-controls="main-nav" aria-expanded="${!this.prefs.navCollapsed}" title="${this.esc(this.t(this.prefs.navCollapsed?'expandMenu':'collapseMenu'))}" aria-label="${this.esc(this.t('brand')+' · '+this.t(this.prefs.navCollapsed?'expandMenu':'collapseMenu'))}">Z</button><div class="workspace-context"><div class="page-title-group"><h1>${this.t(this.page)}</h1></div><div class="workspace-status-line">${['single','batch'].includes(this.page)?'<span class="save-state" data-save-state aria-live="polite"></span>':''}<span id="connection" class="connection-badge" role="status"></span></div></div></div><div class="workspace-heading-actions">${this.accountButtonHTML()}${['single','batch'].includes(this.page)?`${this.toolButton('resumeWork','history','page',{showLabel:true,attrs:'data-page="history" data-history-pane="versions"'})}${this.toolButton('newWork','new','new',{showLabel:true})}`:''}</div></header>
+            <header class="topbar workspace-topbar"><div class="brand-group"><button id="sidebar-button" class="brand-mark brand-toggle" data-action="toggle-sidebar" aria-controls="main-nav" aria-expanded="${!this.prefs.navCollapsed}" title="${this.esc(this.t(this.prefs.navCollapsed?'expandMenu':'collapseMenu'))}" aria-label="${this.esc(this.t('brand')+' · '+this.t(this.prefs.navCollapsed?'expandMenu':'collapseMenu'))}">Z</button><div class="workspace-context"><div class="page-title-group"><h1>${this.t(this.page)}</h1></div><div class="workspace-status-line">${['single','batch'].includes(this.page)?'<span class="save-state" data-save-state aria-live="polite"></span>':''}<span id="connection" class="connection-badge" role="status"></span></div></div></div><div class="workspace-heading-actions">${this.page==='collaboration'?'':this.accountButtonHTML()}${['single','batch'].includes(this.page)?`${this.toolButton('resumeWork','history','page',{showLabel:true,attrs:'data-page="history" data-history-pane="versions"'})}${this.toolButton('newWork','new','new',{showLabel:true})}`:''}</div></header>
             <button id="menu-button" class="brand-mark mobile-menu-button mobile-floating-menu" data-action="header-panel" data-kind="menu" aria-haspopup="dialog" aria-controls="header-dialog" aria-expanded="false" aria-label="${this.esc(this.t('brand')+' · '+this.t('menu'))}" title="${this.esc(this.t('floatingMenuHelp'))}">Z</button>
-            <div class="shell"><aside class="sidebar"><nav id="main-nav" class="nav" aria-label="${this.t('brand')}">${['single','batch','history','references','settings'].map(p => `<button data-action="page" data-page="${p}" title="${this.esc(this.t(p))}" aria-label="${this.esc(this.t(p))}" ${this.page === p ? 'aria-current="page"' : ''}>${this.icon(p)}<span class="nav-text">${this.t(p)}</span></button>`).join('')}</nav></aside>
+            <div class="shell"><aside class="sidebar"><nav id="main-nav" class="nav" aria-label="${this.t('brand')}">${['single','batch','history','references','collaboration','settings'].map(p => `<button data-action="page" data-page="${p}" title="${this.esc(this.t(p))}" aria-label="${this.esc(this.t(p))}" ${this.page === p ? 'aria-current="page"' : ''}>${this.icon(p)}<span class="nav-text">${this.t(p)}</span></button>`).join('')}</nav></aside>
             <main id="main" tabindex="-1"><h1 class="mobile-page-heading sr-only">${this.esc(this.t(this.page))}</h1><div class="print-header"><h2>${this.t('brand')}</h2><p>${this.t('appUsageNotice')}</p></div>
               <div id="update-notice">${this.updateHTML()}</div>
-              <div id="page-content">${this.page === 'single' ? this.singleHTML() : this.page === 'batch' ? this.batchHTML() : this.page === 'history' ? this.historyHTML() : this.page === 'settings' ? this.settingsHTML() : this.referencesHTML()}</div>
+              <div id="page-content">${this.page === 'single' ? this.singleHTML() : this.page === 'batch' ? this.batchHTML() : this.page === 'history' ? this.historyHTML() : this.page === 'settings' ? this.settingsHTML() : this.page === 'collaboration' ? this.collaborationHTML() : this.referencesHTML()}</div>
               ${this.history.recoveryErrors.length ? `<div class="notice warn" role="alert">${this.t('recoveryDamaged')}</div>` : ''}
               <footer class="compact-footer"><a class="feedback-footer-link" href="${this.prefs.language==='ar'?'https://tally.so/r/GeKzve':this.prefs.language==='en'?'https://tally.so/r/o9Dy6b':'https://tally.so/r/bZ9xb7'}" target="_blank" rel="noopener noreferrer" title="${this.esc(this.prefs.language==='ar'?'يتطلب الاتصال بالإنترنت':this.prefs.language==='en'?'External feedback form — internet required':'Formulaire externe — connexion Internet requise')}"><span class="mobile-label-wide">${this.esc(this.prefs.language==='ar'?'إرسال ملاحظة أو الإبلاغ عن مشكلة':this.prefs.language==='en'?'Send feedback or report a problem':'Donner un avis ou signaler un problème')}</span><span class="mobile-label-short">${this.esc(this.t('mobileFeedbackShort'))}</span></a><a class="github-footer-link" href="https://github.com/mohamedoumarougarba-til227/nutritional-zscore-calculator" target="_blank" rel="noopener noreferrer" title="${this.esc(this.t('githubProjectHelp'))}">${this.t('githubProject')}</a><div class="footer-meta"><a class="legal-footer-link" href="${this.prefs.language==='ar'?'legal-ar.html':this.prefs.language==='en'?'legal-en.html':'legal.html'}" target="_blank" rel="noopener noreferrer"><span class="mobile-label-wide">${this.t('legalNoticeLink')}</span><span class="mobile-label-short">${this.t('mobileLegal')}</span></a><span class="footer-version">v${WorkspaceApp.version}</span></div><div class="footer-offline"><span class="mobile-label-wide" data-offline-status>${this.t(this.offlineState)}</span><span class="mobile-label-short" data-mobile-offline-status>${this.t(this.offlineState==='offlineFailed'?'mobileOfflineFailed':this.offlineState)}</span><span class="about-label">${this.t('aboutShort')}</span>${this.toolButton('information','info','show-info',{attrs:'id="app-info-button" data-info="appInfo"'})}</div></footer>
             </main></div>${['single','batch'].includes(this.page)?`<nav class="mobile-action-dock" aria-label="${this.esc(this.t('mobileActions'))}"><button id="mobile-actions-button" class="btn primary" data-action="mobile-actions" aria-haspopup="dialog" aria-controls="header-dialog" aria-expanded="false">${this.icon('batch')}<span>${this.t('mobileActions')}</span></button></nav>`:''}`;
@@ -427,7 +432,9 @@ class WorkspaceApp {
     render(focusId = '') {
         this.closeChoice();this.closeInfo();
         this.renderEpoch = (this.renderEpoch || 0) + 1;
+        this.accountPanel?.parkPage();
         document.getElementById('app-root').innerHTML = this.workspaceHTML();
+        if(this.page==='collaboration')this.accountPanel?.attachPage(document.getElementById('collaboration-page'),this.prefs.language);
         this.observeHeader();
         this.mountFloatingMenu();
         this.updateConnection(); this.updateSaveStatus(); this.updateToast(); this.syncImportNotice();
@@ -1634,6 +1641,7 @@ class WorkspaceApp {
         document.getElementById('workspace-dialog').addEventListener('keydown',event=>this.workspaceDialogKey(event));
         document.getElementById('workspace-dialog').addEventListener('close',()=>this.workspaceDialogClosed());
         document.getElementById('app-root').addEventListener('submit', async event => {
+            if(event.target.closest?.('#collaboration-dialog'))return;
             if(header.open&&header.classList.contains('mobile-actions-dialog'))header.close();
             event.preventDefault(); this.readForms();
             try {
@@ -1652,6 +1660,7 @@ class WorkspaceApp {
             else if(event.key==='Escape'){event.preventDefault();this.cancelBatchInline();}
         });
         document.getElementById('app-root').addEventListener('input', event => {
+            if(event.target.closest?.('#collaboration-dialog'))return;
             if(event.target.matches?.('[data-inline-input]')){if(this.batchInlineEdit&&!this.batchInlineEdit.busy)this.batchInlineEdit.value=WorkspaceApp.readCalendarInput(event.target);return;}
             if(event.target.id==='batch-search'){if(this.batchInlineEdit&&this.batchInlineEdit.workspace===this.state){event.target.value=this.batchSearch||'';return;}this.batchSearch=event.target.value;this.batchPage=0;this.refreshBatchBrowser();return;}
             if (event.target.id === 'history-search') { this.search = event.target.value; this.historyPage = 0; this.renderHistoryList(); return; }
@@ -1670,6 +1679,7 @@ class WorkspaceApp {
             text.dispatchEvent(new Event('change',{bubbles:true}));
         });
         document.getElementById('app-root').addEventListener('change', async event => {
+            if(event.target.closest?.('#collaboration-dialog'))return;
             if(event.target.dataset?.datePreference){const key=event.target.dataset.datePreference,value=event.target.value;if((key==='dateFormat'&&['auto','dmy','mdy','iso'].includes(value))||(key==='timeZone'&&DateUI.validTimeZone(value))){this.readForms();this.prefs[key]=value;this.persistPreferences();this.render(key+'-button');}return;}
             if(event.target.id==='batch-select-all'||event.target.dataset?.batchSelect!==undefined){this.toggleBatchSelection(event.target);return;}
             if(event.target.matches?.('[data-inline-input]')){if(this.batchInlineEdit&&!this.batchInlineEdit.busy)this.batchInlineEdit.value=WorkspaceApp.readCalendarInput(event.target);return;}
@@ -1833,23 +1843,10 @@ class WorkspaceApp {
     }
     updateToast(){const el=document.getElementById('toast');if(el){el.textContent=this.toastKey?(this.t(this.toastKey)===this.toastKey?this.t('error'):this.t(this.toastKey)):'';el.setAttribute('role',this.toastIsError?'alert':'status');}}
     toast(key,error=false) { this.toastKey=key;this.toastIsError=error;this.updateToast();clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>{this.toastKey=null;this.updateToast();},6500); }
-    async action(action,button) {
-        if(action==='mass-csv-export'){await this.massCSVExport(button);return;}
-        if(action==='mass-csv-backup-save'){await this.massCSVBackupSave(button);return;}
-        if(action.startsWith('mass-csv')){await this.massCSVAction(action,button);return;}
-        if(action==='start-context-tour'){this.startContextTour();return;}
-        if(action==='dismiss-update-notice'){this.dismissUpdateNotice();return;}
-        if(this.batchDeleting||this.batchInlineEdit?.busy)return;
-        if(action==='batch-inline-open'){this.openBatchInline(Number(button.dataset.index),button.dataset.field);return;}
-        if(action==='batch-inline-save'){await this.saveBatchInline();return;}
-        if(action==='batch-inline-cancel'){this.cancelBatchInline();return;}
-        if(this.batchInlineEdit&&this.batchInlineEdit.workspace===this.state&&this.batchInlineEdit.entry===this.state.batch[this.batchInlineEdit.index]){this.toast('batchInlineFinish',true);return;}
-        if(action==='batch-kpi-filter'){if(!button.disabled)this.setBatchKpiFilter(button.dataset.value);return;}
-        this.readForms();
-        if(action==='collaboration-account'){
-            if(!globalThis.CollaborationAccountPanel||!globalThis.supabase?.createClient||!globalThis.CollaborationClient)return;
-            const dialog=document.getElementById('collaboration-dialog');if(!dialog)return;
-            button.closest?.('dialog')?.close();
+    openCollaborationPage(button){
+        if(!globalThis.CollaborationAccountPanel||!globalThis.supabase?.createClient||!globalThis.CollaborationClient)return;
+        const dialog=document.getElementById('collaboration-dialog');if(!dialog)return;
+        button?.closest?.('dialog')?.close();
             this.accountPanel??=new globalThis.CollaborationAccountPanel(dialog,Object.freeze({
                 empty:()=>({...this.emptyDraft('who'),careProtocol:''}),
                 form:d=>WorkspaceApp.collaborationFragment(this.formHTML('collab-entry',d)),
@@ -1882,8 +1879,27 @@ class WorkspaceApp {
                 result:e=>WorkspaceApp.collaborationFragment(this.resultsHTML(e,false,true)),
                 label:k=>this.t(k)
             }));
-            this.accountPanel.open(this.prefs.language,button.isConnected?button:document.getElementById('menu-button'));return;
+        if(this.page!=='collaboration'){this.page='collaboration';this.render('main');}
+        const host=document.getElementById('collaboration-page');
+        this.accountPanel.open(this.prefs.language,document.getElementById('collaboration-entry-button'),host);
+    }
+    async action(action,button) {
+        if(action==='mass-csv-export'){await this.massCSVExport(button);return;}
+        if(action==='mass-csv-backup-save'){await this.massCSVBackupSave(button);return;}
+        if(action.startsWith('mass-csv')){await this.massCSVAction(action,button);return;}
+        if(action==='start-context-tour'){this.startContextTour();return;}
+        if(action==='dismiss-update-notice'){this.dismissUpdateNotice();return;}
+        if(this.batchDeleting||this.batchInlineEdit?.busy)return;
+        if(action==='batch-inline-open'){this.openBatchInline(Number(button.dataset.index),button.dataset.field);return;}
+        if(action==='batch-inline-save'){await this.saveBatchInline();return;}
+        if(action==='batch-inline-cancel'){this.cancelBatchInline();return;}
+        if(this.batchInlineEdit&&this.batchInlineEdit.workspace===this.state&&this.batchInlineEdit.entry===this.state.batch[this.batchInlineEdit.index]){this.toast('batchInlineFinish',true);return;}
+        if(action==='batch-kpi-filter'){if(!button.disabled)this.setBatchKpiFilter(button.dataset.value);return;}
+        this.readForms();
+        if(action==='collaboration-account'||action==='page'&&button.dataset.page==='collaboration'||action==='header-page'&&button.dataset.value==='collaboration'){
+            this.openCollaborationPage(button);return;
         }
+        if(this.page==='collaboration'&&['page','header-page'].includes(action)&&this.accountPanel&&!this.accountPanel.leavePage())return;
         if(action==='batch-delete-row'||action==='batch-delete-selected'){await this.deleteBatchRows(action==='batch-delete-row'?[Number(button.dataset.index)]:[...this.batchSelectionSet()]);return;}
         button.closest?.('.mobile-actions-dialog')?.close();
         if(['new','page'].includes(action))button.closest?.('.mobile-navigation-dialog')?.close();
@@ -1913,7 +1929,7 @@ class WorkspaceApp {
         else if(action==='close-header')document.getElementById('header-dialog').close();
         else if(action==='set-preference')this.setPreference(button.dataset.kind,button.dataset.value);
         else if(action==='header-page'){
-            if(!['single','batch','history','references','settings'].includes(button.dataset.value))return;
+            if(!['single','batch','history','references','collaboration','settings'].includes(button.dataset.value))return;
             const d=document.getElementById('header-dialog');d.dataset.opener='';d.close();
             this.page=button.dataset.value;if(this.page==='history'){this.historyPane='backup';this.sessions=await this.history.catalog();}this.render('main');
         }
