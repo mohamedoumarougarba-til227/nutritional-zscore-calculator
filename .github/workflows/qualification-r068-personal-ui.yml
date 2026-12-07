@@ -1,0 +1,39 @@
+name: R0.68 isolated personal volume and UI
+on:
+  push:
+    branches: [qualification/r068-personal-ui-20261207]
+permissions:
+  contents: read
+concurrency:
+  group: qualification-r068-personal-ui
+  cancel-in-progress: false
+jobs:
+  personal-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [volume-1000000, ui-layout]
+    env:
+      QUAL_SCOPE: ${{ matrix.scope }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Verify exact signed application baseline
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor 5dd06f508c47e7199f71267ae9bbf83d642db9e3 HEAD
+          test -z "$(git diff --name-only 5dd06f508c47e7199f71267ae9bbf83d642db9e3 HEAD -- src supabase tools package.json package-lock.json)"
+          node -e "const m=require('./src/release-manifest.json');if(m.id!=='03c509cb6a5dfa6875a474b9d5e60832792c50e0754d0efdf23fd38d7076ffc3')process.exit(1)"
+      - name: Measure available runner resources
+        run: |
+          df -h /
+          free -m
+      - name: Exact shell volume or UI qualification
+        run: node .github/qualification/r068-personal-ui.mjs
