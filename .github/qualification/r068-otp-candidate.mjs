@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync} from 'node:fs';
+function once(s,from,to){assert.equal(s.split(from).length,2,'candidate anchor mismatch');return s.replace(from,()=>to);}
+const c='src/js/services/collaboration-client.js',p='src/js/components/collaboration-account.js',t='tools/public-tests/collaboration-client.test.cjs';
+let s=readFileSync(c,'utf8');
+s=once(s,"const otpValue=v=>typeof v==='string'&&/^\\d{6}$/.test(v);","const otpValue=v=>typeof v==='string'&&/^\\d{6}$/.test(v);\nconst emailOtpValue=v=>typeof v==='string'&&/^[0-9]{6,10}$/.test(v);");
+s=once(s,"emailValue(email)&&otpValue(code)&&['signup','recovery'].includes(purpose)","emailValue(email)&&emailOtpValue(code)&&['signup','recovery'].includes(purpose)");
+writeFileSync(c,s);
+s=readFileSync(p,'utf8');
+const hints=['Code à 6–10 chiffres','6–10 digit code','رمز من 6 إلى 10 أرقام'];
+const errors=['Code incorrect ou expiré. Vérifiez le dernier courriel reçu ou demandez un nouveau code.','Incorrect or expired code. Check the latest email or request a new code.','الرمز غير صحيح أو منتهي الصلاحية. تحقق من أحدث رسالة أو اطلب رمزًا جديدًا.'];
+let count=0;
+s=s.replace(/"codeHint":"000000"/g,()=>{const i=count++;return '"codeHint":"000000","emailCodeHint":'+JSON.stringify(hints[i])+',"emailCodeError":'+JSON.stringify(errors[i]);});
+assert.equal(count,3);
+s=once(s,"input.pattern=key==='nonce'?'(?:[0-9]{6}|[0-9]{8})':'[0-9]{6}';input.placeholder=this.#t('codeHint');","input.pattern=key==='code'?'[0-9]{6,10}':key==='nonce'?'(?:[0-9]{6}|[0-9]{8})':'[0-9]{6}';input.placeholder=this.#t(key==='code'?'emailCodeHint':'codeHint');if(key==='code'){const hint=this.#el('span',this.#t('emailCodeHint'),'hint');hint.id='collab-email-code-hint';row.append(hint);input.setAttribute('aria-describedby',hint.id);}");
+s=once(s,"['code','text','',true,6,'one-time-code']","['code','text','',true,10,'one-time-code']");
+s=once(s,"        if(['mfa_required','mfa_verification_failed','otp_expired','unverified_session','invalid_factor'].includes(key))","        if(key==='otp_expired'&&['verifySignup','verifyRecovery'].includes(this.#view))return 'emailCodeError';\n        if(['mfa_required','mfa_verification_failed','otp_expired','unverified_session','invalid_factor'].includes(key))");
+writeFileSync(p,s);
+s=readFileSync(t,'utf8');
+s+='\n'+"test('email OTP supports all provider lengths with leading zeros, TOTP and nonce stay strict',async()=>{\n for(const purpose of ['signup','recovery'])for(const n of [6,7,8,9,10]){\n  const {client,calls}=fixture();const token='0'+'1'.repeat(n-1);\n  await client.verifyEmailCode('test@example.invalid',token,purpose);\n  assert.equal(calls.find(x=>x[0]==='otp')[1].token,token);\n  assert.equal(calls.find(x=>x[0]==='otp')[1].type,purpose==='signup'?'email':'recovery');\n }\n for(const code of ['12345','12345678901','12 3456','12345a','１２３４５６',123456]){\n  const {client,calls}=fixture();await assert.rejects(client.verifyEmailCode('test@example.invalid',code,'signup'),{code:'invalid_input'});assert.equal(calls.length,0);\n }\n const {client,calls}=fixture();await client.signIn('test@example.invalid','test-password');\n for(const n of [7,8,9,10])await assert.rejects(client.verifyTotp(factor,'1'.repeat(n)),{code:'invalid_input'});\n assert.equal(calls.filter(x=>x[0]==='verify').length,0);\n await client.verifyTotp(factor,'012345');assert.equal(client.state.phase,'ready');\n for(const n of [7,9,10])await assert.rejects(client.changePassword('new-test-password','1'.repeat(n)),{code:'invalid_input'});\n});\n";
+writeFileSync(t,s);
+console.log('Candidate email OTP 6–10, TOTP unchanged, nonce unchanged, localized help and expiry');

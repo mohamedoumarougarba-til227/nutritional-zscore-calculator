@@ -1,11 +1,11 @@
-name: R0.72 session automatic encrypted backups and activity browser
+name: R0.72 combined OTP, email change, activity and session backup
 on:
   push:
-    branches: [qualification/r072-backup-session-20261207]
+    branches: [qualification/r072-integrated-20261207]
 permissions:
   contents: read
 concurrency:
-  group: qualification-r072-backup-session
+  group: qualification-r072-integrated
   cancel-in-progress: false
 jobs:
   auth-http:
@@ -104,9 +104,11 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f .github/qualification/r072-activity-detail.sql
           psql -X -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema';" >/dev/null
           sleep 2
-      - name: Apply compatible activity and backup candidates, rebuild and test
+      - name: Apply four compatible candidates, rebuild and test
         run: |
           node .github/qualification/r072-activity-detail-candidate.mjs
+          node .github/qualification/r068-otp-candidate.mjs
+          node .github/qualification/r072-account-email-candidate.mjs
           node .github/qualification/r072-backup-session-candidate.mjs
           npm ci --ignore-scripts --no-audit --no-fund
           npm run build:release
