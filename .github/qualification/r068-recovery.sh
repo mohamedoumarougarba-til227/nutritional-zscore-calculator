@@ -31,7 +31,8 @@ test "$(docker inspect --format '{{.Id}}' "$db")" != "$source_id"
 test "$(psql -XAt -c "select count(*) from pg_namespace where nspname='zscore_private'")" = 0
 test "$(psql -XAt -c 'select count(*) from auth.users')" = 0
 psql -X -v ON_ERROR_STOP=1 -c 'create database zscore_recovery template template0' >/dev/null
-if ! docker exec -i "$db" pg_restore -U postgres -d zscore_recovery --exit-on-error < "$dir/source.dump" > "$dir/restore.log" 2>&1; then
+test "$(docker exec -u postgres "$db" psql -U supabase_admin -d postgres -XAt -c "select rolsuper from pg_roles where rolname=current_user")" = t
+if ! docker exec -i -u postgres "$db" pg_restore -U supabase_admin -d zscore_recovery --exit-on-error < "$dir/source.dump" > "$dir/restore.log" 2>&1; then
   echo 'FAIL logical database restore into clean destination; inspect limited error class'
   grep -E 'pg_restore: error:' "$dir/restore.log" | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/[redacted]/g' | cut -c1-240 | head -3
   exit 1
