@@ -139,6 +139,51 @@ try{
   assert.equal(overview.total_services,2);
   await rpc('collab_platform_management_overview',{},token,denied);
   pass('Management overview and platform isolation');
+  const observation={schemaVersion:1,growthProfile:'who',ageMode:'months',measurementDate:'2026-11-01',ageYears:2,ageMonths:3,gender:'F',position:'H',oedema:'n',weight:12000,height:88,muac:130,careProtocol:'niger2025',maternalRisk:'n'};
+  const memberToken=member.token,loc={...sc,target_lot:lot},created=[];
+  for(let i=0;i<3;i++){
+    const args={...loc,subject_key:randomUUID(),visit_key:randomUUID(),observation,request_key:randomUUID()};
+    const c=await rpc('collab_create_shared_contribution',args,memberToken);
+    assert.deepEqual(await rpc('collab_create_shared_contribution',args,memberToken),c);
+    assert.equal(c.revision,1);
+    const submit={...loc,target_contribution:c.id,operation:'submit',expected_revision:1,new_observation:null,reason:null,request_key:randomUUID()};
+    const submitted=await rpc('collab_change_shared_contribution_in_lot',submit,memberToken);
+    assert.deepEqual(await rpc('collab_change_shared_contribution_in_lot',submit,memberToken),submitted);
+    created.push(c.id);
+  }
+  const d=new Date().toISOString().slice(0,10),feed={...sc,from_date:d,page_size:2,after_kind:null,after_object:null,after_revision:null};
+  const reviewerFeed=await rpc('collab_service_notification_page',feed,token);
+  assert.equal(reviewerFeed.pending_contributions,3);
+  for(const id of created){
+    const decide={...loc,target_contribution:id,operation:'validate',expected_revision:2,new_observation:null,reason:'Synthetic validation',request_key:randomUUID()};
+    await rpc('collab_change_shared_contribution_in_lot',decide,memberToken,denied);
+    const decision=await rpc('collab_change_shared_contribution_in_lot',decide,token);
+    assert.deepEqual(await rpc('collab_change_shared_contribution_in_lot',decide,token),decision);
+  }
+  pass('Three contributions, exact replay, submit and independent validation');
+  const page=await rpc('collab_service_notification_page',feed,memberToken);
+  assert.equal(page.unread_count,3);assert.equal(page.items.length,2);assert.equal(page.truncated,true);
+  const last=page.items.at(-1),first=page.items[0];
+  const second=await rpc('collab_service_notification_page',{...feed,after_kind:last.kind,after_object:last.object_id,after_revision:last.revision},memberToken);
+  assert.equal(second.items.length,1);assert.equal(new Set([...page.items,...second.items].map(x=>x.object_id)).size,3);
+  const mark={...sc,event_kind:first.kind,event_object:first.object_id,event_revision:first.revision,mark_read:true};
+  await rpc('collab_set_service_notification_read',mark,memberToken);
+  await rpc('collab_set_service_notification_read',mark,memberToken);
+  await rpc('collab_set_service_notification_preference',{...sc,only_unread:true},memberToken);
+  const unread=await rpc('collab_service_notification_page',{...feed,page_size:50},memberToken);
+  assert.equal(unread.unread_count,2);assert.equal(unread.only_unread,true);assert.equal(unread.items.length,2);
+  assert.equal((await rpc('collab_service_notification_page',feed,token)).only_unread,false);
+  await rpc('collab_service_notification_page',feed,outsider.token,denied);
+  pass('Notifications paginated, exact read markers, preferences scoped by account');
+  const transferArgs={...loc,items:[{subject_key:randomUUID(),visit_key:randomUUID(),observation},{subject_key:randomUUID(),visit_key:randomUUID(),observation}],request_key:randomUUID()};
+  const transfer=await rpc('collab_submit_personal_transfer',transferArgs,memberToken);
+  assert.equal(transfer.status,'pending');assert.deepEqual(await rpc('collab_submit_personal_transfer',transferArgs,memberToken),transfer);
+  const review={...loc,target_transfer:transfer.id,accepted_ordinals:[2],reason:'Synthetic partial decision',request_key:randomUUID()};
+  await rpc('collab_review_personal_transfer',review,memberToken,denied);
+  const decision=await rpc('collab_review_personal_transfer',review,token);
+  assert.equal(decision.status,'partial');assert.equal(decision.accepted_count,1);assert.equal(decision.refused_count,1);
+  assert.deepEqual(await rpc('collab_review_personal_transfer',review,token),decision);
+  pass('Personal transfer, independent partial decision and idempotency');
   await grant(member.id,{read_own:false,read_all:false,contribute:false,review:false,export:false,restore:false});
   await rpc('collab_create_shared_lot',{...lotArgs,request_key:randomUUID()},member.token,denied);
   const {result:fresh}=await http('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:owner.refresh}});

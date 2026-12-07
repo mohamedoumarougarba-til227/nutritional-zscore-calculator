@@ -62,6 +62,15 @@ jobs:
           setval('auth.mfa.totp','verify_enabled','true')
           setval('auth.rate_limit','email_sent','30')
           setval('db.seed','enabled','false')
+          setval('auth.email','otp_length','6')
+          templates=Path('supabase/templates')
+          templates.mkdir(exist_ok=True)
+          (templates/'confirmation.html').write_text('<p>ZSCORE_CODE: {{ .Token }}</p><a href="{{ .ConfirmationURL }}">Confirm</a>')
+          if '[auth.email.template.confirmation]' not in s:
+              s+='\n[auth.email.template.confirmation]\nsubject = "Synthetic confirmation"\ncontent_path = "./supabase/templates/confirmation.html"\n'
+          else:
+              setval('auth.email.template.confirmation','subject','"Synthetic confirmation"')
+              setval('auth.email.template.confirmation','content_path','"./supabase/templates/confirmation.html"')
           p.write_text(s)
           PY
           supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > "$RUNNER_TEMP/zscore-start.log" 2>&1 || { echo "Local stack failed to start"; tail -n 15 "$RUNNER_TEMP/zscore-start.log" | grep -Ei 'error|failed|unhealthy|no space' | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/[redacted]/g' || true; exit 1; }
@@ -100,6 +109,9 @@ jobs:
       - name: Real Auth MFA Mailpit and PostgREST contracts
         if: steps.schema.outcome == 'success' && !cancelled()
         run: node .github/qualification/r060-auth-http.mjs
+      - name: Actual collaboration panel with browser and email OTP
+        if: steps.schema.outcome == 'success' && !cancelled()
+        run: node .github/qualification/r060-browser.mjs
       - name: Close synthetic gate and stop isolated stack
         if: always()
         run: |
