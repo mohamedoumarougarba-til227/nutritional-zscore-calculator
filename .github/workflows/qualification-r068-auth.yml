@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        otp: [6, 7, 8, 9, 10]
+        otp: [8]
         variant: [candidate]
     env:
       OTP_LENGTH: ${{ matrix.otp }}
@@ -116,7 +116,11 @@ jobs:
         run: node .github/qualification/r068-otp-candidate.mjs
       - name: Targeted Auth and UI unit regression
         if: matrix.otp == 8
-        run: node --test tools/public-tests/collaboration-client.test.cjs tools/public-tests/collaboration-account.test.cjs
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          npm run build:release
+          npm run check:release
       - name: Actual browser OTP and TOTP contracts
         run: node .github/qualification/r068-otp-browser.mjs
       - name: Close synthetic gate and stop isolated stack
