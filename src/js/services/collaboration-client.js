@@ -1426,6 +1426,27 @@ class CollaborationClient {
             finally{this.#clearSavedSession();this.#discard();}
         });
     }
+    async rpcReadGroup(reads){
+        // Only non-clinical dashboard metadata. One fresh provider identity check for this bounded group.
+        // Each RPC still independently enforces session, role and organization authorization in PostgreSQL.
+        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_my_quota_summary','collab_platform_is_admin']);
+        assert(Array.isArray(reads)&&reads.length>0&&reads.length<=3&&reads.every(r=>Array.isArray(r)&&r.length===2&&allowed.has(r[0])),'unsupported_operation');
+        const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]);
+        return this.#exclusive(async()=>{
+            assert(this.#state.phase==='ready','mfa_required');
+            const account=this.#state.accountId,state=await this.#inspect();
+            assert(state.accountId===account&&state.phase==='ready','mfa_required');
+            const sdk=this.#client();
+            const results=await Promise.allSettled(requests.map(async([name,payload])=>{
+                let result;try{result=await sdk.rpc(name,payload);}catch{throw fail('request_failed');}
+                if(result?.error)throw rpcError(result.error);
+                assert(result&&Object.hasOwn(result,'data'),'request_failed');return result.data;
+            }));
+            const rejected=results.find(r=>r.status==='rejected');if(rejected)throw rejected.reason;
+            assert(this.#state.accountId===account&&this.#state.phase==='ready','mfa_required');
+            return results.map(r=>r.value);
+        });
+    }
     async rpc(name,args={}){
         const payload=validatedRpc(name,args);
         return this.#exclusive(async()=>{

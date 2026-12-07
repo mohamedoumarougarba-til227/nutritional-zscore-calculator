@@ -1884,7 +1884,7 @@ class WorkspaceApp {
     }
     syncCollaborationAvatar(){
         const phase=this.accountPanel?.sessionStatus||'signed_out';
-        for(const button of document.querySelectorAll('.collab-avatar'))button.dataset.session=phase;
+        for(const button of document.querySelectorAll?.('.collab-avatar')||[])button.dataset.session=phase;
     }
     openCollaborationPage(button){
         if(!this.ensureCollaborationPanel())return;
