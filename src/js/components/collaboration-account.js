@@ -659,6 +659,7 @@ function accountPasswordStrength(value){
     if(value.length>=16&&unique>=10||value.length>=12&&unique>=8&&groups>=3)return 3;
     return value.length>=10&&unique>=5||value.length>=8&&unique>=6&&groups>=2?2:1;
 }
+for(const [lang,copy] of Object.entries({"fr":{"optionalMfa":"Configurer la double authentification (facultatif)","optionalMfaHelp":"La double authentification est facultative. Vous pouvez utiliser votre espace sans l’activer. Si vous l’activez, votre code sera demandé à la connexion."},"en":{"optionalMfa":"Set up two-factor authentication (optional)","optionalMfaHelp":"Two-factor authentication is optional. You can use your workspace without it. If enabled, your code will be requested at sign-in."},"ar":{"optionalMfa":"إعداد المصادقة الثنائية (اختياري)","optionalMfaHelp":"المصادقة الثنائية اختيارية. يمكنك استخدام مساحة العمل دون تفعيلها. إذا فعلتها فسيُطلب رمزك عند تسجيل الدخول."}}))Object.assign(labels[lang],copy);
 class CollaborationAccountPanel{
     #dialog;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#toastTimer=null;#infoTimer=null;#activeInfo=null;#activeInfoTip=null;#backdropPointer=false;#mfaDeferred=false;#orgCreateOpen=false;#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
     #members=[];#memberCursor=null;#memberTarget=null;#membersOpen=false;#memberService=null;
@@ -875,7 +876,7 @@ class CollaborationAccountPanel{
             const setup=this.#el('div','','collab-qr-setup');const fallback=this.#el('p',this.#t('qrUnavailable'),'hint');fallback.hidden=!!this.#enrollment.qr;if(this.#enrollment.qr){const img=this.#el('img','','collab-qr');img.alt=this.#t('qrAlt');img.referrerPolicy='no-referrer';img.addEventListener('error',()=>{img.remove();fallback.hidden=false;},{once:true});img.src=this.#enrollment.qr;setup.append(img);}setup.append(fallback);
             const manual=this.#el('div','','collab-manual-key');manual.append(this.#el('span',this.#t('manualKey'),'hint'));const code=this.#el('code',this.#enrollment.secret,'collab-secret');code.dir='ltr';manual.append(code);setup.append(manual);body.append(setup);
             const form=this.#form(body,'verify',[['totp','text','',true,6,'one-time-code']],async d=>{await this.#client.verifyTotp(this.#enrollment.id,d.totp);await this.#afterAuth();});form.classList.add('collab-mfa-form');
-            const actions=this.#el('div','','collab-pair collab-mfa-actions'),submit=form.querySelector('.collab-submit');submit.before(actions);actions.append(submit);this.#button(actions,'cancel',()=>void this.#run(async()=>{await this.#client.cancelEnrollment();this.#enrollment=null;}));return;
+            const actions=this.#el('div','','collab-pair collab-mfa-actions'),submit=form.querySelector('.collab-submit');submit.before(actions);actions.append(submit);this.#button(actions,'cancel',()=>void this.#run(async()=>{await this.#client.cancelEnrollment();this.#enrollment=null;if(this.#view==='mfaSetup')this.#view='spaces';}));return;
         }
         if(this.#factors.length){
             const factors=this.#factors.slice(0,10);if(!factors.some(f=>f.id===this.#factorId))this.#factorId=factors[0].id;
@@ -2565,7 +2566,7 @@ class CollaborationAccountPanel{
         if(this.#platform)this.#button(body,'platform',()=>void this.#run(async()=>{this.#view='platform';await this.#loadAccounts(null);}));
         const security=this.#el('div','','collab-pair');body.append(security);this.#button(security,'changePassword',()=>this.#switch('password'));
         this.#button(security,'emailChangeTitle',()=>void this.#run(async()=>{this.#emailChange=await this.#client.emailChangeContext();this.#emailConfirmed.clear();this.#view='emailChange';}));
-        const more=this.#el('details','','collab-security-more');more.append(this.#el('summary',this.#t('accountSecurity')));this.#button(more,'logoutAll',()=>{if(this.#mayLeaveClinical()&&window.confirm(this.#t('logoutConfirm')))void this.#run(async()=>{this.#sessionRecovery.clear();try{await this.#client.signOut({allDevices:true});}finally{this.#afterSignout();}});});body.append(more);
+        const more=this.#el('details','','collab-security-more');more.append(this.#el('summary',this.#t('accountSecurity')));if(this.#client.state.aal==='aal1'){this.#p(more,this.#t('optionalMfaHelp'),'hint');this.#button(more,'optionalMfa',()=>void this.#run(async()=>{this.#factors=await this.#client.listFactors();this.#factorsLoaded=true;if(this.#factors.length)throw coded('mfa_required');this.#enrollment=await this.#client.enrollTotp();this.#view='mfaSetup';}));}this.#button(more,'logoutAll',()=>{if(this.#mayLeaveClinical()&&window.confirm(this.#t('logoutConfirm')))void this.#run(async()=>{this.#sessionRecovery.clear();try{await this.#client.signOut({allDevices:true});}finally{this.#afterSignout();}});});body.append(more);
     }
     async #loadAccounts(after){this.#accounts=safeRows(await this.#client.rpc('collab_platform_list_accounts',{after_user:after,page_size:PAGE}),'account');this.#accountCursor=after;this.#target=null;}
     async #loadPlatformOverview(){
@@ -2601,7 +2602,7 @@ class CollaborationAccountPanel{
         this.#button(body,'back',()=>this.#switch('spaces'));
     }
     #render(){
-        const d=this.#dialog;this.#hideInfo();d.classList.remove('collab-status-fallback');this.#backdropPointer=false;this.#clearToastTimer();clearInterval(this.#resendTimer);this.#resendTimer=null;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';d.classList.toggle('collab-auth-compact',this.#client.state.phase!=='ready'||['password','emailChange'].includes(this.#view));d.classList.toggle('collab-email-change',this.#client.state.phase==='ready'&&this.#view==='emailChange');
+        const d=this.#dialog;this.#hideInfo();d.classList.remove('collab-status-fallback');this.#backdropPointer=false;this.#clearToastTimer();clearInterval(this.#resendTimer);this.#resendTimer=null;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';d.classList.toggle('collab-auth-compact',this.#client.state.phase!=='ready'||['password','emailChange','mfaSetup'].includes(this.#view));d.classList.toggle('collab-email-change',this.#client.state.phase==='ready'&&this.#view==='emailChange');
         const top=this.#el('div','','dialog-top collab-top'),brand=this.#el('div','','collab-brand'),mark=this.#el('span','Z','brand-mark collab-mark'),name=this.#el('div'),h=this.#el('h2','Z-Score Niger');h.id='collaboration-dialog-title';mark.setAttribute('aria-hidden','true');name.append(h,this.#el('small',this.#t('brandSub')));brand.append(mark,name);top.append(brand);
         const actions=this.#el('div','','collab-header-actions');top.append(actions);const current=this.#client.state;if(current.phase==='signed_out'){const close=this.#button(actions,'close',()=>d.close());close.textContent='×';close.classList.add('collab-close');close.setAttribute('aria-label',this.#t('close'));close.title=this.#t('close');}else{if(current.aal==='aal2')actions.append(this.#info('ready','lock'));else if(this.#factorsLoaded&&!this.#factors.length)actions.append(this.#info('verifiedNoMfa','lockOff'));this.#iconButton(actions,'logout','logout',()=>this.#signOutLocal());}d.append(top);
         const body=this.#el('div','','dialog-body collab-body');d.append(body);
@@ -2614,6 +2615,7 @@ class CollaborationAccountPanel{
         if(state.phase==='signed_out')this.#signedOut(body);
         else{
             if(state.phase!=='ready')this.#mfa(body,state);
+            else if(this.#view==='mfaSetup'&&this.#enrollment)this.#mfa(body,state);
             else if(this.#view==='password')this.#password(body);
             else if(this.#view==='emailChange')this.#emailChangeView(body);
             else if(this.#view==='joinInvitation')this.#joinInvitation(body);

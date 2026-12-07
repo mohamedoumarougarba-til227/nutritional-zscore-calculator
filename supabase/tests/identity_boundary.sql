@@ -9,6 +9,9 @@ insert into auth.sessions(id,user_id,aal) values
 ('12000000-0000-4000-8000-000000000001','11000000-0000-4000-8000-000000000001','aal2'),
 ('12000000-0000-4000-8000-000000000002','11000000-0000-4000-8000-000000000002','aal2'),
 ('12000000-0000-4000-8000-000000000003','11000000-0000-4000-8000-000000000003','aal1');
+-- Existing factor: this AAL1 session must still be refused for protected RPCs.
+insert into auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at) values
+('13000000-0000-4000-8000-000000000099','11000000-0000-4000-8000-000000000003','totp','verified',now(),now());
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"11000000-0000-4000-8000-000000000001","role":"authenticated","session_id":"12000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
 do $$
