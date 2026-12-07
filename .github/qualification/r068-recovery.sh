@@ -10,14 +10,16 @@ db=$(docker ps --format '{{.Names}}' | grep '^supabase_db_zscore-r060-ci$')
 test -n "$db"
 source_id=$(docker inspect --format '{{.Id}}' "$db")
 cat > "$dir/catalog.sql" <<'SQL'
-SELECT n.nspname||'.'||c.relname||'|'||c.relkind::text||'|'||c.relrowsecurity::text||'|'||coalesce(c.relacl::text,'') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','zscore_private') AND c.relkind IN ('r','p','v','m','S') ORDER BY 1;
-SELECT n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')|'||p.prosecdef::text||'|'||coalesce(p.proacl::text,'')||'|'||md5(pg_get_functiondef(p.oid)) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','zscore_private') AND p.prokind='f' ORDER BY 1;
+SELECT n.nspname||'.'||c.relname||'|'||c.relkind::text||'|'||c.relrowsecurity::text||'|'||c.relforcerowsecurity::text||'|'||pg_get_userbyid(c.relowner)||'|'||coalesce((SELECT string_agg(concat_ws(':',pg_get_userbyid(a.grantor),CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,a.privilege_type,a.is_grantable),',' ORDER BY a.grantor,a.grantee,a.privilege_type,a.is_grantable) FROM aclexplode(coalesce(c.relacl,acldefault(CASE WHEN c.relkind='S' THEN 's'::"char" ELSE 'r'::"char" END,c.relowner))) a),'') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','zscore_private') AND c.relkind IN ('r','p','v','m','S') ORDER BY 1;
+SELECT n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')|'||p.prosecdef::text||'|'||pg_get_userbyid(p.proowner)||'|'||coalesce((SELECT string_agg(concat_ws(':',pg_get_userbyid(a.grantor),CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,a.privilege_type,a.is_grantable),',' ORDER BY a.grantor,a.grantee,a.privilege_type,a.is_grantable) FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a),'')||'|'||md5(pg_get_functiondef(p.oid)) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','zscore_private') AND p.prokind='f' ORDER BY 1;
 SELECT schemaname||'.'||tablename||'|'||policyname||'|'||roles::text||'|'||cmd||'|'||coalesce(qual,'')||'|'||coalesce(with_check,'') FROM pg_policies WHERE schemaname IN ('public','zscore_private') ORDER BY 1;
 SELECT n.nspname||'.'||c.conname||'|'||pg_get_constraintdef(c.oid) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname IN ('public','zscore_private') ORDER BY 1;
 SQL
 cat > "$dir/data.sql" <<'SQL'
 SELECT format('SELECT %L, count(*), coalesce(md5(string_agg(md5(to_jsonb(t)::text),'''' ORDER BY md5(to_jsonb(t)::text))),'''') FROM %I.%I t;',schemaname||'.'||tablename,schemaname,tablename) FROM pg_tables WHERE schemaname IN ('public','zscore_private','auth') ORDER BY schemaname,tablename \gexec
 SQL
+# Stop only the disposable source Auth/REST containers to freeze background writes.
+docker stop supabase_auth_zscore-r060-ci supabase_rest_zscore-r060-ci >/dev/null
 psql -XqAt -v ON_ERROR_STOP=1 -f "$dir/catalog.sql" > "$dir/catalog-before"
 psql -XqAt -v ON_ERROR_STOP=1 -f "$dir/data.sql" > "$dir/data-before"
 docker exec "$db" pg_dump -U postgres -d postgres -Fc > "$dir/source.dump" 2>"$dir/dump-error"
@@ -39,8 +41,15 @@ if ! docker exec -i -u postgres "$db" pg_restore -U supabase_admin -d zscore_rec
 fi
 PGDATABASE=zscore_recovery psql -XqAt -v ON_ERROR_STOP=1 -f "$dir/catalog.sql" > "$dir/catalog-after"
 PGDATABASE=zscore_recovery psql -XqAt -v ON_ERROR_STOP=1 -f "$dir/data.sql" > "$dir/data-after"
-cmp "$dir/catalog-before" "$dir/catalog-after"
-cmp "$dir/data-before" "$dir/data-after"
+if ! cmp "$dir/catalog-before" "$dir/catalog-after"; then
+  diff -u "$dir/catalog-before" "$dir/catalog-after" | head -80 || true
+  exit 1
+fi
+if ! cmp "$dir/data-before" "$dir/data-after"; then
+  echo 'FAIL table content comparison; only synthetic counts and digests below'
+  diff -u "$dir/data-before" "$dir/data-after" | head -60 || true
+  exit 1
+fi
 test "$(PGDATABASE=zscore_recovery psql -XAt -c 'select synthetic_enabled from zscore_private.clinical_gate')" = f
 test "$(PGDATABASE=zscore_recovery psql -XAt -c "select count(*) from zscore_private.restore_terminal_outcomes where outcome='abandoned'")" -gt 0
 test "$(PGDATABASE=zscore_recovery psql -XAt -c "select count(*) from zscore_private.restore_terminal_outcomes where outcome='published'")" -gt 0
