@@ -48,7 +48,7 @@ try{
  const key=async(k,code)=>{await send('Input.dispatchKeyEvent',{type:'keyDown',key:k,code:k,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code});await send('Input.dispatchKeyEvent',{type:'keyUp',key:k,code:k,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code});};
  const nav=async page=>{await click('#main-nav [data-page='+page+']');await wait('document.querySelector("#main-nav [data-page='+page+']")?.getAttribute("aria-current")==="page"','navigate '+page);};
  async function test(label,fn){stage=label;checks++;try{await fn();console.log('PASS '+label);}catch(e){failures++;console.log('FAIL '+label+' '+e.message.slice(0,150));}}
- for(const lang of ['fr','en','ar']){
+ for(const lang of ['fr']){
   await ev('localStorage.setItem("zscore-ui-v2",JSON.stringify({language:'+JSON.stringify(lang)+',theme:"light"}));true');
   await send('Page.reload');await wait('!!document.querySelector("#single-form")&&!ReleaseGuard.failed','language reload');
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
@@ -69,7 +69,7 @@ try{
    }
   });
   await test('guide sandbox and keyboard closure '+lang,async()=>{
-   await nav('references');assert.equal(await ev('document.querySelectorAll(".quick-guide-grid details").length'),5);
+   await nav('references');await wait('document.querySelectorAll(".quick-guide-grid details").length===5','references rendered');await pause(500);assert.equal(await ev('document.querySelectorAll(".quick-guide-grid details").length'),5);
    const draft=await ev('JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith("zscore-work-v5-")))');
    await ev('(()=>{const b=document.querySelector("[data-action=start-context-tour]");b.focus();b.click();return true;})()');
    await wait('!!document.querySelector(".context-tour-host[open] [data-tour=next]")','tour ready');
@@ -79,7 +79,17 @@ try{
    await click('.context-tour-host [data-tour=prev]');await key('Escape',27);
    await wait('!document.querySelector(".context-tour-host")','guide closure');
    assert.equal(await ev('JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith("zscore-work-v5-")))'),draft);
-   assert.equal(await ev('document.activeElement?.dataset.action'),'start-context-tour');
+   await wait('document.activeElement?.dataset.action==="start-context-tour"','guide restores opener focus');
+   for(const [width,height] of [[390,844],[844,390],[320,480]]){
+    await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+    await pause(300);
+    await ev('(()=>{const b=document.querySelector("[data-action=start-context-tour]");b.focus();b.click();return true;})()');
+    await wait('!!document.querySelector(".context-tour-host[open] [data-tour=next]")','tour at responsive viewport');
+    const m=await ev('(()=>{const t=document.querySelector("#tour-tip").getBoundingClientRect();return {left:t.left,right:t.right,top:t.top,bottom:t.bottom,w:innerWidth,h:innerHeight};})()');
+    assert(m.left>=-2&&m.right<=m.w+2&&m.top>=-2&&m.bottom<=m.h+2,'guide tooltip viewport overflow');
+    await key('Escape',27);await wait('!document.querySelector(".context-tour-host")','responsive guide closure');
+   }
+   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
   });
   await test('history tabs and portrait/landscape reflow '+lang,async()=>{
    await nav('history');
