@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 12410487,
-  "sha256": "223e8c171da411647ea014f67c0549b6ced36c4eecfc6abd198687a5a87d7e91",
+  "bytes": 12441159,
+  "sha256": "cf689a44f8243c5c1957267adc946163703fe21feb20569c260f669912b4f016",
   "files": [
     {
       "file": ".gitattributes",
@@ -423,8 +423,8 @@
     },
     {
       "file": "src/js/components/collaboration-account.js",
-      "bytes": 287276,
-      "sha256": "cd609382b61e26c3c0fd4b223ecb333b074ee2d8a0b87002919ca739ef0736b5"
+      "bytes": 289304,
+      "sha256": "ef7c2294023e14b46280d7807c61434ed47688c7c750ca1153137343fb512f82"
     },
     {
       "file": "src/js/components/growth-chart.js",
@@ -448,8 +448,8 @@
     },
     {
       "file": "src/js/services/collaboration-client.js",
-      "bytes": 101226,
-      "sha256": "9be8e27b52d9cbf2894538cd8858c2aaab43d016f1063f4074a9d6dabacde42b"
+      "bytes": 102652,
+      "sha256": "8cb673298f852fbe081fe7daeb504ee80e3bf7c2659b6474167d5295035bbce2"
     },
     {
       "file": "src/js/services/csv-manager.js",
@@ -677,6 +677,11 @@
       "sha256": "406a337beed0ce49480980e6b2479e0b7034e8b1778131f58fb69f3e1f4fadbe"
     },
     {
+      "file": "supabase/candidates/restore_terminal_outcomes.sql",
+      "bytes": 13588,
+      "sha256": "4d011daf357ddaaae8dca3283f1352c86df8c283d5e4b1ea2e1a265917d222e7"
+    },
+    {
       "file": "supabase/candidates/segmented_restore_publication.sql",
       "bytes": 20206,
       "sha256": "2caeb63e28ca3833ede6ef92dcc682c8562c13dd0eae82ab2fb96ea81b93496b"
@@ -892,6 +897,11 @@
       "sha256": "5b855577a8645545829a554a2d8c6e9a84cedc0af32b46f4e4bc084c3c2e1ce0"
     },
     {
+      "file": "supabase/tests/restore_terminal_outcomes_local.sql",
+      "bytes": 11136,
+      "sha256": "871dc145d62430e3cf3802f23a056d81772b65952e15a7e3cda156f88f3512a4"
+    },
+    {
       "file": "supabase/tests/scientific_evidence_closed.sql",
       "bytes": 4833,
       "sha256": "12630605bf7c8ff57f565f7eaf4731bec6236ec91e75d32cde8042d25af079fb"
@@ -968,8 +978,8 @@
     },
     {
       "file": "tools/git-sync-allowlist.json",
-      "bytes": 16546,
-      "sha256": "bb3ccf5214b0bf899255ee266a6d1d1321aa5e555daa57b96d0e416684aabf53"
+      "bytes": 16661,
+      "sha256": "83e3392a8fba9f6f3a73b8dea5023033dda23c52cb09f03e44f710f771461949"
     },
     {
       "file": "tools/public-tests/batch-correction.test.cjs",
@@ -988,8 +998,8 @@
     },
     {
       "file": "tools/public-tests/collaboration-client.test.cjs",
-      "bytes": 79693,
-      "sha256": "5ee781431920a87ce13a8e6320eeaad2c2e606a39d4d9798f6889d0b8ff43c8c"
+      "bytes": 81722,
+      "sha256": "cf94b68513401b798078f2e19c20937cbb5f78325a2a86e00ec20ebf69cadade"
     },
     {
       "file": "tools/public-tests/individual-report.test.cjs",
