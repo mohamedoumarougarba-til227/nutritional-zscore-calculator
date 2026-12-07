@@ -7,7 +7,7 @@ const ZSCORE_COLLAB_URL='https://gvzblriartwetmjbrmid.supabase.co';
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const safeText=(v,max)=>typeof v==='string'&&v.length<=max&&v.trim().length>0;
 const emailValue=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
-const passwordValue=(v,min=12)=>typeof v==='string'&&v.length>=min&&v.length<=128;
+const passwordValue=(v,min=8)=>typeof v==='string'&&v.length>=min&&v.length<=128;
 const otpValue=v=>typeof v==='string'&&/^\d{6}$/.test(v);
 const emailOtpValue=v=>typeof v==='string'&&/^[0-9]{6,10}$/.test(v);
 const fail=code=>Object.assign(new Error(code),{code});

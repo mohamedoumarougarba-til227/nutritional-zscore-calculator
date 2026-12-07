@@ -1407,3 +1407,15 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 #collaboration-dialog .collab-email-resend .collab-link{min-height:32px;padding:2px 0;text-align:end}
 @media(max-width:480px){.collab-email-confirm-row{grid-template-columns:1fr;gap:8px}.collab-email-confirm-row input{max-width:240px;justify-self:center}.collab-email-identity{text-align:start}#collaboration-dialog .collab-labeled-icon{gap:4px;padding:6px}}
 @media(max-width:360px){#collaboration-dialog .collab-org-heading h3{flex-basis:100%}#collaboration-dialog .collab-header-actions{gap:4px}.collab-brand h2{font-size:14px}}
+
+/* Account password advice is informational and distinct from encrypted file passwords. */
+#collaboration-dialog .collab-password-meter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;height:4px;margin-block-start:-5px}
+#collaboration-dialog .collab-password-meter[hidden],#collaboration-dialog .collab-password-strength[hidden]{display:none}
+.collab-password-meter span{border-radius:4px;background:var(--control-line)}
+.collab-password-meter[data-level="1"] span:first-child{background:var(--danger)}
+.collab-password-meter[data-level="2"] span:nth-child(-n+2){background:#b7791f}
+.collab-password-meter[data-level="3"] span{background:var(--accent)}
+.collab-password-strength{margin:0;font-size:12px;line-height:1.4}
+.collab-password-strength[data-level="1"]{color:var(--danger)}
+.collab-password-strength[data-level="2"]{color:var(--ink)}
+.collab-password-strength[data-level="3"]{color:var(--accent)}
