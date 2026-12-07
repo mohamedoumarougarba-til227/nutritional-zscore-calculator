@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [full-stack]
+        scope: [full-stack, exact-mail, otp-expiry]
     env:
       QUAL_SCOPE: ${{ matrix.scope }}
     steps:
@@ -90,9 +90,13 @@ jobs:
           else:
               setval('auth.email.template.confirmation','subject','"Synthetic confirmation"')
               setval('auth.email.template.confirmation','content_path','"./supabase/templates/confirmation.html"')
-          if os.environ['QUAL_SCOPE']=='exact-mail':
+          if os.environ['QUAL_SCOPE'] in ('exact-mail','otp-expiry'):
               setval('auth.email','otp_length','8')
               setval('auth.email','max_frequency','"1s"')
+              setval('auth.email','double_confirm_changes','true')
+              if os.environ['QUAL_SCOPE']=='otp-expiry':
+                  setval('auth.email','otp_expiry','30')
+                  setval('auth.email','max_frequency','"10s"')
               src=Path(os.environ['GITHUB_WORKSPACE'])/'docs/maintenance/auth-email-templates'
               subjects={lines[2]:lines[1] for block in (src/'SUJETS.txt').read_text().strip().split('\n\n') if len(lines:=block.splitlines())==3}
               assert len(subjects)==13
@@ -112,7 +116,7 @@ jobs:
           p.write_text(s)
           PY
           exclusions=()
-          if [ "$QUAL_SCOPE" = exact-mail ]; then exclusions=(-x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor); fi
+          if [ "$QUAL_SCOPE" != full-stack ]; then exclusions=(-x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor); fi
           supabase start "${exclusions[@]}" > "$RUNNER_TEMP/zscore-start.log" 2>&1 || { echo "Local stack failed to start"; tail -n 15 "$RUNNER_TEMP/zscore-start.log" | grep -Ei 'error|failed|unhealthy|no space' | sed -E 's/(eyJ|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/[redacted]/g' || true; exit 1; }
           umask 077
           supabase status -o json > "$RUNNER_TEMP/zscore-status.json"
@@ -124,7 +128,10 @@ jobs:
         run: node .github/qualification/r070-stack-extra.mjs
       - name: Actual confirmation and recovery with repository email templates
         if: matrix.scope == 'exact-mail'
-        run: node .github/qualification/r070-mail-extra.mjs
+        run: node .github/qualification/r071-mail-remaining.mjs
+      - name: Real expired OTP and resend cooldown
+        if: matrix.scope == 'otp-expiry'
+        run: node .github/qualification/r071-mail-remaining.mjs
       - name: Close synthetic gate and stop isolated stack
         if: always()
         run: |
