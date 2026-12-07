@@ -10,8 +10,8 @@ db=$(docker ps --format '{{.Names}}' | grep '^supabase_db_zscore-r060-ci$')
 test -n "$db"
 source_id=$(docker inspect --format '{{.Id}}' "$db")
 cat > "$dir/catalog.sql" <<'SQL'
-SELECT n.nspname||'.'||c.relname||'|'||c.relkind||'|'||c.relrowsecurity||'|'||coalesce(c.relacl::text,'') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','zscore_private') AND c.relkind IN ('r','p','v','m','S') ORDER BY 1;
-SELECT n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')|'||p.prosecdef||'|'||coalesce(p.proacl::text,'')||'|'||md5(pg_get_functiondef(p.oid)) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','zscore_private') AND p.prokind='f' ORDER BY 1;
+SELECT n.nspname||'.'||c.relname||'|'||c.relkind::text||'|'||c.relrowsecurity::text||'|'||coalesce(c.relacl::text,'') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','zscore_private') AND c.relkind IN ('r','p','v','m','S') ORDER BY 1;
+SELECT n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')|'||p.prosecdef::text||'|'||coalesce(p.proacl::text,'')||'|'||md5(pg_get_functiondef(p.oid)) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','zscore_private') AND p.prokind='f' ORDER BY 1;
 SELECT schemaname||'.'||tablename||'|'||policyname||'|'||roles::text||'|'||cmd||'|'||coalesce(qual,'')||'|'||coalesce(with_check,'') FROM pg_policies WHERE schemaname IN ('public','zscore_private') ORDER BY 1;
 SELECT n.nspname||'.'||c.conname||'|'||pg_get_constraintdef(c.oid) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname IN ('public','zscore_private') ORDER BY 1;
 SQL

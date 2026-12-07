@@ -87,7 +87,15 @@ async function configure(idx){
      assert.equal(await rpc('collab_accept_invitation',{invitation_id:inv,token_hex:tok.toString('hex'),profile_name:'Author'},author.token),org);
      await grant(sc,author.id,authorPerm,owner.token);
    }
-   const lot=await rpc('collab_create_shared_lot',{...sc,lot_name:'Synthetic load lot',request_key:randomUUID()},owner.token);
+   let lot;
+   if(k<30){lot=await rpc('collab_create_shared_lot',{...sc,lot_name:'Synthetic load lot',request_key:randomUUID()},owner.token);}
+   else{
+     const attempt=await rpc('collab_create_shared_lot',{...sc,lot_name:'Synthetic rate check',request_key:randomUUID()},owner.token,[500]);
+     assert.equal(attempt?.code,'54000');
+     assert.equal(pg("select count(*) from zscore_private.shared_lots where service_id="+quote(service)+"::uuid"),'0');
+     lot=pg("insert into zscore_private.shared_lots(organization_id,service_id,name,created_by,request_id,created_at) values("+quote(org)+"::uuid,"+quote(service)+"::uuid,'Synthetic historical lot',"+quote(owner.id)+"::uuid,gen_random_uuid(),now()-interval '2 hours') returning id");
+     pass('Existing rate limit rejects excess lot; separate historical SQL fixture seeded');
+   }
    services.push({...sc,target_lot:lot});
  }
  return {owner,author,org,services};
