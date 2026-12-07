@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync,mkdtempSync} from 'node:fs';
 import {randomUUID,randomBytes,createHmac} from 'node:crypto';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {join} from 'node:path';
 const status=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/zscore-status.json','utf8'));
@@ -10,6 +10,10 @@ assert(['localhost','127.0.0.1'].includes(api.hostname)&&api.port==='54321'&&api
 const key=status.PUBLISHABLE_KEY;
 assert(typeof key==='string'&&/^sb_publishable_[A-Za-z0-9_-]{16,256}$/.test(key),'local publishable key missing');
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
+const pg=sql=>execFileSync('psql',['-XqAt','-v','ON_ERROR_STOP=1','-c',sql],{encoding:'utf8',env:{...process.env,PGHOST:'127.0.0.1',PGPORT:'54322',PGDATABASE:'postgres',PGUSER:'postgres',PGPASSWORD:'postgres'}}).trim();
+const legacySha='972d7bc4e91ae20907f575d4310366c91491586b';
+const legacySource=execFileSync('git',['show',legacySha+':src/js/services/collaboration-client.js'],{encoding:'utf8'}).replace(/const ZSCORE_COLLAB_URL='[^']+';/,"const ZSCORE_COLLAB_URL='"+api.origin+"';");
+assert(!legacySource.includes('.supabase.co')&&legacySource.includes("const ZSCORE_COLLAB_URL='"+api.origin+"';"));
 const profile=mkdtempSync(join(process.env.RUNNER_TEMP,'zscore-browser-'));
 const files=new Map([
  ['/','<!doctype html><html lang="en"><meta charset="utf-8"><title>Synthetic collaboration panel</title><body><button id="open">Account</button><dialog id="panel"></dialog><script src="/sdk.js"></script><script src="/client.js"></script><script src="/panel.js"></script><script src="/harness.js"></script></body></html>'],
@@ -22,9 +26,12 @@ assert(files.get('/client.js').includes("const ZSCORE_COLLAB_URL='"+api.origin+"
 assert(files.get('/panel.js').includes('const PUBLISHABLE_KEY="'+key+'";'));
 assert(files.get('/panel.js').includes("const ORIGIN='"+api.origin+"';"));
 assert(!files.get('/panel.js').includes('.supabase.co')&&!files.get('/client.js').includes('.supabase.co'),'hosted API must not appear in served client/panel');
+files.set('/legacy-client.js',legacySource);
+files.set('/legacy.html','<!doctype html><html lang="en"><meta charset="utf-8"><title>Legacy R0.58 client fixture</title><script src="/sdk.js"></script><script src="/legacy-client.js"></script></html>');
+files.set('/current.html','<!doctype html><html lang="en"><meta charset="utf-8"><title>Current R0.60 client fixture</title><script src="/sdk.js"></script><script src="/client.js"></script></html>');
 const server=createServer((req,res)=>{
  const body=files.get(req.url);if(body===undefined){res.writeHead(404);return res.end();}
- res.writeHead(200,{'Content-Type':req.url==='/'?'text/html; charset=utf-8':'text/javascript; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self'; connect-src "+api.origin+"; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'",'Cache-Control':'no-store'});
+ res.writeHead(200,{'Content-Type':(req.url==='/'||req.url.endsWith('.html'))?'text/html; charset=utf-8':'text/javascript; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self'; connect-src "+api.origin+"; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'",'Cache-Control':'no-store'});
  res.end(body);
 });
 await new Promise(r=>server.listen(8542,'127.0.0.1',r));
@@ -81,9 +88,9 @@ try{
  const bytes=[];let bits=0,acc=0;
  for(const ch of secret.toUpperCase().replace(/=+$/,'')){const n='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(ch);assert(n>=0);acc=(acc<<5)|n;bits+=5;if(bits>=8){bits-=8;bytes.push((acc>>bits)&255);}}
  if(Date.now()%30000>25000)await pause(6000);
- const ctr=Buffer.alloc(8);ctr.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
- const h=createHmac('sha1',Buffer.from(bytes)).update(ctr).digest(),o=h[19]&15,code=String((h.readUInt32BE(o)&0x7fffffff)%1000000).padStart(6,'0');
- await submit({totp:code});
+ const currentCode=()=>{const ctr=Buffer.alloc(8);ctr.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));const h=createHmac('sha1',Buffer.from(bytes)).update(ctr).digest(),o=h[19]&15;return String((h.readUInt32BE(o)&0x7fffffff)%1000000).padStart(6,'0');};
+ let lastStep=Math.floor(Date.now()/30000);
+ await submit({totp:currentCode()});
  await wait('document.querySelector("input[name=profile]")!==null','AAL2 organizations view');
  console.log('PASS real browser SDK TOTP enrollment and challenge');
  stage='browser organization and service';
@@ -107,5 +114,98 @@ try{
  await wait('document.querySelector("input[name=password]")!==null','reload signed out');
  console.log('PASS FR/AR RTL, no persistent Auth token and logout/reload');
  console.log('RESULT 4 actual browser panel groups PASS');
+
+ stage='real browser journal and legacy client';
+ const invoke=async(fn,arg)=>evaluate('('+fn.toString()+')('+JSON.stringify(arg)+')');
+ const openClient=async(route)=>{
+   await send('Page.navigate',{url:'http://127.0.0.1:8542/'+route});
+   await wait('typeof CollaborationClient==="function"&&typeof CollaborationObservation==="object"','client scripts loaded');
+   await invoke(async ({email,password,key})=>{
+     window.dropTerminalResponse=false;
+     window.realClient=new CollaborationClient({publishableKey:key,createClient:(url,k,opts)=>supabase.createClient(url,k,{...opts,global:{fetch:async(input,init)=>{
+       const u=new URL(typeof input==='string'?input:input.url);
+       if(!['127.0.0.1','localhost'].includes(u.hostname)||u.port!=='54321'||u.protocol!=='http:')throw Error('nonlocal request');
+       const res=await fetch(input,init);
+       if(window.dropTerminalResponse&&u.pathname==='/rest/v1/rpc/collab_segmented_restore_terminal'&&res.ok){window.dropTerminalResponse=false;throw Error('synthetic lost response after successful real HTTP');}
+       return res;
+     }}})});
+     await realClient.signIn(email,password);
+     return realClient.state.phase;
+   },{email,password,key});
+   const factors=await evaluate('realClient.listFactors()');assert.equal(factors.length,1);
+   while(Math.floor(Date.now()/30000)===lastStep||Date.now()%30000>25000)await pause(500);
+   lastStep=Math.floor(Date.now()/30000);
+   const state=await invoke(async ({id,code})=>realClient.verifyTotp(id,code),{id:factors[0].id,code:currentCode()});
+   assert.equal(state.phase,'ready');return state.accountId;
+ };
+ const accountId=await openClient('current.html');
+ const accountState=await evaluate("(async()=>{const c=realClient,orgs=await c.rpc('collab_list_my_organizations',{after_id:null,page_size:100}),org=orgs.find(o=>o.name==='Browser synthetic organization').id,services=await c.rpc('collab_list_my_services',{target_org:org,after_id:null,page_size:100}),service=services.find(s=>s.name==='Browser synthetic service').id;return {org,service};})()");
+ const scope={kind:'organization',accountId,organizationId:accountState.org,serviceId:accountState.service};
+ await invoke(async(scope)=>{
+   const c=realClient,sc={target_org:scope.organizationId,target_service:scope.serviceId};
+   await c.rpc('collab_change_service_member',{...sc,target_user:scope.accountId,new_role:'manager',new_status:'active',expected_revision:0,reason:'Synthetic CI',request_key:crypto.randomUUID()});
+   const ctx=await c.rpc('collab_clinical_authorization_context',{...sc,target_user:scope.accountId});
+   await c.rpc('collab_set_clinical_authorization_checked',{...sc,target_user:scope.accountId,permissions:{read_own:true,read_all:true,contribute:true,review:true,export:true,restore:true},expected_revision:Number(ctx.authorization_revision),expected_org_revision:Number(ctx.org_revision),expected_service_revision:Number(ctx.service_revision),reason:'Synthetic CI',request_key:crypto.randomUUID()});
+ },scope);
+ assert.equal(pg('update zscore_private.clinical_gate set synthetic_enabled=true where singleton returning synthetic_enabled'),'t');
+ const record=await invoke(async(scope)=>{
+   const c=realClient,J=CollaborationObservation.SegmentedPublicationJournal,sc={target_org:scope.organizationId,target_service:scope.serviceId};
+   await c.rpc('collab_create_shared_lot',{...sc,lot_name:'Journal synthetic lot',request_key:crypto.randomUUID()});
+   async function plan(){
+     let f=await c.rpc('collab_begin_segmented_service_export',{...sc,request_key:crypto.randomUUID()});const head=f,frames=[f];
+     for(let i=1;i<=100;i++){f=await c.rpc('collab_next_segmented_service_export',{...sc,target_backup:head.backup_id,expected_sequence:i,previous_digest:f.digest});frames.push(f);if(f.kind==='manifest')break;}
+     if(f.kind!=='manifest')throw Error('manifest missing');
+     let stage=await c.rpc('collab_begin_segmented_service_restore',{...sc,request_key:crypto.randomUUID(),envelope:frames[0]});const sid=stage.session_id;
+     for(const envelope of frames.slice(1))stage=await c.rpc('collab_append_segmented_service_restore',{...sc,target_session:sid,envelope});
+     stage=await c.rpc('collab_confirm_segmented_service_restore',{...sc,target_session:sid,manifest_digest:stage.manifest_digest});
+     let p=await c.rpc('collab_begin_segmented_restore_plan',{...sc,target_session:sid,request_key:crypto.randomUUID()});
+     for(let i=0;p.phase!=='done'&&i<100;i++)p=await c.rpc('collab_next_segmented_restore_plan',{...sc,target_session:sid,target_plan:p.plan_id,expected_step:p.next_step,previous_digest:p.digest});
+     if(p.phase!=='done')throw Error('plan incomplete');return p;
+   }
+   const a=await plan(),b=await plan();
+   const record={refs:{target_session:a.session_id,target_plan:a.plan_id,expected_digest:a.digest,target_safety_session:b.session_id,target_safety_plan:b.plan_id,expected_safety_digest:b.digest,request_key:crypto.randomUUID()},manifest:a.manifest_digest,revision:a.target_revision,counts:Object.fromEntries(Object.entries(a.tables).map(([k,v])=>[k,v.missing]))};
+   await J.run(scope,async(saved,reserve)=>{if(saved)throw Error('unexpected journal');reserve(record);});
+   return record;
+ },scope);
+ const lost=await invoke(async({scope,record})=>{
+   const J=CollaborationObservation.SegmentedPublicationJournal;
+   window.dropTerminalResponse=true;
+   try{await J.terminal(realClient,scope,record,{abandon:true,confirmed:true});return 'unexpected_success';}catch(e){return e.code??'error';}
+ },{scope,record});
+ assert.notEqual(lost,'unexpected_success');
+ assert.equal(pg("select outcome from zscore_private.restore_terminal_outcomes where organization_id='"+scope.organizationId+"'::uuid and actor_id='"+scope.accountId+"'::uuid and request_id='"+record.refs.request_key+"'::uuid"),'abandoned');
+ console.log('PASS real HTTP terminal abandonment committed despite deliberately lost browser response');
+ const preserved=await invoke(async(scope)=>CollaborationObservation.SegmentedPublicationJournal.run(scope,async saved=>saved),scope);
+ assert.deepEqual(preserved,record);
+ await evaluate('realClient.signOut()');
+ assert.equal(await openClient('legacy.html'),accountId);
+ const legacy=await invoke(async(scope)=>{
+   const J=CollaborationObservation.SegmentedPublicationJournal;
+   return J.run(scope,async saved=>{
+     const receipt=await J.request(realClient,scope,saved);
+     let retry='unexpected_success';try{await J.request(realClient,scope,saved,{publish:true,confirmed:true});}catch(e){retry=e.code??'error';}
+     return {receipt,retry,saved};
+   });
+ },scope);
+ assert.equal(legacy.receipt,null);assert.equal(legacy.retry,'request_conflict');assert.deepEqual(legacy.saved,record);
+ console.log('PASS exact R0.58 client rejects abandoned replay and preserves journal');
+ await evaluate('realClient.signOut()');
+ assert.equal(await openClient('current.html'),accountId);
+ const recovered=await invoke(async(scope)=>{
+   const J=CollaborationObservation.SegmentedPublicationJournal;
+   return J.run(scope,async(saved,reserve,ack)=>{
+     const proof=await J.terminal(realClient,scope,saved);
+     let invalid=false;try{ack({...proof,account_id:crypto.randomUUID()});}catch{invalid=true;}
+     if(!invalid)throw Error('wrong proof accepted');
+     ack(proof);return {format:proof.format,request:proof.refs.request_key};
+   });
+ },scope);
+ assert.equal(recovered.format,'zscore-service-restore-abandoned');assert.equal(recovered.request,record.refs.request_key);
+ assert.equal(await invoke(async(scope)=>CollaborationObservation.SegmentedPublicationJournal.run(scope,async saved=>saved),scope),null);
+ assert.equal(pg("select count(*) from zscore_private.segmented_restore_publications where organization_id='"+scope.organizationId+"'::uuid and request_id='"+record.refs.request_key+"'::uuid"),'0');
+ console.log('PASS current client recovers exact proof after navigation, rejects altered proof, acknowledges and clears only journal');
+ await evaluate('realClient.signOut()');
+ console.log('RESULT 3 real client compatibility and journal groups PASS');
+
 }catch(e){console.error('Browser stage failed: '+stage+' — '+e.message);console.error('Browser response paths/status only: '+JSON.stringify(responses.slice(-30)));console.error('Browser transport failures: '+JSON.stringify(failures.slice(-12)));try{console.error('Browser form diagnostic: '+JSON.stringify(await readDiagnostic()));}catch{}process.exitCode=1;}
-finally{ws?.close();chrome.kill();await new Promise(r=>server.close(r));}
+finally{try{pg('update zscore_private.clinical_gate set synthetic_enabled=false where singleton');assert.equal(pg('select synthetic_enabled from zscore_private.clinical_gate'),'f');}catch{process.exitCode=1;console.error('Synthetic gate close verification failed');}ws?.close();chrome.kill();await new Promise(r=>server.close(r));}
