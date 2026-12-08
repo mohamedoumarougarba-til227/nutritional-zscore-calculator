@@ -1487,6 +1487,21 @@ class CollaborationClient {
             return results.map(r=>r.value);
         });
     }
+    async sendInvitationEmail(invitationId,tokenHex,language){
+        assert(uuid(invitationId)&&typeof tokenHex==='string'&&/^[0-9a-f]{64}$/.test(tokenHex)&&['fr','en','ar'].includes(language));
+        return this.#exclusive(async()=>{
+            assert(this.#state.phase==='ready','mfa_required');
+            const account=this.#state.accountId,state=await this.#inspect();
+            assert(state.accountId===account&&state.phase==='ready','mfa_required');
+            let result;
+            try{result=await this.#client().functions.invoke('collaboration-invitation-email',{body:{invitation_id:invitationId,token_hex:tokenHex,preferred_language:language}});}
+            catch{return 'unknown';}
+            if(result?.error)return 'unknown';
+            assert(this.#state.accountId===account&&this.#state.phase==='ready','mfa_required');
+            const status=result?.data?.status;
+            return ['sent','failed','unknown','unavailable','forbidden','rate_limited'].includes(status)?status:'unknown';
+        });
+    }
     async rpc(name,args={}){
         const payload=validatedRpc(name,args);
         return this.#exclusive(async()=>{

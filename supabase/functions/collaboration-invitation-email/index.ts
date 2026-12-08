@@ -1,0 +1,44 @@
+import { invitationMessage } from "./message.mjs";
+const origins=new Set(["https://zscore-niger-git-feat-collab-4ecca7-mohameds-projects-0af41c6a.vercel.app","https://zscore.tilniger.com","https://zscore-niger.vercel.app"]);
+const uuid=(v:unknown)=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+Deno.serve(async(req)=>{
+ const origin=req.headers.get("origin")||"";
+ const headers={"content-type":"application/json","cache-control":"no-store","vary":"Origin",...(origins.has(origin)?{"access-control-allow-origin":origin,"access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"authorization, apikey, x-client-info, content-type"}:{})};
+ const respond=(status:string,code=200)=>new Response(JSON.stringify({status}),{status:code,headers});
+ if(origin&&!origins.has(origin))return respond("forbidden",403);
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
+ if(req.method!=="POST")return respond("forbidden",405);
+ const authorization=req.headers.get("authorization")||"";
+ if(!/^Bearer \S+$/.test(authorization))return respond("forbidden",401);
+ const key=Deno.env.get("BREVO_API_KEY"),url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+ if(!key||!url||!anon||!service)return respond("unavailable");
+ let body;
+ try{
+  if(Number(req.headers.get("content-length")||0)>2048)return respond("forbidden",400);
+  const raw=await req.text();if(raw.length>2048)return respond("forbidden",400);
+  body=JSON.parse(raw);
+  if(!body||Object.keys(body).length!==3||!uuid(body.invitation_id)||typeof body.token_hex!=="string"||! /^[0-9a-f]{64}$/.test(body.token_hex)||!["fr","en","ar"].includes(body.preferred_language))return respond("forbidden",400);
+ }catch{return respond("forbidden",400);}
+ const rpc=(name:string,token:string,apikey:string,payload:unknown)=>fetch(url+"/rest/v1/rpc/"+name,{method:"POST",headers:{authorization:token,apikey,"content-type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
+ let claim;
+ try{
+  const r=await rpc("collab_claim_invitation_email",authorization,anon,body);
+  if(!r.ok)return respond(r.status===401||r.status===403?"forbidden":"unknown");
+  claim=await r.json();
+ }catch{return respond("unknown");}
+ if(!claim||claim.status!=="claimed")return respond(["sent","failed","unknown","rate_limited"].includes(claim?.status)?claim.status:"unknown");
+ if(!uuid(claim.claim_id))return respond("unknown");
+ let outcome="unknown",providerId:string|null=null;
+ try{
+  if(typeof claim.recipient!=="string"||claim.recipient.length>254||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(claim.recipient)||typeof claim.organization!=="string"||claim.organization.length>150||!["fr","en","ar"].includes(claim.language)||!Number.isFinite(Date.parse(claim.expires_at)))throw Error("invalid_claim");
+  const message=invitationMessage(claim,body.invitation_id.toLowerCase()+"."+body.token_hex);
+  const res=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":key,"content-type":"application/json"},body:JSON.stringify({sender:{email:"zscore@tilniger.com",name:"Z-Score Niger"},to:[{email:claim.recipient}],...message}),signal:AbortSignal.timeout(15000)});
+  if(res.ok){const data=await res.json();if(typeof data.messageId==="string"&&data.messageId.length>0&&data.messageId.length<=250){outcome="sent";providerId=data.messageId;}}
+  else if(res.status>=400&&res.status<500)outcome="failed";
+ }catch{/* Uncertain delivery: never retry automatically. */}
+ try{
+  const r=await rpc("collab_finish_invitation_email","Bearer "+service,service,{claim_id:claim.claim_id,outcome,provider_id:providerId});
+  if(!r.ok||await r.json()!==true)return respond("unknown");
+ }catch{return respond("unknown");}
+ return respond(outcome);
+});

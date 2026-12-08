@@ -1,0 +1,12 @@
+// Transactional invitation content, independent of provider credentials.
+const copy={
+ fr:{subject:'Invitation à rejoindre un espace collaboratif Z-Score Niger',heading:'Vous avez reçu une invitation',organization:'Organisation',service:'Service',code:'Code confidentiel',instructions:'Connectez-vous à Z-Score Niger avec cette même adresse e-mail, ouvrez Espace collaboratif puis Mes invitations et acceptez avec le code ci-dessous.',expiry:'Expiration (UTC)',ignore:'Si vous ne reconnaissez pas cette invitation, ignorez ce message. Ne partagez pas ce code.'},
+ en:{subject:'Invitation to a Z-Score Niger collaborative workspace',heading:'You have received an invitation',organization:'Organization',service:'Service',code:'Confidential code',instructions:'Sign in to Z-Score Niger with this same email address, open Collaborative workspace and My invitations, then accept using the code below.',expiry:'Expires (UTC)',ignore:'If you do not recognize this invitation, ignore this message. Do not share this code.'},
+ ar:{subject:'دعوة للانضمام إلى مساحة عمل Z-Score Niger',heading:'لقد تلقيت دعوة',organization:'المؤسسة',service:'الخدمة',code:'الرمز السري',instructions:'سجّل الدخول إلى Z-Score Niger باستخدام عنوان البريد الإلكتروني نفسه، ثم افتح مساحة العمل التعاونية ودعواتي واقبل الدعوة باستخدام الرمز أدناه.',expiry:'انتهاء الصلاحية (UTC)',ignore:'إذا لم تتعرف على هذه الدعوة، تجاهل الرسالة ولا تشارك الرمز.'}
+};
+const escape=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export function invitationMessage(data,code){
+ const language=Object.hasOwn(copy,data.language)?data.language:'en',t=copy[language],expiry=new Date(data.expires_at).toISOString().replace('T',' ').replace('.000Z','Z');
+ const fields=[[t.organization,data.organization],...(data.service?[[t.service,data.service]]:[]),[t.expiry,expiry]];
+ return {subject:t.subject,textContent:[t.heading,...fields.map(([k,v])=>k+': '+v),t.instructions,t.code+': '+code,t.ignore].join('\n\n'),htmlContent:'<!doctype html><html lang="'+language+'" dir="'+(language==='ar'?'rtl':'ltr')+'"><body style="font-family:Arial,sans-serif;color:#253535"><h2>'+escape(t.heading)+'</h2>'+fields.map(([k,v])=>'<p><strong>'+escape(k)+':</strong> '+escape(v)+'</p>').join('')+'<p>'+escape(t.instructions)+'</p><p><strong>'+escape(t.code)+'</strong></p><p dir="ltr" style="font-family:monospace;overflow-wrap:anywhere">'+escape(code)+'</p><p>'+escape(t.ignore)+'</p></body></html>'};
+}
