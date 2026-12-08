@@ -694,6 +694,7 @@ for(const [lang,copy] of Object.entries({fr:{memberAssignment:'Affectation',memb
 function partitionInvitations(rows,now=Date.now()){
     return {pending:rows.filter(r=>r.status==='pending'&&Date.parse(r.expiresAt)>now),history:rows.filter(r=>r.status!=='pending'||Date.parse(r.expiresAt)<=now).map(r=>r.status==='pending'?{...r,status:'expired'}:r)};
 }
+for(const [lang,copy] of Object.entries({fr:{manageMember:'Gérer le membre',memberModification:'Modification',memberAssignments:'Affectations',memberChooseService:'Choisir un service',assignmentReason:'Motif de l’affectation',suspendAssignment:'Suspendre l’affectation',resumeAssignment:'Réactiver l’affectation',removeAssignment:'Retirer du service',confirmAssignmentChange:'Confirmer cette modification de l’affectation ?',currentAssignments:'Affectations actuelles'},en:{manageMember:'Manage member',memberModification:'Edit membership',memberAssignments:'Assignments',memberChooseService:'Choose a service',assignmentReason:'Reason for assignment',suspendAssignment:'Suspend assignment',resumeAssignment:'Reactivate assignment',removeAssignment:'Remove from service',confirmAssignmentChange:'Confirm this assignment change?',currentAssignments:'Current assignments'},ar:{manageMember:'إدارة العضو',memberModification:'تعديل العضوية',memberAssignments:'التعيينات',memberChooseService:'اختر خدمة',assignmentReason:'سبب التعيين',suspendAssignment:'تعليق التعيين',resumeAssignment:'إعادة تفعيل التعيين',removeAssignment:'إزالة من الخدمة',confirmAssignmentChange:'تأكيد تعديل التعيين؟',currentAssignments:'التعيينات الحالية'}}))Object.assign(labels[lang],copy);
 class CollaborationAccountPanel{
     #dialog;#pageDialog;#actionDialog;#startup=null;#paneReading=false;#quietBusy=false;#orgLoading=false;#renderedOrg=null;#renderedPane=null;#pageHost=null;#desktopTop=null;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#toastTimer=null;#infoTimer=null;#activeInfo=null;#activeInfoTip=null;#backdropPointer=false; #mfaDeferred=false;#orgPane='services';#inviteFormOpen=false; #orgListCollapsed=null;#mobileOrgListCollapsed=true;#myInvitationsOpen=false;#accountSecurityOpen=false;#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
     #members=[];#memberCursor=null;#memberTarget=null;#membersOpen=false;#memberService=null;#memberPreferredService=null;
@@ -860,7 +861,7 @@ class CollaborationAccountPanel{
     #inline(form,key,caption,fn){const row=form.querySelector('[data-label="'+key+'"]');return this.#link(row,caption,fn);}
     #glyph(kind){
         const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');
-        const shapes={avatar:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a8 8 0 0 1 16 0v2',chevron:'M6 9l6 6 6-6',panel:'M3 4h18v16H3z M9 4v16',menu:'M3 6h18 M3 12h18 M3 18h18',folder:'M3 7h7l2 3h9v10H3z M3 7V5h7l2 2',activity:'M3 17l6-6 4 4 8-9 M15 6h6v6',people:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3a7 7 0 0 1 14 0v3 M17 5a3 3 0 0 1 0 6 M18 15a5 5 0 0 1 4 5',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',info:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M12 11v6 M12 7h.01',logout:'M10 17l5-5-5-5 M15 12H3 M14 3h6v18h-6',refresh:'M20 11a8 8 0 1 0-2 6 M20 4v7h-7',plus:'M12 5v14 M5 12h14',mail:'M3 5h18v14H3z M3 6l9 7 9-7',lock:'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',lockOff:'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4 M3 3l18 18',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',eyeOff:'M3 3l18 18 M10 5a11 11 0 0 1 12 7 14 14 0 0 1-3 4 M6 6a14 14 0 0 0-4 6s4 7 10 7a10 10 0 0 0 4-1'};
+        const shapes={ellipsis:'M5 12h.01 M12 12h.01 M19 12h.01',avatar:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a8 8 0 0 1 16 0v2',chevron:'M6 9l6 6 6-6',panel:'M3 4h18v16H3z M9 4v16',menu:'M3 6h18 M3 12h18 M3 18h18',folder:'M3 7h7l2 3h9v10H3z M3 7V5h7l2 2',activity:'M3 17l6-6 4 4 8-9 M15 6h6v6',people:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3a7 7 0 0 1 14 0v3 M17 5a3 3 0 0 1 0 6 M18 15a5 5 0 0 1 4 5',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',info:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M12 11v6 M12 7h.01',logout:'M10 17l5-5-5-5 M15 12H3 M14 3h6v18h-6',refresh:'M20 11a8 8 0 1 0-2 6 M20 4v7h-7',plus:'M12 5v14 M5 12h14',mail:'M3 5h18v14H3z M3 6l9 7 9-7',lock:'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',lockOff:'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4 M3 3l18 18',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',eyeOff:'M3 3l18 18 M10 5a11 11 0 0 1 12 7 14 14 0 0 1-3 4 M6 6a14 14 0 0 0-4 6s4 7 10 7a10 10 0 0 0 4-1'};
         const p=document.createElementNS(ns,'path');p.setAttribute('d',shapes[kind]);svg.append(p);return svg;
     }
     #field(form,key,type='text',value='',required=true,max=150,autocomplete='off'){
@@ -1160,9 +1161,7 @@ class CollaborationAccountPanel{
                 const actions=this.#el('div','','collab-member-actions');actionCell.append(actions);row.append(identity,role,destination,actionCell);
                 const canEdit=memberEditOptions(org.role,this.#client.state.accountId,m);
                 const canAssign=m.status==='active'&&this.#services.length>0&&(org.role==='owner'||(org.role==='admin'&&m.role==='member'&&!own));
-                if(canEdit)this.#button(actions,'editMember',()=>this.#openMemberEditor(org,m,null));
-                if(canAssign)this.#button(actions,'assignMember',()=>this.#openMemberEditor(org,m,preferred||this.#services[0]));
-                if(canOfferOwnership(org.role,this.#client.state.accountId,m))this.#button(actions,'offerOwner',()=>{if(window.confirm(this.#t('ownerOfferConfirm')+'\n'+(m.name||m.id)+'\n'+m.id+'\n'+this.#t('ownerOfferHelp')))void this.#run(()=>this.#offerOwnership(org,m));});
+                if(canEdit||canAssign||canOfferOwnership(org.role,this.#client.state.accountId,m)){const action=this.#iconButton(actions,'manageMember','ellipsis',()=>this.#openMemberEditor(org,m,canAssign&&(preferred||!canEdit)?preferred||this.#services[0]:null));action.classList.add('collab-member-menu');action.setAttribute('aria-haspopup','dialog');action.setAttribute('aria-label',this.#t('manageMember')+' — '+(m.name||m.id));}
                 memberBody.append(row);
             }
         }
@@ -1173,7 +1172,7 @@ class CollaborationAccountPanel{
     }
     #openMemberEditor(org,member,service){
         if(this.#busy||this.#org?.id!==org.id||!this.#members.some(m=>m===member))return;
-        this.#clearClinical();const target={orgId:org.id,account:this.#client.state.accountId,member,service:null,roster:null,reason:''};
+        this.#clearClinical();const target={orgId:org.id,account:this.#client.state.accountId,member,service:null,roster:null,reason:'',mode:service?'services':'admin'};
         this.#memberTarget=target;this.#switch('memberEdit');
         if(service)void this.#run(()=>this.#selectMemberScope(target,service.id),{quiet:true});
     }
@@ -1189,30 +1188,52 @@ class CollaborationAccountPanel{
     #memberEditor(body){
         const target=this.#memberTarget,org=this.#org;if(!this.#memberEditorCurrent(target)){this.#button(body,'cancel',()=>this.#switch('spaces'));return;}
         const m=target.member,service=target.service,roster=target.roster,actor=this.#client.state.accountId;
-        this.#heading(body,service&&roster?.revision===0?'assignMember':'editMember');
+        this.#heading(body,'manageMember');
         const identity=this.#el('div','','collab-member-edit-identity'),name=this.#el('strong',m.name||m.id);name.dir='auto';const email=this.#el('small',m.email||(m.id===actor?this.#client.accountEmail:null)||this.#t('memberEmailUnavailable'));email.dir='ltr';identity.append(name,email);body.append(identity);
         this.#p(body,this.#t('memberOrganization')+' : '+org.name,'hint');
+        const canEdit=memberEditOptions(org.role,actor,m),canAssign=m.status==='active'&&this.#services.length>0&&(org.role==='owner'||(org.role==='admin'&&m.role==='member'&&m.id!==actor?.toLowerCase())),canTransfer=canOfferOwnership(org.role,actor,m);
         if(service&&this.#clinicalTarget&&this.#clinicalContext){this.#clinicalEditor(body,org,service);return;}
-        const scope=this.#el('label',this.#t('memberAssignment'),'collab-field'),select=this.#el('select');const only=this.#el('option',this.#t('orgOnly'));only.value='';select.append(only);
-        for(const item of this.#services){const option=this.#el('option',item.name);option.value=item.id;select.append(option);}
-        select.value=service?.id??'';select.disabled=this.#busy;select.addEventListener('change',()=>{if(this.#busy)return;const reason=body.querySelector('input[name=reason]');if(reason)target.reason=reason.value;void this.#run(()=>this.#selectMemberScope(target,select.value),{quiet:true});});scope.append(select);body.append(scope);
-        const options=service?serviceEditOptions(org.role,actor,roster):memberEditOptions(org.role,actor,m);
-        if(!options){this.#p(body,this.#t('memberEditUnavailable'),'notice');this.#button(body,'cancel',()=>this.#switch('spaces'));return;}
+        const tabs=this.#el('div','','collab-member-edit-tabs');body.append(tabs);
+        const tab=(key,mode,enabled)=>{if(!enabled)return;const button=this.#button(tabs,key,()=>{if(this.#busy||target.mode===mode)return;target.mode=mode;target.reason='';target.service=null;target.roster=null;this.#clearClinical();this.#render();});button.setAttribute('aria-pressed',String(target.mode===mode));};
+        tab('memberModification','admin',!!canEdit||canTransfer);tab('memberAssignments','services',canAssign);
+        if(target.mode==='services'){
+            const scope=this.#el('label',this.#t('memberAssignment'),'collab-field'),select=this.#el('select');const choose=this.#el('option',this.#t('memberChooseService'));choose.value='';select.append(choose);
+            for(const item of this.#services){const option=this.#el('option',item.name);option.value=item.id;select.append(option);}
+            select.value=service?.id??'';select.disabled=this.#busy;select.addEventListener('change',()=>{if(this.#busy)return;target.reason='';void this.#run(()=>this.#selectMemberScope(target,select.value),{quiet:true});});scope.append(select);body.append(scope);
+            if(m.services.length){const list=this.#el('div','','collab-current-assignments');list.append(this.#el('strong',this.#t('currentAssignments')));for(const item of m.services)this.#p(list,item.name+' · '+this.#t(item.role),'hint');body.append(list);}
+            if(!service){this.#button(body,'cancel',()=>this.#switch('spaces'));return;}
+        }
+        const options=service?serviceEditOptions(org.role,actor,roster):canEdit;
+        if(!options){this.#p(body,this.#t('memberEditUnavailable'),'notice');if(canTransfer&&target.mode==='admin')this.#button(body,'offerOwner',()=>{if(window.confirm(this.#t('ownerOfferConfirm')+'\n'+(m.name||m.id)+'\n'+this.#t('ownerOfferHelp')))void this.#run(async()=>{await this.#offerOwnership(org,m);this.#switch('spaces');});});this.#button(body,'cancel',()=>this.#switch('spaces'));return;}
         const current=service?roster:m,role=service?current.serviceRole:current.role,status=service?current.serviceStatus:current.status,roleField=service?'serviceRole':'memberRole';
-        const form=this.#form(body,'memberSaveShort',[['reason','text',target.reason,true,500]],async d=>{
-            if(!this.#memberEditorCurrent(target)||target.service!==service||!options.roles.includes(d[roleField])||!options.statuses.includes(d.memberStatus))throw coded('invalid_input');
-            const reason=d.reason.trim();target.reason=d.reason;if(!reason||d[roleField]===role&&d.memberStatus===status)throw coded('invalid_input');
-            if(d.memberStatus==='revoked'&&!window.confirm(this.#t(service?'serviceRevoke':'memberRevoke')))return;
-            const args={target_org:org.id,target_user:m.id,new_role:d[roleField],new_status:d.memberStatus,expected_revision:current.revision,reason};
+        const save=async(newRole,newStatus,rawReason)=>{
+            if(!this.#memberEditorCurrent(target)||target.service!==service||!options.roles.includes(newRole)||!options.statuses.includes(newStatus))throw coded('invalid_input');
+            const reason=rawReason.trim();target.reason=rawReason;if(!reason||newRole===role&&newStatus===status)throw coded('invalid_input');
+            if(newStatus==='revoked'&&!window.confirm(this.#t(service?'serviceRevoke':'memberRevoke')))return;
+            if(service&&newStatus!==status&&status!==null&&newStatus!=='revoked'&&!window.confirm(this.#t('confirmAssignmentChange')))return;
+            const args={target_org:org.id,target_user:m.id,new_role:newRole,new_status:newStatus,expected_revision:current.revision,reason};
             if(service)args.target_service=service.id;
             await this.#mutate(service?'collab_change_service_member':'collab_change_org_member',args,(service?'service-member:'+service.id:'org-member:'+org.id)+':'+m.id);
             const preferred=this.#memberPreferredService,cursor=this.#memberCursor;this.#memberTarget=null;this.#clearClinical();this.#view='spaces';this.#message='memberSaved';
             await this.#loadMembers(org,cursor);this.#memberPreferredService=preferred;
-        });
-        form.classList.add('collab-member-edit-form');this.#memberSelect(form,roleField,options.roles,role??options.roles[0]);this.#memberSelect(form,'memberStatus',options.statuses,status??options.statuses[0]);
-        const roleRow=this.#el('div','','collab-member-edit-pair'),roleInput=form.elements.namedItem(roleField),statusInput=form.elements.namedItem('memberStatus');roleInput.parentElement.before(roleRow);roleRow.append(roleInput.parentElement,statusInput.parentElement);
+        };
+        const reasonField=service?'assignmentReason':'reason';
+        const form=this.#form(body,'memberSaveShort',[[reasonField,'text',target.reason,true,500]],d=>save(d[roleField],service?(status??'active'):d.memberStatus,d[reasonField]));
+        form.classList.add('collab-member-edit-form');this.#memberSelect(form,roleField,options.roles,role??options.roles[0]);
+        if(!service){
+            this.#memberSelect(form,'memberStatus',options.statuses,status??options.statuses[0]);
+            const roleRow=this.#el('div','','collab-member-edit-pair'),roleInput=form.elements.namedItem(roleField),statusInput=form.elements.namedItem('memberStatus');roleInput.parentElement.before(roleRow);roleRow.append(roleInput.parentElement,statusInput.parentElement);
+        }
         const submit=form.querySelector('button[type="submit"]'),actions=this.#el('div','','collab-member-edit-actions');submit.before(actions);actions.append(submit);this.#button(actions,'cancel',()=>this.#switch('spaces'));
+        if(service&&role&&status){
+            const controls=this.#el('div','','collab-assignment-controls');body.append(controls);
+            for(const [key,next] of [['suspendAssignment','suspended'],['resumeAssignment','active'],['removeAssignment','revoked']]){
+                if(next===status||!options.statuses.includes(next))continue;
+                const button=this.#button(controls,key,()=>{if(this.#busy||!form.reportValidity())return;const reason=form.elements.namedItem(reasonField).value;void this.#run(()=>save(role,next,reason));});if(next==='revoked')button.classList.add('collab-assignment-remove');
+            }
+        }
         if(service&&clinicalEditable(org.role,actor,roster))this.#button(body,'clinical',()=>void this.#run(()=>this.#loadClinical(org,service,roster)));
+        if(!service&&canTransfer)this.#button(body,'offerOwner',()=>{if(window.confirm(this.#t('ownerOfferConfirm')+'\n'+(m.name||m.id)+'\n'+this.#t('ownerOfferHelp')))void this.#run(async()=>{await this.#offerOwnership(org,m);this.#switch('spaces');});});
     }
     async #loadClinical(org,service,member){
         this.#clearClinical();const target=this.#memberTarget;
