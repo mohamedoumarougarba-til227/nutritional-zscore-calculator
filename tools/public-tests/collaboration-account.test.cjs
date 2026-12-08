@@ -704,3 +704,14 @@ test('service catalog and assignment matrix preserve bounded page and revision s
 
 
 test('archived services cannot open workspaces or enter a batch and retain explicit reactivation',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("check.disabled=this.#busy||r.status==='revoked'||r.archived"));assert.ok(s.includes("if(s.role&&!s.archived)this.#button(actions,'workspaceOpen'"));assert.ok(s.includes("this.#client.rpc('collab_set_service_archive'"));assert.ok(s.includes("s.archived?'reactivateServiceConfirm':'archiveServiceConfirm'"));});
+
+
+test('service picker pages preserve a selected service without retaining an unbounded catalogue',()=>{
+ const {servicePickerOptions:pick}=require('../../src/js/components/collaboration-account.js');
+ const rows=Array.from({length:5},(_,i)=>({id:String(26+i),name:'Service '+(26+i),archived:i===2})),selected={id:'1',name:'First',archived:false};
+ assert.deepEqual(pick(rows,selected,true).map(x=>x.id),['1','26','27','29','30']);
+ assert.deepEqual(pick(rows,selected,false).map(x=>x.id),['1','26','27','28','29','30']);
+ assert.equal(pick(rows,rows[0],true).length,4);
+ assert.equal(pick(rows,{id:'28',archived:false},true).some(x=>x.id==='28'),false);
+ assert.equal(pick(rows,{id:'2',archived:true},true).some(x=>x.id==='2'),false);
+});
