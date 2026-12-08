@@ -100,6 +100,8 @@ const rpcFields=Object.freeze({
     collab_my_pending_invitation_count:{},
     collab_my_pending_invitation_details:{after_id:'uuid?',page_size:'page25'},
     collab_member_directory:{target_org:'uuid',after_user:'uuid?',page_size:'page25'},
+    collab_member_directory_page:{target_org:'uuid',requested_page:'page2147483647'},
+    collab_invitation_numbered_page:{target_org:'uuid',requested_page:'page2147483647',history:'boolean'},
     collab_find_ownership_candidate:{target_org:'uuid',recipient:'email'},
     collab_platform_is_admin:{},
     collab_organization_management_overview:{target_org:'uuid',from_date:'isoDate',to_date:'isoDate',after_id:'uuid?',page_size:'page50'},
@@ -1435,7 +1437,7 @@ class CollaborationClient {
     async rpcReadGroup(reads){
         // Only non-clinical dashboard metadata. One fresh provider identity check for this bounded group.
         // Each RPC still independently enforces session, role and organization authorization in PostgreSQL.
-        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details']);
+        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page']);
         assert(Array.isArray(reads)&&reads.length>0&&reads.length<=3&&reads.every(r=>Array.isArray(r)&&r.length===2&&allowed.has(r[0])),'unsupported_operation');
         const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]);
         return this.#exclusive(async()=>{
