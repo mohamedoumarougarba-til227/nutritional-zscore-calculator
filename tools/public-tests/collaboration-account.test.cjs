@@ -658,3 +658,18 @@ test('invitation actions share the header and responsive form row; mobile member
  assert.ok(c.includes('white-space:nowrap;overflow-wrap:normal;word-break:normal'));
  assert.ok(s.includes("tableWrap.setAttribute('role','region')"));
 });
+
+
+test('invitation delivery masks temporarily, copies only confirmed codes, reports clipboard failure and shares manual MFA copy row',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ const v=s.slice(s.indexOf('    async #copySecretText(value)'),s.indexOf('    #createService(body){'));
+ assert.ok(v.includes('await navigator.clipboard.writeText(value);return true;}catch{return false;}'));
+ assert.ok(v.indexOf('this.#inviteAttempt.submit(')<v.indexOf('await this.#copySecretText(delivery.code)'));
+ assert.ok(v.includes("if(this.#inviteCopyState!=='copied'&&!window.confirm"));
+ assert.ok(v.includes("code.textContent=hidden?'••••••••••••••••':value"));
+ assert.ok(v.includes("if(!this.#inviteDelivery)this.#iconButton(headActions,'refresh'"));
+ assert.ok(v.includes('this.#secretCopyRow(area,delivery.code,{delivery})'));
+ assert.ok(s.includes('this.#secretCopyRow(manual,this.#enrollment.secret)'));
+ assert.ok(v.includes("status.setAttribute('aria-live','polite')"));
+ assert.ok(c.includes('grid-template-columns:minmax(0,1fr) auto auto'));
+});

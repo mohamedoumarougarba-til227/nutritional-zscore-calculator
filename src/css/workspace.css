@@ -2278,3 +2278,23 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
  #collaboration-dialog .collab-member-table :is(.collab-member-identity>strong,.collab-member-email,.collab-member-role>span,.collab-member-status){white-space:nowrap;overflow-wrap:normal;word-break:normal}
  #collaboration-dialog .collab-member-table .collab-member-actions{flex-wrap:nowrap}
 }
+
+/* Secret delivery: click-to-copy, temporary masking and explicit copy result. */
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;min-width:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-field{display:flex;align-items:stretch;min-width:0;gap:4px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-row .collab-secret-copy{display:block;flex:1 1 auto;width:100%;min-width:0;max-width:none;height:auto;min-height:44px;margin:0;padding:10px;font-family:monospace;font-size:12px;font-weight:500;text-align:start;white-space:normal;overflow-wrap:anywhere;word-break:normal;cursor:pointer;user-select:text;color:var(--ink);background:var(--soft)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-row .collab-secret-eye{flex:0 0 38px;width:38px;min-width:38px;height:auto;min-height:44px;margin:0;padding:8px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-row>.btn{width:auto;min-width:0;min-height:44px;white-space:nowrap;margin:0;padding-inline:14px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-copy-status{grid-column:1/-1;min-width:0;font-size:12px;color:var(--muted)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-copy-status:empty{display:none}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-copy-status.is-error{color:var(--ink)}
+#collaboration-dialog .collab-invited-address{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px;font-size:13px;min-width:0}
+#collaboration-dialog .collab-invited-address strong{overflow-wrap:anywhere;min-width:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-manual-key .collab-secret-row{grid-template-columns:minmax(0,1fr) auto}
+@media(max-width:760px){
+ :is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-row{grid-template-columns:1fr 1fr}
+ :is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-row .collab-secret-field{grid-column:1/-1}
+ :is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-row>.btn{width:100%;padding-inline:10px}
+ :is(#collaboration-dialog,#collaboration-action-dialog) .collab-manual-key .collab-secret-row{grid-template-columns:minmax(0,1fr) auto}
+ :is(#collaboration-dialog,#collaboration-action-dialog) .collab-manual-key .collab-secret-row .collab-secret-field{grid-column:1}
+}
