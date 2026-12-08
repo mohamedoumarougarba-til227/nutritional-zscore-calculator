@@ -13,7 +13,7 @@ function scopedAuthStorage(backing){
     const read=key=>{if(!active||!allowed(key))return null;if(!failed)try{return backing.getItem(key);}catch{failed=true;}return memory.get(key)??null;};
     const write=(key,value)=>{if(!active||!allowed(key))return;memory.set(key,value);if(!failed)try{backing.setItem(key,value);}catch{failed=true;}};
     const remove=key=>{if(!active||!allowed(key))return;memory.delete(key);try{backing.removeItem(key);}catch{failed=true;}};
-    return {adapter:{getItem:read,setItem:write,removeItem:remove},close(preserve=false){if(!preserve)for(const key of COLLAB_AUTH_KEYS)remove(key);active=false;memory.clear();}};
+    return {adapter:{getItem:read,setItem:write,removeItem:remove},close(preserve=false){if(!preserve)for(const key of COLLAB_AUTH_KEYS)remove(key);active=false;memory.clear();},resume(){active=true;failed=false;}};
 }
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const safeText=(v,max)=>typeof v==='string'&&v.length<=max&&v.trim().length>0;
@@ -1166,7 +1166,7 @@ class DurableClinicalQueue {
 }
 
 class CollaborationClient {
-    #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;#accountEmail=null;#storage=null;#authStore=null;
+    #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;#accountEmail=null;#storage=null;#authStore=null;#idleSdk=null;#idleStore=null;
     constructor({createClient,publishableKey,authStorage=null}={}){
         assert(typeof createClient==='function','sdk_unavailable');
         assert(typeof publishableKey==='string'&&/^sb_publishable_[A-Za-z0-9_-]{16,256}$/.test(publishableKey),'invalid_public_key');
@@ -1180,6 +1180,7 @@ class CollaborationClient {
     #client(persistent=false){
         if(!this.#sdk){
             const persist=Boolean(persistent&&this.#storage);
+            if(persist&&this.#idleSdk){this.#sdk=this.#idleSdk;this.#authStore=this.#idleStore;this.#idleSdk=null;this.#idleStore=null;this.#authStore.resume();return this.#sdk;}
             this.#authStore=persist?scopedAuthStorage(this.#storage):null;
             const auth={persistSession:persist,autoRefreshToken:persist,detectSessionInUrl:false,flowType:'pkce'};
             if(persist){auth.storageKey=COLLAB_AUTH_STORAGE_KEY;auth.storage=this.#authStore.adapter;}
@@ -1188,9 +1189,10 @@ class CollaborationClient {
         return this.#sdk;
     }
     #clearSavedSession(){if(this.#storage)for(const key of COLLAB_AUTH_KEYS)try{this.#storage.removeItem(key);}catch{}}
-    #discard({preserveStored=false}={}){
+    #discard({preserveStored=false,reuseConfirmed=false}={}){
         const sdk=this.#sdk,store=this.#authStore;this.#sdk=null;this.#authStore=null;this.#recovery=false;this.#enrollment=null;this.#accountEmail=null;this.#set('signed_out');
         store?.close(preserveStored);
+        if(reuseConfirmed&&sdk&&store&&!this.#idleSdk){this.#idleSdk=sdk;this.#idleStore=store;return;}
         try{const cleanup=typeof sdk?.auth?.dispose==='function'?sdk.auth.dispose():sdk?.auth?.stopAutoRefresh?.();Promise.resolve(cleanup).catch(()=>{});}catch{}
     }
     async restoreSession(){
@@ -1421,9 +1423,10 @@ class CollaborationClient {
         assert(typeof allDevices==='boolean');
         return this.#exclusive(async()=>{
             const sdk=this.#sdk;
-            try{if(sdk){const r=await sdk.auth.signOut({scope:allDevices?'global':'local'});if(r?.error)throw fail('remote_signout_unconfirmed');}return {phase:'signed_out'};}
+            let confirmed=false;
+            try{if(sdk){const r=await sdk.auth.signOut({scope:allDevices?'global':'local'});if(r?.error)throw fail('remote_signout_unconfirmed');confirmed=true;}return {phase:'signed_out'};}
             catch(_){throw fail('remote_signout_unconfirmed');}
-            finally{this.#clearSavedSession();this.#discard();}
+            finally{this.#clearSavedSession();this.#discard({reuseConfirmed:confirmed});}
         });
     }
     async rpcReadGroup(reads){

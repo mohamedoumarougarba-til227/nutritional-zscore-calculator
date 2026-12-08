@@ -900,8 +900,8 @@ test('dashboard account email comes from confirmed provider identity and clears 
 
 
 // Browser storage is injected; only the official SDK's account session key is durable.
-function durableFixture(backing,{aal='aal1',verified=false,network=false,revoked=false}={}){
- const calls=[];let options;const account={id,email:'test@example.invalid',email_confirmed_at:'now',is_anonymous:false};
+function durableFixture(backing,{aal='aal1',verified=false,network=false,revoked=false,logoutOk=false}={}){
+ const calls=[];let options,created=0;const account={id,email:'test@example.invalid',email_confirmed_at:'now',is_anonymous:false};
  const session={access_token:'synthetic-access',refresh_token:'synthetic-refresh',user:account};
  const ok=data=>({data,error:null});
  const sdk={auth:{
@@ -910,12 +910,12 @@ function durableFixture(backing,{aal='aal1',verified=false,network=false,revoked
    refreshSession:async()=>{calls.push('refreshSession');if(network)return {error:{name:'AuthRetryableFetchError'}};if(revoked)return {error:{code:'refresh_token_not_found'}};return ok({session});},
    getUser:async()=>{calls.push('getUser');return ok({user:account});},
    verifyOtp:async()=>{calls.push('otp');options.storage?.setItem(options.storageKey,JSON.stringify(session));return ok({session});},
-   signOut:async()=>{calls.push('logout');return {error:{message:'synthetic remote failure'}};},
+   signOut:async()=>{calls.push('logout');if(logoutOk){options.storage?.removeItem(options.storageKey);return ok({});}return {error:{message:'synthetic remote failure'}};},
    stopAutoRefresh:()=>{},
    mfa:{getAuthenticatorAssuranceLevel:async()=>ok({currentLevel:aal}),listFactors:async()=>ok({all:verified?[{id:factor,status:'verified'}]:[],totp:verified?[{id:factor,status:'verified'}]:[]})}
  },rpc:async()=>{calls.push('rpc');return ok(true);}};
- const client=new CollaborationClient({publishableKey:'sb_publishable_synthetic_only_1234567890',authStorage:backing,createClient:(_url,_key,o)=>{options=o.auth;return sdk;}});
- return {client,calls,get options(){return options;}};
+ const client=new CollaborationClient({publishableKey:'sb_publishable_synthetic_only_1234567890',authStorage:backing,createClient:(_url,_key,o)=>{created++;options=o.auth;return sdk;}});
+ return {client,calls,get options(){return options;},get created(){return created;}};
 }
 function fakeAuthStorage(){const data=new Map();return {data,getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};}
 test('browser login persists only scoped SDK session, restores via server and renews on reload',async()=>{
@@ -941,3 +941,6 @@ test('recovery OTP session is never durable; signup OTP may be restored only aft
 
 
 test('bounded dashboard metadata reads share a single fresh identity check, deny mutations and preserve MFA gate',async()=>{const {client,sdk,calls}=fixture({aal:'aal2'});let checks=0;const user=sdk.auth.getUser;sdk.auth.getUser=async()=>{checks++;return user();};await client.signIn('test@example.invalid','test-password');checks=0;const reads=[['collab_list_my_organizations',{after_id:null,page_size:100}],['collab_my_quota_summary',{target_org:null}],['collab_platform_is_admin',{}]];assert.deepEqual(await client.rpcReadGroup(reads),[{success:true},{success:true},{success:true}]);assert.equal(checks,1);assert.equal(calls.filter(c=>c[0]==='rpc').length,3);await assert.rejects(client.rpcReadGroup([['collab_create_service',{}]]),{code:'unsupported_operation'});assert.equal(calls.filter(c=>c[0]==='rpc').length,3);const m=fixture();await m.client.signIn('test@example.invalid','test-password');await assert.rejects(m.client.rpcReadGroup(reads),{code:'mfa_required'});assert.equal(m.calls.filter(c=>c[0]==='rpc').length,0);});
+
+
+test('confirmed logout parks the durable SDK without persisted tokens and reuses it for a later verified login',async()=>{const backing=fakeAuthStorage(),a=durableFixture(backing,{logoutOk:true});await a.client.signIn('test@example.invalid','12345678');assert.equal(a.created,1);await a.client.signOut();assert.equal(a.client.hasStoredSession,false);assert.equal(a.client.state.phase,'signed_out');a.options.storage.setItem(a.options.storageKey,'late refresh');assert.equal(a.client.hasStoredSession,false);await a.client.signIn('test@example.invalid','12345678');assert.equal(a.created,1);assert.equal(a.client.state.phase,'ready');assert(a.client.hasStoredSession);});
