@@ -628,7 +628,7 @@ test('compact organization details combine invitations and members; service crea
  assert.ok(v.includes('q.services_created.toLocaleString'));assert.ok(v.includes('q.services_limit.toLocaleString'));
  const create=s.slice(s.indexOf('    #createService(body){'),s.indexOf('    #createOrganization(body){'));
  assert.ok(create.includes("this.#mutate('collab_create_service'"));assert.ok(create.includes("this.#button(actions,'cancelAction'"));assert.ok(create.includes("['owner','admin'].includes"));
- assert.ok(s.includes("if(!this.#inviteFormOpen){this.#button(area,'inviteCollaborator'"));assert.ok(s.includes("this.#inviteAttempt.create("));
+ assert.ok(s.includes("this.#button(headActions,'inviteCollaborator'"));assert.ok(s.includes("this.#inviteAttempt.create("));
  assert.ok(s.includes("if(!this.#inviteOpen)await this.#loadInvitations(org,null)"));assert.ok(c.includes('main:has(#collaboration-page)>.compact-footer'));
 });
 
@@ -639,5 +639,22 @@ test('organization member table and compact invitation form retain scoped action
  assert.ok(m.includes("['memberIdentityColumn','memberRoleColumn','memberActionsColumn']"));assert.ok(m.includes("th.scope='col'"));assert.ok(m.includes("email=own?this.#client.accountEmail:null"));assert.ok(m.includes("if(service)this.#p(area,this.#t('memberScope')"));assert.ok(m.includes("if(optionsFor(m))this.#button(actions"));assert.ok(m.includes("canOfferOwnership(org.role,this.#client.state.accountId,m)"));
  const invite=s.slice(s.indexOf('    #invitationSection(section,org){'),s.indexOf('    #createService(body){'));
  assert.ok(invite.includes("this.#info('inviteLost')"));assert.ok(!invite.includes("this.#p(area,this.#t('inviteLost')"));assert.ok(invite.includes("this.#inviteAttempt.create("));assert.ok(invite.includes("serviceSelect.disabled=select.value==='orgOnly'"));
- assert.ok(c.includes('grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.85fr)'));assert.ok(c.includes('grid-column:4;grid-row:1'));assert.ok(c.includes('.collab-invite-form>.collab-field[hidden]{display:none!important}'));
+ assert.ok(c.includes('grid-template-columns:minmax(0,2.1fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) auto auto'));assert.ok(c.includes('@container collab-invite (min-width:800px)'));assert.ok(c.includes('.collab-invite-form>.collab-field[hidden]{display:none!important}'));
+});
+
+
+test('invitation actions share the header and responsive form row; mobile member text remains unbroken',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ const v=s.slice(s.indexOf('    #invitationSection(section,org){'),s.indexOf('    #createService(body){'));
+ assert.ok(v.indexOf("this.#button(headActions,'inviteCollaborator'")<v.indexOf("this.#iconButton(headActions,'refresh'"));
+ assert.ok(v.includes("!this.#inviteDelivery&&!this.#inviteAttempt.organization"));
+ assert.ok(v.includes("this.#form(area,'inviteShort'"));
+ assert.ok(v.includes("form.classList.toggle('has-service-role',!serviceSelect.disabled)"));
+ assert.ok(v.includes("serviceSelect.parentElement.hidden=serviceSelect.disabled"));
+ assert.ok(c.includes('.collab-invite-form>.collab-field{grid-column:1/-1}'));
+ assert.ok(c.includes('.collab-invite-form>.collab-submit{grid-column:1}'));
+ assert.ok(c.includes('.collab-invite-form>.collab-invite-cancel{grid-column:2}'));
+ assert.ok(c.includes('width:max-content;min-width:100%;table-layout:auto'));
+ assert.ok(c.includes('white-space:nowrap;overflow-wrap:normal;word-break:normal'));
+ assert.ok(s.includes("tableWrap.setAttribute('role','region')"));
 });

@@ -2218,15 +2218,20 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 #collaboration-dialog .collab-invite-form>.collab-submit{margin:0;min-height:44px;white-space:normal}
 #collaboration-dialog .collab-invite-form>.collab-invite-cancel{margin:0;justify-self:end;min-height:36px;width:auto;padding-inline:16px}
 @media(min-width:761px){#collaboration-dialog .collab-invitations-area .collab-invite-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(min-width:1200px){
- #collaboration-dialog .collab-invitations-area .collab-invite-form{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.85fr)}
- #collaboration-dialog .collab-invite-form>.collab-field:has([name=inviteRecipient]){grid-column:1;grid-row:1}
- #collaboration-dialog .collab-invite-form>.collab-field:has([name=memberRole]){grid-column:2;grid-row:1}
- #collaboration-dialog .collab-invite-form>.collab-field:has([name=inviteScope]){grid-column:3;grid-row:1}
- #collaboration-dialog .collab-invite-form>.collab-submit{grid-column:4;grid-row:1;width:100%;min-width:0}
- #collaboration-dialog .collab-invite-form>.collab-field:has([name=serviceRole]):not([hidden]){grid-column:3;grid-row:2}
- #collaboration-dialog .collab-invite-form>.collab-invite-cancel{grid-column:4;grid-row:2}
+/* Use the available card width, not the viewport width, for a single-row invitation form. */
+#collaboration-dialog .collab-invitations-area{container-type:inline-size;container-name:collab-invite}
+#collaboration-dialog .collab-invite-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none}
+#collaboration-dialog .collab-invite-head-actions>.btn{width:auto;min-height:36px;margin:0;white-space:nowrap;flex:none;padding:7px 12px}
+#collaboration-dialog .collab-invite-short{display:none}
+#collaboration-dialog .collab-invite-form>.collab-invite-cancel{min-height:44px}
+@container collab-invite (min-width:800px){
+ #collaboration-dialog .collab-invitations-area .collab-invite-form{grid-template-columns:minmax(0,2.1fr) minmax(0,.8fr) minmax(0,1.1fr) auto auto;gap:8px}
+ #collaboration-dialog .collab-invitations-area .collab-invite-form.has-service-role{grid-template-columns:minmax(0,2.1fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) auto auto}
+ #collaboration-dialog .collab-invite-form>.collab-submit,#collaboration-dialog .collab-invite-form>.collab-invite-cancel{width:auto;min-width:0;min-height:48px;padding-inline:14px;white-space:nowrap;justify-self:stretch}
+ #collaboration-dialog .collab-invite-form>.collab-field{font-size:12px}
+ #collaboration-dialog .collab-invite-form>.collab-field :is(input,select){font-size:14px}
 }
+
 #collaboration-dialog .collab-member-table-wrap{min-width:0;overflow-x:auto;border:1px solid var(--line);border-radius:9px}
 #collaboration-dialog .collab-member-table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:start;font-size:13px}
 #collaboration-dialog .collab-member-table th{background:var(--soft);font-weight:650;text-align:start}
@@ -2247,4 +2252,29 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
  #collaboration-dialog .collab-member-table th:first-child{width:42%}
  #collaboration-dialog .collab-member-table th:nth-child(2){width:29%}
  #collaboration-dialog .collab-member-actions>.btn{font-size:11px;padding:5px;min-height:36px}
+}
+
+/* Mobile: keep the header and form actions compact; scroll only the member table. */
+@media(max-width:760px){
+ #collaboration-dialog .collab-invitations-area .collab-invite-form{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ #collaboration-dialog .collab-invite-form>.collab-field{grid-column:1/-1}
+ #collaboration-dialog .collab-invite-form>.collab-submit,#collaboration-dialog .collab-invite-form>.collab-invite-cancel{width:auto;min-width:0;min-height:42px;justify-self:stretch;white-space:nowrap;font-size:13px;padding-inline:12px}
+ #collaboration-dialog .collab-invite-form>.collab-submit{grid-column:1}
+ #collaboration-dialog .collab-invite-form>.collab-invite-cancel{grid-column:2}
+ #collaboration-dialog .collab-invite-head-actions{gap:4px}
+ #collaboration-dialog .collab-invite-head-actions>.btn{font-size:11px;padding:5px 7px;min-height:36px}
+ #collaboration-dialog .collab-invite-wide{display:none}
+ #collaboration-dialog .collab-invite-short{display:inline}
+ #collaboration-dialog .collab-invite-title{gap:2px}
+ #collaboration-dialog .collab-invite-title h3{font-size:12px;line-height:1.2}
+ #collaboration-dialog .collab-invite-title .collab-icon-button{width:24px;min-width:24px;height:30px;padding:3px}
+ #collaboration-dialog .collab-members-area .collab-section-heading{flex-wrap:nowrap;gap:4px}
+ #collaboration-dialog .collab-members-area .collab-section-heading h3{font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
+ #collaboration-dialog .collab-members-area .collab-section-heading>.btn{font-size:11px;min-height:36px;padding:5px 7px;gap:4px;flex:0 0 auto}
+ #collaboration-dialog .collab-member-table-wrap{max-width:100%;overflow-x:auto}
+ #collaboration-dialog .collab-member-table{width:max-content;min-width:100%;table-layout:auto}
+ #collaboration-dialog .collab-member-table :is(th,td){white-space:nowrap;overflow-wrap:normal;word-break:normal;padding-inline:10px}
+ #collaboration-dialog .collab-member-table th:first-child,#collaboration-dialog .collab-member-table th:nth-child(2){width:auto}
+ #collaboration-dialog .collab-member-table :is(.collab-member-identity>strong,.collab-member-email,.collab-member-role>span,.collab-member-status){white-space:nowrap;overflow-wrap:normal;word-break:normal}
+ #collaboration-dialog .collab-member-table .collab-member-actions{flex-wrap:nowrap}
 }
