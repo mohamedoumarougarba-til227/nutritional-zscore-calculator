@@ -956,3 +956,6 @@ test('metadata and filter RPC contracts accept optional fields without allowing 
 
 
 test('multi-assignment payloads reject duplicate services and disallowed states',()=>{const {validatedRpc:V}=require('../../src/js/services/collaboration-client.js'),id='81000000-0000-4000-8000-000000000001',row={service_id:id,role:'reader',status:'active',expected_revision:0},args={target_org:id,target_user:id,changes:[row],reason:'Test',request_key:id};assert.deepEqual(V('collab_change_service_members_batch',args),args);assert.throws(()=>V('collab_change_service_members_batch',{...args,changes:[row,row]}),{code:'invalid_input'});assert.throws(()=>V('collab_change_service_members_batch',{...args,changes:[{...row,status:'revoked'}]}),{code:'invalid_input'});});
+
+
+test('verified factor removal challenges a current factor before unenrollment and revokes sessions',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/services/collaboration-client.js'),'utf8'),m=s.slice(s.indexOf('    async removeVerifiedTotp('),s.indexOf('    async cancelEnrollment('));assert.ok(m.indexOf('sdk.auth.mfa.verify(')<m.indexOf('sdk.auth.mfa.unenroll('));assert.ok(m.includes("sdk.auth.signOut({scope:'global'})"));assert.ok(m.includes("this.#state.aal==='aal2'"));});

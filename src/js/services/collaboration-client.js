@@ -48,6 +48,7 @@ const rpcFields=Object.freeze({
     collab_rename_organization:{target_org:'uuid',new_name:'text150',expected_name:'text150'},
     collab_service_catalog:{target_org:'uuid',after_id:'uuid?',page_size:'page100'},
     collab_service_catalog_page:{target_org:'uuid',requested_page:'page2147483647'},
+    collab_set_service_archive:{target_org:'uuid',target_service:'uuid',archived:'boolean',expected_archived:'boolean'},
     collab_member_assignment_page:{target_org:'uuid',target_user:'uuid',requested_page:'page2147483647'},
     collab_change_service_members_batch:{target_org:'uuid',target_user:'uuid',changes:'assignmentChanges',reason:'text500',request_key:'uuid'},
     collab_my_display_name:{},
@@ -1324,7 +1325,7 @@ class CollaborationClient {
             const sdk=this.#client(),existing=await this.#authResult(sdk.auth.mfa.listFactors());
             assert(Array.isArray(existing?.all??existing?.totp),'invalid_response');
             assert(!(existing.all??existing.totp).some(f=>f?.status==='verified')||this.#state.aal==='aal2','mfa_required');
-            const result=await this.#authResult(sdk.auth.mfa.enroll({factorType:'totp',friendlyName:'Z-Score Niger'}));
+            const result=await this.#authResult(sdk.auth.mfa.enroll({factorType:'totp',friendlyName:(existing.all??existing.totp).some(f=>f?.status==='verified')?'Z-Score Niger '+crypto.randomUUID().slice(0,8):'Z-Score Niger'}));
             assert(uuid(result?.id)&&typeof result?.totp?.secret==='string'&&/^[A-Z2-7]{16,128}$/i.test(result.totp.secret),'invalid_factor');
             this.#enrollment=result.id;
             // SVGo may prepend XML declarations and generator comments. Keep only the
@@ -1339,6 +1340,23 @@ class CollaborationClient {
                 if(/^<svg\b/i.test(svg)&&/<\/svg>\s*$/i.test(svg)&&!/<!(?:DOCTYPE|ENTITY)\b/i.test(svg))qr='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
             }
             return {id:result.id,secret:result.totp.secret,...(qr?{qr}:{})};
+        });
+    }
+    async removeVerifiedTotp(targetFactor,proofFactor,code){
+        assert(uuid(targetFactor)&&uuid(proofFactor)&&otpValue(code));
+        return this.#exclusive(async()=>{
+            assert(this.#state.phase==='ready'&&this.#state.aal==='aal2'&&!this.#enrollment,'mfa_required');
+            const account=this.#state.accountId,sdk=this.#client();await this.#inspect();assert(this.#state.accountId===account&&this.#state.aal==='aal2','mfa_required');
+            const before=await this.#authResult(sdk.auth.mfa.listFactors()),verified=(before?.totp??[]).filter(f=>f.status==='verified');
+            assert(verified.some(f=>f.id===targetFactor)&&verified.some(f=>f.id===proofFactor),'invalid_factor');
+            const challenge=await this.#authResult(sdk.auth.mfa.challenge({factorId:proofFactor}));assert(uuid(challenge?.id),'invalid_factor');
+            await this.#authResult(sdk.auth.mfa.verify({factorId:proofFactor,challengeId:challenge.id,code}));
+            await this.#inspect();assert(this.#state.accountId===account&&this.#state.aal==='aal2','mfa_required');
+            await this.#authResult(sdk.auth.mfa.unenroll({factorId:targetFactor}));
+            // Force fresh authentication after a security-factor change; never retain stale AAL claims.
+            let confirmed=false;try{const result=await sdk.auth.signOut({scope:'global'});if(result?.error)throw fail('remote_signout_unconfirmed');confirmed=true;}
+            finally{this.#clearSavedSession();this.#discard({reuseConfirmed:confirmed});}
+            return {phase:'signed_out'};
         });
     }
     async cancelEnrollment(){
