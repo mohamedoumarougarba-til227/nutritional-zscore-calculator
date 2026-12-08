@@ -1206,20 +1206,20 @@ class CollaborationAccountPanel{
     #pagedServicePicker(org,key,name,emptyValue,emptyLabel,selected=null,activeOnly=false){
         const account=this.#client.state.accountId,initial=this.#servicePageData;
         const field=this.#el('div','','collab-field'),label=this.#el('label',this.#t(key)),select=this.#el('select');
-        select.name=name;label.append(select);field.append(label);
+        select.name=name;select.required=activeOnly;label.append(select);field.append(label);
         const nav=this.#el('div','','collab-numbered-nav'),status=this.#el('span','','hint');
         status.setAttribute('aria-live','polite');nav.setAttribute('role','group');nav.setAttribute('aria-label',this.#t('numberedNavigation'));
         field.append(nav,status);
         let page=initial??{page:1,total:0,rows:[]},choice=selected,available=[],loading=false;
         const current=()=>this.#org?.id===org.id&&this.#client.state.phase==='ready'&&this.#client.state.accountId===account;
         const render=()=>{
-            const previousChoice=choice?.id;
-            if(choice){const fresh=page.rows.find(s=>s.id===choice.id);if(fresh)choice=activeOnly&&fresh.archived?null:fresh;}
+            if(choice){const fresh=page.rows.find(s=>s.id===choice.id);if(fresh)choice=fresh;}
+            const invalidChoice=activeOnly&&choice?.archived===true;
             available=servicePickerOptions(page.rows,choice,activeOnly);
             const empty=this.#el('option',this.#t(emptyLabel));empty.value=emptyValue;select.replaceChildren(empty);
             for(const service of available){const option=this.#el('option',service.name);option.value=service.id;select.append(option);}
-            select.value=choice?.id??emptyValue;
-            if(previousChoice&&select.value!==previousChoice)select.dispatchEvent(new Event('change'));
+            if(invalidChoice){const invalid=this.#el('option',choice.name+' · '+this.#t('serviceArchived'));invalid.value='';invalid.disabled=true;select.append(invalid);select.value='';}
+            else select.value=choice?.id??emptyValue;
             nav.replaceChildren();const last=Math.max(1,Math.ceil(page.total/ADMIN_PAGE_SIZE)),rtl=this.#lang==='ar';
             if(last>1){
                 const prev=this.#button(nav,'numberedPrevious',()=>void load(page.page-1));prev.textContent=rtl?'›':'‹';prev.title=this.#t('numberedPrevious');prev.setAttribute('aria-label',prev.title);prev.disabled=this.#busy||loading||page.page<=1;

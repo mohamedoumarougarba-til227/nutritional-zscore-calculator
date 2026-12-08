@@ -715,3 +715,11 @@ test('service picker pages preserve a selected service without retaining an unbo
  assert.equal(pick(rows,{id:'28',archived:false},true).some(x=>x.id==='28'),false);
  assert.equal(pick(rows,{id:'2',archived:true},true).some(x=>x.id==='2'),false);
 });
+
+
+test('archived invitation destination requires explicit reselection rather than organization fallback',()=>{
+ const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ assert.ok(source.includes('select.required=activeOnly'));
+ assert.ok(source.includes("invalid.value='';invalid.disabled=true;select.append(invalid);select.value=''"));
+ assert.ok(source.includes("d.inviteScope==='orgOnly'?null:picker.getSelected()"));
+});
