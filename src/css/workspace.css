@@ -2348,3 +2348,20 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 #collaboration-dialog .collab-numbered-nav>.btn[aria-current=page]{background:var(--accent);border-color:var(--accent);color:#fff;opacity:1;font-weight:650}
 #collaboration-dialog .collab-page-gap{font-size:12px;padding:0 2px}
 @media(max-width:480px){#collaboration-dialog .collab-numbered-page{gap:6px}#collaboration-dialog .collab-numbered-nav{margin-inline-start:0}#collaboration-dialog .collab-numbered-nav>.btn{min-width:30px;min-height:36px}}
+
+/* Individual organization edit, compact service menu and server member filters. */
+#collaboration-dialog .collab-org-card-row{display:flex;align-items:center;gap:4px;min-width:0}
+#collaboration-dialog .collab-org-card-row>.collab-org-card{flex:1 1 0;min-width:0}
+#collaboration-dialog .collab-org-rename{flex:0 0 34px;width:34px;min-width:34px;padding:6px}
+#collaboration-dialog .collab-service-menu{position:relative;flex:0 0 auto}
+#collaboration-dialog .collab-service-menu>summary{display:flex;align-items:center;justify-content:center;list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:8px;width:38px;height:38px}
+#collaboration-dialog .collab-service-menu>summary::-webkit-details-marker{display:none}
+#collaboration-dialog .collab-service-menu>summary svg{width:20px;height:20px;stroke-width:3}
+#collaboration-dialog .collab-service-menu-options{display:grid;gap:4px;min-width:170px;max-width:100%;margin-top:6px}
+#collaboration-dialog .collab-service-menu-options>.btn{width:100%;margin:0;font-size:12px;white-space:normal}
+#collaboration-dialog .collab-member-search{margin-block:6px 10px;min-width:0}
+#collaboration-dialog .collab-member-search>summary{cursor:pointer;font-weight:600;font-size:13px}
+#collaboration-dialog .collab-member-search-form{display:grid;grid-template-columns:minmax(150px,2fr) repeat(3,minmax(90px,1fr)) auto auto;gap:6px;align-items:end;margin-top:8px}
+#collaboration-dialog .collab-member-search-form>*{min-width:0;margin:0}
+#collaboration-dialog .collab-member-search-form :is(input,select){width:100%;min-width:0;font-size:13px}
+@media(max-width:900px){#collaboration-dialog .collab-member-search-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
