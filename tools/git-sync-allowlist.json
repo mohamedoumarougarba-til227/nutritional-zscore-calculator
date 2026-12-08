@@ -182,6 +182,7 @@
     "supabase/migrations/20261207041905_service_activity_detail.sql",
     "supabase/migrations/20261208032108_collaboration_inbox_member_directory.sql",
     "supabase/tests/clinical_authorization.sql",
+    "supabase/tests/collaboration_inbox_member_directory.sql",
     "supabase/tests/collaboration_operational_maintenance_local.sql",
     "supabase/tests/configurable_quotas.sql",
     "supabase/tests/identity_boundary.sql",
