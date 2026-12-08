@@ -2175,3 +2175,32 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
  #collaboration-dialog.collab-page-mode.collab-dashboard .is-list-collapsed>.collab-list-panel{display:none}
  #collaboration-dialog.collab-page-mode.collab-dashboard .is-list-collapsed.has-selection .collab-org-detail-heading{display:flex}
 }
+
+/* Compact organization details and combined administrative pane. */
+.collab-header-org-meta{display:grid;gap:2px;min-width:0;line-height:1.25}
+.collab-header-org-role{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:761px){#collaboration-dialog.collab-page-mode .collab-org-detail-heading{display:none}}
+#collaboration-dialog .collab-service-title{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+#collaboration-dialog .collab-service-title h4{margin:0}
+#collaboration-dialog .collab-service-quota{font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+#collaboration-dialog .collab-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+#collaboration-dialog .collab-section-heading h3{margin:0;min-width:0}
+#collaboration-dialog .collab-section-heading>.btn{flex:0 0 auto;min-width:0;width:auto;min-height:36px;margin:0;white-space:nowrap}
+#collaboration-dialog .collab-invitations-area>.btn{justify-self:start;width:auto;max-width:100%}
+@media(max-width:760px){
+ #collaboration-dialog.collab-page-mode .collab-org-detail-heading{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0}
+ #collaboration-dialog.collab-page-mode .collab-org-detail-heading>div{flex:1 1 auto;min-width:0}
+ #collaboration-dialog.collab-page-mode .collab-org-detail-heading h3{margin:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #collaboration-dialog.collab-page-mode .collab-context-role{max-width:60%;min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;padding:5px 7px}
+ #collaboration-dialog .collab-service-heading{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:nowrap}
+ #collaboration-dialog .collab-service-title{gap:5px;flex-wrap:nowrap}
+ #collaboration-dialog .collab-service-title h4{font-size:14px}
+ #collaboration-dialog .collab-service-quota{font-size:11px}
+ #collaboration-dialog .collab-service-heading>.btn{width:auto;max-width:60%;min-width:0;flex:0 0 auto;font-size:12px;white-space:normal}
+ #collaboration-dialog .collab-invitations-area>.btn{justify-self:stretch;width:100%}
+}
+@media(max-width:680px){
+ .shell>#main:has(#collaboration-page){display:flex;flex-direction:column;min-height:100dvh;box-sizing:border-box}
+ #main:has(#collaboration-page)>#page-content{flex:1 0 auto;min-width:0}
+ #main:has(#collaboration-page)>.compact-footer{flex-shrink:0;margin-block-start:auto;padding-block-start:6px}
+}
