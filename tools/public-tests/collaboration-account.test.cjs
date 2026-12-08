@@ -592,7 +592,7 @@ test('organization list can collapse without a selection; creation and invitatio
  const logout=s.slice(s.indexOf('    #signOutLocal(){'),s.indexOf('    #heading(body,title,intro)'));
  assert.ok(logout.includes("if(this.#busy||!window.confirm(this.#t('logoutLocalConfirm'))||!this.#mayLeaveClinical())return;"));
  assert.ok(logout.indexOf('window.confirm')<logout.indexOf('this.#sessionRecovery.clear()'));
- assert.ok(s.includes("!['mfaSetup','password','emailChange','joinInvitation','createOrganization'].includes(this.#view)"));
+ assert.ok(s.includes("!['mfaSetup','password','emailChange','joinInvitation','createOrganization','createService'].includes(this.#view)"));
  assert.ok(s.includes("if(!this.#busy&&window.confirm(this.#t('logoutConfirm'))&&this.#mayLeaveClinical())"));
 });
 
