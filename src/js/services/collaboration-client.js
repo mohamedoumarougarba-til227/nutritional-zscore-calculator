@@ -47,6 +47,9 @@ const rpcFields=Object.freeze({
     collab_edit_service_metadata:{target_org:'uuid',target_service:'uuid',new_name:'text150',description_text:'optionalText500',expected_name:'text150',expected_description:'optionalText500'},
     collab_rename_organization:{target_org:'uuid',new_name:'text150',expected_name:'text150'},
     collab_service_catalog:{target_org:'uuid',after_id:'uuid?',page_size:'page100'},
+    collab_service_catalog_page:{target_org:'uuid',requested_page:'page2147483647'},
+    collab_member_assignment_page:{target_org:'uuid',target_user:'uuid',requested_page:'page2147483647'},
+    collab_change_service_members_batch:{target_org:'uuid',target_user:'uuid',changes:'assignmentChanges',reason:'text500',request_key:'uuid'},
     collab_my_display_name:{},
     collab_update_my_display_name:{new_name:'text100'},
     collab_decline_invitation:{invitation_id:'uuid'},
@@ -854,6 +857,7 @@ function validateField(type,value){
     case 'transferOrdinals':return Array.isArray(value)&&value.length<=25&&value.every(v=>Number.isInteger(v)&&v>=1&&v<=25)&&new Set(value).size===value.length;
     case 'evidenceText':return evidenceTextShape(value);
     case 'quota':return Number.isInteger(value)&&value>=1&&value<=10000;
+    case 'assignmentChanges':return Array.isArray(value)&&value.length>=1&&value.length<=25&&new Set(value.map(v=>v?.service_id)).size===value.length&&value.every(v=>v&&Object.keys(v).length===4&&uuid(v.service_id)&&['reader','contributor','manager'].includes(v.role)&&['active','suspended'].includes(v.status)&&Number.isSafeInteger(v.expected_revision)&&v.expected_revision>=0);
     case 'directoryRole':return ['owner','admin','member'].includes(value);
     case 'orgRole':return ['admin','member'].includes(value);
     case 'serviceRole':return ['manager','contributor','reader'].includes(value);
@@ -1447,7 +1451,7 @@ class CollaborationClient {
     async rpcReadGroup(reads){
         // Only non-clinical dashboard metadata. One fresh provider identity check for this bounded group.
         // Each RPC still independently enforces session, role and organization authorization in PostgreSQL.
-        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page']);
+        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page']);
         assert(Array.isArray(reads)&&reads.length>0&&reads.length<=3&&reads.every(r=>Array.isArray(r)&&r.length===2&&allowed.has(r[0])),'unsupported_operation');
         const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]);
         return this.#exclusive(async()=>{

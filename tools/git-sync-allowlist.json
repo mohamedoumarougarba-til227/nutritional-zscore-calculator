@@ -184,6 +184,7 @@
     "supabase/migrations/20261208203134_collaboration_numbered_admin_pages.sql",
     "supabase/migrations/20261208213814_collaboration_metadata_decline_member_filters.sql",
     "supabase/migrations/20261208213855_collaboration_declined_invitation_history.sql",
+    "supabase/migrations/20261208214356_collaboration_service_pages_assignment_batches.sql",
     "supabase/tests/clinical_authorization.sql",
     "supabase/tests/collaboration_inbox_member_directory.sql",
     "supabase/tests/collaboration_operational_maintenance_local.sql",

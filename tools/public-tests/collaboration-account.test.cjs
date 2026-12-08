@@ -627,7 +627,7 @@ test('compact organization details combine invitations and members; service crea
  assert.ok(v.includes("this.#switch('createService')"));assert.ok(!v.includes("'firstService'"));assert.ok(!v.includes('this.#quotaLine(serviceTitle'));
  assert.ok(v.includes('q.services_created.toLocaleString'));assert.ok(v.includes('q.services_limit.toLocaleString'));
  const create=s.slice(s.indexOf('    #createService(body){'),s.indexOf('    #createOrganization(body){'));
- assert.ok(create.includes("this.#mutate('collab_create_service'"));assert.ok(create.includes("this.#button(actions,'cancelAction'"));assert.ok(create.includes("['owner','admin'].includes"));
+ assert.ok(create.includes("this.#mutate('collab_create_service_described'"));assert.ok(create.includes("this.#button(actions,'cancelAction'"));assert.ok(create.includes("['owner','admin'].includes"));
  assert.ok(s.includes("this.#button(headActions,'inviteCollaborator'"));assert.ok(s.includes("this.#inviteAttempt.create("));
  assert.ok(s.includes("if(!this.#inviteOpen)await this.#loadInvitations(org,null)"));assert.ok(c.includes('main:has(#collaboration-page)>.compact-footer'));
 });
@@ -698,3 +698,6 @@ test('numbered admin pages validate exact size, last page and empty results',()=
 
 
 test('metadata actions and scoped member filtering keep separate guarded dialogs and server paging',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("this.#client.rpc('collab_rename_organization'"));assert.ok(s.includes("expected_name:org.name"));assert.ok(s.includes("this.#client.rpc('collab_edit_service_metadata'"));assert.ok(s.includes("this.#mutate('collab_create_service_described'"));assert.ok(s.includes("this.#client.rpc('collab_update_my_display_name'"));assert.ok(s.includes("this.#client.rpc('collab_filtered_member_page'"));assert.ok(s.includes("this.#client.rpc('collab_decline_invitation'"));assert.ok(s.includes("window.confirm(this.#t('declineConfirm'))"));});
+
+
+test('service catalog and assignment matrix preserve bounded page and revision semantics',()=>{const {safeServiceCatalogPageRows:S,safeAssignmentMatrixRows:A}=require('../../src/js/components/collaboration-account.js'),id='81000000-0000-4000-8000-000000000001';assert.equal(S([{id,name:'Example',description:'',role:null,member_count:2}])[0].memberCount,2);assert.throws(()=>S([{id,name:'Example',description:'',role:null,member_count:-1}]),{code:'invalid_response'});assert.equal(A([{id,name:'Example',role:null,status:null,revision:0}])[0].revision,0);assert.throws(()=>A([{id,name:'Example',role:'reader',status:'active',revision:0}]),{code:'invalid_response'});});
