@@ -631,3 +631,13 @@ test('compact organization details combine invitations and members; service crea
  assert.ok(s.includes("if(!this.#inviteFormOpen){this.#button(area,'inviteCollaborator'"));assert.ok(s.includes("this.#inviteAttempt.create("));
  assert.ok(s.includes("if(!this.#inviteOpen)await this.#loadInvitations(org,null)"));assert.ok(c.includes('main:has(#collaboration-page)>.compact-footer'));
 });
+
+
+test('organization member table and compact invitation form retain scoped actions and avoid exposing other accounts email',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ const m=s.slice(s.indexOf('    #memberSection(section,org){'),s.indexOf('    async #loadClinical'));
+ assert.ok(m.includes("['memberIdentityColumn','memberRoleColumn','memberActionsColumn']"));assert.ok(m.includes("th.scope='col'"));assert.ok(m.includes("email=own?this.#client.accountEmail:null"));assert.ok(m.includes("if(service)this.#p(area,this.#t('memberScope')"));assert.ok(m.includes("if(optionsFor(m))this.#button(actions"));assert.ok(m.includes("canOfferOwnership(org.role,this.#client.state.accountId,m)"));
+ const invite=s.slice(s.indexOf('    #invitationSection(section,org){'),s.indexOf('    #createService(body){'));
+ assert.ok(invite.includes("this.#info('inviteLost')"));assert.ok(!invite.includes("this.#p(area,this.#t('inviteLost')"));assert.ok(invite.includes("this.#inviteAttempt.create("));assert.ok(invite.includes("serviceSelect.disabled=select.value==='orgOnly'"));
+ assert.ok(c.includes('grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.85fr)'));assert.ok(c.includes('grid-column:4;grid-row:1'));assert.ok(c.includes('.collab-invite-form>.collab-field[hidden]{display:none!important}'));
+});

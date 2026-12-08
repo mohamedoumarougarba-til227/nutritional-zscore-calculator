@@ -2204,3 +2204,47 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
  #main:has(#collaboration-page)>#page-content{flex:1 0 auto;min-width:0}
  #main:has(#collaboration-page)>.compact-footer{flex-shrink:0;margin-block-start:auto;padding-block-start:6px}
 }
+
+/* Organization invitation and member cards: compact wide form, semantic member table. */
+#collaboration-dialog .collab-org-pane>:is(.collab-invitations-area,.collab-members-area).card{padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);gap:12px;min-width:0}
+#collaboration-dialog .collab-org-pane:has(>.collab-invitations-area){gap:16px}
+#collaboration-dialog .collab-invite-title{display:flex;align-items:center;gap:6px;min-width:0}
+#collaboration-dialog .collab-invite-title .collab-icon-button{width:30px;height:30px;min-width:30px;min-height:30px;padding:5px;border:0;background:transparent}
+#collaboration-dialog .collab-invite-title .collab-icon-button svg{width:16px;height:16px}
+#collaboration-dialog .collab-invitations-area .collab-invite-form{grid-template-columns:minmax(0,1fr);align-items:end;gap:10px}
+#collaboration-dialog .collab-invite-form>.collab-field[hidden]{display:none!important}
+#collaboration-dialog .collab-invite-form>.collab-field{min-width:0}
+#collaboration-dialog .collab-invite-form>.collab-field :is(input,select){width:100%;min-width:0;box-sizing:border-box}
+#collaboration-dialog .collab-invite-form>.collab-submit{margin:0;min-height:44px;white-space:normal}
+#collaboration-dialog .collab-invite-form>.collab-invite-cancel{margin:0;justify-self:end;min-height:36px;width:auto;padding-inline:16px}
+@media(min-width:761px){#collaboration-dialog .collab-invitations-area .collab-invite-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1200px){
+ #collaboration-dialog .collab-invitations-area .collab-invite-form{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.85fr)}
+ #collaboration-dialog .collab-invite-form>.collab-field:has([name=inviteRecipient]){grid-column:1;grid-row:1}
+ #collaboration-dialog .collab-invite-form>.collab-field:has([name=memberRole]){grid-column:2;grid-row:1}
+ #collaboration-dialog .collab-invite-form>.collab-field:has([name=inviteScope]){grid-column:3;grid-row:1}
+ #collaboration-dialog .collab-invite-form>.collab-submit{grid-column:4;grid-row:1;width:100%;min-width:0}
+ #collaboration-dialog .collab-invite-form>.collab-field:has([name=serviceRole]):not([hidden]){grid-column:3;grid-row:2}
+ #collaboration-dialog .collab-invite-form>.collab-invite-cancel{grid-column:4;grid-row:2}
+}
+#collaboration-dialog .collab-member-table-wrap{min-width:0;overflow-x:auto;border:1px solid var(--line);border-radius:9px}
+#collaboration-dialog .collab-member-table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:start;font-size:13px}
+#collaboration-dialog .collab-member-table th{background:var(--soft);font-weight:650;text-align:start}
+#collaboration-dialog .collab-member-table :is(th,td){padding:11px 12px;border-block-end:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}
+#collaboration-dialog .collab-member-table tr:last-child td{border-block-end:0}
+#collaboration-dialog .collab-member-table th:first-child{width:48%}
+#collaboration-dialog .collab-member-table th:nth-child(2){width:23%}
+#collaboration-dialog .collab-member-table th:last-child{text-align:end}
+#collaboration-dialog .collab-member-identity>strong,#collaboration-dialog .collab-member-role>span{display:block;font-weight:650}
+#collaboration-dialog :is(.collab-member-email,.collab-member-status){display:block;margin-block-start:3px;font-size:11px;color:var(--muted);line-height:1.35}
+#collaboration-dialog .collab-member-status[data-status=active]{color:var(--accent)}
+#collaboration-dialog .collab-member-actions{display:flex;justify-content:flex-end;gap:5px;flex-wrap:wrap}
+#collaboration-dialog .collab-member-actions>.btn{min-height:36px;font-size:12px;padding:6px 9px;max-width:100%;white-space:normal}
+@media(max-width:760px){
+ #collaboration-dialog .collab-org-pane>:is(.collab-invitations-area,.collab-members-area).card{padding:12px;gap:10px}
+ #collaboration-dialog .collab-member-table{min-width:0;font-size:12px}
+ #collaboration-dialog .collab-member-table :is(th,td){padding:8px 5px}
+ #collaboration-dialog .collab-member-table th:first-child{width:42%}
+ #collaboration-dialog .collab-member-table th:nth-child(2){width:29%}
+ #collaboration-dialog .collab-member-actions>.btn{font-size:11px;padding:5px;min-height:36px}
+}
