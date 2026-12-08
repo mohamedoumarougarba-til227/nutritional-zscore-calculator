@@ -666,8 +666,9 @@ for(const [lang,copy] of Object.entries({"fr":{"chooseOrg":"Choisissez une organ
 for(const [lang,copy] of Object.entries({fr:{restoringSession:'Restauration de votre session…',loadingSection:'Chargement…'},en:{restoringSession:'Restoring your session…',loadingSection:'Loading…'},ar:{restoringSession:'جارٍ استعادة جلستك…',loadingSection:'جارٍ التحميل…'}}))Object.assign(labels[lang],copy);
 for(const [lang,copy] of Object.entries({fr:{orgsAndInvitations:'Mes organisations & invitations'},en:{orgsAndInvitations:'My organizations & invitations'},ar:{orgsAndInvitations:'مؤسساتي ودعواتي'}}))Object.assign(labels[lang],copy);
 for(const [lang,copy] of Object.entries({fr:{logoutLocalConfirm:'Voulez-vous vous déconnecter ?',cancelAction:'Annuler'},en:{logoutLocalConfirm:'Do you want to sign out?',cancelAction:'Cancel'},ar:{logoutLocalConfirm:'هل تريد تسجيل الخروج؟',cancelAction:'إلغاء'}}))Object.assign(labels[lang],copy);
+for(const [lang,copy] of Object.entries({fr:{activateMfa:'Activer la double authentification (2FA)',mfaActiveMenu:'Double authentification activée',openOrgMenu:'Afficher mes organisations et invitations',closeOrgMenu:'Masquer mes organisations et invitations'},en:{activateMfa:'Enable two-factor authentication (2FA)',mfaActiveMenu:'Two-factor authentication enabled',openOrgMenu:'Show my organizations and invitations',closeOrgMenu:'Hide my organizations and invitations'},ar:{activateMfa:'تفعيل المصادقة الثنائية (2FA)',mfaActiveMenu:'المصادقة الثنائية مفعّلة',openOrgMenu:'إظهار مؤسساتي ودعواتي',closeOrgMenu:'إخفاء مؤسساتي ودعواتي'}}))Object.assign(labels[lang],copy);
 class CollaborationAccountPanel{
-    #dialog;#pageDialog;#actionDialog;#startup=null;#paneReading=false;#quietBusy=false;#orgLoading=false;#renderedOrg=null;#renderedPane=null;#pageHost=null;#desktopTop=null;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#toastTimer=null;#infoTimer=null;#activeInfo=null;#activeInfoTip=null;#backdropPointer=false; #mfaDeferred=false;#orgPane='services';#serviceCreateOpen=false;#orgListCollapsed=null;#myInvitationsOpen=false;#accountSecurityOpen=false;#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
+    #dialog;#pageDialog;#actionDialog;#startup=null;#paneReading=false;#quietBusy=false;#orgLoading=false;#renderedOrg=null;#renderedPane=null;#pageHost=null;#desktopTop=null;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#toastTimer=null;#infoTimer=null;#activeInfo=null;#activeInfoTip=null;#backdropPointer=false; #mfaDeferred=false;#orgPane='services';#serviceCreateOpen=false; #orgListCollapsed=null;#mobileOrgListCollapsed=true;#myInvitationsOpen=false;#accountSecurityOpen=false;#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
     #members=[];#memberCursor=null;#memberTarget=null;#membersOpen=false;#memberService=null;
     #invitations=[];#inviteCursor=null;#inviteOpen=false;#inviteAttempt=new InvitationAttempt();#inviteDelivery=null;
     #ownershipOffers=[];#ownershipOpen=false;
@@ -682,10 +683,11 @@ class CollaborationAccountPanel{
         this.#actionDialog=document.createElement('dialog');this.#actionDialog.id='collaboration-action-dialog';this.#actionDialog.setAttribute('aria-labelledby','collaboration-action-dialog-title');document.body.append(this.#actionDialog);
         this.#bindSurface(dialog);this.#bindSurface(this.#actionDialog);
         window.addEventListener('resize',()=>{this.#hideInfo();this.#syncDesktopHeader();if(this.#dialog.open)this.#syncAuthToast(this.#dialog.querySelector('[data-collab-status]'));});
+        window.matchMedia('(max-width: 760px)').addEventListener?.('change',()=>{if(this.#pageDialog.open&&this.#view==='spaces'&&this.#client?.state.phase==='ready'&&!this.#busy){this.#accountSecurityOpen=false;this.#render();}});
     }
     #bindSurface(dialog){
         const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};
-        dialog.addEventListener('pointerdown',e=>{this.#backdropPointer=outside(e);if(!e.target.closest?.('.collab-info'))this.#hideInfo();});
+        dialog.addEventListener('pointerdown',e=>{this.#backdropPointer=outside(e);if(!e.target.closest?.('.collab-info'))this.#hideInfo();if(!e.target.closest?.('.collab-security-more')){const menu=dialog.querySelector('.collab-security-more[open]');if(menu){menu.open=false;this.#accountSecurityOpen=false;}}});
         dialog.addEventListener('pointercancel',()=>{this.#backdropPointer=false;});
         dialog.addEventListener('scroll',e=>{if(this.#activeInfoTip&&!this.#activeInfoTip.contains(e.target))this.#hideInfo();},true);
         dialog.addEventListener('click',e=>{const startedOutside=this.#backdropPointer;this.#backdropPointer=false;if(!e.target.closest?.('.collab-info'))this.#hideInfo();if(!outside(e))return;e.preventDefault();if(startedOutside&&dialog.classList.contains('collab-dashboard')&&window.matchMedia('(max-width: 680px)').matches&&!this.#busy&&!this.#enrollment&&this.#mayLeaveClinical())dialog.close();});
@@ -831,7 +833,7 @@ class CollaborationAccountPanel{
     #inline(form,key,caption,fn){const row=form.querySelector('[data-label="'+key+'"]');return this.#link(row,caption,fn);}
     #glyph(kind){
         const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');
-        const shapes={avatar:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a8 8 0 0 1 16 0v2',chevron:'M6 9l6 6 6-6',panel:'M3 4h18v16H3z M9 4v16',folder:'M3 7h7l2 3h9v10H3z M3 7V5h7l2 2',activity:'M3 17l6-6 4 4 8-9 M15 6h6v6',people:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3a7 7 0 0 1 14 0v3 M17 5a3 3 0 0 1 0 6 M18 15a5 5 0 0 1 4 5',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',info:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M12 11v6 M12 7h.01',logout:'M10 17l5-5-5-5 M15 12H3 M14 3h6v18h-6',refresh:'M20 11a8 8 0 1 0-2 6 M20 4v7h-7',plus:'M12 5v14 M5 12h14',mail:'M3 5h18v14H3z M3 6l9 7 9-7',lock:'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',lockOff:'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4 M3 3l18 18',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',eyeOff:'M3 3l18 18 M10 5a11 11 0 0 1 12 7 14 14 0 0 1-3 4 M6 6a14 14 0 0 0-4 6s4 7 10 7a10 10 0 0 0 4-1'};
+        const shapes={avatar:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a8 8 0 0 1 16 0v2',chevron:'M6 9l6 6 6-6',panel:'M3 4h18v16H3z M9 4v16',menu:'M3 6h18 M3 12h18 M3 18h18',folder:'M3 7h7l2 3h9v10H3z M3 7V5h7l2 2',activity:'M3 17l6-6 4 4 8-9 M15 6h6v6',people:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3a7 7 0 0 1 14 0v3 M17 5a3 3 0 0 1 0 6 M18 15a5 5 0 0 1 4 5',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',info:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M12 11v6 M12 7h.01',logout:'M10 17l5-5-5-5 M15 12H3 M14 3h6v18h-6',refresh:'M20 11a8 8 0 1 0-2 6 M20 4v7h-7',plus:'M12 5v14 M5 12h14',mail:'M3 5h18v14H3z M3 6l9 7 9-7',lock:'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',lockOff:'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4 M3 3l18 18',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',eyeOff:'M3 3l18 18 M10 5a11 11 0 0 1 12 7 14 14 0 0 1-3 4 M6 6a14 14 0 0 0-4 6s4 7 10 7a10 10 0 0 0 4-1'};
         const p=document.createElementNS(ns,'path');p.setAttribute('d',shapes[kind]);svg.append(p);return svg;
     }
     #field(form,key,type='text',value='',required=true,max=150,autocomplete='off'){
@@ -880,7 +882,7 @@ class CollaborationAccountPanel{
     #clearOwnership(){this.#ownershipOffers=[];this.#ownershipOpen=false;}
     #clearLot(){this.#transferPreview=null;this.#queuePending=false;this.#queueAvailable=false;this.#queueHead=null;this.#queuePassword=null;this.#durablePassword=null;this.#durablePending=false;this.#durableAvailable=false;this.#durableCleanup=false;this.#transferInbox=null;this.#transferWrite.clear();this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
     #clearWorkspace(){this.#stopAutomaticBackup();this.#activity=null;this.#notifications=null;this.#backup=null;this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#lots=[];this.#lotCursor=null;}
-    #clearSpaces(){this.#orgLoading=false;this.#orgListCollapsed=null;this.#orgPane='services';this.#serviceCreateOpen=false;this.#myInvitationsOpen=false;this.#accountSecurityOpen=false;this.#platformOverview=null;this.#pendingInvites=null;this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
+    #clearSpaces(){this.#orgLoading=false;this.#orgListCollapsed=null;this.#mobileOrgListCollapsed=true;this.#orgPane='services';this.#serviceCreateOpen=false;this.#myInvitationsOpen=false;this.#accountSecurityOpen=false;this.#platformOverview=null;this.#pendingInvites=null;this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
     #afterSignout(){this.#resetPasswordCode();this.#mfaDeferred=false;this.#emailChange=null;this.#emailConfirmed.clear();this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
     #error(e){const key=e?.code;
         if(key==='pending_request')return 'retry';
@@ -935,19 +937,22 @@ class CollaborationAccountPanel{
     async #openOrganization(org){
         this.#orgPane='services';this.#serviceCreateOpen=false;this.#orgLoading=true;
         this.#services=[];this.#quota=null;this.#serviceCursor=null;this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#clearMembers();
-        this.#org=org;if(window.matchMedia('(max-width: 760px)').matches)this.#orgListCollapsed=true;
+        this.#org=org;if(window.matchMedia('(max-width: 760px)').matches)this.#mobileOrgListCollapsed=true;
         this.#render();
         try{await this.#loadServices(org,null);}finally{this.#orgLoading=false;}
     }
     #listCollapsed(){
+        if(window.matchMedia('(max-width: 760px)').matches&&this.#pageHost?.isConnected)return this.#mobileOrgListCollapsed;
         if(this.#orgListCollapsed!==null)return this.#orgListCollapsed;
         if(window.matchMedia('(max-width: 760px)').matches)return !!this.#org;
         try{return localStorage.getItem('zscore-collab-list-collapsed')==='true';}catch{return false;}
     }
     #toggleOrgList(){
-        this.#orgListCollapsed=!this.#listCollapsed();
-        if(!window.matchMedia('(max-width: 760px)').matches)try{localStorage.setItem('zscore-collab-list-collapsed',String(this.#orgListCollapsed));}catch{}
-        this.#render();this.#dialog.querySelector('.collab-list-toggle')?.focus({preventScroll:true});
+        if(this.#busy)return;
+        const mobile=window.matchMedia('(max-width: 760px)').matches&&this.#pageHost?.isConnected;
+        if(mobile){this.#mobileOrgListCollapsed=!this.#mobileOrgListCollapsed;this.#accountSecurityOpen=false;}
+        else{this.#orgListCollapsed=!this.#listCollapsed();if(!window.matchMedia('(max-width: 760px)').matches)try{localStorage.setItem('zscore-collab-list-collapsed',String(this.#orgListCollapsed));}catch{}}
+        this.#render();this.#dialog.querySelector(mobile?'.collab-mobile-org-menu':'.collab-list-toggle')?.focus({preventScroll:true});
     }
     #canSwitchOrganization(){
         if(this.#inviteDelivery||this.#inviteAttempt.organization){window.alert(this.#t('pendingInviteGuard'));return false;}
@@ -2752,6 +2757,8 @@ class CollaborationAccountPanel{
         const security=this.#el('div','','collab-pair collab-security-actions');more.append(security);
         this.#button(security,'changePassword',()=>this.#switch('password'));
         this.#button(security,'emailChangeTitle',()=>{this.#emailChange=null;this.#emailConfirmed.clear();this.#switch('emailChange');void this.#run(async()=>{this.#emailChange=await this.#client.emailChangeContext();},{quiet:true});});
+        if(this.#client.state.aal==='aal2'){const status=this.#el('span',this.#t('mfaActiveMenu'),'collab-mobile-mfa-option collab-mobile-mfa-status');status.prepend(this.#glyph('lock'));security.append(status);}
+        else{const activate=this.#button(security,'activateMfa',()=>{this.#accountSecurityOpen=false;more.open=false;void this.#run(()=>this.#startOptionalMfa(),{quiet:true});});activate.classList.add('collab-mobile-mfa-option');activate.prepend(this.#glyph('lockOff'));}
         this.#button(security,'logoutAll',()=>{if(!this.#busy&&window.confirm(this.#t('logoutConfirm'))&&this.#mayLeaveClinical())void this.#run(async()=>{this.#sessionRecovery.clear();try{await this.#client.signOut({allDevices:true});}finally{this.#afterSignout();}});});this.#dialog.querySelector('.collab-top').append(more);
     }
     #renderOrgPane(pane,o,canManage){
@@ -2831,6 +2838,7 @@ class CollaborationAccountPanel{
             if(email){const address=this.#el('span',email,'collab-account-address');address.dir='ltr';accountLine.append(address);}
             if(current.aal==='aal2'){const lock=this.#info('ready','lock');lock.classList.add('collab-dashboard-lock');accountLine.append(lock);}
             else this.#iconButton(accountLine,'optionalMfa','lockOff',()=>void this.#run(()=>this.#startOptionalMfa(),{quiet:true})).classList.add('collab-dashboard-lock');
+            const listOpen=!this.#listCollapsed(),listMenu=this.#iconButton(accountLine,listOpen?'closeOrgMenu':'openOrgMenu','menu',()=>this.#toggleOrgList());listMenu.classList.add('collab-mobile-org-menu');listMenu.setAttribute('aria-expanded',String(listOpen));listMenu.setAttribute('aria-controls','collab-organization-list');
             this.#iconButton(accountLine,'logout','logout',()=>this.#signOutLocal()).classList.add('collab-dashboard-logout');
             identity.append(accountLine);top.append(identity);
             const close=this.#button(actions,'close',()=>{if(!this.#busy&&!this.#enrollment&&this.#mayLeaveClinical())d.close();});

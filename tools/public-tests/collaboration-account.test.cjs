@@ -595,3 +595,25 @@ test('organization list can collapse without a selection; creation and invitatio
  assert.ok(s.includes("!['mfaSetup','password','emailChange','joinInvitation','createOrganization'].includes(this.#view)"));
  assert.ok(s.includes("if(!this.#busy&&window.confirm(this.#t('logoutConfirm'))&&this.#mayLeaveClinical())"));
 });
+
+
+test('mobile collaboration uses a compact email menu and independent organization disclosure without hiding desktop controls',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ assert.ok(s.includes('#mobileOrgListCollapsed=true'));
+ assert.ok(s.includes("if(window.matchMedia('(max-width: 760px)').matches&&this.#pageHost?.isConnected)return this.#mobileOrgListCollapsed"));
+ assert.ok(s.includes('this.#mobileOrgListCollapsed=!this.#mobileOrgListCollapsed'));
+ assert.ok(s.includes("listMenu.setAttribute('aria-controls','collab-organization-list')"));
+ assert.ok(s.includes("listMenu.setAttribute('aria-expanded',String(listOpen))"));
+ assert.ok(s.includes("this.#button(security,'activateMfa'"));
+ assert.ok(s.includes("this.#t('mfaActiveMenu')"));
+ assert.ok(s.indexOf("this.#button(security,'activateMfa'")<s.indexOf("this.#button(security,'logoutAll'"));
+ const mobile=c.slice(c.indexOf('/* Mobile collaboration: one compact account row'));
+ assert.ok(mobile.includes('grid-template-columns:minmax(0,1fr) 40px auto'));
+ assert.ok(mobile.includes('.collab-header-profile{display:flex'));
+ assert.ok(mobile.includes('.collab-security-label{display:none}'));
+ assert.ok(mobile.includes('grid-template-columns:minmax(0,1fr);justify-items:stretch'));
+ assert.ok(mobile.includes('width:100%;min-width:0;max-width:none;height:auto;min-height:42px'));
+ assert.ok(mobile.includes('overflow-wrap:normal;word-break:normal'));
+ assert.ok(mobile.includes('.is-list-collapsed>.collab-list-panel{display:none}'));
+ assert.ok(mobile.includes('.is-list-collapsed.has-selection .collab-org-detail-heading{display:flex}'));
+});
