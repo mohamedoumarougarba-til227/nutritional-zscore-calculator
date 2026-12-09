@@ -31,7 +31,7 @@ Deno.serve(async(req)=>{
  let outcome="unknown",providerId:string|null=null;
  try{
   if(typeof claim.recipient!=="string"||claim.recipient.length>254||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(claim.recipient)||typeof claim.organization!=="string"||claim.organization.length>150||!["fr","en","ar"].includes(claim.language)||!Number.isFinite(Date.parse(claim.expires_at)))throw Error("invalid_claim");
-  const message=invitationMessage(claim,body.invitation_id.toLowerCase()+"."+body.token_hex);
+  const message=invitationMessage({...claim,language:body.preferred_language},body.invitation_id.toLowerCase()+"."+body.token_hex);
   const res=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":key,"content-type":"application/json"},body:JSON.stringify({sender:{email:"zscore@tilniger.com",name:"Z-Score Niger"},to:[{email:claim.recipient}],...message}),signal:AbortSignal.timeout(15000)});
   if(res.ok){const data=await res.json();if(typeof data.messageId==="string"&&data.messageId.length>0&&data.messageId.length<=250){outcome="sent";providerId=data.messageId;}}
   else if(res.status>=400&&res.status<500)outcome="failed";

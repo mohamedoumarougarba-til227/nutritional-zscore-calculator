@@ -190,6 +190,7 @@
     "supabase/migrations/20261208215002_collaboration_reversible_service_archive.sql",
     "supabase/migrations/20261208215713_collaboration_invitation_email_delivery.sql",
     "supabase/migrations/20261208215747_collaboration_invitation_email_finish_boundary.sql",
+    "supabase/migrations/20261209191104_collaboration_invitation_recent_history.sql",
     "supabase/tests/clinical_authorization.sql",
     "supabase/tests/collaboration_inbox_member_directory.sql",
     "supabase/tests/collaboration_operational_maintenance_local.sql",
