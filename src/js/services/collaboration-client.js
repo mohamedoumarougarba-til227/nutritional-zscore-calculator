@@ -1199,7 +1199,7 @@ class DurableClinicalQueue {
 }
 
 class CollaborationClient {
-    #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;#accountEmail=null;#storage=null;#authStore=null;#idleSdk=null;#idleStore=null;
+    #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;#accountEmail=null;#emailSnapshot=null;#storage=null;#authStore=null;#idleSdk=null;#idleStore=null;
     constructor({createClient,publishableKey,authStorage=null}={}){
         assert(typeof createClient==='function','sdk_unavailable');
         assert(typeof publishableKey==='string'&&/^sb_publishable_[A-Za-z0-9_-]{16,256}$/.test(publishableKey),'invalid_public_key');
@@ -1208,6 +1208,7 @@ class CollaborationClient {
     }
     get state(){return this.#state;}
     get accountEmail(){return this.#state.accountId?this.#accountEmail:null;}
+    get emailContextSnapshot(){return this.#state.phase==='ready'&&this.#emailSnapshot?.accountId===this.#state.accountId?this.#emailSnapshot:null;}
     #set(phase,accountId=null,aal=null){this.#state=Object.freeze({phase,accountId,aal});return this.#state;}
     get hasStoredSession(){try{return !!this.#storage?.getItem(COLLAB_AUTH_STORAGE_KEY);}catch{return false;}}
     #client(persistent=false){
@@ -1223,7 +1224,7 @@ class CollaborationClient {
     }
     #clearSavedSession(){if(this.#storage)for(const key of COLLAB_AUTH_KEYS)try{this.#storage.removeItem(key);}catch{}}
     #discard({preserveStored=false,reuseConfirmed=false}={}){
-        const sdk=this.#sdk,store=this.#authStore;this.#sdk=null;this.#authStore=null;this.#recovery=false;this.#enrollment=null;this.#accountEmail=null;this.#set('signed_out');
+        const sdk=this.#sdk,store=this.#authStore;this.#sdk=null;this.#authStore=null;this.#recovery=false;this.#enrollment=null;this.#accountEmail=null;this.#emailSnapshot=null;this.#set('signed_out');
         store?.close(preserveStored);
         if(reuseConfirmed&&sdk&&store&&!this.#idleSdk){this.#idleSdk=sdk;this.#idleStore=store;return;}
         try{const cleanup=typeof sdk?.auth?.dispose==='function'?sdk.auth.dispose():sdk?.auth?.stopAutoRefresh?.();Promise.resolve(cleanup).catch(()=>{});}catch{}
@@ -1269,6 +1270,8 @@ class CollaborationClient {
             assert(['aal1','aal2'].includes(aal?.currentLevel),'unverified_session');
             const needsFactor=aal.currentLevel==='aal1'&&await this.#hasVerifiedFactor(sdk);
             this.#accountEmail=emailValue(user.email)?user.email:null;
+            const pending=typeof user.new_email==='string'&&user.new_email!==''?user.new_email:null;
+            this.#emailSnapshot=this.#accountEmail&&(pending===null||emailValue(pending))?Object.freeze({accountId:user.id,current:this.#accountEmail,pending}):null;
             return this.#set(this.#recovery?'recovery':needsFactor?'mfa_required':'ready',user.id,aal.currentLevel);
         }catch(e){this.#discard({preserveStored:e?.code==='network_unavailable'||e?.code==='rate_limited'});throw e;}
     }
@@ -1400,11 +1403,7 @@ class CollaborationClient {
         assert(this.#state.phase==='ready'&&account&&!this.#recovery,'mfa_required');
         await this.#inspect();
         assert(this.#state.phase==='ready'&&this.#state.accountId===account,'mfa_required');
-        const {user}=await this.#authResult(this.#client().auth.getUser());
-        assert(user?.id===account&&user.email_confirmed_at&&emailValue(user.email)&&!user.is_anonymous,'unverified_session');
-        const pending=typeof user.new_email==='string'&&user.new_email!==''?user.new_email:null;
-        assert(pending===null||emailValue(pending),'invalid_response');
-        return Object.freeze({accountId:account,current:user.email,pending});
+        const snapshot=this.emailContextSnapshot;assert(snapshot?.accountId===account,'unverified_session');return snapshot;
     }
     async emailChangeContext(){return this.#exclusive(()=>this.#emailChangeUser());}
     async requestEmailChange(newEmail){
@@ -1482,7 +1481,7 @@ class CollaborationClient {
     async rpcReadGroup(reads){
         // Only non-clinical dashboard metadata. One fresh provider identity check for this bounded group.
         // Each RPC still independently enforces session, role and organization authorization in PostgreSQL.
-        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page']);
+        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page','collab_member_management_page','collab_list_ownership_offers','collab_organization_management_overview','collab_my_display_name']);
         assert(Array.isArray(reads)&&reads.length>0&&reads.length<=3&&reads.every(r=>Array.isArray(r)&&r.length===2&&allowed.has(r[0])),'unsupported_operation');
         const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]);
         return this.#exclusive(async()=>{
