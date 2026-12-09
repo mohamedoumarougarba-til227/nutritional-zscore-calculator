@@ -897,7 +897,7 @@ function validatedRpc(name,args){
         assert(create?args.expected_revision===0&&args.subject_key!==null&&args.visit_key!==null&&args.reason===null:args.expected_revision>=1&&args.subject_key===null&&args.visit_key===null&&args.reason!==null);
         exactEvidence(args.observation,args.evidence_text);
     }
-    if(name==='collab_apply_member_edit'){assert(args.org_change!==null||args.changes.length>0);assert(args.changes.length>0?args.assignment_reason!==null:args.assignment_reason===null);if(args.org_change&&args.changes.length)assert(args.org_change.status==='active');}
+    if(name==='collab_apply_member_edit'){assert(args.org_change!==null||args.changes.length>0);assert(args.changes.length>0?args.assignment_reason!==null:args.assignment_reason===null);if(args.org_change&&args.changes.length&&args.org_change.status!=='active')assert(args.changes.every(v=>v.status==='suspended'||v.status==='revoked'));}
     // Snapshot caller-owned observations, transfer items and permissions before any await.
     return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):spec[k]==='transferItems'?args[k].map(item=>({subject_key:item.subject_key,visit_key:item.visit_key,observation:{...item.observation}})):spec[k]==='draftAssignments'?args[k].map(v=>({...v})):spec[k]==='orgDraft?'&&args[k]!==null?{...args[k]}:spec[k]==='transferOrdinals'?[...args[k]].sort((a,b)=>a-b):spec[k]==='serviceSegment'?{...args[k],counts:args[k].counts===null?null:{...args[k].counts}}:args[k]]));
 }

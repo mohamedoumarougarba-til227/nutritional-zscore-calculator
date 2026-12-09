@@ -53,5 +53,30 @@ do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_se
 end$$;
 reset role;
 do $$begin if (select count(*) from zscore_private.membership_changes)<>7 then raise exception 'audit count';end if;if (select count(*) from public.collab_org_memberships where role='owner' and status='active')<>1 then raise exception 'owner lost';end if;end$$;
-select 'PASS: membership paging, role bounds, stale revisions, replay, suspension, explicit restore, revocation, owner protection' as outcome;
+-- Atomic editor: rollback of both parts on a stale assignment, then suspension, restore and replay.
+set local role authenticated;
+do $declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;u uuid:='41000000-0000-4000-8000-000000000003';k uuid:=gen_random_uuid();r jsonb;d jsonb;begin
+ if (public.collab_member_edit_assignment_page(o,u,1)->>'total')::int<>1 then raise exception 'assignment page';end if;
+ begin
+  perform public.collab_apply_member_edit(o,u,5,jsonb_build_object('role','admin','status','active','reason','atomic stale test'),jsonb_build_array(jsonb_build_object('service_id',s,'role','manager','status','active','expected_revision',4)),'stale service',gen_random_uuid());
+  raise exception 'stale batch accepted';exception when serialization_failure then null;end;
+ if (select revision from public.collab_list_members(o,null,null,10) where user_id=u)<>5 then raise exception 'partial org write';end if;
+ r:=public.collab_apply_member_edit(o,u,5,jsonb_build_object('role','member','status','suspended','reason','suspend org'),jsonb_build_array(jsonb_build_object('service_id',s,'role','contributor','status','suspended','expected_revision',5)),'suspend service',k);
+ if (r->>'org_revision')::bigint<>6 or (r->'assignments'->0->>'revision')::bigint<>6 then raise exception 'combined suspension';end if;
+ if r<>public.collab_apply_member_edit(o,u,5,jsonb_build_object('role','member','status','suspended','reason','suspend org'),jsonb_build_array(jsonb_build_object('service_id',s,'role','contributor','status','suspended','expected_revision',5)),'suspend service',k) then raise exception 'combined replay';end if;
+ if (public.collab_member_edit_assignment_page(o,u,1)->'rows'->0->>'status')<>'suspended' then raise exception 'inactive matrix';end if;
+ r:=public.collab_apply_member_edit(o,u,6,jsonb_build_object('role','member','status','active','reason','restore org'),jsonb_build_array(jsonb_build_object('service_id',s,'role','manager','status','active','expected_revision',6)),'restore service',gen_random_uuid());
+ if (r->>'org_revision')::bigint<>7 or (r->'assignments'->0->>'revision')::bigint<>7 then raise exception 'combined restore';end if;
+ r:=public.collab_apply_member_edit(o,u,7,jsonb_build_object('role','member','status','revoked','reason','revoke org'),'[]'::jsonb,null,gen_random_uuid());
+ if (r->>'org_revision')::bigint<>8 then raise exception 'atomic revocation';end if;
+ r:=public.collab_apply_member_edit(o,u,8,jsonb_build_object('role','member','status','active','reason','restore revoked org'),jsonb_build_array(jsonb_build_object('service_id',s,'role','reader','status','active','expected_revision',8)),'restore revoked service',gen_random_uuid());
+ if (r->>'org_revision')::bigint<>9 or (r->'assignments'->0->>'revision')::bigint<>9 then raise exception 'combined revoked recovery';end if;
+ d:=public.collab_organization_history_page(o,'members',1);
+ if (d->>'total')::int<>8 or jsonb_array_length(d->'rows')<>5 then raise exception 'member history';end if;
+ d:=public.collab_organization_history_page(o,'assignments',2);
+ if (d->>'total')::int<>6 or jsonb_array_length(d->'rows')<>1 then raise exception 'assignment history';end if;
+ begin perform public.collab_organization_history_page(gen_random_uuid(),'members',1);raise exception 'foreign history';exception when insufficient_privilege then null;end;
+end$;
+reset role;
+select 'PASS: membership paging, role bounds, stale revisions, replay, suspension, explicit restore, revocation, owner protection, atomic edits and history' as outcome;
 rollback;

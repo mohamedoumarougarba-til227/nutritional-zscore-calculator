@@ -974,3 +974,6 @@ test('atomic member edit accepts combined restore and assignments and snapshots 
 
 
 test('verified account email snapshot is memory only and fresh email context uses one provider identity read',async()=>{const {client,sdk}=fixture({aal:'aal2'});let checks=0;sdk.auth.getUser=async()=>{checks++;return ok({user:{id,email:'current@example.invalid',new_email:'pending@example.invalid',email_confirmed_at:'now',is_anonymous:false}});};await client.signIn('current@example.invalid','test-password');assert.equal(client.emailContextSnapshot.pending,'pending@example.invalid');checks=0;assert.equal((await client.emailChangeContext()).current,'current@example.invalid');assert.equal(checks,1);await client.signOut();assert.equal(client.emailContextSnapshot,null);});
+
+
+test('atomic suspension permits only explicit inactive service states',()=>{const args={target_org:id,target_user:factor,expected_org_revision:3,org_change:{role:'member',status:'suspended',reason:'Suspend member'},changes:[{service_id:id,role:'reader',status:'suspended',expected_revision:2}],assignment_reason:'Suspend access',request_key:challenge};assert.deepEqual(validatedRpc('collab_apply_member_edit',args),args);assert.throws(()=>validatedRpc('collab_apply_member_edit',{...args,changes:[{...args.changes[0],status:'active'}]}));});
