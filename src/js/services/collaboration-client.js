@@ -51,15 +51,18 @@ const rpcFields=Object.freeze({
     collab_set_service_archive:{target_org:'uuid',target_service:'uuid',archived:'boolean',expected_archived:'boolean'},
     collab_member_assignment_page:{target_org:'uuid',target_user:'uuid',requested_page:'page2147483647'},
     collab_change_service_members_batch:{target_org:'uuid',target_user:'uuid',changes:'assignmentChanges',reason:'text500',request_key:'uuid'},
+    collab_change_service_members_management_batch:{target_org:'uuid',target_user:'uuid',changes:'managementAssignmentChanges',reason:'text500',request_key:'uuid'},
     collab_my_display_name:{},
     collab_update_my_display_name:{new_name:'text100'},
     collab_decline_invitation:{invitation_id:'uuid'},
     collab_filtered_member_page:{target_org:'uuid',requested_page:'page2147483647',search_text:'optionalText254',filter_role:'directoryRole?',filter_status:'status?',filter_service:'uuid?'},
+    collab_member_management_page:{target_org:'uuid',requested_page:'page2147483647',search_text:'optionalText254',filter_role:'directoryRole?',filter_status:'status?',filter_service:'uuid?'},
     collab_create_invitation:{target_org:'uuid',target_service:'uuid?',recipient:'email',requested_org_role:'orgRole',requested_service_role:'serviceRole?',digest_hex:'hex',request_key:'uuid'},
     collab_accept_invitation:{invitation_id:'uuid',token_hex:'hex',profile_name:'text100'},
     collab_revoke_invitation:{target_org:'uuid',invitation_id:'uuid'},
     collab_list_invitations:{target_org:'uuid',after_id:'uuid?',page_size:'page100'},
     collab_change_org_member:{target_org:'uuid',target_user:'uuid',new_role:'orgRole',new_status:'status',expected_revision:'revision',reason:'text500',request_key:'uuid'},
+    collab_restore_org_member:{target_org:'uuid',target_user:'uuid',new_role:'orgRole',new_status:'restoreStatus',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_change_service_member:{target_org:'uuid',target_service:'uuid',target_user:'uuid',new_role:'serviceRole',new_status:'status',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_list_members:{target_org:'uuid',target_service:'uuid?',after_user:'uuid?',page_size:'page100'},
     collab_list_service_roster:{target_org:'uuid',target_service:'uuid',after_user:'uuid?',page_size:'page100'},
@@ -859,6 +862,8 @@ function validateField(type,value){
     case 'transferOrdinals':return Array.isArray(value)&&value.length<=25&&value.every(v=>Number.isInteger(v)&&v>=1&&v<=25)&&new Set(value).size===value.length;
     case 'evidenceText':return evidenceTextShape(value);
     case 'quota':return Number.isInteger(value)&&value>=1&&value<=10000;
+    case 'restoreStatus':return ['active','suspended'].includes(value);
+    case 'managementAssignmentChanges':return Array.isArray(value)&&value.length>=1&&value.length<=25&&new Set(value.map(v=>v?.service_id?.toLowerCase?.())).size===value.length&&value.every(v=>v&&Object.keys(v).length===4&&uuid(v.service_id)&&['reader','contributor','manager'].includes(v.role)&&['active','suspended','revoked'].includes(v.status)&&Number.isSafeInteger(v.expected_revision)&&v.expected_revision>=0&&(v.expected_revision>0||v.status==='active'));
     case 'assignmentChanges':return Array.isArray(value)&&value.length>=1&&value.length<=25&&new Set(value.map(v=>v?.service_id)).size===value.length&&value.every(v=>v&&Object.keys(v).length===4&&uuid(v.service_id)&&['reader','contributor','manager'].includes(v.role)&&['active','suspended'].includes(v.status)&&Number.isSafeInteger(v.expected_revision)&&v.expected_revision>=0);
     case 'directoryRole':return ['owner','admin','member'].includes(value);
     case 'orgRole':return ['admin','member'].includes(value);

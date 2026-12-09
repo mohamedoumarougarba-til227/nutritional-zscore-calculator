@@ -45,8 +45,13 @@ do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_se
  if public.collab_change_service_member(o,s,u,'contributor','active',2,'restore service',gen_random_uuid())<>3 then raise exception 'restore service';end if;
  if public.collab_change_org_member(o,u,'member','revoked',3,'revoke',gen_random_uuid())<>4 then raise exception 'revocation';end if;
  begin perform public.collab_change_org_member(o,u,'member','active',4,'unauthorized reenrollment',gen_random_uuid());raise exception 'revoked reactivated';exception when insufficient_privilege then null;end;
+ if not exists(select 1 from jsonb_array_elements(public.collab_member_management_page(o,1,'member-person@example.invalid',null,'revoked',null)->'rows') x where x->>'email'='member-person@example.invalid' and x->>'status'='revoked') then raise exception 'revoked email';end if;
+ begin perform public.collab_restore_org_member(o,u,'admin','active',4,'escalation',gen_random_uuid());raise exception 'recovery escalation';exception when insufficient_privilege then null;end;
+ if public.collab_restore_org_member(o,u,'member','active',4,'explicit restoration',gen_random_uuid())<>5 then raise exception 'org recovery';end if;
+ if (select status from public.collab_list_members(o,s,null,10) where user_id=u)<>'revoked' then raise exception 'implicit service restoration';end if;
+ if (public.collab_change_service_members_management_batch(o,u,jsonb_build_array(jsonb_build_object('service_id',s,'role','reader','status','active','expected_revision',4)),'explicit service restoration',gen_random_uuid())->0->>'revision')::bigint<>5 then raise exception 'service recovery';end if;
 end$$;
 reset role;
-do $$begin if (select count(*) from zscore_private.membership_changes)<>5 then raise exception 'audit count';end if;if (select count(*) from public.collab_org_memberships where role='owner' and status='active')<>1 then raise exception 'owner lost';end if;end$$;
+do $$begin if (select count(*) from zscore_private.membership_changes)<>7 then raise exception 'audit count';end if;if (select count(*) from public.collab_org_memberships where role='owner' and status='active')<>1 then raise exception 'owner lost';end if;end$$;
 select 'PASS: membership paging, role bounds, stale revisions, replay, suspension, explicit restore, revocation, owner protection' as outcome;
 rollback;
