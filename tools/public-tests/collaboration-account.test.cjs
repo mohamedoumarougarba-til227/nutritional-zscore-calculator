@@ -670,7 +670,11 @@ test('invitation delivery masks temporarily, copies only confirmed codes, report
  assert.ok(v.includes("if(!this.#inviteDelivery)this.#iconButton(headActions,'refresh'"));
  assert.ok(v.includes('this.#secretCopyRow(area,delivery.code,{delivery})'));
  assert.ok(s.includes('this.#secretCopyRow(manual,this.#enrollment.secret)'));
- assert.ok(v.includes("status.setAttribute('aria-live','polite')"));
+ assert.ok(v.includes("this.#notifyInvitation(ok?'secretCopied':'secretCopyFailed',!ok)"));
+ assert.ok(v.includes("this.#notify(ok?'secretCopied':'secretCopyFailed',ok?'success':'error')"));
+ const b=read('src/js/workspace-bootstrap.js');
+ assert.ok(b.includes("message.setAttribute('role',item.kind==='error'?'alert':'status')"));
+ assert.ok(b.includes("message.setAttribute('aria-atomic','true')"));
  assert.ok(c.includes('grid-template-columns:minmax(0,1fr) auto auto'));
 });
 
