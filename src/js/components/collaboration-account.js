@@ -1117,7 +1117,7 @@ class CollaborationAccountPanel{
         this.#alternate(body,null,'confirmLink',()=>{this.#email=form.elements.namedItem('email').value.trim();this.#switch('verifySignup');});
     }
     #manageMfa(body){
-        this.#heading(body,'manageMfa','mfaManageHelp');
+        this.#heading(body,'manageMfa');
         this.#p(body,this.#t('mfaActiveMenu'),'hint');
         const factors=this.#factors.slice(0,10),account=this.#client.state.accountId;
         if(this.#mfaRemoveTarget){
@@ -1131,7 +1131,6 @@ class CollaborationAccountPanel{
             this.#button(body,'cancel',()=>{this.#mfaRemoveTarget=null;this.#render();});return;
         }
         for(const f of factors){const row=this.#el('div','','collab-mfa-factor-row');row.append(this.#el('strong',f.name||f.id.slice(-8)));this.#button(row,'mfaRemoveFactor',()=>{this.#mfaRemoveTarget=f.id;this.#render();});body.append(row);}
-        this.#button(body,'mfaAddFactor',()=>void this.#run(async()=>{if(this.#client.state.accountId!==account||this.#client.state.aal!=='aal2')throw coded('forbidden');this.#enrollment=await this.#client.enrollTotp();this.#view='mfaSetup';this.#factorsLoaded=true;}, {quiet:true}),true);
         this.#button(body,'cancel',()=>this.#switch('spaces'));
     }
     #mfa(body,state){
