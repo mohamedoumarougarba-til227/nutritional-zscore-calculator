@@ -1843,8 +1843,8 @@ class WorkspaceApp {
         if(notice?.contains(document.activeElement))document.getElementById('results-title')?.focus({preventScroll:true});
         this.updateImportNotice();
     }
-    updateToast(){const el=document.getElementById('toast');if(el){el.textContent=this.toastKey?(this.t(this.toastKey)===this.toastKey?this.t('error'):this.t(this.toastKey)):'';el.setAttribute('role',this.toastIsError?'alert':'status');}}
-    toast(key,error=false) { this.toastKey=key;this.toastIsError=error;this.updateToast();clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>{this.toastKey=null;this.updateToast();},6500); }
+    updateToast(){globalThis.ZScoreNotices?.refresh();}
+    toast(key,error=false) { const message=this.t(key);globalThis.ZScoreNotices?.push(message===key?this.t('error'):message,{kind:error?'error':'info',scope:'app'}); }
     ensureCollaborationPanel(){
         if(!globalThis.CollaborationAccountPanel||!globalThis.supabase?.createClient||!globalThis.CollaborationClient)return;
         const dialog=document.getElementById('collaboration-dialog');if(!dialog)return;
@@ -2152,7 +2152,7 @@ class WorkspaceApp {
         const status=document.getElementById('report-status');
         if(!sections.length){status.textContent=this.t('pdfSelectSection');return;}
         const printWindow=report.print?window.open('about:blank','_blank'):null;
-        if(report.print&&!printWindow){status.textContent=this.t('pdfPrintPopup');return;}
+        if(report.print&&!printWindow){this.toast('pdfPrintPopup',true);return;}
         if(printWindow){printWindow.opener=null;printWindow.document.body.textContent=this.t('pdfPreparing');}
         document.getElementById('workspace-dialog').close();
         await this.exportPDF('detailed',{sections,charts:report.charts,printWindow});
@@ -2262,7 +2262,7 @@ class WorkspaceApp {
     massCSVError(e){
         const key=e?.name==='QuotaExceededError'||e?.code==='QuotaExceededError'?'massCsvQuota':e?.message==='csvStageIdentityCollision'?'massCsvIdentityCollision':e?.message==='csvStageStorage'?'massCsvDisk':e?.message==='csvStageConflict'?'massCsvConflict':e?.message==='csvCancelled'?'csvCancelled':['encryptedInvalid','encryptedAuthenticationFailed','backupPasswordInvalid','backupPasswordMismatch','segmentTooLarge'].includes(e?.message)?e.message:'massCsvInvalid';
         this.toast(key,true);
-        const status=document.getElementById('mass-csv-status');if(status)status.textContent=this.t(key)+(e?.csvLine?' — '+this.t('massCsvSourceLine').replace('{line}',e.csvLine):'')+(Number.isSafeInteger(e?.csvCheckpoint)?' — '+this.t('massCsvCheckpoint').replace('{count}',this.number(e.csvCheckpoint,0)):'');
+        const status=document.getElementById('mass-csv-status');if(status)status.textContent=(e?.csvLine||Number.isSafeInteger(e?.csvCheckpoint)?this.t(key):'')+(e?.csvLine?' — '+this.t('massCsvSourceLine').replace('{line}',e.csvLine):'')+(Number.isSafeInteger(e?.csvCheckpoint)?' — '+this.t('massCsvCheckpoint').replace('{count}',this.number(e.csvCheckpoint,0)):'');
     }
     async massCSVTask(work){
         const dialog=document.getElementById('workspace-dialog'),run={stop:false},page=this.page,workspace=this.state;

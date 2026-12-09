@@ -83,8 +83,66 @@ class ReleaseGuard {
         root.append(p,repair,button,status);
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={ReleaseGuard};
+/** One bounded, in-memory queue for transient user feedback. No application data or credentials are persisted. */
+class NoticeQueue {
+    constructor(clock=Date.now){this.clock=clock;this.items=[];this.sequence=0;}
+    live(){const now=this.clock();this.items=this.items.filter(n=>n.until>now);return this.items.slice();}
+    push(message,{kind='info',duration,scope='app'}={}){
+        if(typeof message!=='string'||!message.trim())return;
+        if(!['success','info','warning','error'].includes(kind))kind='info';
+        const ttl=Number.isFinite(duration)?Math.max(1500,Math.min(20000,duration)):({success:5000,info:6500,warning:8000,error:9000})[kind];
+        this.live();
+        this.items=this.items.filter(n=>!(n.message===message&&n.scope===scope));
+        const item={id:++this.sequence,message,kind,scope,until:this.clock()+ttl};
+        this.items.push(item);this.items=this.items.slice(-3);return item.id;
+    }
+    dismiss(id){this.items=this.items.filter(n=>n.id!==id);}
+    clear(scope){this.items=scope?this.items.filter(n=>n.scope!==scope):[];}
+}
+class NoticeCenter {
+    constructor(doc,clock=Date.now){this.doc=doc;this.queue=new NoticeQueue(clock);this.host=null;this.timer=null;this.parent=null;this.signature='';
+        // Rehost above the currently active modal, including when it opens or its content is rebuilt.
+        if(typeof MutationObserver==='function'){this.observer=new MutationObserver(()=>{if(this.queue.items.length&&(!this.host?.isConnected||this.parent!==this.target()||this.host.hidden))this.refresh();});this.observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});}
+        doc.addEventListener('close',()=>this.refresh(),true);
+    }
+    target(){
+        const dialogs=Array.from(this.doc.querySelectorAll('dialog[open]'));
+        let modal;try{modal=dialogs.filter(d=>d.matches(':modal')).at(-1);}catch{modal=dialogs.filter(d=>!d.classList.contains('collab-page-mode')).at(-1);}
+        return modal||this.doc.body;
+    }
+    push(message,options){const id=this.queue.push(message,options);this.refresh();return id;}
+    clear(scope){this.queue.clear(scope);this.refresh();}
+    dismiss(id){this.queue.dismiss(id);this.refresh();}
+    refresh(){
+        clearTimeout(this.timer);this.timer=null;
+        const items=this.queue.live();if(!items.length){this.host?.remove();this.host=null;this.parent=null;this.signature='';return;}
+        const target=this.target(),lang=this.doc.documentElement.lang,closeLabel=({fr:'Fermer la notification',ar:'إغلاق الإشعار',en:'Dismiss notification'})[lang]||'Dismiss notification';
+        const signature=items.map(n=>n.id).join(',')+'|'+lang;
+        if(!this.host?.isConnected||this.parent!==target){
+            this.host?.remove();this.host=this.doc.createElement('div');this.host.className='zscore-notice-stack';this.host.setAttribute('aria-label',({fr:'Notifications',ar:'الإشعارات',en:'Notifications'})[lang]||'Notifications');
+            this.parent=target;target.append(this.host);this.signature='';
+            if(typeof this.host.showPopover==='function'){
+                this.host.setAttribute('popover','manual');
+                try{this.host.showPopover();}catch{this.host.removeAttribute('popover');}
+            }
+        }
+        if(signature!==this.signature){
+            this.signature=signature;this.host.replaceChildren();
+            for(const item of items){
+                const card=this.doc.createElement('div');card.className='zscore-notice zscore-notice-'+item.kind;
+                const icon=this.doc.createElement('span');icon.className='zscore-notice-icon';icon.setAttribute('aria-hidden','true');icon.textContent=({success:'✓',info:'i',warning:'!',error:'!'})[item.kind];
+                const message=this.doc.createElement('span');message.className='zscore-notice-text';message.textContent=item.message;message.setAttribute('role',item.kind==='error'?'alert':'status');message.setAttribute('aria-atomic','true');
+                const close=this.doc.createElement('button');close.type='button';close.className='zscore-notice-close';close.textContent='×';close.setAttribute('aria-label',closeLabel);close.title=closeLabel;close.addEventListener('click',()=>this.dismiss(item.id));
+                card.append(icon,message,close);this.host.append(card);
+            }
+        }
+        this.timer=setTimeout(()=>this.refresh(),Math.max(1,Math.min(...items.map(n=>n.until))-this.queue.clock()));
+    }
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={ReleaseGuard,NoticeQueue,NoticeCenter};
 else {window.ReleaseGuard=ReleaseGuard;
+const noticeCenter=()=>window.ZScoreNotices??=new NoticeCenter(document);
+document.addEventListener('DOMContentLoaded',noticeCenter,{once:true});
 (() => {
     let prefs = {},legacy='';
     try { prefs = JSON.parse(localStorage.getItem('zscore-ui-v2') || '{}')||{}; } catch (_) { /* Settings are optional. */ }

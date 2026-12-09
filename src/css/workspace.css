@@ -2389,3 +2389,23 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 #collaboration-dialog .collab-invite-notice{background:var(--surface);color:var(--ink);border:1px solid var(--control-line);border-inline-start:4px solid #12523b;border-radius:10px;box-shadow:0 6px 20px #0002;padding:12px 14px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 #collaboration-dialog .collab-invite-notice.is-error{border-inline-start-color:var(--danger)}
 @media(max-width:760px){#collaboration-dialog .collab-invite-notices{inset-block-start:72px;inset-inline-end:12px;width:min(390px,calc(100vw - 24px))}}
+
+/* Global transient notices: same surface in the application, auth and modal layers. */
+.zscore-notice-stack{position:fixed;inset:auto 20px 24px auto;inset-inline-start:auto;inset-inline-end:20px;inset-block-start:auto;inset-block-end:24px;width:min(410px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 100px);margin:0;padding:0;border:0;background:transparent;color:var(--ink);display:grid;gap:8px;overflow:visible;z-index:110;pointer-events:none}
+.zscore-notice-stack[popover]:not(:popover-open){display:none}
+.zscore-notice-stack[popover]::backdrop{background:transparent;pointer-events:none}
+.zscore-notice-stack .zscore-notice{display:flex;align-items:flex-start;gap:10px;background:var(--surface);color:var(--ink);border:1px solid var(--control-line);border-inline-start:4px solid var(--accent);border-radius:12px;box-shadow:0 8px 26px #0003;padding:12px 10px 12px 14px;line-height:1.45;font-size:13px;pointer-events:auto;min-width:0}
+.zscore-notice-stack .zscore-notice-warning{border-inline-start-color:var(--warning)}
+.zscore-notice-stack .zscore-notice-error{border-inline-start-color:var(--danger)}
+.zscore-notice-icon{display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;width:19px;height:19px;flex:0 0 19px;font-weight:700;color:var(--accent)}
+.zscore-notice-warning .zscore-notice-icon{color:var(--warning)}
+.zscore-notice-error .zscore-notice-icon{color:var(--danger)}
+.zscore-notice-text{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.zscore-notice-stack .zscore-notice-close{flex:0 0 26px;width:26px;height:26px;min-height:26px;margin:-2px 0 0;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);font:inherit;font-size:20px;line-height:1}
+.zscore-notice-close:focus-visible{outline:2px solid var(--accent)}
+/* Keep persistent import/update notices separate at the lower edge. */
+body:has(#import-toast:not([hidden])) .zscore-notice-stack,body:has(#update-notice:not([hidden])>.update-toast) .zscore-notice-stack{inset-block-end:auto;inset-block-start:84px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-operation-progress{position:fixed;inset-inline-start:16px;inset-block-end:16px;max-width:calc(100vw - 32px);margin:0;padding:8px 12px;background:var(--surface);border:1px solid var(--control-line);border-radius:8px;font-size:13px;z-index:19;pointer-events:none}
+.collab-operation-progress:empty{display:none}
+@media(max-width:760px){.zscore-notice-stack{inset-inline-end:12px;inset-block-end:calc(78px + env(safe-area-inset-bottom));width:min(410px,calc(100vw - 24px));max-width:calc(100vw - 24px)}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-operation-progress{inset-block-end:calc(76px + env(safe-area-inset-bottom))}}
+@media print{.zscore-notice-stack,.collab-operation-progress{display:none!important}}
