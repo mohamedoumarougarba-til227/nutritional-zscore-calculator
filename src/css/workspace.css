@@ -2419,3 +2419,16 @@ body:has(#import-toast:not([hidden])) .zscore-notice-stack,body:has(#update-noti
 :is(#collaboration-dialog,#collaboration-action-dialog) :is(.collab-org-verification-row,.collab-ownership-heading)>.collab-info{position:relative;flex:0 0 auto}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-ownership-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block-end:10px}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-ownership-offer .collab-ownership-wait{margin-block:10px 0;font-size:13px}
+
+/* Final compact settings header, service workspace identity and reversible archive action. */
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-information-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;width:100%}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-information-head h3{flex:1 1 auto;min-width:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-information-head>.btn{flex:0 0 auto;width:auto;max-width:none;margin-inline-start:auto}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-identity{display:grid;gap:3px;min-width:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-roles{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;flex-wrap:wrap}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-heading>.btn,:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-leave>.btn{width:auto;max-width:none}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-roles>.collab-info{position:relative}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-header-actions>.collab-service-archive-action{width:auto;max-width:none;min-height:34px;font-size:12px;padding:7px 9px;white-space:normal}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-header-actions>.collab-service-archive-action.is-archive{color:var(--danger);border-color:var(--danger)}
+@media(max-width:360px){:is(#collaboration-dialog,#collaboration-action-dialog) .collab-header-actions>.collab-service-archive-action{max-width:110px;white-space:normal;font-size:11px}}

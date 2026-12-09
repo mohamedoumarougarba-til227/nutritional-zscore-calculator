@@ -1512,6 +1512,22 @@ class CollaborationClient {
             return ['sent','failed','unknown','unavailable','forbidden','rate_limited'].includes(status)?status:'unknown';
         });
     }
+    async sendOwnershipEmail(offerId,event,language){
+        assert(uuid(offerId)&&['offered','accepted','cancelled'].includes(event)&&['fr','en','ar'].includes(language));
+        return this.#exclusive(async()=>{
+            assert(this.#state.phase==='ready','mfa_required');
+            const account=this.#state.accountId,state=await this.#inspect();
+            assert(state.accountId===account&&state.phase==='ready','mfa_required');
+            const {session}=await this.#authResult(this.#client().auth.getSession());
+            assert(session?.user?.id===account&&typeof session.access_token==='string'&&session.access_token.length>0,'unverified_session');
+            let response;
+            try{response=await fetch(ZSCORE_COLLAB_URL+'/functions/v1/collaboration-ownership-email',{method:'POST',headers:{apikey:this.#key,authorization:'Bearer '+session.access_token,'content-type':'application/json'},body:JSON.stringify({offer_id:offerId,event_name:event,preferred_language:language}),cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(55000)});}catch{return 'unknown';}
+            assert(this.#state.accountId===account&&this.#state.phase==='ready','mfa_required');
+            if(!response.ok)return [401,403].includes(response.status)?'forbidden':'unknown';
+            let data;try{data=await response.json();}catch{return 'unknown';}
+            return ['sent','failed','unknown','unavailable','forbidden','rate_limited'].includes(data?.status)?data.status:'unknown';
+        });
+    }
     async rpc(name,args={}){
         const payload=validatedRpc(name,args);
         return this.#exclusive(async()=>{

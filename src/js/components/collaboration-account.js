@@ -33,9 +33,9 @@ const invitationLabels={
 };
 for(const lang of Object.keys(invitationLabels))Object.assign(labels[lang],invitationLabels[lang]);
 const ownershipLabels={
- fr:{ownership:'Transfert de propriété',offerOwner:'Proposer le transfert',ownerCandidate:'Administrateur destinataire',ownerOfferHelp:'Le transfert exige l’accord du destinataire dans les 48 heures. Le propriétaire actuel deviendra administrateur. Les quotas du créateur et les habilitations cliniques ne sont pas transférés automatiquement. Le destinataire doit ouvrir Paramètres & transfert dans l’application pour répondre à la proposition. Aucun e-mail de transfert n’est envoyé actuellement.',ownerOfferConfirm:'Proposer le transfert de propriété à ce compte ?',ownerAccept:'Accepter la propriété',ownerAcceptConfirm:'Accepter de devenir propriétaire de cette organisation ?',ownerCancel:'Annuler la proposition',ownerCancelConfirm:'Annuler cette proposition de transfert ?',ownerOffered:'Proposition créée.',ownerAccepted:'Transfert confirmé.',ownerCancelled:'Proposition annulée.',ownerFrom:'Propriétaire actuel',ownerTo:'Destinataire',ownerWait:'Proposition en attente de consentement.'},
- en:{ownership:'Ownership transfer',offerOwner:'Offer ownership',ownerCandidate:'Recipient administrator',ownerOfferHelp:'Transfer requires the recipient’s consent within 48 hours. The current owner becomes an administrator. Creator quotas and clinical permissions are not automatically transferred. The recipient must open Settings & transfer in the app to respond. Transfer emails are not currently sent.',ownerOfferConfirm:'Offer ownership to this account?',ownerAccept:'Accept ownership',ownerAcceptConfirm:'Accept becoming owner of this organization?',ownerCancel:'Cancel offer',ownerCancelConfirm:'Cancel this transfer offer?',ownerOffered:'Offer created.',ownerAccepted:'Transfer confirmed.',ownerCancelled:'Offer cancelled.',ownerFrom:'Current owner',ownerTo:'Recipient',ownerWait:'Awaiting consent.'},
- ar:{ownership:'نقل الملكية',offerOwner:'اقتراح نقل الملكية',ownerCandidate:'المشرف المستلم',ownerOfferHelp:'يتطلب النقل موافقة المستلم خلال 48 ساعة. يصبح المالك الحالي مشرفًا. لا تنتقل حصص المنشئ أو الصلاحيات السريرية تلقائيًا. يجب على المستلم فتح الإعدادات ونقل الملكية في التطبيق للرد على العرض. لا تُرسل رسائل بريد إلكتروني لنقل الملكية حاليًا.',ownerOfferConfirm:'هل تريد اقتراح نقل الملكية إلى هذا الحساب؟',ownerAccept:'قبول الملكية',ownerAcceptConfirm:'هل تقبل أن تصبح مالك هذه المؤسسة؟',ownerCancel:'إلغاء العرض',ownerCancelConfirm:'هل تريد إلغاء عرض النقل؟',ownerOffered:'تم إنشاء العرض.',ownerAccepted:'تم تأكيد النقل.',ownerCancelled:'تم إلغاء العرض.',ownerFrom:'المالك الحالي',ownerTo:'المستلم',ownerWait:'بانتظار الموافقة.'}
+ fr:{ownership:'Transfert de propriété',offerOwner:'Proposer le transfert',ownerCandidate:'Administrateur destinataire',ownerOfferHelp:'Le transfert exige l’accord du destinataire dans les 48 heures. Le propriétaire actuel deviendra administrateur. Les quotas du créateur et les habilitations cliniques ne sont pas transférés automatiquement. Le destinataire doit ouvrir Paramètres & transfert dans l’application pour répondre à la proposition. Un e-mail informe chaque partie, sans remplacer le consentement dans l’application.',ownerOfferConfirm:'Proposer le transfert de propriété à ce compte ?',ownerAccept:'Accepter la propriété',ownerAcceptConfirm:'Accepter de devenir propriétaire de cette organisation ?',ownerCancel:'Annuler la proposition',ownerCancelConfirm:'Annuler cette proposition de transfert ?',ownerOffered:'Proposition créée.',ownerAccepted:'Transfert confirmé.',ownerCancelled:'Proposition annulée.',ownerFrom:'Propriétaire actuel',ownerTo:'Destinataire',ownerWait:'Proposition en attente de consentement.'},
+ en:{ownership:'Ownership transfer',offerOwner:'Offer ownership',ownerCandidate:'Recipient administrator',ownerOfferHelp:'Transfer requires the recipient’s consent within 48 hours. The current owner becomes an administrator. Creator quotas and clinical permissions are not automatically transferred. The recipient must open Settings & transfer in the app to respond. Each party receives an email notification, which does not replace consent in the app.',ownerOfferConfirm:'Offer ownership to this account?',ownerAccept:'Accept ownership',ownerAcceptConfirm:'Accept becoming owner of this organization?',ownerCancel:'Cancel offer',ownerCancelConfirm:'Cancel this transfer offer?',ownerOffered:'Offer created.',ownerAccepted:'Transfer confirmed.',ownerCancelled:'Offer cancelled.',ownerFrom:'Current owner',ownerTo:'Recipient',ownerWait:'Awaiting consent.'},
+ ar:{ownership:'نقل الملكية',offerOwner:'اقتراح نقل الملكية',ownerCandidate:'المشرف المستلم',ownerOfferHelp:'يتطلب النقل موافقة المستلم خلال 48 ساعة. يصبح المالك الحالي مشرفًا. لا تنتقل حصص المنشئ أو الصلاحيات السريرية تلقائيًا. يجب على المستلم فتح الإعدادات ونقل الملكية في التطبيق للرد على العرض. يُخطر كل طرف بالبريد الإلكتروني دون أن يحل ذلك محل الموافقة في التطبيق.',ownerOfferConfirm:'هل تريد اقتراح نقل الملكية إلى هذا الحساب؟',ownerAccept:'قبول الملكية',ownerAcceptConfirm:'هل تقبل أن تصبح مالك هذه المؤسسة؟',ownerCancel:'إلغاء العرض',ownerCancelConfirm:'هل تريد إلغاء عرض النقل؟',ownerOffered:'تم إنشاء العرض.',ownerAccepted:'تم تأكيد النقل.',ownerCancelled:'تم إلغاء العرض.',ownerFrom:'المالك الحالي',ownerTo:'المستلم',ownerWait:'بانتظار الموافقة.'}
 };
 for(const lang of Object.keys(ownershipLabels))Object.assign(labels[lang],ownershipLabels[lang]);
 const clinicalLabels={
@@ -337,6 +337,7 @@ function safeSharedLots(rows,after=null){
         return Object.freeze({id,name:r.name,createdBy:r.created_by,createdAt:r.created_at,revision:r.revision});
     });
 }
+for(const [lang,copy] of Object.entries({fr:{workspaceSafetyInfo:'Connexion requise. Les dossiers personnels restent séparés : aucun transfert automatique ni copie locale professionnelle. Accès selon vos habilitations cliniques. Pour les présentations, utilisez uniquement des dossiers fictifs.',ownerMailSent:'Notifications de transfert envoyées. Vérifiez la réception.',ownerMailCheck:'Le transfert est enregistré. Vérifiez les e-mails ou consultez la proposition dans l’application.'},en:{workspaceSafetyInfo:'Connection required. Personal records remain separate: no automatic transfer or local professional copy. Access depends on your clinical permissions. Use only fictional records for demonstrations.',ownerMailSent:'Transfer notifications sent. Check receipt.',ownerMailCheck:'The transfer action is saved. Check email or view the proposal in the app.'},ar:{workspaceSafetyInfo:'الاتصال مطلوب. تبقى السجلات الشخصية منفصلة دون نقل تلقائي أو نسخة مهنية محلية. الوصول حسب الصلاحيات السريرية. استخدم سجلات وهمية فقط للعروض.',ownerMailSent:'تم إرسال إشعارات نقل الملكية. تحقق من الاستلام.',ownerMailCheck:'تم تسجيل إجراء النقل. تحقق من البريد أو راجع العرض في التطبيق.'}}))Object.assign(labels[lang],copy);
 function canReadLots(context){return context?.synthetic===true&&['read_own','read_all','contribute','review'].some(k=>context.permissions[k]===true);}
 const contributionStates=['draft','submitted','correction','validated','refused','archived'];
 const contributionActions=['create','edit','submit','request_correction','validate','refuse','archive'];
@@ -1518,7 +1519,8 @@ class CollaborationAccountPanel{
         });
         const actions=this.#el('div','','collab-pair collab-mfa-actions'),submit=form.querySelector('.collab-submit');submit.before(actions);actions.append(submit);this.#button(actions,'cancelAction',()=>this.#switch('spaces'));
         if(view==='editServiceMetadata'&&this.#org?.id===org.id&&['owner','admin'].includes(this.#org.role)){
-            this.#button(body,service.archived?'reactivateService':'archiveService',()=>{
+            const header=this.#dialog.querySelector('.collab-header-actions')||body;
+            this.#button(header,service.archived?'reactivateService':'archiveService',()=>{
                 if(this.#busy||this.#metadataTarget!==target||!this.#canSwitchOrganization()||!window.confirm(this.#t(service.archived?'reactivateServiceConfirm':'archiveServiceConfirm')))return;
                 void this.#run(async()=>{
                     if(this.#metadataTarget!==target||this.#view!==view||target.account!==this.#client.state.accountId||this.#org?.id!==org.id||!['owner','admin'].includes(this.#org.role))throw coded('forbidden');
@@ -1528,7 +1530,7 @@ class CollaborationAccountPanel{
                     await this.#loadServices(org,null);if(page>1)await this.#loadServiceDisplay(org,page);
                     this.#switch('spaces');this.#message='serviceArchiveDone';
                 });
-            }).classList.add('collab-service-archive-action');
+            }).classList.add('collab-service-archive-action',service.archived?'is-reactivate':'is-archive');
         }
     }
     #createService(body){
@@ -1566,7 +1568,11 @@ class CollaborationAccountPanel{
         const context=safeOwnershipContext(await this.#client.rpc('collab_ownership_offer_context',{target_org:org.id,target_user:member.id}),member.revision);
         const offer=await this.#mutate('collab_offer_ownership',{target_org:org.id,target_user:member.id,...context},'ownership:'+org.id);
         if(!isUuid(offer))throw coded('invalid_response');
-        this.#message='ownerOffered';await this.#loadOwnership(org);
+        this.#message='ownerOffered';await this.#sendOwnershipNotice(offer,'offered');await this.#loadOwnership(org);
+    }
+    async #sendOwnershipNotice(offer,event){
+        let status='unknown';try{status=await this.#client.sendOwnershipEmail(offer,event,this.#lang);}catch{/* The committed ownership operation is never retried because of mail. */}
+        this.#notify(status==='sent'?'ownerMailSent':'ownerMailCheck',status==='sent'?'success':'warning',9000);
     }
     #ownershipSection(section,org){
         if(!this.#ownershipOpen)return;
@@ -1584,6 +1590,7 @@ class CollaborationAccountPanel{
                 const result=await this.#client.rpc('collab_resolve_ownership',{offer_id:offer.id,decision});
                 if(result!==org.id)throw coded('invalid_response');
                 this.#message=decision==='accept'?'ownerAccepted':'ownerCancelled';
+                await this.#sendOwnershipNotice(offer.id,decision==='accept'?'accepted':'cancelled');
                 await this.#loadOrgs(null);
             });
             if(actor===offer.to&&org.role==='admin')this.#button(actions,'ownerAccept',()=>{if(window.confirm(this.#t('ownerAcceptConfirm')+'\n'+org.name+'\n'+org.id))resolve('accept');},true);
@@ -2141,13 +2148,9 @@ class CollaborationAccountPanel{
         const w=this.#workspace,ctx=this.#workspaceContext;
         if(!w||!ctx||this.#client.state.accountId!==w.scope.accountId){this.#clearWorkspace();this.#view='spaces';this.#spaces(body);return;}
         const {org,service,scope}=w;
-        this.#heading(body,'workspace','workspaceConnected');
-        const destination=this.#el('strong',org.name+' — '+service.name);destination.dir='auto';body.append(destination);
-        this.#p(body,this.#t(ctx.orgRole)+' · '+this.#t(ctx.serviceRole),'hint');
-        this.#p(body,this.#t('workspacePersonal'),'hint');
-        this.#p(body,this.#t('workspaceSynthetic'),'notice');
+        const head=this.#el('div','','collab-workspace-heading'),identity=this.#el('div','','collab-workspace-identity'),destination=this.#el('strong',org.name+' — '+service.name);destination.dir='auto';identity.append(destination);const roles=this.#el('div','','collab-workspace-roles');roles.append(this.#el('span',this.#t(ctx.orgRole)+' · '+this.#t(ctx.serviceRole)),this.#info('workspaceSafetyInfo'));identity.append(roles);head.append(identity);body.append(head);
         if(this.#backup){this.#backupView(body);return;}
-        this.#button(body,'refresh',()=>void this.#run(()=>this.#openWorkspace(org,service,this.#lotCursor)));
+        this.#iconButton(head,'refresh','refresh',()=>void this.#run(()=>this.#openWorkspace(org,service,this.#lotCursor)));
         if(!ctx.synthetic)this.#p(body,this.#t('workspaceClosed'),'notice');
         else if(!canReadLots(ctx))this.#p(body,this.#t('workspaceNoRights'),'notice');
         else{
@@ -2172,7 +2175,7 @@ class CollaborationAccountPanel{
                 }finally{await this.#openWorkspace(org,service,null);}
             });
         }
-        this.#button(body,'leaveWorkspace',()=>{this.#clearWorkspace();this.#switch('spaces');});
+        const leave=this.#el('div','','collab-workspace-leave');body.append(leave);this.#button(leave,'leaveWorkspace',()=>{if(!this.#mayLeaveClinical())return;this.#clearWorkspace();this.#switch('spaces');});
     }
     #params(){
         const w=this.#workspace;if(!w||this.#client.state.phase!=='ready'||this.#client.state.accountId!==w.scope.accountId)throw coded('forbidden');
@@ -3139,7 +3142,7 @@ class CollaborationAccountPanel{
         if(overlay){this.#dialog=this.#actionDialog;this.#accountSecurityOpen=false;const security=this.#desktopTop?.querySelector('.collab-security-more')||this.#pageDialog.querySelector('.collab-security-more');if(security)security.open=false;}
         else{this.#dialog=this.#pageDialog;if(this.#actionDialog.open)this.#actionDialog.close();this.#actionDialog.replaceChildren();this.#clearDesktopHeader();}
         const d=this.#dialog,orgId=this.#org?.id??null,keepScroll=!overlay&&this.#renderedOrg===orgId&&this.#renderedPane===this.#orgPane,oldDetail=keepScroll?(d.querySelector('.collab-detail-host')?.scrollTop||0):0,oldList=d.querySelector('.collab-list-panel')?.scrollTop||0;d.classList.remove('collab-status-fallback');this.#backdropPointer=false;clearInterval(this.#resendTimer);this.#resendTimer=null;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';d.classList.toggle('collab-auth-compact',overlay||this.#client.state.phase!=='ready'||['password','emailChange','mfaSetup','joinInvitation','createOrganization','createService','memberEdit','renameOrganization','editServiceMetadata','editProfileName','mfaManage'].includes(this.#view));d.classList.toggle('collab-email-change',this.#client.state.phase==='ready'&&this.#view==='emailChange');
-        const current=this.#client.state,dashboard=current.phase==='ready'&&this.#view==='spaces';
+        const current=this.#client.state,serviceWorkspace=current.phase==='ready'&&['workspace','contributions'].includes(this.#view)&&!!this.#workspace,dashboard=current.phase==='ready'&&(this.#view==='spaces'||serviceWorkspace);
         d.classList.toggle('collab-dashboard',dashboard);
         const top=this.#el('div','','dialog-top collab-top');
         const brand=this.#el('div','','collab-brand'),name=this.#el('div');
@@ -3151,7 +3154,7 @@ class CollaborationAccountPanel{
             const email=this.#client.accountEmail;
             const accountLine=this.#el('div','','collab-account-line');
             if(email){const address=this.#el('span',email,'collab-account-address');address.dir='ltr';accountLine.append(address);}
-            const listOpen=!this.#listCollapsed(),listMenu=this.#iconButton(accountLine,listOpen?'closeOrgMenu':'openOrgMenu','menu',()=>this.#toggleOrgList());listMenu.classList.add('collab-mobile-org-menu');listMenu.setAttribute('aria-expanded',String(listOpen));listMenu.setAttribute('aria-controls','collab-organization-list');
+            if(!serviceWorkspace){const listOpen=!this.#listCollapsed(),listMenu=this.#iconButton(accountLine,listOpen?'closeOrgMenu':'openOrgMenu','menu',()=>this.#toggleOrgList());listMenu.classList.add('collab-mobile-org-menu');listMenu.setAttribute('aria-expanded',String(listOpen));listMenu.setAttribute('aria-controls','collab-organization-list');}
             this.#iconButton(accountLine,'logout','logout',()=>this.#signOutLocal()).classList.add('collab-dashboard-logout');
             identity.append(accountLine);top.append(identity);
             const close=this.#button(actions,'close',()=>{if(!this.#busy&&!this.#enrollment&&this.#mayLeaveClinical())d.close();});
