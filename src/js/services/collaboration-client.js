@@ -1493,12 +1493,21 @@ class CollaborationClient {
             assert(this.#state.phase==='ready','mfa_required');
             const account=this.#state.accountId,state=await this.#inspect();
             assert(state.accountId===account&&state.phase==='ready','mfa_required');
-            let result;
-            try{result=await this.#client().functions.invoke('collaboration-invitation-email',{body:{invitation_id:invitationId,token_hex:tokenHex,preferred_language:language}});}
-            catch{return 'unknown';}
-            if(result?.error)return 'unknown';
+            // A verified account plus its current SDK session supplies the explicit bearer.
+            // One direct request: never replay a business invitation after a transport error.
+            const {session}=await this.#authResult(this.#client().auth.getSession());
+            assert(session?.user?.id===account&&typeof session.access_token==='string'&&session.access_token.length>0,'unverified_session');
+            let response;
+            try{response=await fetch(ZSCORE_COLLAB_URL+'/functions/v1/collaboration-invitation-email',{
+                method:'POST',headers:{apikey:this.#key,authorization:'Bearer '+session.access_token,'content-type':'application/json'},
+                body:JSON.stringify({invitation_id:invitationId,token_hex:tokenHex,preferred_language:language}),
+                cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(50000)
+            });}
+            catch{console.warn('Z-Score invitation email: transport failure');return 'unknown';}
             assert(this.#state.accountId===account&&this.#state.phase==='ready','mfa_required');
-            const status=result?.data?.status;
+            if(!response.ok){console.warn('Z-Score invitation email: HTTP '+response.status);return [401,403].includes(response.status)?'forbidden':'unknown';}
+            let data;try{data=await response.json();}catch{console.warn('Z-Score invitation email: invalid response');return 'unknown';}
+            const status=data?.status;
             return ['sent','failed','unknown','unavailable','forbidden','rate_limited'].includes(status)?status:'unknown';
         });
     }
