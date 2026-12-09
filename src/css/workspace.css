@@ -2430,5 +2430,12 @@ body:has(#import-toast:not([hidden])) .zscore-notice-stack,body:has(#update-noti
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-heading>.btn,:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-leave>.btn{width:auto;max-width:none}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-roles>.collab-info{position:relative}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-header-actions>.collab-service-archive-action{width:auto;max-width:none;min-height:34px;font-size:12px;padding:7px 9px;white-space:normal}
-:is(#collaboration-dialog,#collaboration-action-dialog) .collab-header-actions>.collab-service-archive-action.is-archive{color:var(--danger);border-color:var(--danger)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-header-actions>.collab-service-archive-action.is-archive{background:color-mix(in srgb,var(--surface) 88%,var(--ink));color:var(--danger);border-color:var(--control-line)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-header-actions>.collab-service-archive-action.is-reactivate{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+/* Muted status rows keep text, focus and permitted actions legible. */
+:is(#collaboration-dialog,#collaboration-action-dialog) :is(.collab-member-table-row[data-status=suspended]>td,.collab-service-card[data-status=archived],.collab-batch-row[data-status=archived],.collab-batch-row[data-status=suspended]){background:color-mix(in srgb,var(--surface) 90%,var(--ink));color:var(--muted)}
+:is(#collaboration-dialog,#collaboration-action-dialog) :is(.collab-member-table-row[data-status=revoked]>td,.collab-batch-row[data-status=revoked]){background:color-mix(in srgb,var(--surface) 86%,var(--danger));color:var(--muted)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-status[data-status=revoked]{color:var(--danger)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-status[data-status=suspended]{color:var(--muted)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-service-card[data-status=archived]{border-color:var(--line)}
 @media(max-width:360px){:is(#collaboration-dialog,#collaboration-action-dialog) .collab-header-actions>.collab-service-archive-action{max-width:110px;white-space:normal;font-size:11px}}
