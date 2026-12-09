@@ -50,6 +50,9 @@ const rpcFields=Object.freeze({
     collab_service_catalog_page:{target_org:'uuid',requested_page:'page2147483647'},
     collab_set_service_archive:{target_org:'uuid',target_service:'uuid',archived:'boolean',expected_archived:'boolean'},
     collab_member_assignment_page:{target_org:'uuid',target_user:'uuid',requested_page:'page2147483647'},
+    collab_member_edit_assignment_page:{target_org:'uuid',target_user:'uuid',requested_page:'page2147483647'},
+    collab_organization_history_page:{target_org:'uuid',history_kind:'historyKind',requested_page:'page2147483647'},
+    collab_apply_member_edit:{target_org:'uuid',target_user:'uuid',expected_org_revision:'positiveRevision',org_change:'orgDraft?',changes:'draftAssignments',assignment_reason:'text500?',request_key:'uuid'},
     collab_change_service_members_batch:{target_org:'uuid',target_user:'uuid',changes:'assignmentChanges',reason:'text500',request_key:'uuid'},
     collab_change_service_members_management_batch:{target_org:'uuid',target_user:'uuid',changes:'managementAssignmentChanges',reason:'text500',request_key:'uuid'},
     collab_my_display_name:{},
@@ -863,6 +866,9 @@ function validateField(type,value){
     case 'evidenceText':return evidenceTextShape(value);
     case 'quota':return Number.isInteger(value)&&value>=1&&value<=10000;
     case 'restoreStatus':return ['active','suspended'].includes(value);
+    case 'historyKind':return ['invitations','members','assignments'].includes(value);
+    case 'orgDraft':return value&&Object.keys(value).length===3&&validateField('orgRole',value.role)&&validateField('status',value.status)&&validateField('text500',value.reason);
+    case 'draftAssignments':return Array.isArray(value)&&(value.length===0||validateField('managementAssignmentChanges',value));
     case 'managementAssignmentChanges':return Array.isArray(value)&&value.length>=1&&value.length<=25&&new Set(value.map(v=>v?.service_id?.toLowerCase?.())).size===value.length&&value.every(v=>v&&Object.keys(v).length===4&&uuid(v.service_id)&&['reader','contributor','manager'].includes(v.role)&&['active','suspended','revoked'].includes(v.status)&&Number.isSafeInteger(v.expected_revision)&&v.expected_revision>=0&&(v.expected_revision>0||v.status==='active'));
     case 'assignmentChanges':return Array.isArray(value)&&value.length>=1&&value.length<=25&&new Set(value.map(v=>v?.service_id)).size===value.length&&value.every(v=>v&&Object.keys(v).length===4&&uuid(v.service_id)&&['reader','contributor','manager'].includes(v.role)&&['active','suspended'].includes(v.status)&&Number.isSafeInteger(v.expected_revision)&&v.expected_revision>=0);
     case 'directoryRole':return ['owner','admin','member'].includes(value);
@@ -891,8 +897,9 @@ function validatedRpc(name,args){
         assert(create?args.expected_revision===0&&args.subject_key!==null&&args.visit_key!==null&&args.reason===null:args.expected_revision>=1&&args.subject_key===null&&args.visit_key===null&&args.reason!==null);
         exactEvidence(args.observation,args.evidence_text);
     }
+    if(name==='collab_apply_member_edit'){assert(args.org_change!==null||args.changes.length>0);assert(args.changes.length>0?args.assignment_reason!==null:args.assignment_reason===null);if(args.org_change&&args.changes.length)assert(args.org_change.status==='active');}
     // Snapshot caller-owned observations, transfer items and permissions before any await.
-    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):spec[k]==='transferItems'?args[k].map(item=>({subject_key:item.subject_key,visit_key:item.visit_key,observation:{...item.observation}})):spec[k]==='transferOrdinals'?[...args[k]].sort((a,b)=>a-b):spec[k]==='serviceSegment'?{...args[k],counts:args[k].counts===null?null:{...args[k].counts}}:args[k]]));
+    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):spec[k]==='transferItems'?args[k].map(item=>({subject_key:item.subject_key,visit_key:item.visit_key,observation:{...item.observation}})):spec[k]==='draftAssignments'?args[k].map(v=>({...v})):spec[k]==='orgDraft?'&&args[k]!==null?{...args[k]}:spec[k]==='transferOrdinals'?[...args[k]].sort((a,b)=>a-b):spec[k]==='serviceSegment'?{...args[k],counts:args[k].counts===null?null:{...args[k].counts}}:args[k]]));
 }
 // A recovery capsule is NOT a service backup or a personal archive.
 // Initially only create operations are supported: the create RPC binds the lot
@@ -1475,7 +1482,7 @@ class CollaborationClient {
     async rpcReadGroup(reads){
         // Only non-clinical dashboard metadata. One fresh provider identity check for this bounded group.
         // Each RPC still independently enforces session, role and organization authorization in PostgreSQL.
-        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page']);
+        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page']);
         assert(Array.isArray(reads)&&reads.length>0&&reads.length<=3&&reads.every(r=>Array.isArray(r)&&r.length===2&&allowed.has(r[0])),'unsupported_operation');
         const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]);
         return this.#exclusive(async()=>{

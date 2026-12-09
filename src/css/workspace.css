@@ -2449,3 +2449,11 @@ body:has(#import-toast:not([hidden])) .zscore-notice-stack,body:has(#update-noti
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-batch-row{grid-template-columns:minmax(0,1.15fr) minmax(80px,1fr) minmax(78px,0.85fr)}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-batch-row>.collab-batch-clinical{grid-column:2/-1;justify-self:end}
 @media(max-width:380px){:is(#collaboration-dialog,#collaboration-action-dialog) .collab-batch-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-batch-row>.collab-batch-check{grid-column:1/-1}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-batch-row>.collab-batch-clinical{grid-column:1/-1}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-header-summary .collab-heading{font-size:14px}}
+
+/* Independent history tables, locally scrollable on narrow screens. */
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-history-wrap{overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:9px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-history-table{width:100%;border-collapse:collapse;text-align:start;font-size:13px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-history-table :is(th,td){padding:10px 12px;border-block-end:1px solid var(--line);text-align:start;vertical-align:top;overflow-wrap:anywhere}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-history-table th{background:var(--soft);white-space:nowrap}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-history-table tr:last-child td{border-block-end:0}
+@media(max-width:760px){:is(#collaboration-dialog,#collaboration-action-dialog) .collab-history-table{min-width:640px}}

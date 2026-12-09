@@ -195,6 +195,7 @@
     "supabase/migrations/20261209191104_collaboration_invitation_recent_history.sql",
     "supabase/migrations/20261209215139_collaboration_ownership_email_delivery.sql",
     "supabase/migrations/20261209232216_collaboration_member_management_recovery.sql",
+    "supabase/migrations/20261209234146_collaboration_atomic_member_editor_history.sql",
     "supabase/tests/clinical_authorization.sql",
     "supabase/tests/collaboration_inbox_member_directory.sql",
     "supabase/tests/collaboration_operational_maintenance_local.sql",
