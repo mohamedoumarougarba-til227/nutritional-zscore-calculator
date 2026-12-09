@@ -2409,3 +2409,13 @@ body:has(#import-toast:not([hidden])) .zscore-notice-stack,body:has(#update-noti
 .collab-operation-progress:empty{display:none}
 @media(max-width:760px){.zscore-notice-stack{inset-inline-end:12px;inset-block-end:calc(78px + env(safe-area-inset-bottom));width:min(410px,calc(100vw - 24px));max-width:calc(100vw - 24px)}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-operation-progress{inset-block-end:calc(76px + env(safe-area-inset-bottom))}}
 @media print{.zscore-notice-stack,.collab-operation-progress{display:none!important}}
+
+/* Compact organization settings and ownership offer actions; preserve persistent consent state. */
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-information-head{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-information-head h3{margin:0;flex:1 1 auto}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-verification-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:13px;color:var(--muted);margin-block:6px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-ownership-heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-ownership-heading h3{margin:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) :is(.collab-org-verification-row,.collab-ownership-heading)>.collab-info{position:relative;flex:0 0 auto}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-ownership-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block-end:10px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-ownership-offer .collab-ownership-wait{margin-block:10px 0;font-size:13px}
