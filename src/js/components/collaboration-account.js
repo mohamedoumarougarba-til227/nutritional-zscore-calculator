@@ -511,7 +511,7 @@ function contributionControls(ctx,actor,row){
 function boundedFetch(fetcher,timeoutMs=20000){
     return async(input,init={})=>{
         const url=new URL(typeof input==='string'?input:input.url);
-        if(url.origin!==ORIGIN||!(/^\/auth\/v1\//.test(url.pathname)||/^\/rest\/v1\/rpc\/[a-z_]+$/.test(url.pathname)))throw coded('forbidden_endpoint');
+        if(url.origin!==ORIGIN||!(/^\/auth\/v1\//.test(url.pathname)||/^\/rest\/v1\/rpc\/(?:[a-z_]+|collab_member_edit_assignment_page_v2|collab_apply_member_edit_v2)$/.test(url.pathname)))throw coded('forbidden_endpoint');
         const controller=new AbortController(),signal=init.signal??(typeof input==='object'?input.signal:null),abort=()=>controller.abort();
         if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});
         const timer=setTimeout(abort,timeoutMs);

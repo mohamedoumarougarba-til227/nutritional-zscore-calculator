@@ -776,3 +776,12 @@ test('compact inline permission disclosure and resizable reasons are scoped to m
 
 
 test('return from workspace and confirmed membership mutations rewarm invalidated administrative snapshots without fetching unchanged histories',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("this.#dialog.querySelector('.collab-heading')?.focus({preventScroll:true});this.#scheduleWarm()"));assert.ok(s.includes("this.#historyPages.clear();this.#warmSteps.delete('history')"));assert.ok(s.includes("this.#orgActivity=null;this.#warmSteps.delete('activity')"));assert.ok(s.includes("['invitations','members','assignments'].filter(k=>!this.#historyPages.has(k))"));assert.ok(s.includes("this.#historyPages.delete('invitations');this.#warmSteps.delete('history')"));});
+
+
+test('transport explicitly permits both integrated member v2 RPCs but no arbitrary numbered endpoints',async()=>{
+    const origin='https://gvzblriartwetmjbrmid.supabase.co',calls=[];
+    const send=boundedFetch(async(url,init)=>{calls.push(url);assert.equal(init.credentials,'omit');return 'ok';});
+    for(const name of ['collab_member_edit_assignment_page_v2','collab_apply_member_edit_v2'])assert.equal(await send(origin+'/rest/v1/rpc/'+name,{method:'POST'}),'ok');
+    for(const name of ['collab_apply_member_edit_v3','unlisted_v2','collab_apply_member_edit_v2/extra'])await assert.rejects(send(origin+'/rest/v1/rpc/'+name),{code:'forbidden_endpoint'});
+    assert.equal(calls.length,2);
+});
