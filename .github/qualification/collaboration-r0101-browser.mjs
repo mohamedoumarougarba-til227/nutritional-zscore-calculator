@@ -94,6 +94,40 @@ try{
  await pause(400);
  assert.equal(rpcCount(),baseline,'cached navigation issued extra RPC');
  console.log('PASS real cached organization navigation, 10 switches, zero additional RPC; DOM milliseconds '+JSON.stringify(latencies.map(x=>Math.round(x*10)/10)));
+ stage='unified account navigation and responsive layout';
+ for(const width of [320,360,390,1440]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+  for(const lang of ['fr','ar','en']){
+   await invoke(lang=>window.panel.open(lang,document.querySelector('#open'),document.querySelector('#collaboration-page')),lang);
+   if(width<=760){const collapsed=await ev('document.querySelector(".collab-split-layout").classList.contains("is-list-collapsed")');await click('.collab-mobile-org-menu');assert.equal(await ev('document.querySelector(".collab-split-layout").classList.contains("is-list-collapsed")'),!collapsed);await click('.collab-mobile-org-menu');}
+   await click('.collab-account-open');
+   await wait('!!document.querySelector("#collaboration-action-dialog[open] input[name=profile]")','account profile');
+   for(const tab of ['emailChange','password','accountSecurity','editProfileName']){
+    await click('[data-account-tab="'+tab+'"]');
+    await wait('!!document.querySelector("[data-account-tab='+tab+'][aria-pressed=true]")&&!document.querySelector("#collaboration-action-dialog .collab-local-loading")&&!document.querySelector("#collaboration-action-dialog [data-account-tab]:disabled")','account tab '+tab);
+    const layout=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog"),tabs=d.querySelector(".collab-account-tabs");return {lang:d.lang,dir:d.dir,modal:d.open,width:d.getBoundingClientRect().width,inner:innerWidth,overflow:tabs.scrollWidth>tabs.clientWidth+1,count:tabs.children.length};})()');
+    assert.equal(layout.lang,lang);assert.equal(layout.dir,lang==='ar'?'rtl':'ltr');assert.equal(layout.modal,true);assert.equal(layout.count,4);assert.ok(layout.width<=layout.inner);assert.equal(layout.overflow,false);
+   }
+   await click('#collaboration-action-dialog .collab-close');await wait('!document.querySelector("#collaboration-action-dialog").open&&!!document.querySelector("[data-org-pane=services][aria-pressed=true]")','account close retains organization');
+  }
+ }
+ await click('.collab-list-toggle');assert.ok(await ev('document.querySelector(".collab-split-layout").classList.contains("is-list-collapsed")'));
+ await click('.collab-list-toggle');assert.ok(await ev('!document.querySelector(".collab-split-layout").classList.contains("is-list-collapsed")'));
+ await click('.collab-account-open');await wait('!!document.querySelector("#collaboration-action-dialog input[name=profile]:not(:disabled)")','account profile edit');
+ const oldName=await ev('document.querySelector("#collaboration-action-dialog input[name=profile]").value');
+ await input('#collaboration-action-dialog input[name=profile]','Synthetic owner updated');
+ await click('#collaboration-action-dialog .collab-submit');
+ await wait('document.querySelector("#collaboration-action-dialog .collab-account-summary strong")?.textContent==="Synthetic owner updated"&&!document.querySelector("#collaboration-action-dialog .collab-submit:disabled")','profile persisted');
+ assert.equal(await rpc(owner.token,'collab_my_display_name'),'Synthetic owner updated');
+ await input('#collaboration-action-dialog input[name=profile]',oldName);await click('#collaboration-action-dialog .collab-submit');
+ await wait('document.querySelector("#collaboration-action-dialog .collab-account-summary strong")?.textContent==='+JSON.stringify(oldName)+'&&!document.querySelector("#collaboration-action-dialog .collab-submit:disabled")','profile restored');
+ await click('[data-account-tab=accountSecurity]');
+ await textClick('#collaboration-action-dialog .collab-account-sessions button',['Sign out all devices']);
+ assert.ok(await ev('!!document.querySelector("#collaboration-action-dialog [data-account-confirm]")'));
+ await textClick('#collaboration-action-dialog .collab-account-sessions button',['Cancel']);
+ assert.equal(await ev('document.querySelectorAll("#collaboration-action-dialog [data-account-confirm]").length'),0);
+ await click('#collaboration-action-dialog .collab-close');
+ console.log('PASS unified account four views, 12 locale/viewport combinations, profile mutation/readback, sign-out confirmation cancellation, same organization after close, mobile and desktop disclosure');
  stage='integrated member draft';
  await pane('members');
  await wait('Array.from(document.querySelectorAll(".collab-member-table-row")).some(r=>r.textContent.includes('+JSON.stringify(member.email)+'))','synthetic member');
@@ -250,6 +284,20 @@ try{
  await pane('services');await click('.collab-service-card .collab-service-actions button.primary');
  await wait('!!document.querySelector("[data-workspace-pane=activity]")','manager workspace');
  assert.equal(await ev('document.querySelectorAll("[data-workspace-pane=backup]").length'),0);assert.equal(await ev('document.querySelectorAll("#collaboration-dialog .collab-org-tabs").length'),1);assert.ok(await ev('!!document.querySelector(".collab-my-invitations")'));
+ stage='account overlay retains professional workspace and pending email flow';
+ await click('.collab-account-open');await wait('!!document.querySelector("#collaboration-action-dialog input[name=profile]:not(:disabled)")','member account profile');
+ await click('#collaboration-action-dialog .collab-close');await wait('!document.querySelector("#collaboration-action-dialog").open&&!!document.querySelector("[data-workspace-pane=activity]")','account close retains service workspace');
+ await click('.collab-account-open');await wait('!!document.querySelector("#collaboration-action-dialog input[name=profile]:not(:disabled)")','member profile reopen');
+ await click('[data-account-tab=emailChange]');await wait('!!document.querySelector("#collaboration-action-dialog input[name=newEmail]:not(:disabled)")','initial email step');
+ const pendingEmail='synthetic-change-'+randomUUID()+'@example.invalid';
+ await input('#collaboration-action-dialog input[name=newEmail]',pendingEmail);await click('#collaboration-action-dialog .collab-submit');
+ await wait('document.querySelectorAll("#collaboration-action-dialog .collab-email-confirm-row input:not(:disabled)").length===2','two independent pending email codes');
+ assert.equal(await ev('document.querySelectorAll("#collaboration-action-dialog .collab-account-step-track .is-done").length'),2);
+ assert.ok(await ev('!!document.querySelector("#collaboration-action-dialog .collab-email-resend button")'));
+ await click('[data-account-tab=editProfileName]');await wait('!!document.querySelector("#collaboration-action-dialog input[name=profile]:not(:disabled)")','profile tab after pending email');await click('[data-account-tab=emailChange]');
+ await wait('document.querySelectorAll("#collaboration-action-dialog .collab-email-confirm-row input:not(:disabled)").length===2','pending email preserved on tab switch');
+ await click('#collaboration-action-dialog .collab-close');
+ console.log('PASS service workspace retained and real local pending email step with two codes, no verification or external mail');
  assert.equal(errors.length,0,JSON.stringify(errors.slice(-5)));
  console.log('PASS ordinary member actual browser: Services and Activity only, no administrative preload, date preference and scoped workspace');
  console.log('RESULT R0.106 browser qualification PASS');
