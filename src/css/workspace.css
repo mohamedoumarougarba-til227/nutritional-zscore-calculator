@@ -2566,7 +2566,7 @@ body:has(#import-toast:not([hidden])) .zscore-notice-stack,body:has(#update-noti
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-dashboard .collab-metric dd{font-size:17px;line-height:1.25}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-services{display:grid;gap:6px;border-top:1px solid var(--line);padding-block-start:8px;min-width:0}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-switch>.btn{min-height:29px;font-size:11px;padding:4px 9px}
-:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-switch>.btn[aria-pressed=true]{background:var(--soft);color:var(--accent);border-color:var(--accent)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-switch>.btn[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-table{min-width:0;display:grid;gap:5px}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-table table{min-width:630px}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-table :is(th,td){padding:6px 7px;text-align:center;vertical-align:middle;font-size:11px;line-height:1.3}

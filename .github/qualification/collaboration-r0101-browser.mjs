@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync,mkdtempSync,rmSync} from 'node:fs';
-import {randomUUID,randomBytes} from 'node:crypto';
+import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {spawn,execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {join} from 'node:path';
@@ -50,9 +50,9 @@ try{
  server=createServer((req,res)=>{const body=files.get(req.url);if(body===undefined){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':req.url==='/'?'text/html; charset=utf-8':req.url.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src "+api.origin+"; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'",'Cache-Control':'no-store'});res.end(body);});
  await new Promise(r=>server.listen(8542,'127.0.0.1',r));
  profile=mkdtempSync(join(process.env.RUNNER_TEMP,'zscore-r0101-chrome-'));
- browser=spawn(existsSync('/opt/google/chrome/chrome')?'/opt/google/chrome/chrome':'google-chrome',['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--remote-debugging-address=127.0.0.1','--remote-debugging-port=9222','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+ browser=spawn(existsSync('/opt/google/chrome/chrome')?'/opt/google/chrome/chrome':'google-chrome',['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
  let pages;
- for(let i=0;i<100&&!pages;i++){try{const a=await(await fetch('http://127.0.0.1:9222/json/list',{signal:AbortSignal.timeout(1000)})).json();if(a.some(x=>x.type==='page'))pages=a;}catch{}await pause(200);}
+ for(let i=0;i<100&&!pages;i++){try{const port=readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0];assert.match(port,/^\d+$/);const a=await(await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(1000)})).json();if(a.some(x=>x.type==='page'))pages=a;}catch{}await pause(200);}
  assert.ok(pages,'Chrome CDP unavailable');
  ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
  let seq=0;const pending=new Map();
@@ -99,6 +99,17 @@ try{
  await wait('Array.from(document.querySelectorAll(".collab-member-table-row")).some(r=>r.textContent.includes('+JSON.stringify(member.email)+'))','synthetic member');
  await invoke(email=>{const row=[...document.querySelectorAll('.collab-member-table-row')].find(r=>r.textContent.includes(email));row.querySelector('.collab-member-menu').click();return true;},member.email);
  await wait('!!document.querySelector("#collaboration-action-dialog[open] textarea[name=reason]")','member administrative editor');
+ await textClick('#collaboration-action-dialog .collab-member-edit-tabs button',['Assignments','Service assignments']);
+ await wait('!!document.querySelector("#collaboration-action-dialog .collab-batch-check input:not(:disabled)")','ordinary member assignment');
+ const visible=()=>ev('Array.from(document.querySelectorAll("#collaboration-action-dialog .collab-clinical-check:not([hidden]) input")).map(x=>x.checked)');
+ await click('#collaboration-action-dialog .collab-batch-row .collab-batch-check input');
+ assert.deepEqual(await visible(),[true,true],'reader visible defaults');
+ await input('#collaboration-action-dialog .collab-batch-row select','contributor');assert.deepEqual(await visible(),[true,true],'contributor visible defaults');
+ await input('#collaboration-action-dialog .collab-batch-row select','manager');assert.deepEqual(await visible(),[true,true,true,true],'manager visible defaults');
+ await click('#collaboration-action-dialog .collab-batch-row .collab-batch-check input');
+ assert.deepEqual(await visible(),[],'inactive assignment cannot advertise permissions');
+ await textClick('#collaboration-action-dialog .collab-member-edit-tabs button',['Edit membership','Membership','Modification','Edit']);
+ console.log('PASS visible permission ceilings for three ordinary service roles, without mutation');
  await input('#collaboration-action-dialog textarea[name=reason]','Synthetic atomic organization reason');
  await input('#collaboration-action-dialog select[name=memberRole]','admin');
  await textClick('#collaboration-action-dialog .collab-member-edit-tabs button',['Assignments','Service assignments']);
@@ -127,7 +138,7 @@ try{
    await invoke(lang=>window.panel.open(lang,document.querySelector('#open'),document.querySelector('#collaboration-page')),lang);
    const info=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog");return {lang:d.lang,dir:d.dir,width:d.getBoundingClientRect().width,inner:innerWidth,reason:d.querySelector("textarea[name=assignmentReason]").value,checked:d.querySelectorAll(".collab-clinical-check input:checked").length};})()');
    assert.equal(info.lang,lang);assert.equal(info.dir,lang==='ar'?'rtl':'ltr');assert.ok(info.width<=info.inner+1);assert.equal(info.reason,'Synthetic atomic service reason');assert.equal(info.checked,2);
-   const layout=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog"),g=d.querySelector(".collab-clinical-checks"),labels=[...g.querySelectorAll("label")],rects=labels.map(x=>x.getBoundingClientRect()),a=d.querySelector(".collab-clinical-heading-actions"),summary=d.querySelector(".collab-inline-clinical summary"),reset=a.querySelector(".collab-clinical-reset"),short=reset.querySelector(".collab-clinical-reset-short"),full=reset.querySelector(".collab-clinical-reset-full");return {count:labels.length,rows:new Set(rects.map(r=>Math.round(r.top))).size,overflow:g.scrollWidth>g.clientWidth+1,inlineHints:d.querySelectorAll(".collab-inline-clinical-content .hint").length,fields:d.querySelectorAll(".collab-batch-field select").length,info:!!a.querySelector(".collab-info"),reset:!reset.hidden,short:getComputedStyle(short).display!=="none",full:getComputedStyle(full).display!=="none",sameHeader:Math.abs(a.getBoundingClientRect().top-summary.getBoundingClientRect().top)<8,checkbox:labels[0].querySelector("input").getBoundingClientRect().width};})()');
+   const layout=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog"),g=d.querySelector(".collab-clinical-checks"),labels=[...g.querySelectorAll("label")],rects=labels.map(x=>x.getBoundingClientRect()),a=d.querySelector(".collab-clinical-heading-actions"),summary=d.querySelector(".collab-inline-clinical summary"),reset=a.querySelector(".collab-clinical-reset"),short=reset.querySelector(".collab-clinical-reset-short"),full=reset.querySelector(".collab-clinical-reset-full");return {count:labels.length,rows:new Set(rects.map(r=>Math.round(r.top))).size,overflow:g.scrollWidth>g.clientWidth+1,inlineHints:d.querySelectorAll(".collab-inline-clinical-content .hint:not([hidden])").length,fields:d.querySelectorAll(".collab-batch-field select").length,info:!!a.querySelector(".collab-info"),reset:!reset.hidden,short:getComputedStyle(short).display!=="none",full:getComputedStyle(full).display!=="none",sameHeader:Math.abs(a.getBoundingClientRect().top-summary.getBoundingClientRect().top)<8,checkbox:labels[0].querySelector("input").getBoundingClientRect().width};})()');
    assert.equal(layout.count,6);assert.equal(layout.inlineHints,0);assert.equal(layout.fields,2);assert.equal(layout.info,true);assert.equal(layout.reset,true);assert.equal(layout.short,width<=680);assert.equal(layout.full,width>680);assert.equal(layout.sameHeader,true);assert.equal(layout.overflow,false);assert.ok(layout.checkbox>=16&&layout.checkbox<=20);
    if(width===1440)assert.equal(layout.rows,1,'desktop clinical permissions must occupy one line: '+lang);else assert.ok(layout.rows<=3,'compact mobile permissions: '+lang);
   }
@@ -202,6 +213,23 @@ try{
   ])await assert.rejects(rpc(viewer.token,name,args),/42501/);
  }
  console.log('PASS direct API denial for administrative bypass across reader, contributor and manager; service scope self/self/service');
+ stage='new invited contributor persisted permissions and visible member editor';
+ const invitee=await makeUser('synthetic-invited-contributor'),inviteToken=randomBytes(32).toString('hex');
+ const invitation=uuid(await rpc(owner.token,'collab_create_invitation',{...sc,recipient:invitee.email,requested_org_role:'member',requested_service_role:'contributor',digest_hex:createHash('sha256').update(Buffer.from(inviteToken,'hex')).digest('hex'),request_key:randomUUID()}));
+ assert.equal(await rpc(invitee.token,'collab_accept_invitation',{invitation_id:invitation,token_hex:inviteToken,profile_name:'Synthetic invited contributor'}),org);
+ const joined=await rpc(invitee.token,'collab_service_workspace_context',sc);assert.deepEqual(joined.permissions,{...none,read_own:true,contribute:true});
+ const stored=await rpc(owner.token,'collab_member_edit_assignment_page_v2',{target_org:org,target_user:invitee.id,requested_page:1});
+ assert.deepEqual(stored.rows[0].clinical_permissions,{...none,read_own:true,contribute:true});assert.equal(stored.rows[0].clinical_revision,1);
+ await click('.collab-service-tabs .collab-workspace-return');await wait('!!document.querySelector("[data-org-pane=services][aria-pressed=true]")','return to organization shell');
+ await pane('members');await click('.collab-members-area .collab-section-heading button');
+ await wait('Array.from(document.querySelectorAll(".collab-member-table-row")).some(r=>r.textContent.includes('+JSON.stringify(invitee.email)+'))','invited member directory readback');
+ await invoke(email=>{const row=[...document.querySelectorAll('.collab-member-table-row')].find(r=>r.textContent.includes(email));row.querySelector('.collab-member-menu').click();return true;},invitee.email);
+ await wait('!!document.querySelector("#collaboration-action-dialog[open] .collab-member-edit-tabs")','invited member editor');
+ await textClick('#collaboration-action-dialog .collab-member-edit-tabs button',['Assignments','Service assignments']);
+ await wait('!!document.querySelector("#collaboration-action-dialog .collab-inline-clinical summary")&&!document.querySelector("#collaboration-action-dialog .collab-batch-row select:disabled")','invited assignment');
+ await click('#collaboration-action-dialog .collab-inline-clinical summary');assert.deepEqual(await visible(),[true,true]);assert.match(await ev('document.querySelector("#collaboration-action-dialog [data-member-pending]").textContent'),/: 0$/);
+ await textClick('#collaboration-action-dialog .collab-member-edit-actions button',['Cancel']);
+ console.log('PASS actual invitation acceptance, effective contributor grant, stored revision and exactly two checked visible permissions without additional mutation');
  await click('.collab-dashboard-logout');
  await wait('!!document.querySelector("input[name=password]")','viewer login form');
  const readStart=responses.length;
@@ -225,5 +253,5 @@ try{
  assert.equal(errors.length,0,JSON.stringify(errors.slice(-5)));
  console.log('PASS ordinary member actual browser: Services and Activity only, no administrative preload, date preference and scoped workspace');
  console.log('RESULT R0.106 browser qualification PASS');
-}catch(e){console.error('R0.101 browser stage '+stage+': '+e.message);console.error('Local response paths/status: '+JSON.stringify(responses.slice(-35)));console.error('Browser errors: '+JSON.stringify(errors.slice(-8)));process.exitCode=1;}
+}catch(e){console.error('R0.108 browser stage '+stage+': '+(e.stack||e.message));console.error('Local response paths/status: '+JSON.stringify(responses.slice(-35)));console.error('Browser errors: '+JSON.stringify(errors.slice(-8)));process.exitCode=1;}
 finally{try{pg('update zscore_private.clinical_gate set synthetic_enabled=false where singleton');assert.equal(pg('select synthetic_enabled from zscore_private.clinical_gate'),'f');}catch{console.error('Local synthetic gate close failed');process.exitCode=1;}ws?.close();browser?.kill();if(server)await new Promise(r=>server.close(r));if(profile)try{rmSync(profile,{recursive:true,force:true});}catch{}}
