@@ -1891,6 +1891,7 @@ class WorkspaceApp {
     openCollaborationPage(button){
         if(!this.ensureCollaborationPanel())return;
         button?.closest?.('dialog')?.close();
+        if(this.page==='collaboration'&&(button?.dataset.page==='collaboration'||button?.dataset.value==='collaboration')&&this.accountPanel.reopenOrganizationList())return;
         if(this.page!=='collaboration'){this.page='collaboration';this.render('main');}
         const host=document.getElementById('collaboration-page');
         this.accountPanel.open(this.prefs.language,document.getElementById('collaboration-entry-button'),host);

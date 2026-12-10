@@ -2819,3 +2819,29 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 .collab-history-option[aria-checked=true] .collab-history-option-check{visibility:visible}
 .collab-history-option .collab-count-pill[hidden]{display:none}
 @media(max-width:760px){#collaboration-dialog .collab-org-tabs>[data-org-pane=history]{display:grid;grid-template-columns:auto 12px;justify-content:center;align-content:center;column-gap:3px;row-gap:3px}#collaboration-dialog .collab-org-tabs>[data-org-pane=history]>svg:first-child{grid-column:1/-1;justify-self:center}#collaboration-dialog .collab-org-tabs>[data-org-pane=history] .collab-history-chevron{width:12px;height:12px}}
+
+/* R0.116 — compact organization navigation and directory controls */
+#collaboration-dialog .collab-split-layout.is-list-collapsed{grid-template-columns:minmax(0,1fr);gap:0}
+#collaboration-dialog .is-list-collapsed>.collab-list-panel[hidden]{display:none!important}
+.collab-header-org-toggle,.collab-page-title-toggle,.collab-org-heading-toggle{font:inherit;color:inherit;background:transparent;border:0;padding:0;text-align:start;cursor:pointer;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.collab-header-org-toggle:hover,.collab-page-title-toggle:hover,.collab-org-heading-toggle:hover{text-decoration:underline;text-underline-offset:3px}
+.collab-header-org-toggle:focus-visible,.collab-page-title-toggle:focus-visible,.collab-org-heading-toggle:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:3px}
+#collaboration-dialog .collab-org-tabs>[data-org-pane=members] .collab-history-chevron{width:13px;height:13px;flex:none}
+#collaboration-dialog .collab-org-tabs>[data-org-pane=members][aria-expanded=true] .collab-history-chevron{transform:rotate(180deg)}
+.collab-directory-menu{display:none;position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(330px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;padding:5px;gap:2px;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 34px #102b2430;background:var(--surface);color:var(--ink);z-index:100}
+.collab-directory-menu:popover-open{display:grid}
+.collab-directory-menu.is-fallback-open{display:grid}
+.collab-directory-menu::backdrop{background:transparent}
+#collaboration-dialog .collab-member-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#collaboration-dialog .collab-filter-trigger{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#collaboration-dialog .collab-filter-trigger svg,.collab-filter-head svg{width:16px;height:16px;flex:none}
+.collab-directory-filter-popover{display:none;position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(410px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;padding:14px;gap:12px;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 34px #102b2430;background:var(--surface);color:var(--ink);z-index:100}
+.collab-directory-filter-popover:popover-open{display:grid}
+.collab-directory-filter-popover.is-fallback-open{display:grid}
+.collab-directory-filter-popover::backdrop{background:transparent}
+.collab-filter-head{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:8px}
+.collab-filter-head>strong{flex:1;min-width:0}
+#collaboration-dialog .collab-directory-filter-popover .collab-member-search-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+#collaboration-dialog .collab-directory-filter-popover .collab-member-search-form>:nth-child(-n+2),#collaboration-dialog .collab-filter-actions{grid-column:1/-1}
+#collaboration-dialog .collab-filter-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+@media(max-width:380px){#collaboration-dialog .collab-directory-filter-popover .collab-member-search-form{grid-template-columns:minmax(0,1fr)}#collaboration-dialog .collab-filter-actions>.btn{flex:1 1 auto}}

@@ -72,7 +72,8 @@ try{
  const acceptConfirm=async()=>{await wait('!!document.querySelector(".zscore-confirm-dialog[open]")','shared confirmation');await invoke(()=>{const input=document.querySelector(".zscore-confirm-dialog input");if(input){input.value=document.querySelector(".zscore-confirm-word").textContent;input.dispatchEvent(new Event("input",{bubbles:true}));}return true;},null);await wait('!!document.querySelector(".zscore-confirm-dialog [data-confirm-accept]:not(:disabled)")','confirm ready');await click('.zscore-confirm-dialog [data-confirm-accept]');await wait('!document.querySelector(".zscore-confirm-dialog[open]")','confirmation closed');};
  const cancelConfirm=async()=>{await wait('!!document.querySelector(".zscore-confirm-dialog[open]")','shared cancellation');await click('.zscore-confirm-dialog [data-confirm-cancel]');await wait('!document.querySelector(".zscore-confirm-dialog[open]")','confirmation cancelled');};
  const chooseHistory=async kind=>{await click('[data-org-pane=history]');await wait('document.querySelector("[data-org-pane=history]").getAttribute("aria-expanded")==="true"','history dropdown open');await click('[data-history-kind='+kind+']');await wait('document.querySelector("[data-org-pane=history]").getAttribute("aria-expanded")==="false"&&document.querySelector("[data-history-kind='+kind+']").getAttribute("aria-checked")==="true"&&!document.querySelector(".collab-org-pane .collab-local-loading")','history '+kind);};
- const pane=async k=>{if(k==='history')await chooseHistory('invitations');else await click('[data-org-pane="'+k+'"]');await wait('document.querySelector("[data-org-pane='+k+'][aria-pressed=true]")&&!document.querySelector(".collab-org-pane .collab-local-loading")','pane '+k);};
+ const chooseDirectory=async kind=>{await click('[data-org-pane=members]');await wait('document.querySelector("[data-org-pane=members]").getAttribute("aria-expanded")==="true"','directory open');await click('[data-directory-kind='+kind+']');await wait('document.querySelector("[data-directory-kind='+kind+']").getAttribute("aria-checked")==="true"&&!document.querySelector(".collab-org-pane .collab-local-loading")','directory '+kind);};
+ const pane=async k=>{if(k==='history')await chooseHistory('invitations');else if(k==='members')await chooseDirectory('members');else await click('[data-org-pane="'+k+'"]');await wait('document.querySelector("[data-org-pane='+k+'][aria-pressed=true]")&&!document.querySelector(".collab-org-pane .collab-local-loading")','pane '+k);};
  const rpcCount=()=>responses.filter(r=>r.method==='POST'&&r.path.startsWith('/rest/v1/rpc/')).length;
  const countName=name=>responses.filter(r=>r.method==='POST'&&r.path==='/rest/v1/rpc/'+name&&r.status<400).length;
  const until=async fn=>{for(let i=0;i<150;i++){if(fn())return;await pause(200);}throw Error('network warm timeout');};
@@ -91,12 +92,37 @@ try{
  await pause(350);
  const baseline=rpcCount(),latencies=[];
  for(let i=0;i<2;i++)for(const k of ['activity','members','ownership','history','services']){
-  const ms=await invoke(k=>{const b=document.querySelector('[data-org-pane="'+k+'"]');const start=performance.now();b.click();if(k==='history')document.querySelector('[data-history-kind=invitations]').click();if(b.getAttribute('aria-pressed')!=='true'&&!document.querySelector('[data-org-pane="'+k+'"][aria-pressed=true]'))throw Error('tab not selected');return performance.now()-start;},k);
+  const ms=await invoke(k=>{const b=document.querySelector('[data-org-pane="'+k+'"]');const start=performance.now();b.click();if(k==='history')document.querySelector('[data-history-kind=invitations]').click();if(k==='members')document.querySelector('[data-directory-kind=members]').click();if(b.getAttribute('aria-pressed')!=='true'&&!document.querySelector('[data-org-pane="'+k+'"][aria-pressed=true]'))throw Error('tab not selected');return performance.now()-start;},k);
   latencies.push(ms);
  }
  await pause(400);
  assert.equal(rpcCount(),baseline,'cached navigation issued extra RPC');
  console.log('PASS real cached organization navigation, 10 switches, zero additional RPC; DOM milliseconds '+JSON.stringify(latencies.map(x=>Math.round(x*10)/10)));
+ stage='R0.116 directory filters and full-width organization panel';
+ await chooseDirectory('members');assert.ok(await ev('!!document.querySelector(".collab-members-area")&&!document.querySelector(".collab-invitations-area")'));
+ const filterReads=countName('collab_member_management_page');
+ await click('.collab-filter-trigger');await wait('document.querySelector(".collab-filter-trigger").getAttribute("aria-expanded")==="true"','filters open');
+ await input('input[name=memberSearch]','does-not-exist-r0116');assert.equal(countName('collab_member_management_page'),filterReads);
+ await invoke(()=>{document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));return true;},null);assert.equal(await ev('document.querySelector(".collab-filter-trigger").getAttribute("aria-expanded")'),'false');
+ await click('.collab-filter-trigger');assert.equal(await ev('document.querySelector("input[name=memberSearch]").value'),'');
+ await input('input[name=memberSearch]','does-not-exist-r0116');await click('.collab-filter-actions button[type=submit]');
+ await wait('!document.querySelector(".collab-member-table-row")&&!document.querySelector(".collab-filter-trigger:disabled")','filtered empty');await until(()=>countName('collab_member_management_page')>=filterReads+1);assert.equal(countName('collab_member_management_page'),filterReads+1);
+ await chooseDirectory('invitations');assert.ok(await ev('!!document.querySelector(".collab-invitations-area")&&!document.querySelector(".collab-members-area")'));
+ await chooseDirectory('members');assert.ok(await ev('!!document.querySelector(".collab-filter-trigger .collab-count-pill")&&!document.querySelector(".collab-member-table-row")'));assert.equal(countName('collab_member_management_page'),filterReads+1);
+ await click('.collab-filter-trigger');await click('.collab-filter-actions button:first-child');await click('.collab-filter-actions button[type=submit]');await wait('!!document.querySelector(".collab-member-table-row")&&!document.querySelector(".collab-filter-trigger:disabled")','filters reset');
+ for(const width of [360,1440])for(const lang of ['fr','en','ar']){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});
+  await invoke(lang=>{window.panel.open(lang,document.querySelector('#open'),document.querySelector('#collaboration-page'));return true;},lang);
+  await wait('!!document.querySelector(".collab-filter-trigger")','filter locale');
+  await click('.collab-filter-trigger');await wait('document.querySelector(".collab-filter-trigger").getAttribute("aria-expanded")==="true"','responsive filters');
+  const fits=await ev('(()=>{const r=document.querySelector(".collab-directory-filter-popover").getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;})()');assert.ok(fits,'filter bounds '+width+' '+lang);
+  await invoke(()=>{document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));return true;},null);
+ }
+ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});await invoke(()=>{window.panel.open('en',document.querySelector('#open'),document.querySelector('#collaboration-page'));return true;},null);
+ await click('.collab-org-card[aria-pressed=true]');await wait('!!document.querySelector(".collab-select-empty")&&!document.querySelector(".collab-org-tabs")','organization deselected');assert.ok(await ev('!document.querySelector(".collab-list-panel").hidden'));
+ await click('.collab-org-card');await wait('!!document.querySelector(".collab-service-card")','organization reopened');
+ await until(()=>countName('collab_organization_history_page')>=6);await pause(350);
+ console.log('PASS R0.116 separate directory views, cancel/apply/reset filters, FR/EN/AR bounds, cached navigation and organization deselection');
  stage='shared confirmation typed gate and responsive layout';
  for(const width of [360,1440]){await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});for(const language of ['fr','en','ar']){await invoke(language=>{window.confirmationResult=null;window.ZScoreConfirm.ask({language,message:'Synthetic protected operation',severity:'danger',keyword:'delete',countdown:1}).then(v=>window.confirmationResult=v);return true;},language);await wait('!!document.querySelector(".zscore-confirm-dialog[open]")','shared dialog');assert.ok(await ev('document.querySelector(".zscore-confirm-dialog [data-confirm-accept]").disabled'));assert.equal(await ev('document.querySelector(".zscore-confirm-dialog").dir'),language==='ar'?'rtl':'ltr');assert.ok(await ev('document.querySelector(".zscore-confirm-dialog").getBoundingClientRect().width<=innerWidth'));await invoke(()=>{const f=document.querySelector(".zscore-confirm-dialog form");f.dispatchEvent(new Event("submit",{cancelable:true}));return true;},null);assert.ok(await ev('!!document.querySelector(".zscore-confirm-dialog[open]")'));await acceptConfirm();await wait('window.confirmationResult===true','typed confirmation resolved');}}
  await invoke(()=>{window.confirmationResult=null;window.ZScoreConfirm.ask({language:'en',message:'Synthetic cancellation'}).then(v=>window.confirmationResult=v);return true;},null);await cancelConfirm();await wait('window.confirmationResult===false','cancel resolves false');console.log('PASS shared confirmation: FR/EN/AR, mobile/desktop, typed word, countdown, cancellation');
@@ -120,7 +146,7 @@ try{
   }
  }
  await click('.collab-list-toggle');assert.ok(await ev('document.querySelector(".collab-split-layout").classList.contains("is-list-collapsed")'));
- await click('.collab-list-toggle');assert.ok(await ev('!document.querySelector(".collab-split-layout").classList.contains("is-list-collapsed")'));
+ assert.ok(await ev('document.querySelector(".collab-list-panel").hidden&&getComputedStyle(document.querySelector(".collab-list-panel")).display==="none"'));await click('.collab-header-org-toggle');assert.ok(await ev('!document.querySelector(".collab-split-layout").classList.contains("is-list-collapsed")'));
  await click('.collab-account-open');await wait('!!document.querySelector("#collaboration-action-dialog input[name=profile]:not(:disabled)")','account profile edit');
  const oldName=await ev('document.querySelector("#collaboration-action-dialog input[name=profile]").value');
  await input('#collaboration-action-dialog input[name=profile]','Synthetic owner updated');
@@ -213,7 +239,7 @@ try{
  console.log('PASS positive mail control: actual TOTP activation and verified native removal each send exactly one alert; direct cancellation RPC rejects verified factor and preserves challenged factor');
  console.log('PASS actual local TOTP enrollment: numbered two-column desktop without scroll, stacked mobile, FR/EN/AR, icon copy, verify/cancel retained, cancelled enrollment; no secret logged');
  stage='invitation creation and email confirmation';
- await pane('members');await click('.collab-invite-open');
+ await chooseDirectory('invitations');await click('.collab-invite-open');
  const inviteAddress='synthetic-confirm-'+randomUUID()+'@example.invalid';
  const createBefore=countName('collab_create_invitation');
  const submitInvite=async()=>{await input('input[name=inviteRecipient]',inviteAddress);await invoke(()=>{document.querySelector('input[name=inviteRecipient]').form.requestSubmit();return true;},null);};
@@ -381,7 +407,7 @@ try{
  const stored=await rpc(owner.token,'collab_member_edit_assignment_page_v2',{target_org:org,target_user:invitee.id,requested_page:1});
  assert.deepEqual(stored.rows[0].clinical_permissions,{...none,read_own:true,contribute:true});assert.equal(stored.rows[0].clinical_revision,1);
  await click('.collab-service-tabs .collab-workspace-return');await wait('!!document.querySelector("[data-org-pane=services][aria-pressed=true]")','return to organization shell');
- await pane('members');await click('.collab-members-area .collab-section-heading button');
+ await pane('members');await click('.collab-members-area .collab-section-heading .collab-labeled-icon');
  await wait('Array.from(document.querySelectorAll(".collab-member-table-row")).some(r=>r.textContent.includes('+JSON.stringify(invitee.email)+'))','invited member directory readback');
  await invoke(email=>{const row=[...document.querySelectorAll('.collab-member-table-row')].find(r=>r.textContent.includes(email));row.querySelector('.collab-member-menu').click();return true;},invitee.email);
  await wait('!!document.querySelector("#collaboration-action-dialog[open] .collab-member-edit-tabs")','invited member editor');
