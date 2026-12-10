@@ -1289,11 +1289,12 @@ class WorkspaceApp {
         if(!selected.size||[...selected].some(i=>!Number.isInteger(i)||i<0||i>=workspace.batch.length))throw Error('batchCorrectionChanged');
         const next=HistoryManager.clone(workspace);next.batch=next.batch.filter((_,i)=>!selected.has(i));HistoryManager.checkWorkspace(next);return next;
     }
+    async confirmAction(message,options={}){return globalThis.ZScoreConfirm?await globalThis.ZScoreConfirm.ask({language:this.prefs.language,message,...options})===true:false;}
     async deleteBatchRows(indices){
         if(this.batchDeleting||this.batchComputing||this.csvBusy||this.csvReading||this.batchCorrection?.busy||this.batchInlineEdit)return;
         const source=this.state,batch=source.batch,selected=[...new Set(indices)].sort((a,b)=>a-b);
         if(!selected.length||selected.some(i=>!Number.isInteger(i)||i<0||i>=batch.length))return;
-        if(!window.confirm(this.t('batchDeleteConfirm').replace('{count}',this.number(selected.length,0))))return;
+        if(!await this.confirmAction(this.t('batchDeleteConfirm').replace('{count}',this.number(selected.length,0)),{severity:'danger',keyword:'delete',countdown:3,isCurrent:()=>this.state===source&&source.batch===batch&&this.page==='batch'&&!this.batchDeleting&&!this.batchComputing&&!this.csvBusy&&!this.csvReading&&!this.batchCorrection?.busy&&!this.batchInlineEdit}))return;
         this.batchDeleting=true;this.syncBatchSelection();
         try{
             const next=WorkspaceApp.batchWithoutRows(source,selected);
@@ -1909,7 +1910,7 @@ class WorkspaceApp {
         if(action==='collaboration-account'||action==='page'&&button.dataset.page==='collaboration'||action==='header-page'&&button.dataset.value==='collaboration'){
             this.openCollaborationPage(button);return;
         }
-        if(this.page==='collaboration'&&['page','header-page'].includes(action)&&this.accountPanel&&!this.accountPanel.leavePage())return;
+        if(this.page==='collaboration'&&['page','header-page'].includes(action)&&this.accountPanel&&!await this.accountPanel.leavePage())return;
         if(action==='batch-delete-row'||action==='batch-delete-selected'){await this.deleteBatchRows(action==='batch-delete-row'?[Number(button.dataset.index)]:[...this.batchSelectionSet()]);return;}
         button.closest?.('.mobile-actions-dialog')?.close();
         if(['new','page'].includes(action))button.closest?.('.mobile-navigation-dialog')?.close();
@@ -2212,7 +2213,7 @@ class WorkspaceApp {
             if(action==='mass-csv-abandon'){
                 const job=await store.job(button.dataset.job);
                 if(!job||!['staging','restoring'].includes(job.status)||!active())throw Error('csvStageConflict');
-                if(!window.confirm(this.t('massCsvAbandonConfirm').replace('{count}',this.number(job.rows,0))))return;
+                if(!await this.confirmAction(this.t('massCsvAbandonConfirm').replace('{count}',this.number(job.rows,0)),{severity:'danger',keyword:'delete',countdown:3,isCurrent:active})||!active())return;
                 await store.abandon(job.jobId,job);this.toast('massCsvAbandoned');
                 await this.massCSVList(store);return;
             }

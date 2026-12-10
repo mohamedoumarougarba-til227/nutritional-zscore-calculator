@@ -139,8 +139,61 @@ class NoticeCenter {
         this.timer=setTimeout(()=>this.refresh(),Math.max(1,Math.min(...items.map(n=>n.until))-this.queue.clock()));
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={ReleaseGuard,NoticeQueue,NoticeCenter};
-else {window.ReleaseGuard=ReleaseGuard;
+
+/** Shared application confirmation. A rejected/cancelled/stale decision never grants permission.
+ * This UI adds friction, not authorization; callers retain every server-side and local data guard.
+ */
+const confirmationCopy={
+ fr:{title:'Confirmer l’action',danger:'Action sensible',yes:'Oui, confirmer',no:'Non, annuler',type:'Saisissez exactement le mot suivant pour confirmer :',wait:'Confirmation disponible dans {n} s',yesWord:'OUI',deleteWord:'SUPPRIMER'},
+ en:{title:'Confirm action',danger:'Sensitive action',yes:'Yes, confirm',no:'No, cancel',type:'Type the following word exactly to confirm:',wait:'Confirmation available in {n} s',yesWord:'YES',deleteWord:'DELETE'},
+ ar:{title:'تأكيد الإجراء',danger:'إجراء حساس',yes:'نعم، تأكيد',no:'لا، إلغاء',type:'اكتب الكلمة التالية للتأكيد:',wait:'التأكيد متاح خلال {n} ث',yesWord:'نعم',deleteWord:'حذف'}
+};
+function confirmationRequirements(language,{keyword=null,countdown=0}={}){
+ const lang=Object.hasOwn(confirmationCopy,language)?language:'en',copy=confirmationCopy[lang];
+ if(keyword!==null&&!['yes','delete'].includes(keyword))throw Error('invalid confirmation keyword');
+ if(!Number.isInteger(countdown)||countdown<0||countdown>30)throw Error('invalid confirmation delay');
+ return {lang,copy,word:keyword==='yes'?copy.yesWord:keyword==='delete'?copy.deleteWord:'',countdown};
+}
+function confirmationReady(word,value,now,deadline){
+ return Number.isFinite(now)&&Number.isFinite(deadline)&&now>=deadline&&(!word||typeof value==='string'&&value.trim().normalize('NFC')===word.normalize('NFC'));
+}
+class ConfirmationDialog {
+ constructor(doc){this.doc=doc;this.active=null;}
+ ask(options={}){
+  if(this.active||typeof options.message!=='string'||!options.message.trim())return Promise.resolve(false);
+  const doc=this.doc,view=doc.defaultView;
+  let rule;try{rule=confirmationRequirements(options.language||doc.documentElement.lang,options);}catch{return Promise.resolve(false);}
+  const {lang,copy,word,countdown}=rule;
+  const el=(tag,text='',cls='')=>{const n=doc.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
+  const d=el('dialog','','zscore-confirm-dialog'),form=el('form','','zscore-confirm-form'),head=el('div','','zscore-confirm-head'),body=el('div','','zscore-confirm-body'),actions=el('div','','zscore-confirm-actions');
+  const sensitive=options.severity==='danger';d.lang=lang;d.dir=lang==='ar'?'rtl':'ltr';d.dataset.severity=sensitive?'danger':'normal';
+  d.setAttribute('aria-labelledby','zscore-confirm-title');d.setAttribute('aria-describedby','zscore-confirm-message');
+  const icon=el('span',sensitive?'!':'?','zscore-confirm-icon');icon.setAttribute('aria-hidden','true');
+  const title=el('h2',options.title||(sensitive?copy.danger:copy.title));title.id='zscore-confirm-title';
+  head.append(icon,title);const message=el('p',options.message,'zscore-confirm-message');message.id='zscore-confirm-message';body.append(message);
+  let input=null;
+  if(word){const label=el('label',copy.type,'zscore-confirm-label'),token=el('strong',word,'zscore-confirm-word');label.htmlFor='zscore-confirm-input';token.dir='auto';input=el('input');input.id=label.htmlFor;input.type='text';input.autocomplete='off';input.spellcheck=false;input.maxLength=40;input.dir='auto';input.setAttribute('aria-describedby','zscore-confirm-word');token.id='zscore-confirm-word';body.append(label,token,input);}
+  const status=el('p','','zscore-confirm-countdown');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.hidden=!countdown;body.append(status);
+  const no=el('button',options.cancelLabel||copy.no,'btn'),yes=el('button',options.confirmLabel||copy.yes,'btn primary');no.type='button';yes.type='submit';no.dataset.confirmCancel='';yes.dataset.confirmAccept='';yes.disabled=true;
+  actions.append(no,yes);form.append(head,body,actions);d.append(form);
+  const opener=doc.activeElement,source=Array.from(doc.querySelectorAll('dialog[open]')).filter(x=>{try{return x.matches(':modal');}catch{return !x.classList.contains('collab-page-mode');}}).at(-1);
+  const clock=()=>view.performance.now();let deadline=Infinity,timer=null,observer=null,done=false;
+  const current=()=>{try{return (!source||source.open&&source.isConnected)&&(!options.isCurrent||options.isCurrent()===true);}catch{return false;}};
+  return new Promise(resolve=>{
+   this.active=d;
+   const finish=ok=>{if(done)return;done=true;clearInterval(timer);observer?.disconnect();view.removeEventListener('pagehide',abort);if(d.open)d.close();d.remove();if(this.active===d)this.active=null;if(opener?.isConnected&&!opener.disabled)opener.focus({preventScroll:true});resolve(ok===true);};
+   const abort=()=>finish(false);
+   const update=()=>{if(!current()){abort();return;}const remaining=Math.max(0,Math.ceil((deadline-clock())/1000));const next=remaining?copy.wait.replace('{n}',remaining.toLocaleString(lang)):'';if(status.textContent!==next)status.textContent=next;status.hidden=!remaining;yes.disabled=!confirmationReady(word,input?.value||'',clock(),deadline);};
+   no.addEventListener('click',abort);d.addEventListener('cancel',e=>{e.preventDefault();abort();});d.addEventListener('close',abort);
+   form.addEventListener('submit',e=>{e.preventDefault();if(current()&&confirmationReady(word,input?.value||'',clock(),deadline))finish(true);});
+   input?.addEventListener('input',update);view.addEventListener('pagehide',abort,{once:true});
+   try{doc.body.append(d);d.showModal();deadline=clock()+countdown*1000;update();if(done)return;no.focus({preventScroll:true});timer=setInterval(update,100);if(typeof view.MutationObserver==='function'){observer=new view.MutationObserver(()=>{if(!d.isConnected||!d.open||!current())abort();});observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});}}catch{abort();}
+  });
+ }
+}
+
+if(typeof module!=='undefined'&&module.exports)module.exports={ReleaseGuard,NoticeQueue,NoticeCenter,ConfirmationDialog,confirmationRequirements,confirmationReady};
+else {window.ReleaseGuard=ReleaseGuard;window.ZScoreConfirm=new ConfirmationDialog(document);
 const noticeCenter=()=>window.ZScoreNotices??=new NoticeCenter(document);
 document.addEventListener('DOMContentLoaded',noticeCenter,{once:true});
 (() => {

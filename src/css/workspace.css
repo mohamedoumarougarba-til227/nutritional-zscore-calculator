@@ -2737,3 +2737,63 @@ body:has(#import-toast:not([hidden])) .zscore-notice-stack,body:has(#update-noti
  :is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-summary-email{overflow-wrap:anywhere;word-break:break-word}
  :is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-tabs{flex:0 0 auto}
 }
+
+/* R0.114 — reusable confirmation surface, independent of the current dialog. */
+dialog.zscore-confirm-dialog{box-sizing:border-box;width:min(470px,calc(100% - 24px));max-width:100%;max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line);border-radius:16px;color:var(--ink);background:var(--surface);box-shadow:0 20px 80px #102b2440;overflow:hidden}
+dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
+.zscore-confirm-form{display:flex;flex-direction:column;margin:0;max-height:calc(100dvh - 26px);min-width:0}
+.zscore-confirm-head{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line);flex-shrink:0}
+.zscore-confirm-head h2{font-size:18px;line-height:1.35;margin:0;overflow-wrap:anywhere}
+.zscore-confirm-icon{display:grid;place-items:center;border-radius:50%;width:36px;height:36px;flex:0 0 36px;background:var(--soft);color:var(--accent);font-weight:750;font-size:20px}
+.zscore-confirm-dialog[data-severity=danger] .zscore-confirm-icon{background:color-mix(in srgb,var(--surface) 86%,var(--danger));color:var(--danger)}
+.zscore-confirm-body{display:grid;gap:12px;min-height:0;overflow:auto;overscroll-behavior:contain;padding:18px;min-width:0}
+.zscore-confirm-message{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55;margin:0}
+.zscore-confirm-label{font-weight:650;font-size:13px}
+.zscore-confirm-word{font-family:monospace;text-align:center;letter-spacing:.04em;padding:7px 10px;border:1px dashed var(--control-line);border-radius:8px;background:var(--soft)}
+.zscore-confirm-body input{box-sizing:border-box;width:100%;min-width:0;padding:10px;border:1px solid var(--control-line);border-radius:8px;background:var(--surface);color:var(--ink);min-height:44px;text-align:center;font:inherit}
+.zscore-confirm-countdown{font-size:13px;color:var(--muted);margin:0;text-align:center}
+.zscore-confirm-countdown[hidden]{display:none}
+.zscore-confirm-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--line);flex-shrink:0}
+.zscore-confirm-actions>.btn{min-height:44px;margin:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.zscore-confirm-dialog[data-severity=danger] .zscore-confirm-actions>.primary:not(:disabled){background:var(--danger);border-color:var(--danger);color:#fff}
+.zscore-confirm-actions>.primary:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:480px){.zscore-confirm-head,.zscore-confirm-body{padding:14px}.zscore-confirm-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:12px 14px}.zscore-confirm-actions>.btn{width:100%;min-width:0;padding-inline:6px}}
+/* Administration: consistent section rhythm, actual counts, compact filters and readable identities. */
+:is(#collaboration-dialog,#collaboration-action-dialog) :is(.collab-members-area,.collab-invitations-area,.collab-ownership-area,.collab-history-section,.collab-org-information){border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0;background:var(--surface)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-section-heading h3{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0}
+.collab-count-pill{display:inline-flex;align-items:center;justify-content:center;min-width:20px;min-height:20px;padding:1px 6px;border-radius:999px;background:var(--soft);color:var(--accent);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+#collaboration-dialog .collab-member-search{padding:10px 12px;background:var(--soft);border:1px solid var(--line);border-radius:9px}
+#collaboration-dialog .collab-member-search-form{gap:8px}
+#collaboration-dialog .collab-member-table th{background:var(--soft)}
+#collaboration-dialog .collab-member-table .collab-member-identity{display:table-cell}
+.collab-member-identity-copy{display:inline-flex;vertical-align:middle;flex-direction:column;gap:3px;width:calc(100% - 42px);min-width:0;overflow-wrap:anywhere}
+.collab-member-avatar{display:inline-grid;place-items:center;vertical-align:middle;width:32px;height:32px;margin-inline-end:8px;background:var(--soft);color:var(--accent);border-radius:50%;font-size:11px;font-weight:750;flex-shrink:0;overflow:hidden}
+.collab-member-avatar svg{width:18px;height:18px}
+#collaboration-dialog .collab-member-status{display:inline-flex;align-items:center;gap:4px;font-weight:600}
+#collaboration-dialog .collab-member-status::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+#collaboration-dialog .collab-member-status[data-status=active]{color:var(--accent)}
+#collaboration-dialog .collab-member-status[data-status=revoked]{color:var(--danger)}
+#collaboration-dialog .collab-invitation-row{border:1px solid var(--line);border-radius:9px;padding:10px;margin-block:8px}
+#collaboration-dialog .collab-ownership-guidance{padding:10px 12px;background:var(--soft);border-radius:8px;border-inline-start:3px solid var(--accent)}
+#collaboration-dialog .collab-ownership-offer{border-radius:10px;padding:12px;min-width:0;overflow-wrap:anywhere}
+#collaboration-dialog .collab-history-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;border-bottom:1px solid var(--line);margin-block:0 12px;min-width:0}
+#collaboration-dialog .collab-history-tabs>.btn{display:flex;justify-content:center;align-items:center;gap:6px;min-width:0;min-height:44px;margin:0;white-space:normal;overflow-wrap:anywhere;border:0;border-radius:8px 8px 0 0;background:transparent;border-bottom:2px solid transparent;font-size:13px}
+#collaboration-dialog .collab-history-tabs>.btn[aria-pressed=true]{background:var(--soft);color:var(--accent);border-bottom-color:var(--accent);font-weight:650}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-identity{grid-template-columns:40px minmax(0,1fr);column-gap:10px;align-items:center}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-identity>.collab-member-avatar{grid-row:1/4;width:38px;height:38px;margin:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-identity>:not(.collab-member-avatar){grid-column:2;min-width:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-tabs>.btn{border:0;border-radius:8px 8px 0 0;border-bottom:2px solid transparent;background:transparent;min-height:42px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-tabs>.btn[aria-pressed=true]{border-bottom-color:var(--accent);background:var(--soft)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-actions{position:sticky;bottom:0;padding-block:8px 2px;background:var(--surface);border-top:1px solid var(--line);z-index:1;flex-shrink:0;justify-content:end}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-actions>.btn{min-height:44px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check:not([hidden]){border:1px solid var(--line);border-radius:7px;padding:5px 7px;min-width:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check.is-checked{background:var(--soft);border-color:var(--control-line)}
+@media(max-width:760px){
+ :is(#collaboration-dialog,#collaboration-action-dialog) :is(.collab-members-area,.collab-invitations-area,.collab-ownership-area,.collab-history-section,.collab-org-information){padding:10px}
+ #collaboration-dialog .collab-member-search-form{grid-template-columns:minmax(0,1fr)}
+ #collaboration-dialog .collab-member-search-form>.btn{width:100%}
+ #collaboration-dialog .collab-history-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #collaboration-dialog .collab-history-tabs>.btn{flex-direction:column;font-size:11px;gap:3px;padding:6px 3px}
+ :is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-identity{flex-shrink:0}
+ :is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-tabs{flex-shrink:0}
+}

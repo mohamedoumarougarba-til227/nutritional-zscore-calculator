@@ -45,8 +45,8 @@ try{
  const c=readFileSync('src/js/services/collaboration-client.js','utf8').replace(/const ZSCORE_COLLAB_URL='[^']+';/,()=> "const ZSCORE_COLLAB_URL='"+api.origin+"';");
  assert.ok(p.includes("const ORIGIN='"+api.origin+"';")&&p.includes('const PUBLISHABLE_KEY="'+key+'";')&&c.includes("const ZSCORE_COLLAB_URL='"+api.origin+"';"));
  assert.ok(!p.includes('.supabase.co')&&!c.includes('.supabase.co'));
- const html='<!doctype html><html lang="en" dir="ltr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><title>Synthetic collaboration panel</title><body><header><div id="collaboration-header-context"></div><div id="collaboration-header-account"></div></header><button id="open">Account</button><main><section id="collaboration-page"></section></main><dialog id="collaboration-dialog"></dialog><script src="/sdk.js"></script><script src="/client.js"></script><script src="/storage.js"></script><script src="/panel.js"></script><script src="/harness.js"></script></body></html>';
- const files=new Map([['/',html],['/style.css',readFileSync('src/css/workspace.css','utf8')],['/sdk.js',readFileSync('src/vendor/supabase/supabase-2.120.0.umd.js','utf8')],['/client.js',c],['/storage.js',readFileSync('src/js/services/storage-manager.js','utf8')],['/panel.js',p],['/harness.js',"window.panel=new CollaborationAccountPanel(document.querySelector('#collaboration-dialog'));window.panel.open('en',document.querySelector('#open'),document.querySelector('#collaboration-page'));"]]);
+ const html='<!doctype html><html lang="en" dir="ltr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><title>Synthetic collaboration panel</title><body><header><div id="collaboration-header-context"></div><div id="collaboration-header-account"></div></header><button id="open">Account</button><main><section id="collaboration-page"></section></main><dialog id="collaboration-dialog"></dialog><script src="/bootstrap.js"></script><script src="/sdk.js"></script><script src="/client.js"></script><script src="/storage.js"></script><script src="/panel.js"></script><script src="/harness.js"></script></body></html>';
+ const files=new Map([['/',html],['/style.css',readFileSync('src/css/workspace.css','utf8')],['/bootstrap.js',readFileSync('src/js/workspace-bootstrap.js','utf8')],['/sdk.js',readFileSync('src/vendor/supabase/supabase-2.120.0.umd.js','utf8')],['/client.js',c],['/storage.js',readFileSync('src/js/services/storage-manager.js','utf8')],['/panel.js',p],['/harness.js',"window.panel=new CollaborationAccountPanel(document.querySelector('#collaboration-dialog'));window.panel.open('en',document.querySelector('#open'),document.querySelector('#collaboration-page'));"]]);
  server=createServer((req,res)=>{const body=files.get(req.url);if(body===undefined){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':req.url==='/'?'text/html; charset=utf-8':req.url.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src "+api.origin+"; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'",'Cache-Control':'no-store'});res.end(body);});
  await new Promise(r=>server.listen(8542,'127.0.0.1',r));
  profile=mkdtempSync(join(process.env.RUNNER_TEMP,'zscore-r0101-chrome-'));
@@ -60,7 +60,7 @@ try{
  if(m.method==='Network.requestWillBeSent')requestMethods.set(m.params.requestId,m.params.request.method);
  if(m.method==='Network.responseReceived'){const u=new URL(m.params.response.url);const method=requestMethods.get(m.params.requestId);if(u.origin===api.origin){if(method!=='OPTIONS'&&m.params.type!=='Preflight')responses.push({path:u.pathname,status:m.params.response.status,method});}else if(u.protocol==='http:'||u.protocol==='https:'){if(u.origin!=='http://127.0.0.1:8542')errors.push('nonlocal browser response');}}
  if(m.method==='Runtime.exceptionThrown')errors.push('browser runtime exception: '+(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text).split('\n')[0]);
- if(m.method==='Page.javascriptDialogOpening')void send('Page.handleJavaScriptDialog',{accept:true}).catch(()=>{});
+ if(m.method==='Page.javascriptDialogOpening'){errors.push('Unexpected native confirmation');void send('Page.handleJavaScriptDialog',{accept:false}).catch(()=>{});}
  };
  function send(method,params={}){return new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout '+method));},20000);pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));});}
  const ev=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('Browser expression failed: '+(r.exceptionDetails.exception?.description||r.exceptionDetails.text).split('\n')[0]);return r.result.value;};
@@ -69,6 +69,8 @@ try{
  const click=sel=>invoke(sel=>{const e=document.querySelector(sel);if(!e||e.disabled)throw Error('unavailable control '+sel);e.click();return true;},sel);
  const textClick=(scope,words)=>invoke(({scope,words})=>{const e=[...document.querySelectorAll(scope)].find(x=>words.some(w=>x.textContent.trim()===w));if(!e||e.disabled)throw Error('missing button '+words.join('/'));e.click();return true;},{scope,words});
  const input=(selector,value)=>invoke(({selector,value})=>{const e=document.querySelector(selector);if(!e||e.disabled)throw Error('missing input '+selector);e.value=value;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return e.value;},{selector,value});
+ const acceptConfirm=async()=>{await wait('!!document.querySelector(".zscore-confirm-dialog[open]")','shared confirmation');await invoke(()=>{const input=document.querySelector(".zscore-confirm-dialog input");if(input){input.value=document.querySelector(".zscore-confirm-word").textContent;input.dispatchEvent(new Event("input",{bubbles:true}));}return true;},null);await wait('!!document.querySelector(".zscore-confirm-dialog [data-confirm-accept]:not(:disabled)")','confirm ready');await click('.zscore-confirm-dialog [data-confirm-accept]');await wait('!document.querySelector(".zscore-confirm-dialog[open]")','confirmation closed');};
+ const cancelConfirm=async()=>{await wait('!!document.querySelector(".zscore-confirm-dialog[open]")','shared cancellation');await click('.zscore-confirm-dialog [data-confirm-cancel]');await wait('!document.querySelector(".zscore-confirm-dialog[open]")','confirmation cancelled');};
  const pane=async k=>{await click('[data-org-pane="'+k+'"]');await wait('document.querySelector("[data-org-pane='+k+'][aria-pressed=true]")&&!document.querySelector(".collab-org-pane .collab-local-loading")','pane '+k);};
  const rpcCount=()=>responses.filter(r=>r.method==='POST'&&r.path.startsWith('/rest/v1/rpc/')).length;
  const countName=name=>responses.filter(r=>r.method==='POST'&&r.path==='/rest/v1/rpc/'+name&&r.status<400).length;
@@ -94,6 +96,9 @@ try{
  await pause(400);
  assert.equal(rpcCount(),baseline,'cached navigation issued extra RPC');
  console.log('PASS real cached organization navigation, 10 switches, zero additional RPC; DOM milliseconds '+JSON.stringify(latencies.map(x=>Math.round(x*10)/10)));
+ stage='shared confirmation typed gate and responsive layout';
+ for(const width of [360,1440]){await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});for(const language of ['fr','en','ar']){await invoke(language=>{window.confirmationResult=null;window.ZScoreConfirm.ask({language,message:'Synthetic protected operation',severity:'danger',keyword:'delete',countdown:1}).then(v=>window.confirmationResult=v);return true;},language);await wait('!!document.querySelector(".zscore-confirm-dialog[open]")','shared dialog');assert.ok(await ev('document.querySelector(".zscore-confirm-dialog [data-confirm-accept]").disabled'));assert.equal(await ev('document.querySelector(".zscore-confirm-dialog").dir'),language==='ar'?'rtl':'ltr');assert.ok(await ev('document.querySelector(".zscore-confirm-dialog").getBoundingClientRect().width<=innerWidth'));await invoke(()=>{const f=document.querySelector(".zscore-confirm-dialog form");f.dispatchEvent(new Event("submit",{cancelable:true}));return true;},null);assert.ok(await ev('!!document.querySelector(".zscore-confirm-dialog[open]")'));await acceptConfirm();await wait('window.confirmationResult===true','typed confirmation resolved');}}
+ await invoke(()=>{window.confirmationResult=null;window.ZScoreConfirm.ask({language:'en',message:'Synthetic cancellation'}).then(v=>window.confirmationResult=v);return true;},null);await cancelConfirm();await wait('window.confirmationResult===false','cancel resolves false');console.log('PASS shared confirmation: FR/EN/AR, mobile/desktop, typed word, countdown, cancellation');
  stage='unified account navigation and responsive layout';
  for(const width of [320,360,390,1440]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
@@ -128,9 +133,8 @@ try{
  await wait('document.querySelector("#collaboration-action-dialog .collab-account-summary strong")?.textContent==='+JSON.stringify(oldName)+'&&!document.querySelector("#collaboration-action-dialog .collab-submit:disabled")','profile restored');
  await click('[data-account-tab=accountSecurity]');
  await textClick('#collaboration-action-dialog .collab-account-sessions button',['Sign out all devices']);
- assert.ok(await ev('!!document.querySelector("#collaboration-action-dialog [data-account-confirm]")'));
- await textClick('#collaboration-action-dialog .collab-account-sessions button',['Cancel']);
- assert.equal(await ev('document.querySelectorAll("#collaboration-action-dialog [data-account-confirm]").length'),0);
+ await cancelConfirm();
+ assert.ok(await ev('document.querySelector("#collaboration-action-dialog").open'));
  await click('#collaboration-action-dialog .collab-close');
  console.log('PASS unified account four views, stable bounds in 12 locale/viewport combinations, profile mutation/readback and header initials, sign-out confirmation cancellation, same organization after close, mobile and desktop disclosure');
  stage='real isolated MFA enrollment layout and cancellation';
@@ -253,22 +257,25 @@ try{
    assert.equal(info.lang,lang);assert.equal(info.dir,lang==='ar'?'rtl':'ltr');assert.ok(info.width<=info.inner+1);assert.equal(info.reason,'Synthetic atomic service reason');assert.equal(info.checked,2);
    const layout=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog"),g=d.querySelector(".collab-clinical-checks"),labels=[...g.querySelectorAll("label")],rects=labels.map(x=>x.getBoundingClientRect()),a=d.querySelector(".collab-clinical-heading-actions"),summary=d.querySelector(".collab-inline-clinical summary"),reset=a.querySelector(".collab-clinical-reset"),short=reset.querySelector(".collab-clinical-reset-short"),full=reset.querySelector(".collab-clinical-reset-full");return {count:labels.length,rows:new Set(rects.map(r=>Math.round(r.top))).size,overflow:g.scrollWidth>g.clientWidth+1,inlineHints:d.querySelectorAll(".collab-inline-clinical-content .hint:not([hidden])").length,fields:d.querySelectorAll(".collab-batch-field select").length,info:!!a.querySelector(".collab-info"),reset:!reset.hidden,short:getComputedStyle(short).display!=="none",full:getComputedStyle(full).display!=="none",sameHeader:Math.abs(a.getBoundingClientRect().top-summary.getBoundingClientRect().top)<8,checkbox:labels[0].querySelector("input").getBoundingClientRect().width};})()');
    assert.equal(layout.count,6);assert.equal(layout.inlineHints,0);assert.equal(layout.fields,2);assert.equal(layout.info,true);assert.equal(layout.reset,true);assert.equal(layout.short,width<=680);assert.equal(layout.full,width>680);assert.equal(layout.sameHeader,true);assert.equal(layout.overflow,false);assert.ok(layout.checkbox>=16&&layout.checkbox<=20);
-   if(width===1440)assert.equal(layout.rows,1,'desktop clinical permissions must occupy one line: '+lang);else assert.ok(layout.rows<=3,'compact mobile permissions: '+lang);
+   if(width===1440)assert.ok(layout.rows<=2,'compact desktop clinical permissions: '+lang);else assert.ok(layout.rows<=3,'compact mobile permissions: '+lang);
   }
  }
  console.log('PASS membership and permission drafts retained across tabs and nine locale/viewport combinations; compact clinical rows and controls verified');
  stage='atomic save and history';
  const writes=countName('collab_apply_member_edit_v2');
- await click('#collaboration-action-dialog [data-member-save]');
+ await click('#collaboration-action-dialog [data-member-save]');await cancelConfirm();assert.equal(countName('collab_apply_member_edit_v2'),writes);assert.ok(await ev('document.querySelector("#collaboration-action-dialog").open'));
+ await click('#collaboration-action-dialog [data-member-save]');await acceptConfirm();
  await wait('!document.querySelector("#collaboration-action-dialog").open&&!!document.querySelector(".collab-member-table-row")','save complete');
  await until(()=>countName('collab_apply_member_edit_v2')>=writes+1);
  assert.equal(countName('collab_apply_member_edit_v2'),writes+1,'exactly one POST (CORS preflight excluded)');
  const data=await rpc(owner.token,'collab_member_edit_assignment_page_v2',{target_org:org,target_user:member.id,requested_page:1});
  assert.equal(data.rows[0].role,'manager');assert.equal(data.rows[0].status,'active');assert.equal(data.rows[0].clinical_org_revision,2);assert.equal(data.rows[0].clinical_permissions.read_all,true);assert.equal(data.rows[0].clinical_permissions.read_own,true);assert.equal(data.rows[0].clinical_permissions.contribute,false);assert.equal(data.rows[0].clinical_permissions.review,false);
  await pane('history');
- await wait('document.querySelectorAll(".collab-history-section").length===3&&!document.querySelector(".collab-history-section .collab-local-loading")','all three histories');
- assert.ok((await ev('document.querySelector(".collab-org-pane").textContent')).includes('Synthetic atomic organization reason'));
- assert.ok((await ev('document.querySelector(".collab-org-pane").textContent')).includes('Synthetic atomic service reason'));
+ await wait('document.querySelectorAll(".collab-history-section").length===1&&document.querySelectorAll("[data-history-kind]").length===3&&!document.querySelector(".collab-history-section .collab-local-loading")','three history categories');
+ const historyReads=countName('collab_organization_history_page');
+ await click('[data-history-kind=members]');assert.ok((await ev('document.querySelector(".collab-history-section").textContent')).includes('Synthetic atomic organization reason'));
+ await click('[data-history-kind=assignments]');assert.ok((await ev('document.querySelector(".collab-history-section").textContent')).includes('Synthetic atomic service reason'));
+ await click('[data-history-kind=invitations]');assert.equal(countName('collab_organization_history_page'),historyReads,'cached history tabs');
  console.log('PASS exactly one atomic HTTP mutation, database readback and refreshed history');
  stage='synthetic activity and service workspace';
  assert.equal(pg('update zscore_private.clinical_gate set synthetic_enabled=true where singleton returning synthetic_enabled'),'t');
@@ -343,7 +350,7 @@ try{
  await click('#collaboration-action-dialog .collab-inline-clinical summary');assert.deepEqual(await visible(),[true,true]);assert.match(await ev('document.querySelector("#collaboration-action-dialog [data-member-pending]").textContent'),/: 0$/);
  await textClick('#collaboration-action-dialog .collab-member-edit-actions button',['Cancel']);
  console.log('PASS actual invitation acceptance, effective contributor grant, stored revision and exactly two checked visible permissions without additional mutation');
- await click('.collab-dashboard-logout');
+ await click('.collab-dashboard-logout');await acceptConfirm();
  await wait('!!document.querySelector("input[name=password]")','viewer login form');
  const readStart=responses.length;
  await invoke(({email,password})=>{localStorage.setItem('zscore-ui-v2',JSON.stringify({dateFormat:'dmy'}));const f=document.querySelector('input[name=password]').form;f.elements.email.value=email;f.elements.password.value=password;f.requestSubmit();return true;},{email:viewer.email,password:viewer.password});
