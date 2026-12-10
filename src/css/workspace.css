@@ -2808,7 +2808,8 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 #collaboration-dialog .collab-org-tabs>[data-org-pane=history] .collab-history-chevron{width:13px;height:13px;flex:none}
 #collaboration-dialog .collab-org-tabs>[data-org-pane=history][aria-expanded=true] .collab-history-chevron{transform:rotate(180deg)}
 .collab-history-menu{display:none;position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(330px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;padding:5px;gap:2px;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 34px #102b2430;background:var(--surface);color:var(--ink);z-index:100}
-.collab-history-menu:popover-open,.collab-history-menu.is-fallback-open{display:grid}
+.collab-history-menu:popover-open{display:grid}
+.collab-history-menu.is-fallback-open{display:grid}
 .collab-history-menu::backdrop{background:transparent}
 .collab-history-option{display:grid;grid-template-columns:minmax(0,1fr) auto 14px;align-items:center;gap:8px;width:100%;min-height:43px;padding:9px 10px;text-align:start;border:0;border-radius:6px;background:transparent;color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
 .collab-history-option-text{min-width:0;white-space:normal;overflow-wrap:anywhere}
