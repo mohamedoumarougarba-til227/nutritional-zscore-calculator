@@ -18,7 +18,9 @@ async function attempt({dispatch,schedule,timeoutMs,signal}={}){
       Promise.resolve().then(()=>{if(settled)return;started=true;return dispatch();}).then(value=>finish({state:'complete',value}),()=>finish({state:'uncertain'}));
     }catch(_){finish({state:started?'uncertain':'failed'});}
   });
-  try{if(typeof cleanup==='function')cleanup();}finally{if(onAbort&&typeof signal?.removeEventListener==='function')signal.removeEventListener('abort',onAbort);}
+  // A scheduler cleanup exception cannot erase whether dispatch occurred.
+  try{if(typeof cleanup==='function')cleanup();}catch(_){}
+  try{if(onAbort&&typeof signal?.removeEventListener==='function')signal.removeEventListener('abort',onAbort);}catch(_){}
   return result;
 }
 module.exports={attempt};
