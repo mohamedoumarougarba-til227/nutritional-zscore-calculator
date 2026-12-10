@@ -1,7 +1,15 @@
 name: Isolated collaboration qualification
 on:
   push:
-    branches: ['feat/collab-clinical-editor-r0101']
+    branches: ['feat/collab-clinical-editor-r0101', 'feat/collab-ui-ux-preview']
+    paths:
+      - '.github/workflows/collab-clinical-qualification.yml'
+      - '.github/qualification/collaboration-r0101-browser.mjs'
+      - 'src/js/components/collaboration-account.js'
+      - 'src/js/services/collaboration-client.js'
+      - 'src/css/workspace.css'
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
 permissions:
   contents: read
 concurrency:

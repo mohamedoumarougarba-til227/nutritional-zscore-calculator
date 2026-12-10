@@ -32,7 +32,7 @@ const makeUser=async name=>{
 assert.equal(pg('select synthetic_enabled from zscore_private.clinical_gate'),'f');
 assert.equal(pg('select count(*) from auth.users'),'0');
 let browser,ws,server,profile,stage='fixture';
-const responses=[],errors=[];
+const responses=[],errors=[],requestMethods=new Map();
 try{
  const owner=await makeUser('synthetic-owner'),member=await makeUser('synthetic-member');
  const org=uuid(await rpc(owner.token,'collab_create_organization',{org_name:'Synthetic organization',profile_name:'Synthetic owner',request_key:randomUUID()}));
@@ -57,7 +57,8 @@ try{
  ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
  let seq=0;const pending=new Map();
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const q=pending.get(m.id);pending.delete(m.id);clearTimeout(q.timer);m.error?q.reject(Error('CDP '+m.error.message)):q.resolve(m.result);}
- if(m.method==='Network.responseReceived'){const u=new URL(m.params.response.url);if(u.origin===api.origin)responses.push({path:u.pathname,status:m.params.response.status});else if(u.protocol==='http:'||u.protocol==='https:'){if(u.origin!=='http://127.0.0.1:8542')errors.push('nonlocal browser response');}}
+ if(m.method==='Network.requestWillBeSent')requestMethods.set(m.params.requestId,m.params.request.method);
+ if(m.method==='Network.responseReceived'){const u=new URL(m.params.response.url);const method=requestMethods.get(m.params.requestId);if(u.origin===api.origin){if(method!=='OPTIONS'&&m.params.type!=='Preflight')responses.push({path:u.pathname,status:m.params.response.status,method});}else if(u.protocol==='http:'||u.protocol==='https:'){if(u.origin!=='http://127.0.0.1:8542')errors.push('nonlocal browser response');}}
  if(m.method==='Runtime.exceptionThrown')errors.push('browser runtime exception: '+(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text).split('\n')[0]);
  if(m.method==='Page.javascriptDialogOpening')void send('Page.handleJavaScriptDialog',{accept:true}).catch(()=>{});
  };
@@ -69,8 +70,8 @@ try{
  const textClick=(scope,words)=>invoke(({scope,words})=>{const e=[...document.querySelectorAll(scope)].find(x=>words.some(w=>x.textContent.trim()===w));if(!e||e.disabled)throw Error('missing button '+words.join('/'));e.click();return true;},{scope,words});
  const input=(selector,value)=>invoke(({selector,value})=>{const e=document.querySelector(selector);if(!e||e.disabled)throw Error('missing input '+selector);e.value=value;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return e.value;},{selector,value});
  const pane=async k=>{await click('[data-org-pane="'+k+'"]');await wait('document.querySelector("[data-org-pane='+k+'][aria-pressed=true]")&&!document.querySelector(".collab-org-pane .collab-local-loading")','pane '+k);};
- const rpcCount=()=>responses.filter(r=>r.path.startsWith('/rest/v1/rpc/')).length;
- const countName=name=>responses.filter(r=>r.path==='/rest/v1/rpc/'+name&&r.status<400).length;
+ const rpcCount=()=>responses.filter(r=>r.method==='POST'&&r.path.startsWith('/rest/v1/rpc/')).length;
+ const countName=name=>responses.filter(r=>r.method==='POST'&&r.path==='/rest/v1/rpc/'+name&&r.status<400).length;
  const until=async fn=>{for(let i=0;i<150;i++){if(fn())return;await pause(200);}throw Error('network warm timeout');};
  await send('Network.enable');await send('Runtime.enable');await send('Page.enable');
  await send('Network.setBlockedURLs',{urls:['*supabase.co*','*brevo.com*']});
@@ -129,7 +130,8 @@ try{
  const writes=countName('collab_apply_member_edit_v2');
  await click('#collaboration-action-dialog [data-member-save]');
  await wait('!document.querySelector("#collaboration-action-dialog").open&&!!document.querySelector(".collab-member-table-row")','save complete');
- await until(()=>countName('collab_apply_member_edit_v2')===writes+1);
+ await until(()=>countName('collab_apply_member_edit_v2')>=writes+1);
+ assert.equal(countName('collab_apply_member_edit_v2'),writes+1,'exactly one POST (CORS preflight excluded)');
  const data=await rpc(owner.token,'collab_member_edit_assignment_page_v2',{target_org:org,target_user:member.id,requested_page:1});
  assert.equal(data.rows[0].role,'manager');assert.equal(data.rows[0].status,'active');assert.equal(data.rows[0].clinical_org_revision,2);assert.equal(data.rows[0].clinical_permissions.read_all,true);assert.equal(data.rows[0].clinical_permissions.read_own,true);
  await pane('history');
