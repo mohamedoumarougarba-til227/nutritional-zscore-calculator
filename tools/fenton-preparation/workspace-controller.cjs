@@ -8,17 +8,19 @@ const PUBLIC_ENABLED=false;
 function createController({testOnly=false,localCalculate,send,serialize,maxBytes,tokenFactory,schedule,timeoutMs=15000,appVersion='5.15.0'}={}){
   if(testOnly!==true)fail('fentonDisabled');
   for(const f of [localCalculate,send,serialize,tokenFactory,schedule])if(typeof f!=='function')fail('controllerConfiguration');
-  let active=null,used=new Set();
+  let active=null,used=new Set(),uncertain=false;
   async function run(entries,{explicit=false,online=false,isCurrent=()=>true,onProgress=()=>{}}={}){
     if(explicit!==true)fail('explicitConfirmationRequired');
     if(active)fail('calculationBusy');
+    if(uncertain)fail('uncertainRequiresResolution');
     if(typeof isCurrent!=='function'||typeof onProgress!=='function'||!Array.isArray(entries))fail('controllerConfiguration');
     const fresh=()=>{const id=token(tokenFactory());if(used.has(id)||used.size>=1000000)fail('correlation');used.add(id);return id;};
     // Full snapshot before any asynchronous operation; no identity sent to remote.
     const snapshot=clone(entries),plan=prepareLot(snapshot,{tokenFactory:fresh});
     const packets=online===true?plan.requests.flatMap(r=>prepare(r,{serialize,maxBytes,tokenFactory:fresh}).packets):[];
     const links=new Map(plan.links.map(x=>[x.observationId,x.index]));
-    const rows=snapshot.map((_,index)=>({index,state:'pending',family:plan.local.includes(index)?'local':'FENTON2025'}));
+    const localSet=new Set(plan.local);
+    const rows=snapshot.map((_,index)=>({index,state:'pending',family:localSet.has(index)?'local':'FENTON2025'}));
     const job={controller:new AbortController(),rows,localResults:new Map(),externalResults:new Map()};
     active=job;
     const progress=()=>{try{onProgress({rows:rows.map(x=>({...x})),complete:rows.filter(x=>x.state==='complete').length,total:rows.length});}catch(_){}};
@@ -26,6 +28,7 @@ function createController({testOnly=false,localCalculate,send,serialize,maxBytes
     function cancelPending(){for(const r of rows)if(r.state==='pending')r.state='cancelled';}
     function finish(){
       if(!isCurrent())return {kind:'discarded-stale-run',rows:[],localResults:[],externalResults:[]};
+      for(const r of rows)if(r.state==='calculating')r.state='cancelled';
       cancelPending();progress();
       return {kind:'synthetic-workspace-run',rows:clone(rows),localResults:[...job.localResults].map(([index,result])=>({index,result})),externalResults:[...job.externalResults].map(([index,result])=>({index,result})),archivable:false};
     }
@@ -45,14 +48,15 @@ function createController({testOnly=false,localCalculate,send,serialize,maxBytes
         if(indices.some(i=>i===undefined))fail('responseCorrelation');
         for(const index of indices)rows[index].state='calculating';progress();
         const outcome=await attempt({dispatch:()=>send(packet.request,packet.body,{signal:job.controller.signal}),schedule,timeoutMs,signal:job.controller.signal});
-        if(!isCurrent())return finish();
+        if(outcome.state==='uncertain')uncertain=true;
+        if(!isCurrent()){if(outcome.state!=='cancelled'&&outcome.state!=='failed')uncertain=true;return finish();}
         if(outcome.state!=='complete'){
           for(const index of indices)rows[index].state=outcome.state==='uncertain'?'uncertain':outcome.state==='cancelled'?'cancelled':'failed';
           break;
         }
         let result;try{result=validate(packet.request,outcome.value,{source:'simulated',referenceVersion:null,apiVersion:null,appVersion});}
         catch(_){for(const index of indices)rows[index].state='failed';break;}
-        if(!current()){for(const index of indices)rows[index].state='uncertain';break;}
+        if(!current()){uncertain=true;for(const index of indices)rows[index].state='uncertain';break;}
         for(const r of result.rows){
           const index=links.get(r.observationId);job.externalResults.set(index,{mode:result.mode,provenance:result.provenance,row:r});rows[index].state='complete';
         }

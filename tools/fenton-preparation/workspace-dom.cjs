@@ -19,7 +19,7 @@ function decorate(form,{lang='fr',confirm,changed=()=>{},testOnly=false}={}){
  const age=form.querySelector('[name=ageMode]'),ageOptions=[];
  const modes={fr:'Âge postmenstruel',en:'Postmenstrual age',ar:'العمر التالي للحيض'};
  const pmaOption=doc.createElement('option');pmaOption.value='pma';pmaOption.textContent=modes[lang];
- let selected=false,waiting=false,disposed=false,generation=0;
+ let selected=false,waiting=false,disposed=false,generation=0,originalAge=null;
  const screening=form.querySelector('[data-field=careProtocol]'),clinical=form.querySelector('.clinical-fields'),additional=form.querySelector('.additional-fields');
  const notice=doc.createElement('p');notice.className='hint';notice.textContent=l.unsupported;notice.hidden=true;
  const target=form.querySelector('.reference-profile .form-grid');if(!target||!age)fail('formMount');target.after(panel,notice);
@@ -31,12 +31,13 @@ function decorate(form,{lang='fr',confirm,changed=()=>{},testOnly=false}={}){
    pma.parentElement.hidden=birth||!isPma;pma.disabled=birth||!isPma;
    weeks.parentElement.hidden=!birth&&isPma;days.parentElement.hidden=!birth&&isPma;
    weeks.disabled=days.disabled=!birth&&isPma;
-   for(const node of form.querySelectorAll('[data-age]')){const show=!birth&&node.dataset.age===age.value;alter(node,!show);}
+   for(const node of form.querySelectorAll('[data-age]')){if(!previous.has(node))previous.set(node,{hidden:node.hidden,controls:[...node.querySelectorAll('input,select,button')].map(el=>[el,el.disabled])});const show=!birth&&node.dataset.age===age.value;node.hidden=!show;for(const [el,disabled] of previous.get(node).controls)el.disabled=!show||disabled;}
  }
  function apply(on){
-   selected=on;panel.hidden=notice.hidden=!on;
+   const wasSelected=selected;selected=on;panel.hidden=notice.hidden=!on;
    for(const e of panel.querySelectorAll('input,select'))e.disabled=!on;
    if(on){
+     if(!wasSelected)originalAge={value:age.value,disabled:age.disabled};
      if(!age.querySelector('[value=pma]'))age.append(pmaOption);
      for(const o of age.options)if(['months','totalMonths'].includes(o.value)){ageOptions.push([o,o.disabled,o.hidden]);o.disabled=o.hidden=true;}
      if(!['days','dates','pma'].includes(age.value))age.value='pma';
@@ -45,7 +46,8 @@ function decorate(form,{lang='fr',confirm,changed=()=>{},testOnly=false}={}){
    }else{
      for(const node of [...previous.keys()])alter(node,false);
      for(const [o,disabled,hidden] of ageOptions.splice(0)){o.disabled=disabled;o.hidden=hidden;}
-     if(age.value==='pma')age.value='days';pmaOption.remove();age.disabled=false;
+     if(wasSelected&&originalAge){age.value=originalAge.value;age.disabled=originalAge.disabled;originalAge=null;}
+     pmaOption.remove();
    }
    changed({profile:on?'fenton':select.value,confirmed:on});
  }

@@ -51,3 +51,7 @@ jobs:
         run: npm test
       - name: Local publication package validation only
         run: npm run prepare:public
+
+      - name: Real Chrome isolated actual-form fixture
+        if: matrix.node == 24
+        run: node tools/fenton-preparation/browser-qualification.mjs
