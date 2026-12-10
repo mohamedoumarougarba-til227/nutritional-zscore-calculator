@@ -79,4 +79,25 @@ do $declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_set
 end$;
 reset role;
 select 'PASS: membership paging, role bounds, stale revisions, replay, suspension, explicit restore, revocation, owner protection, atomic edits and history' as outcome;
+-- Integrated editor: clinical-only, combined assignment and permissions, full rollback and replay.
+set local role authenticated;
+do $declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;u uuid:='41000000-0000-4000-8000-000000000003';k uuid:=gen_random_uuid();r jsonb;p jsonb:='{"read_own":true,"read_all":true,"contribute":true,"review":true,"export":false,"restore":false}';d jsonb;begin
+ d:=public.collab_member_edit_assignment_page_v2(o,u,1);
+ if (d->'rows'->0->>'clinical_org_revision')::bigint<>9 or (d->'rows'->0->>'clinical_revision')::bigint<>0 then raise exception 'clinical draft context';end if;
+ begin
+  perform public.collab_apply_member_edit_v2(o,u,9,null,jsonb_build_array(jsonb_build_object('service_id',s,'role','manager','status','active','expected_revision',9)),'rollback clinical ceiling',jsonb_build_array(jsonb_build_object('service_id',s,'expected_service_revision',9,'expected_revision',0,'permissions',p||'{"export":true}')),gen_random_uuid());
+  raise exception 'unauthorized clinical grant';exception when insufficient_privilege then null;end;
+ if (public.collab_member_edit_assignment_page_v2(o,u,1)->'rows'->0->>'revision')::bigint<>9 then raise exception 'partial assignment persisted';end if;
+ r:=public.collab_apply_member_edit_v2(o,u,9,null,jsonb_build_array(jsonb_build_object('service_id',s,'role','manager','status','active','expected_revision',9)),'explicit assignment and permissions',jsonb_build_array(jsonb_build_object('service_id',s,'expected_service_revision',9,'expected_revision',0,'permissions',p)),k);
+ if (r->'assignments'->0->>'revision')::bigint<>10 or (r->'clinical'->0->>'revision')::bigint<>1 then raise exception 'integrated receipt';end if;
+ if r<>public.collab_apply_member_edit_v2(o,u,9,null,jsonb_build_array(jsonb_build_object('service_id',s,'role','manager','status','active','expected_revision',9)),'explicit assignment and permissions',jsonb_build_array(jsonb_build_object('service_id',s,'expected_service_revision',9,'expected_revision',0,'permissions',p)),k) then raise exception 'integrated replay';end if;
+ begin perform public.collab_apply_member_edit_v2(o,u,9,null,'[]','stale clinical',jsonb_build_array(jsonb_build_object('service_id',s,'expected_service_revision',10,'expected_revision',0,'permissions',p)),gen_random_uuid());raise exception 'stale clinical accepted';exception when serialization_failure then null;end;
+ r:=public.collab_apply_member_edit_v2(o,u,9,null,'[]','clinical only',jsonb_build_array(jsonb_build_object('service_id',s,'expected_service_revision',10,'expected_revision',1,'permissions',p||'{"review":false}')),gen_random_uuid());
+ if (r->'clinical'->0->>'revision')::bigint<>2 then raise exception 'clinical only';end if;
+ if (public.collab_organization_history_page(o,'assignments',1)->>'total')::int<>7 then raise exception 'clinical records polluted assignment history';end if;
+ begin perform public.collab_member_edit_assignment_page_v2(gen_random_uuid(),u,1);raise exception 'foreign clinical page';exception when insufficient_privilege then null;end;
+end$;
+reset role;
+select 'PASS: integrated clinical draft, atomic rollback, replay, stale revisions, history isolation' as outcome;
+
 rollback;

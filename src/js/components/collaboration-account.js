@@ -257,7 +257,7 @@ function safeInvitationRows(rows,actorRole,after=null){
 }
 for(const [lang,copy] of Object.entries({"fr":{"tabHistory":"Historique","historyMembers":"Historique des membres de l’organisation","historyAssignments":"Historique des affectations","historyEmpty":"Aucun événement enregistré.","historyRecipient":"E-mail","historyDate":"Date","historyMember":"Membre","historyActor":"Modifié par","historyBefore":"Avant","historyAfter":"Après","memberDraftReasons":"Renseignez les motifs des sections modifiées.","memberDraftActive":"Les affectations actives exigent un membre actif. Lors de la suspension ou révocation d’un membre actif, seules les affectations suspendues ou révoquées peuvent être enregistrées ensemble.","memberDraftConfirm":"Enregistrer toutes les modifications ? Les habilitations cliniques restent séparées.","memberDraftDiscard":"Abandonner les modifications non enregistrées ?","memberDraftStale":"Les données ont changé. Rouvrez le membre pour reprendre."},"en":{"tabHistory":"History","historyMembers":"Organization membership history","historyAssignments":"Assignment history","historyEmpty":"No recorded events.","historyRecipient":"Email","historyDate":"Date","historyMember":"Member","historyActor":"Changed by","historyBefore":"Before","historyAfter":"After","memberDraftReasons":"Enter reasons for the changed sections.","memberDraftActive":"Active assignments require an active member. When suspending or revoking an active member, only suspended or revoked assignments can be saved together.","memberDraftConfirm":"Save all changes? Clinical permissions remain separate.","memberDraftDiscard":"Discard unsaved changes?","memberDraftStale":"Data changed. Reopen the member to continue."},"ar":{"tabHistory":"السجل","historyMembers":"سجل أعضاء المؤسسة","historyAssignments":"سجل التعيينات","historyEmpty":"لا توجد أحداث مسجلة.","historyRecipient":"البريد الإلكتروني","historyDate":"التاريخ","historyMember":"العضو","historyActor":"عدّله","historyBefore":"قبل","historyAfter":"بعد","memberDraftReasons":"أدخل أسباب التغييرات في الأقسام المعدلة.","memberDraftActive":"تتطلب التعيينات النشطة عضوًا نشطًا. عند تعليق عضوية عضو نشط أو إلغائها، يمكن حفظ التعيينات المعلقة أو الملغاة فقط معها.","memberDraftConfirm":"حفظ جميع التغييرات؟ تبقى الصلاحيات السريرية منفصلة.","memberDraftDiscard":"تجاهل التغييرات غير المحفوظة؟","memberDraftStale":"تغيرت البيانات. أعد فتح العضو للمتابعة."}}))Object.assign(labels[lang],copy);
 function memberDraftChange(t){return t.draftRole!==t.member.role||t.draftStatus!==t.member.status;}
-function memberDraftCount(t){return Number(memberDraftChange(t))+t.changes.size;}
+function memberDraftCount(t){return Number(memberDraftChange(t))+t.changes.size+memberClinicalEntries(t).length;}
 function safeMembershipHistory(rows,kind){
  if(!Array.isArray(rows)||rows.length>ADMIN_PAGE_SIZE||!['members','assignments'].includes(kind))throw coded('invalid_response');
  const seen=new Set(),roles=kind==='members'?['owner','admin','member']:['reader','contributor','manager'];
@@ -751,6 +751,45 @@ function safeAssignmentMatrixRows(rows){
     if(!Array.isArray(rows)||rows.length>ADMIN_PAGE_SIZE)throw coded('invalid_response');
     let previous=null;return rows.map(r=>{if(!r||!isUuid(r.id)||typeof r.name!=='string'||!r.name.trim()||Array.from(r.name).length>150||!Number.isSafeInteger(r.revision)||r.revision<0||!((r.revision===0&&r.role===null&&r.status===null)||(r.revision>0&&['manager','contributor','reader'].includes(r.role)&&['active','suspended','revoked'].includes(r.status)))||(previous!==null&&r.id.toLowerCase()<=previous))throw coded('invalid_response');previous=r.id.toLowerCase();if(r.archived!==undefined&&typeof r.archived!=='boolean')throw coded('invalid_response');return {id:previous,name:r.name,role:r.role,status:r.status,revision:r.revision,archived:r.archived===true};});
 }
+for(const [lang,copy] of Object.entries({"fr":{"memberDraftConfirm":"Enregistrer toutes les modifications d’adhésion, d’affectation et les habilitations explicitement sélectionnées ?","assignmentInfo":"Sélectionnez les services, leurs rôles, statuts et habilitations explicites. Décocher suspend une affectation existante. Le motif d’affectation couvre aussi les habilitations.","assignmentOwnerInfo":"Votre rôle de propriétaire est protégé. Sélectionnez les rôles, statuts et habilitations des services. Le motif d’affectation couvre aussi les habilitations.","clinicalDraftInvalid":"Vérifiez les habilitations : le membre et le service doivent être actifs, les permissions autorisées par les rôles et la lecture globale requise pour valider, exporter ou restaurer.","clinicalDraftReset":"Annuler les changements d’habilitation","clinicalDraftRevision":"Un changement de rôle ou de statut invalide les anciennes habilitations. Seules les cases explicitement sélectionnées seront enregistrées.","clinicalDraftInactive":"Les habilitations sont configurables pour une affectation active et un membre actif.","clinicalReasonShared":"Le motif de l’affectation s’applique également aux habilitations.","clinicalPending":"Habilitations modifiées"},"en":{"memberDraftConfirm":"Save all membership, assignment and explicitly selected clinical permission changes?","assignmentInfo":"Select services, roles, statuses and explicit permissions. Unchecking suspends an existing assignment. The assignment reason also covers permissions.","assignmentOwnerInfo":"Your ownership role is protected. Select service roles, statuses and permissions. The assignment reason also covers permissions.","clinicalDraftInvalid":"Check clinical permissions: membership and assignment must be active, permissions must fit the roles, and review, export or restore require read-all.","clinicalDraftReset":"Discard permission changes","clinicalDraftRevision":"Changing a role or status invalidates previous permissions. Only explicitly selected permissions will be saved.","clinicalDraftInactive":"Permissions can be configured for an active member and active assignment.","clinicalReasonShared":"The assignment reason also applies to permissions.","clinicalPending":"Permissions changed"},"ar":{"memberDraftConfirm":"هل تريد حفظ جميع تغييرات العضوية والتعيينات والصلاحيات السريرية المحددة صراحة؟","assignmentInfo":"حدد الخدمات والأدوار والحالات والصلاحيات الصريحة. إلغاء التحديد يعلق التعيين القائم. يشمل سبب التعيين الصلاحيات أيضًا.","assignmentOwnerInfo":"دور المالك محمي. حدد أدوار الخدمات وحالاتها وصلاحياتها. يشمل سبب التعيين الصلاحيات أيضًا.","clinicalDraftInvalid":"تحقق من الصلاحيات السريرية: يجب أن تكون العضوية والتعيين نشطين وأن تتوافق الصلاحيات مع الأدوار. تتطلب المراجعة والتصدير والاستعادة قراءة الجميع.","clinicalDraftReset":"إلغاء تغييرات الصلاحيات","clinicalDraftRevision":"تغيير الدور أو الحالة يبطل الصلاحيات السابقة. لا تُحفظ إلا الصلاحيات المحددة صراحة.","clinicalDraftInactive":"يمكن ضبط الصلاحيات لعضو نشط وتعيين نشط.","clinicalReasonShared":"ينطبق سبب التعيين أيضًا على الصلاحيات.","clinicalPending":"تم تعديل الصلاحيات"}}))Object.assign(labels[lang],copy);
+const emptyClinicalPermissions=()=>Object.fromEntries(clinicalKeys.map(k=>[k,false]));
+function projectedClinicalCeilings(orgRole,serviceRole){
+    return {read_own:true,read_all:!(serviceRole==='contributor'&&orgRole==='member'),contribute:['manager','contributor'].includes(serviceRole),review:serviceRole==='manager'||['owner','admin'].includes(orgRole),export:['owner','admin'].includes(orgRole),restore:['owner','admin'].includes(orgRole)};
+}
+function sameClinicalPermissions(a,b){return clinicalKeys.every(k=>a[k]===b[k]);}
+function safeIntegratedAssignmentRows(rows,expectedOrgRevision){
+    const parsed=safeAssignmentMatrixRows(rows);
+    return parsed.map((r,i)=>{
+        const raw=rows[i];
+        if(raw.clinical_org_revision!==expectedOrgRevision)throw coded('revision_conflict');
+        if(!Number.isSafeInteger(raw.clinical_revision)||raw.clinical_revision<0||!boolPermissions(raw.clinical_permissions)||typeof raw.clinical_stale!=='boolean'||((r.archived||r.status!=='active'||raw.clinical_stale)&&clinicalKeys.some(k=>raw.clinical_permissions[k])))throw coded('invalid_response');
+        if(r.role)try{checkedPermissions(raw.clinical_permissions,projectedClinicalCeilings('owner',r.role));}catch{throw coded('invalid_response');}
+        return {...r,clinicalRevision:raw.clinical_revision,clinicalPermissions:{...raw.clinical_permissions},clinicalStale:raw.clinical_stale};
+    });
+}
+function memberClinicalProjection(t,r){
+    const next=t.changes.get(r.id),role=next?.role??r.role,status=next?.status??r.status;
+    const active=!r.archived&&t.draftStatus==='active'&&status==='active';
+    const reset=memberDraftChange(t)||!!next||r.clinicalStale;
+    const baseline=active&&!reset?r.clinicalPermissions:emptyClinicalPermissions();
+    return {active,reset,baseline,ceilings:projectedClinicalCeilings(t.draftRole,role)};
+}
+function memberClinicalEntries(t){
+    const result=[];
+    for(const [id,edits] of t.clinicalChanges??[]){
+        const r=t.clinicalRows.get(id);if(!r)throw coded('invalid_response');
+        const p=memberClinicalProjection(t,r),permissions={...p.baseline,...edits};
+        if(!sameClinicalPermissions(permissions,p.baseline))result.push({service_id:id,expected_service_revision:r.revision,expected_revision:r.clinicalRevision,permissions});
+    }
+    return result.sort((a,b)=>a.service_id.localeCompare(b.service_id));
+}
+function memberClinicalDraftValid(t){
+    for(const v of memberClinicalEntries(t)){
+        const p=memberClinicalProjection(t,t.clinicalRows.get(v.service_id));if(!p.active)return false;
+        try{checkedPermissions(v.permissions,p.ceilings);}catch{return false;}
+    }
+    return true;
+}
 for(const [lang,copy] of Object.entries({"fr":{"archiveService":"Archiver le service","reactivateService":"Réactiver le service","archiveServiceConfirm":"Archiver ce service ? Les données et le quota sont conservés ; les opérations seront bloquées jusqu’à sa réactivation.","reactivateServiceConfirm":"Réactiver ce service et ses accès existants ?","serviceArchived":"Archivé","serviceArchiveDone":"État du service enregistré.","manageMfa":"Gérer la double authentification","mfaManageHelp":"Pour remplacer un authentificateur, ajoutez et vérifiez le nouveau avant de retirer l’ancien.","mfaAddFactor":"Ajouter / remplacer un authentificateur","mfaRemoveFactor":"Retirer cet authentificateur","mfaRemoveConfirm":"Retirer cet authentificateur ? La suppression du dernier facteur entraîne une nouvelle connexion.","mfaProofFactor":"Authentificateur de confirmation","mfaRemoved":"Authentificateur retiré."},"en":{"archiveService":"Archive service","reactivateService":"Reactivate service","archiveServiceConfirm":"Archive this service? Data and quota are retained; operations will be blocked until reactivation.","reactivateServiceConfirm":"Reactivate this service and its existing access rights?","serviceArchived":"Archived","serviceArchiveDone":"Service status saved.","manageMfa":"Manage two-factor authentication","mfaManageHelp":"To replace an authenticator, add and verify the new one before removing the old one.","mfaAddFactor":"Add / replace authenticator","mfaRemoveFactor":"Remove this authenticator","mfaRemoveConfirm":"Remove this authenticator? Removing the last factor requires signing in again.","mfaProofFactor":"Confirmation authenticator","mfaRemoved":"Authenticator removed."},"ar":{"archiveService":"أرشفة الخدمة","reactivateService":"إعادة تنشيط الخدمة","archiveServiceConfirm":"أرشفة هذه الخدمة؟ تُحفظ البيانات والحصة وتُحظر العمليات حتى إعادة التنشيط.","reactivateServiceConfirm":"إعادة تنشيط الخدمة وصلاحياتها الحالية؟","serviceArchived":"مؤرشفة","serviceArchiveDone":"تم حفظ حالة الخدمة.","manageMfa":"إدارة المصادقة الثنائية","mfaManageHelp":"لاستبدال تطبيق المصادقة، أضف التطبيق الجديد وتحقق منه قبل إزالة القديم.","mfaAddFactor":"إضافة / استبدال تطبيق المصادقة","mfaRemoveFactor":"إزالة تطبيق المصادقة","mfaRemoveConfirm":"إزالة تطبيق المصادقة؟ ستتطلب إزالة العامل الأخير تسجيل الدخول مجددًا.","mfaProofFactor":"عامل المصادقة للتأكيد","mfaRemoved":"تمت إزالة تطبيق المصادقة."}}))Object.assign(labels[lang],copy);
 for(const [lang,copy] of Object.entries({"fr":{"inviteEmailSend":"Envoyer par e-mail","inviteEmailConfirm":"Envoyer le code confidentiel à l’adresse affichée ?","inviteEmailSent":"E-mail envoyé. Vérifiez la réception.","inviteEmailFailed":"Envoi non effectué. Transmettez le code manuellement.","inviteEmailUnknown":"Vérifiez la réception ou transmettez le code manuellement.","inviteEmailUnavailable":"Envoi par e-mail indisponible. Copiez le code.","inviteEmailForbidden":"Envoi non autorisé ou invitation invalide.","inviteEmailRate":"Limite d’envoi atteinte. Vous pouvez copier le code.","inviteEmailShare":"Copiez et conservez le code avant de terminer. Il est valable 48 h et ne pourra plus être récupéré après « Terminer ». En cas de perte, révoquez l’invitation puis créez-en une nouvelle.","mfaRemoveConfirm":"Retirer cet authentificateur ? Cette opération déconnecte tous vos appareils et nécessite une nouvelle connexion."},"en":{"inviteEmailSend":"Send by email","inviteEmailConfirm":"Send the confidential code to the displayed address?","inviteEmailSent":"Email sent. Check receipt.","inviteEmailFailed":"Email not sent. Share the code manually.","inviteEmailUnknown":"Check receipt or share the code manually.","inviteEmailUnavailable":"Email sending unavailable. Copy the code.","inviteEmailForbidden":"Sending not authorized or invitation invalid.","inviteEmailRate":"Sending limit reached. You can copy the code.","inviteEmailShare":"Copy and save the code before finishing. It is valid for 48 hours and cannot be retrieved after Done. If lost, revoke the invitation and create a new one.","mfaRemoveConfirm":"Remove this authenticator? This signs out all your devices and requires signing in again."},"ar":{"inviteEmailSend":"إرسال بالبريد الإلكتروني","inviteEmailConfirm":"إرسال الرمز السري إلى العنوان المعروض؟","inviteEmailSent":"تم إرسال البريد الإلكتروني. تحقق من وصوله.","inviteEmailFailed":"لم يتم إرسال البريد الإلكتروني. شارك الرمز يدويًا.","inviteEmailUnknown":"تحقق من الاستلام أو شارك الرمز يدويًا.","inviteEmailUnavailable":"إرسال البريد غير متاح. انسخ الرمز.","inviteEmailForbidden":"الإرسال غير مصرح به أو الدعوة غير صالحة.","inviteEmailRate":"تم بلوغ حد الإرسال. يمكنك نسخ الرمز.","inviteEmailShare":"انسخ الرمز واحتفظ به قبل الإنهاء. صالح لمدة 48 ساعة ولا يمكن استرجاعه بعد الإنهاء. إذا فُقد، ألغِ الدعوة وأنشئ دعوة جديدة.","mfaRemoveConfirm":"إزالة تطبيق المصادقة؟ سيؤدي ذلك إلى تسجيل الخروج من جميع أجهزتك وسيتطلب تسجيل الدخول مجددًا."}}))Object.assign(labels[lang],copy);
 class CollaborationAccountPanel{
@@ -995,7 +1034,7 @@ class CollaborationAccountPanel{
     async #run(fn,{quiet=false,paneOnly=false}={}){
         if(this.#busy)return;
         clearTimeout(this.#warmTimer);this.#warmTimer=null;
-        this.#busy=true;this.#quietBusy=quiet;clearInterval(this.#resendTimer);this.#resendTimer=null;this.#message='';const controls=[...new Set([...this.#dialog.querySelectorAll('button,input,select'),...(this.#dialog===this.#actionDialog?this.#pageDialog.querySelectorAll('button,input,select'):[]),...(this.#desktopTop?.querySelectorAll('button,input,select')||[])])];const disabled=controls.map(x=>[x,x.disabled]);for(const x of controls){if(!paneOnly||!x.closest('.collab-org-tabs'))x.disabled=true;}
+        this.#busy=true;this.#quietBusy=quiet;clearInterval(this.#resendTimer);this.#resendTimer=null;this.#message='';const controls=[...new Set([...this.#dialog.querySelectorAll('button,input,select,textarea'),...(this.#dialog===this.#actionDialog?this.#pageDialog.querySelectorAll('button,input,select,textarea'):[]),...(this.#desktopTop?.querySelectorAll('button,input,select,textarea')||[])])];const disabled=controls.map(x=>[x,x.disabled]);for(const x of controls){if(!paneOnly||!x.closest('.collab-org-tabs'))x.disabled=true;}
         const status=this.#dialog.querySelector('[data-collab-status]');if(status){status.textContent=quiet?'':this.#t('busy');}
         try{if(this.#warmFlight)await this.#warmFlight;await fn();}
         catch(e){this.#message=this.#error(e);if(['workspace','contributions'].includes(this.#view)&&['forbidden','mfa_required','unverified_session'].includes(e?.code)){this.#clearWorkspace();this.#view='spaces';}if(this.#client.state.phase==='signed_out'){const view=this.#view,email=this.#email,cooldown=this.#resendUntil;this.#afterSignout();this.#resendUntil=cooldown;if(['login','signup','recover','verifySignup','verifyRecovery'].includes(view)){this.#view=view;this.#email=email;}}}
@@ -1366,29 +1405,20 @@ class CollaborationAccountPanel{
     }
     #openMemberEditor(org,member,assignments){
         if(this.#busy||this.#org?.id!==org.id||!this.#members.some(m=>m===member))return;
-        this.#clearClinical();const target={orgId:org.id,account:this.#client.state.accountId,member,service:null,roster:null,reason:'',draftRole:member.role,draftStatus:member.status,mode:assignments?'services':'admin',batch:null,batchPages:new Map(),changes:new Map(),batchReason:''};
+        this.#clearClinical();const target={orgId:org.id,account:this.#client.state.accountId,member,service:null,roster:null,reason:'',draftRole:member.role,draftStatus:member.status,mode:assignments?'services':'admin',batch:null,batchPages:new Map(),changes:new Map(),clinicalRows:new Map(),clinicalChanges:new Map(),clinicalExpanded:new Set(),batchReason:''};
         this.#memberTarget=target;this.#switch('memberEdit');
         if(assignments)void this.#run(()=>this.#loadAssignmentMatrix(target,1),{quiet:true});else this.#scheduleWarm();
     }
-    async #selectMemberScope(target,serviceId){
-        if(!this.#memberEditorCurrent(target))throw coded('forbidden');
-        if(!serviceId){target.service=null;target.roster=null;this.#clearClinical();return;}
-        const service=[...this.#services,...(this.#servicePageData?.rows??[]),...(target.batch?.rows??[])].find(s=>s.id===serviceId);if(!service||service.archived)throw coded('forbidden');
-        const result=await this.#client.rpc('collab_list_service_roster',{target_org:target.orgId,target_service:service.id,after_user:uuidPredecessor(target.member.id),page_size:1});
-        const rows=safeServiceRoster(result);
-        if(!this.#memberEditorCurrent(target)||rows.length!==1||rows[0].id!==target.member.id)throw coded('forbidden');
-        target.service=service;target.roster=rows[0];this.#clearClinical();
-    }
     async #loadAssignmentMatrix(target,page){
         if(!this.#memberEditorCurrent(target))throw coded('forbidden');
-        const data=target.batchPages.get(page)??safeNumberedPage(await this.#client.rpc('collab_member_edit_assignment_page',{target_org:target.orgId,target_user:target.member.id,requested_page:page}),page,safeAssignmentMatrixRows);
+        const data=target.batchPages.get(page)??safeNumberedPage(await this.#client.rpc('collab_member_edit_assignment_page_v2',{target_org:target.orgId,target_user:target.member.id,requested_page:page}),page,rows=>safeIntegratedAssignmentRows(rows,target.member.revision));
         if(!this.#memberEditorCurrent(target))throw coded('forbidden');
-        target.batchPages.set(data.page,data);target.batch=data;target.service=null;target.roster=null;this.#clearClinical();
+        target.batchPages.set(data.page,data);for(const r of data.rows)target.clinicalRows.set(r.id,r);target.batch=data;target.service=null;target.roster=null;this.#clearClinical();
     }
     #updateMemberDraft(target){
         const count=this.#dialog.querySelector('[data-member-pending]'),save=this.#dialog.querySelector('[data-member-save]');
         if(count)count.textContent=this.#t('batchSelected')+' : '+memberDraftCount(target).toLocaleString(this.#lang);
-        if(save)save.disabled=this.#busy||!memberDraftCount(target)||target.changes.size>25;
+        if(save)save.disabled=this.#busy||!memberDraftCount(target)||target.changes.size>25||memberClinicalEntries(target).length>25;
     }
     #memberDraftActions(body,target){
         const actions=this.#el('div','','collab-member-edit-actions');body.append(actions);
@@ -1400,26 +1430,61 @@ class CollaborationAccountPanel{
         if(this.#busy||!this.#memberEditorCurrent(target)||!memberDraftCount(target))return;
         const m=target.member,org=this.#org,actor=this.#client.state.accountId,changed=memberDraftChange(target),options=memberEditOptions(org.role,actor,m);
         const changes=[...target.changes.values()].sort((a,b)=>a.service_id.localeCompare(b.service_id));
+        const clinical_changes=memberClinicalEntries(target);
         if(changed&&(!options||!options.roles.includes(target.draftRole)||!options.statuses.includes(target.draftStatus)))return;
-        if((changed&&!target.reason.trim())||(changes.length&&!target.batchReason.trim())){this.#notify('memberDraftReasons','warning');return;}
-        if(changes.length>25){this.#notify('batchLimit','warning');return;}
+        if((changed&&!target.reason.trim())||((changes.length||clinical_changes.length)&&!target.batchReason.trim())){this.#notify('memberDraftReasons','warning');return;}
+        if(changes.length>25||clinical_changes.length>25){this.#notify('batchLimit','warning');return;}
+        if(!memberClinicalDraftValid(target)){this.#notify('clinicalDraftInvalid','warning');return;}
         if(changes.length&&target.draftStatus!=='active'&&(m.status!=='active'||changes.some(v=>v.status==='active'))){this.#notify('memberDraftActive','warning');return;}
         if(!window.confirm(this.#t('memberDraftConfirm')))return;
-        const args={target_org:target.orgId,target_user:m.id,expected_org_revision:m.revision,org_change:changed?{role:target.draftRole,status:target.draftStatus,reason:target.reason.trim()}:null,changes,assignment_reason:changes.length?target.batchReason.trim():null};
+        const args={target_org:target.orgId,target_user:m.id,expected_org_revision:m.revision,org_change:changed?{role:target.draftRole,status:target.draftStatus,reason:target.reason.trim()}:null,changes,clinical_changes,assignment_reason:changes.length||clinical_changes.length?target.batchReason.trim():null};
         void this.#run(async()=>{
             if(!this.#memberEditorCurrent(target))throw coded('forbidden');
-            let result;try{result=await this.#mutate('collab_apply_member_edit',args,'member-edit:'+target.orgId+':'+m.id);}
+            let result;try{result=await this.#mutate('collab_apply_member_edit_v2',args,'member-edit:'+target.orgId+':'+m.id);}
             catch(e){if(e?.code==='revision_conflict'){const cursor=this.#memberCursor;this.#switch('spaces');await this.#refreshAssignmentServices(org);await this.#loadMembers(org,cursor);this.#message='memberDraftStale';return;}throw e;}
-            if(!result||result.org_revision!==m.revision+Number(changed)||!Array.isArray(result.assignments)||result.assignments.length!==changes.length||result.assignments.some((v,i)=>v.service_id!==changes[i].service_id||v.revision!==changes[i].expected_revision+1))throw coded('invalid_response');
+            if(!result||result.org_revision!==m.revision+Number(changed)||!Array.isArray(result.assignments)||result.assignments.length!==changes.length||result.assignments.some((v,i)=>v.service_id!==changes[i].service_id||v.revision!==changes[i].expected_revision+1)||!Array.isArray(result.clinical)||result.clinical.length!==clinical_changes.length||result.clinical.some((v,i)=>v.service_id!==clinical_changes[i].service_id||v.revision!==clinical_changes[i].expected_revision+1))throw coded('invalid_response');
             const cursor=this.#memberCursor;this.#switch('spaces');this.#message='memberSaved';await this.#refreshAssignmentServices(org);await this.#loadMembers(org,cursor);
         });
+    }
+    #memberReason(form,key,value,update){
+        const wrap=this.#el('div','','collab-field'),label=this.#el('label',this.#t(key)),input=this.#el('textarea','','collab-member-reason');
+        input.name=key;input.id='collab-field-'+key;label.htmlFor=input.id;input.value=value;input.maxLength=500;input.rows=2;
+        const grow=()=>{input.style.height='auto';input.style.height=Math.min(220,Math.max(54,input.scrollHeight+2))+'px';};
+        input.addEventListener('input',()=>{update(input.value);grow();});wrap.append(label,input);form.append(wrap);requestAnimationFrame(()=>{if(input.isConnected)grow();});return input;
+    }
+    #inlineClinical(row,target,r){
+        const details=this.#el('details','','collab-inline-clinical'),summary=this.#el('summary',this.#t('clinical'));
+        details.open=target.clinicalExpanded.has(r.id);details.append(summary);
+        details.addEventListener('toggle',()=>{if(!details.isConnected)return;if(details.open)target.clinicalExpanded.add(r.id);else target.clinicalExpanded.delete(r.id);});
+        const content=this.#el('div','','collab-inline-clinical-content'),note=this.#el('p',this.#t('clinicalClosed'),'hint'),stateHint=this.#el('p','','hint'),grid=this.#el('div','','collab-clinical-checks');
+        content.append(note,stateHint,grid);details.append(content);row.append(details);
+        const inputs=new Map();
+        const paint=()=>{
+            const p=memberClinicalProjection(target,r),draft=target.clinicalChanges.get(r.id),values={...p.baseline,...draft};
+            stateHint.textContent=!p.active?this.#t('clinicalDraftInactive'):p.reset?this.#t('clinicalDraftRevision'):this.#t('clinicalReasonShared');
+            summary.textContent=this.#t('clinical')+(!sameClinicalPermissions(values,p.baseline)?' · '+this.#t('clinicalPending'):'');
+            for(const [key,input] of inputs){input.checked=values[key];input.disabled=this.#busy||!p.active||(!p.ceilings[key]&&!values[key]);input.closest('label').classList.toggle('is-checked',input.checked);}
+            reset.hidden=!draft;
+        };
+        for(const key of clinicalKeys){
+            const label=this.#el('label','','collab-clinical-check'),input=this.#el('input');input.type='checkbox';
+            input.addEventListener('change',()=>{
+                const p=memberClinicalProjection(target,r);if(this.#busy||!p.active){paint();return;}
+                const edits={...target.clinicalChanges.get(r.id)};
+                if(input.checked===p.baseline[key])delete edits[key];else edits[key]=input.checked;
+                if(!Object.keys(edits).length)target.clinicalChanges.delete(r.id);else target.clinicalChanges.set(r.id,edits);
+                paint();this.#updateMemberDraft(target);
+            });
+            inputs.set(key,input);label.append(input,this.#el('span',this.#t(key)));grid.append(label);
+        }
+        const reset=this.#button(content,'clinicalDraftReset',()=>{target.clinicalChanges.delete(r.id);paint();this.#updateMemberDraft(target);});reset.classList.add('collab-clinical-reset');
+        paint();return paint;
     }
     #batchAssignments(body,target){
         if(!target.batch){if(this.#busy)this.#localLoading(body);this.#button(body,'refresh',()=>void this.#run(()=>this.#loadAssignmentMatrix(target,1),{quiet:true}));this.#button(body,'cancel',()=>this.#switch('spaces'));return;}
         if(target.batch.rows.length&&!target.batch.rows.some(r=>!r.archived))this.#p(body,this.#t('assignmentPageBlocked'),'notice');
         const form=this.#el('form','','collab-form collab-batch-assignments');body.append(form);
-        const reason=this.#field(form,'assignmentReason','text',target.batchReason,true,500);
-        reason.addEventListener('input',()=>target.batchReason=reason.value);
+        this.#memberReason(form,'assignmentReason',target.batchReason,value=>target.batchReason=value);
         const list=this.#el('div','','collab-batch-rows');form.append(list);
         const update=()=>this.#updateMemberDraft(target);
         for(const r of target.batch.rows){
@@ -1428,11 +1493,11 @@ class CollaborationAccountPanel{
             const state=this.#el('select');state.setAttribute('aria-label',this.#t('memberStatus')+' — '+r.name);
             for(const key of (r.revision===0?['','active']:['active','suspended','revoked'])){const opt=this.#el('option',key?this.#t(key):this.#t('assignmentNone'));opt.value=key;state.append(opt);}
             const prior=target.changes.get(r.id);state.value=prior?.status??r.status??'';check.checked=state.value==='active';select.value=prior?.role??r.role??'reader';select.disabled=check.disabled||!state.value;state.disabled=check.disabled;row.append(select,state);
+            let paintClinical=()=>{};
             const sync=()=>{check.checked=state.value==='active';select.disabled=check.disabled||!state.value;const next=state.value||null;const role=select.value;
-                if(!next||next===r.status&&role===r.role)target.changes.delete(r.id);else target.changes.set(r.id,{service_id:r.id,role,status:next,expected_revision:r.revision});update();};
+                if(!next||next===r.status&&role===r.role)target.changes.delete(r.id);else target.changes.set(r.id,{service_id:r.id,role,status:next,expected_revision:r.revision});paintClinical();update();};
             check.addEventListener('change',()=>{state.value=check.checked?'active':r.revision===0?'':'suspended';sync();});state.addEventListener('change',sync);select.addEventListener('change',sync);
-            // Clinical authorizations remain a separate explicitly scoped workflow, not an individual assignment editor.
-            if(!r.archived&&r.status==='active')this.#button(row,'clinical',()=>{if(this.#busy||memberDraftCount(target))return;void this.#run(async()=>{await this.#selectMemberScope(target,r.id);await this.#loadClinical(this.#org,target.service,target.roster);},{quiet:true});}).classList.add('collab-batch-clinical');
+            if(!r.archived)paintClinical=this.#inlineClinical(row,target,r);
             list.append(row);
         }
         this.#numberedPage(form,target.batch.page,target.batch.total,p=>this.#loadAssignmentMatrix(target,p));
@@ -1441,10 +1506,9 @@ class CollaborationAccountPanel{
     }
     #memberEditor(body){
         const target=this.#memberTarget,org=this.#org;if(!this.#memberEditorCurrent(target)){this.#button(body,'cancel',()=>this.#switch('spaces'));return;}
-        const m=target.member,service=target.service,actor=this.#client.state.accountId;
+        const m=target.member,actor=this.#client.state.accountId;
         const identity=this.#el('div','','collab-member-edit-identity'),name=this.#el('strong',m.name||m.id);name.dir='auto';const email=this.#el('small',m.email||(m.id===actor?this.#client.accountEmail:null)||this.#t('memberEmailUnavailable'));email.dir='ltr';const organization=this.#el('small',this.#t('memberOrganization')+' : '+org.name);organization.dir='auto';identity.append(name,email,organization);body.append(identity);
         const canEdit=memberEditOptions(org.role,actor,m),canAssign=canManageServiceAssignments(org.role,actor,m,(this.#servicePageData?.total??this.#services.length)>0);
-        if(service&&this.#clinicalTarget&&this.#clinicalContext){this.#clinicalEditor(body,org,service);return;}
         const tabs=this.#el('div','','collab-member-edit-tabs');body.append(tabs);
         const tab=(key,mode,enabled)=>{if(!enabled)return;const button=this.#button(tabs,key,()=>{if(this.#busy||target.mode===mode)return;target.mode=mode;target.service=null;target.roster=null;this.#clearClinical();if(mode==='services'&&!target.batch){this.#render();void this.#run(()=>this.#loadAssignmentMatrix(target,1),{quiet:true});}else this.#render();});button.setAttribute('aria-pressed',String(target.mode===mode));};
         tab('memberModification','admin',!!canEdit);tab('memberAssignments','services',canAssign);
@@ -1453,41 +1517,13 @@ class CollaborationAccountPanel{
         if(!canEdit){this.#p(body,this.#t('memberEditUnavailable'),'notice');this.#button(body,'cancel',()=>this.#switch('spaces'));return;}
         if(m.status==='revoked')this.#p(body,this.#t('memberRestoreHelp'),'hint');
         const form=this.#el('form','','collab-form collab-member-edit-form');body.append(form);
-        const reason=this.#field(form,'reason','text',target.reason,true,500);
-        reason.addEventListener('input',()=>target.reason=reason.value);
+        this.#memberReason(form,'reason',target.reason,value=>target.reason=value);
         this.#memberSelect(form,'memberRole',canEdit.roles,target.draftRole);
         this.#memberSelect(form,'memberStatus',canEdit.statuses,target.draftStatus);
         const roleRow=this.#el('div','','collab-member-edit-pair'),roleInput=form.elements.namedItem('memberRole'),statusInput=form.elements.namedItem('memberStatus');roleInput.parentElement.before(roleRow);roleRow.append(roleInput.parentElement,statusInput.parentElement);
         roleInput.addEventListener('change',()=>{target.draftRole=roleInput.value;this.#updateMemberDraft(target);});statusInput.addEventListener('change',()=>{target.draftStatus=statusInput.value;this.#updateMemberDraft(target);});
         form.addEventListener('submit',e=>{e.preventDefault();this.#saveMemberDraft(target);});
         this.#memberDraftActions(body,target);
-    }
-    async #loadClinical(org,service,member){
-        this.#clearClinical();const target=this.#memberTarget;
-        if(!this.#memberEditorCurrent(target)||this.#org?.id!==org.id||target.service?.id!==service.id||target.roster?.id!==member.id||!clinicalEditable(org.role,this.#client.state.accountId,member))throw coded('forbidden');
-        this.#clinicalContext=safeClinicalContext(await this.#client.rpc('collab_clinical_authorization_context',{target_org:org.id,target_service:service.id,target_user:member.id}),member.revision);
-        this.#clinicalTarget=member;
-    }
-    #clinicalEditor(area,org,service){
-        const member=this.#clinicalTarget,context=this.#clinicalContext;
-        const section=this.#el('section','','card');area.append(section);
-        section.append(this.#el('h3',this.#t('clinical')));
-        this.#p(section,(member.name||member.id)+' — '+service.name,'hint');
-        this.#p(section,this.#t('clinicalClosed'),'notice');
-        if(context.stale)this.#p(section,this.#t('clinicalStale'),'notice');
-        const form=this.#form(section,'clinicalSave',[['reason','text','',true,500]],async data=>{
-            if(!this.#memberEditorCurrent(this.#memberTarget)||this.#org?.id!==org.id||this.#memberTarget.service?.id!==service.id||this.#clinicalTarget?.id!==member.id)throw coded('forbidden');
-            const permissions=checkedPermissions(Object.fromEntries(clinicalKeys.map(k=>[k,data[k]==='on'])),context.ceilings);
-            if(!window.confirm(this.#t('clinicalConfirm')+'\n'+(member.name||member.id)+'\n'+member.id+'\n'+service.name))return;
-            await this.#mutate('collab_set_clinical_authorization_checked',{target_org:org.id,target_service:service.id,target_user:member.id,permissions,expected_revision:context.authorization_revision,expected_org_revision:context.org_revision,expected_service_revision:context.service_revision,reason:data.reason.trim()},'clinical:'+service.id+':'+member.id);
-            this.#message='clinicalSaved';await this.#loadClinical(org,service,member);
-        });
-        const submit=form.querySelector('button[type="submit"]');
-        for(const key of clinicalKeys){
-            const label=this.#el('label','','collab-field'),input=this.#el('input');input.type='checkbox';input.name=key;input.checked=context.permissions[key];input.disabled=!context.ceilings[key];
-            label.append(input,this.#el('span',this.#t(key)));form.insertBefore(label,submit);
-        }
-        this.#button(section,'cancel',()=>{this.#clearClinical();if(this.#memberTarget){this.#memberTarget.service=null;this.#memberTarget.roster=null;}this.#render();});
     }
     async #loadInvitations(org,after,historyPage=1){
         if(this.#org?.id!==org.id||!['owner','admin'].includes(org.role))throw coded('forbidden');
@@ -3234,7 +3270,7 @@ class CollaborationAccountPanel{
         this.#hideInfo();
         if(overlay){this.#dialog=this.#actionDialog;this.#accountSecurityOpen=false;const security=this.#desktopTop?.querySelector('.collab-security-more')||this.#pageDialog.querySelector('.collab-security-more');if(security)security.open=false;}
         else{this.#dialog=this.#pageDialog;if(this.#actionDialog.open)this.#actionDialog.close();this.#actionDialog.replaceChildren();this.#clearDesktopHeader();}
-        const d=this.#dialog,orgId=this.#org?.id??null,keepScroll=!overlay&&this.#renderedOrg===orgId&&this.#renderedPane===this.#orgPane,oldDetail=keepScroll?(d.querySelector('.collab-detail-host')?.scrollTop||0):0,oldList=d.querySelector('.collab-list-panel')?.scrollTop||0;d.classList.remove('collab-status-fallback');this.#backdropPointer=false;clearInterval(this.#resendTimer);this.#resendTimer=null;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';d.classList.toggle('collab-auth-compact',overlay||this.#client.state.phase!=='ready'||['password','emailChange','mfaSetup','joinInvitation','createOrganization','createService','memberEdit','renameOrganization','editServiceMetadata','editProfileName','mfaManage'].includes(this.#view));d.classList.toggle('collab-email-change',this.#client.state.phase==='ready'&&this.#view==='emailChange');
+        const d=this.#dialog,orgId=this.#org?.id??null,keepScroll=!overlay&&this.#renderedOrg===orgId&&this.#renderedPane===this.#orgPane,oldDetail=keepScroll?(d.querySelector('.collab-detail-host')?.scrollTop||0):0,oldList=d.querySelector('.collab-list-panel')?.scrollTop||0;d.classList.remove('collab-status-fallback');this.#backdropPointer=false;clearInterval(this.#resendTimer);this.#resendTimer=null;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';d.classList.toggle('collab-auth-compact',overlay||this.#client.state.phase!=='ready'||['password','emailChange','mfaSetup','joinInvitation','createOrganization','createService','memberEdit','renameOrganization','editServiceMetadata','editProfileName','mfaManage'].includes(this.#view));d.classList.toggle('collab-member-wide',this.#client.state.phase==='ready'&&this.#view==='memberEdit');d.classList.toggle('collab-email-change',this.#client.state.phase==='ready'&&this.#view==='emailChange');
         const current=this.#client.state,serviceWorkspace=current.phase==='ready'&&['workspace','contributions'].includes(this.#view)&&!!this.#workspace,dashboard=current.phase==='ready'&&(this.#view==='spaces'||serviceWorkspace);
         d.classList.toggle('collab-dashboard',dashboard);
         const top=this.#el('div','','dialog-top collab-top');
@@ -3297,6 +3333,6 @@ class CollaborationAccountPanel{
         globalThis.ZScoreNotices?.refresh();
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,accountPasswordStrength,RequestKeys,safeRows,safeMemberRows,safeMemberDirectory,safeInboxRows,safeServiceCatalogPageRows,safeAssignmentMatrixRows,servicePickerOptions,partitionInvitations,safeNumberedPage,numberedPageLinks,memberDraftChange,memberDraftCount,safeMembershipHistory,memberEditOptions,canManageServiceAssignments,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,safeRecentInvitationHistory,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,notificationFromDate,safeActivity,organizationActivitySummary,safeOrganizationOverview,safePlatformOverview,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationAccountPanel,accountPasswordStrength,RequestKeys,safeRows,safeMemberRows,safeMemberDirectory,safeInboxRows,safeServiceCatalogPageRows,safeAssignmentMatrixRows,servicePickerOptions,partitionInvitations,safeNumberedPage,numberedPageLinks,memberDraftChange,memberDraftCount,safeIntegratedAssignmentRows,memberClinicalProjection,memberClinicalEntries,memberClinicalDraftValid,projectedClinicalCeilings,safeMembershipHistory,memberEditOptions,canManageServiceAssignments,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,safeRecentInvitationHistory,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,notificationFromDate,safeActivity,organizationActivitySummary,safeOrganizationOverview,safePlatformOverview,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
 else window.CollaborationAccountPanel=CollaborationAccountPanel;
 })();
