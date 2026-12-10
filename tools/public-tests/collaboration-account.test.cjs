@@ -669,7 +669,7 @@ test('invitation delivery masks temporarily, copies only confirmed codes, report
  assert.ok(v.includes("code.textContent=hidden?'••••••••••••••••':value"));
  assert.ok(v.includes("if(!this.#inviteDelivery)this.#iconButton(headActions,'refresh'"));
  assert.ok(v.includes('this.#secretCopyRow(area,delivery.code,{delivery})'));
- assert.ok(s.includes('this.#secretCopyRow(manual,this.#enrollment.secret)'));
+ assert.ok(s.includes('this.#secretCopyRow(manual,this.#enrollment.secret,{iconOnly:unified})'));
  assert.ok(v.includes("this.#notifyInvitation(ok?'secretCopied':'secretCopyFailed',!ok)"));
  assert.ok(v.includes("this.#notify(ok?'secretCopied':'secretCopyFailed',ok?'success':'error')"));
  const b=read('src/js/workspace-bootstrap.js');
@@ -803,3 +803,6 @@ test('service workspace uses the organization shell and hides permissions beyond
 
 
 test('unified account retains the underlying view and keeps independent secured actions',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('this.#accountReturn=this.#view;'));assert.ok(s.includes('this.#view=target;this.#message=\'\';this.#render()'));assert.ok(s.includes("if(this.#busy||this.#enrollment||!this.#accountReturn"));assert.ok(s.includes("this.#emailConfirmed.clear();this.#resetPasswordCode()"));assert.ok(s.includes("this.#client.cancelEnrollment();this.#enrollment=null;this.#view='accountSecurity'"));assert.ok(s.includes("button.disabled=this.#busy||!!this.#enrollment"));assert.ok(s.includes("this.#client.signOut({allDevices:true})"));assert.ok(s.includes("if(!this.#accountReturn)this.#switch('spaces');"));assert.ok(s.includes("if(this.#accountReturn)this.#alternate(body,null,'back',()=>this.#openAccountTab('editProfileName'))"));assert.ok(s.includes("confirm.dataset.accountConfirm=''"));});
+
+
+test('account header uses a verified scoped profile or email fallback and MFA keeps two numbered steps with secured actions',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');assert.ok(s.includes("snapshot?.account===this.#client.state.accountId"));assert.ok(s.includes("if(name){const initials="));assert.ok(s.includes("this.#glyph('chevron')"));assert.ok(s.includes("heading(left,1,'accountMfaStep1')"));assert.ok(s.includes("heading(right,2,'accountMfaStep2')"));assert.ok(s.includes("this.#client.verifyTotp(this.#enrollment.id,d.totp)"));assert.ok(s.includes("this.#client.cancelEnrollment()"));assert.ok(c.includes("height:min(580px,calc(100dvh - 24px))"));assert.ok(c.includes("height:min(640px,calc(100dvh - 16px))"));});

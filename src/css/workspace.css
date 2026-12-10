@@ -2646,3 +2646,46 @@ body:has(#import-toast:not([hidden])) .zscore-notice-stack,body:has(#update-noti
 .collab-account-session-confirm>p{margin:0;overflow-wrap:anywhere}
 :is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-email-confirm-form .collab-email-confirm-row{min-width:0}
 @media(max-width:480px){:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-email-confirm-row{grid-template-columns:minmax(0,1fr)}:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-email-confirm-row input{max-width:none}}
+
+/* R0.110: stable account frame, explicit identity and two-step authenticator setup. */
+:is(#collaboration-dialog,#collaboration-header-account) .collab-account-open{flex:0 1 auto;width:auto;max-width: min(340px, 38vw);min-width:0;justify-content:space-between;gap:8px;white-space:nowrap}
+:is(#collaboration-dialog,#collaboration-header-account) .collab-account-open>.collab-account-trigger-identity{display:flex;align-items:center;gap:7px;flex:1 1 auto;min-width:0}
+:is(#collaboration-dialog,#collaboration-header-account) .collab-account-open .collab-account-trigger-label{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:650;line-height:1.4}
+:is(#collaboration-dialog,#collaboration-header-account) .collab-account-trigger-avatar{display:grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:10px;font-weight:750}
+:is(#collaboration-dialog,#collaboration-header-account) .collab-account-trigger-chevron{display:block;width:16px;height:16px;flex:0 0 16px}
+#collaboration-header-account .collab-account-open{max-width:min(340px,38vw);min-height:38px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog{width:min(700px,calc(100vw - 24px));max-width:700px;height:min(580px,calc(100dvh - 24px));max-height:calc(100dvh - 24px);min-height:0;padding:18px;gap:10px;overflow:hidden}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog>.collab-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;gap:10px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-body .collab-heading{font-size:19px;line-height:1.3;letter-spacing:0}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-summary{padding:8px 10px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-tabs>.btn{min-height:42px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-mfa-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;min-width:0}
+.collab-account-mfa-step{display:grid;align-content:start;gap:9px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px}
+.collab-account-mfa-step-title{display:flex;align-items:center;gap:7px;margin:0;font-size:14px;line-height:1.35;font-weight:650}
+.collab-account-mfa-number{display:grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:750}
+.collab-account-mfa-description{font-size:12px;color:var(--muted);line-height:1.4}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-mfa-config .collab-qr-setup{justify-items:start;gap:6px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-mfa-config .collab-qr{width:156px;height:156px;max-width:100%;padding:5px;justify-self:center}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-mfa-config .collab-manual-key{text-align:start}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-icon-only{grid-template-columns:minmax(0,1fr) 36px;gap:5px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-icon-only .collab-secret-copy{padding:6px;font-size:11px;line-height:1.35;min-height:36px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-icon-only>.collab-secret-copy-action{width:36px;min-width:36px;min-height:36px;height:36px;padding:7px;align-self:center}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-secret-icon-only>.collab-secret-copy-action svg{width:17px;height:17px;flex:none}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-mfa-confirm .collab-mfa-form{gap:14px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-mfa-confirm .collab-code-field .collab-label-row label{font-weight:650;text-align:start;font-size:13px;line-height:1.45}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-mfa-confirm .collab-code-field .collab-control{width:min(100%,220px);margin-inline:0}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-mfa-confirm .collab-mfa-actions{justify-content:flex-start}
+@media(max-width:760px){
+#collaboration-dialog.collab-page-mode.collab-dashboard .collab-top>.collab-account-open{width:100%;max-width:none;min-width:0}
+:is(#collaboration-dialog,#collaboration-header-account) .collab-account-open .collab-account-trigger-label{font-size:12px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog{width:calc(100vw - 16px);height:min(640px,calc(100dvh - 16px));max-height:calc(100dvh - 16px);padding:12px;gap:8px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-tabs>.btn{min-height:52px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-mfa-grid{grid-template-columns:minmax(0,1fr);gap:9px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-mfa-config .collab-qr-setup{justify-items:center}
+}
+@media(min-width:761px) and (max-height:640px){
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog{padding:12px;gap:6px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog>.collab-body{gap:7px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-mfa-config .collab-qr{width:132px;height:132px}
+.collab-account-mfa-step{padding:8px;gap:6px}
+}

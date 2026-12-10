@@ -102,11 +102,13 @@ try{
    if(width<=760){const collapsed=await ev('document.querySelector(".collab-split-layout").classList.contains("is-list-collapsed")');await click('.collab-mobile-org-menu');assert.equal(await ev('document.querySelector(".collab-split-layout").classList.contains("is-list-collapsed")'),!collapsed);await click('.collab-mobile-org-menu');}
    await click('.collab-account-open');
    await wait('!!document.querySelector("#collaboration-action-dialog[open] input[name=profile]")','account profile');
+   const bounds=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog"),r=d.getBoundingClientRect();return [r.width,r.height,r.x,r.y]})()');
    for(const tab of ['emailChange','password','accountSecurity','editProfileName']){
     await click('[data-account-tab="'+tab+'"]');
     await wait('!!document.querySelector("[data-account-tab='+tab+'][aria-pressed=true]")&&!document.querySelector("#collaboration-action-dialog .collab-local-loading")&&!document.querySelector("#collaboration-action-dialog [data-account-tab]:disabled")','account tab '+tab);
     const layout=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog"),tabs=d.querySelector(".collab-account-tabs");return {lang:d.lang,dir:d.dir,modal:d.open,width:d.getBoundingClientRect().width,inner:innerWidth,overflow:tabs.scrollWidth>tabs.clientWidth+1,count:tabs.children.length};})()');
     assert.equal(layout.lang,lang);assert.equal(layout.dir,lang==='ar'?'rtl':'ltr');assert.equal(layout.modal,true);assert.equal(layout.count,4);assert.ok(layout.width<=layout.inner);assert.equal(layout.overflow,false);
+    assert.deepEqual(await ev('(()=>{const r=document.querySelector("#collaboration-action-dialog").getBoundingClientRect();return [r.width,r.height,r.x,r.y]})()'),bounds,'stable account bounds '+lang+' '+width+' '+tab);
    }
    await click('#collaboration-action-dialog .collab-close');await wait('!document.querySelector("#collaboration-action-dialog").open&&!!document.querySelector("[data-org-pane=services][aria-pressed=true]")','account close retains organization');
   }
@@ -119,6 +121,9 @@ try{
  await click('#collaboration-action-dialog .collab-submit');
  await wait('document.querySelector("#collaboration-action-dialog .collab-account-summary strong")?.textContent==="Synthetic owner updated"&&!document.querySelector("#collaboration-action-dialog .collab-submit:disabled")','profile persisted');
  assert.equal(await rpc(owner.token,'collab_my_display_name'),'Synthetic owner updated');
+ assert.equal(await ev('document.querySelector(".collab-account-trigger-label").textContent'),'Synthetic owner updated');
+ assert.equal(await ev('document.querySelector(".collab-account-trigger-avatar").textContent'),'SO');
+ assert.ok(await ev('document.querySelector(".collab-account-trigger-chevron").getBoundingClientRect().width>0'));
  await input('#collaboration-action-dialog input[name=profile]',oldName);await click('#collaboration-action-dialog .collab-submit');
  await wait('document.querySelector("#collaboration-action-dialog .collab-account-summary strong")?.textContent==='+JSON.stringify(oldName)+'&&!document.querySelector("#collaboration-action-dialog .collab-submit:disabled")','profile restored');
  await click('[data-account-tab=accountSecurity]');
@@ -127,7 +132,25 @@ try{
  await textClick('#collaboration-action-dialog .collab-account-sessions button',['Cancel']);
  assert.equal(await ev('document.querySelectorAll("#collaboration-action-dialog [data-account-confirm]").length'),0);
  await click('#collaboration-action-dialog .collab-close');
- console.log('PASS unified account four views, 12 locale/viewport combinations, profile mutation/readback, sign-out confirmation cancellation, same organization after close, mobile and desktop disclosure');
+ console.log('PASS unified account four views, stable bounds in 12 locale/viewport combinations, profile mutation/readback and header initials, sign-out confirmation cancellation, same organization after close, mobile and desktop disclosure');
+ stage='real isolated MFA enrollment layout and cancellation';
+ await click('.collab-account-open');await wait('!!document.querySelector("#collaboration-action-dialog input[name=profile]:not(:disabled)")','account enrollment profile');
+ await click('[data-account-tab=accountSecurity]');
+ await textClick('#collaboration-action-dialog .collab-account-security-card button',['Enable two-factor authentication (2FA)']);
+ await wait('!!document.querySelector("#collaboration-action-dialog .collab-account-mfa-grid input[name=totp]:not(:disabled)")','synthetic enrollment');
+ for(const [width,height] of [[1440,900],[1366,650],[1024,600],[390,720],[320,600]]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+  for(const lang of ['fr','ar','en']){
+   await invoke(lang=>window.panel.open(lang,document.querySelector('#open'),document.querySelector('#collaboration-page')),lang);
+   const info=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog"),body=d.querySelector(".collab-body"),g=d.querySelector(".collab-account-mfa-grid"),a=g.children[0].getBoundingClientRect(),b=g.children[1].getBoundingClientRect(),qr=g.querySelector("img"),copy=g.querySelector(".collab-secret-copy-action"),r=d.getBoundingClientRect();return {side:Math.abs(a.top-b.top)<2,stack:b.top>=a.bottom,qr:!!qr&&qr.complete&&qr.naturalWidth>0,copy:!!copy.querySelector("svg")&&!copy.textContent.trim(),steps:[...g.querySelectorAll(".collab-account-mfa-number")].map(x=>x.textContent),verify:!!g.querySelector(".collab-submit"),cancel:g.querySelectorAll(".collab-mfa-actions button").length===2,scroll:body.scrollHeight>body.clientHeight+2,overflow:g.scrollWidth>g.clientWidth+1,fit:r.width<=innerWidth&&r.height<=innerHeight};})()');
+   assert.equal(info.side,width>760);if(width<=760)assert.equal(info.stack,true);assert.equal(info.qr,true);assert.equal(info.copy,true);assert.deepEqual(info.steps,['1','2']);assert.equal(info.verify,true);assert.equal(info.cancel,true);assert.equal(info.overflow,false);assert.equal(info.fit,true);if(width>760)assert.equal(info.scroll,false,'desktop enrollment scroll '+width+'x'+height+' '+lang);
+  }
+ }
+ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+ await textClick('#collaboration-action-dialog .collab-mfa-actions button',['Cancel']);
+ await wait('!!document.querySelector("#collaboration-action-dialog .collab-account-sessions")&&!document.querySelector("#collaboration-action-dialog .collab-qr")','enrollment cancelled');
+ await click('#collaboration-action-dialog .collab-close');
+ console.log('PASS actual local TOTP enrollment: numbered two-column desktop without scroll, stacked mobile, FR/EN/AR, icon copy, verify/cancel retained, cancelled enrollment; no secret logged');
  stage='integrated member draft';
  await pane('members');
  await wait('Array.from(document.querySelectorAll(".collab-member-table-row")).some(r=>r.textContent.includes('+JSON.stringify(member.email)+'))','synthetic member');
@@ -269,6 +292,9 @@ try{
  const readStart=responses.length;
  await invoke(({email,password})=>{localStorage.setItem('zscore-ui-v2',JSON.stringify({dateFormat:'dmy'}));const f=document.querySelector('input[name=password]').form;f.elements.email.value=email;f.elements.password.value=password;f.requestSubmit();return true;},{email:viewer.email,password:viewer.password});
  await wait('!!document.querySelector(".collab-org-card")','viewer organization list');
+ assert.equal(await ev('document.querySelector(".collab-account-trigger-label").textContent'),viewer.email);
+ assert.equal(await ev('document.querySelectorAll(".collab-account-open .collab-account-trigger-avatar").length'),0);
+ assert.ok(await ev('!!document.querySelector(".collab-account-trigger-chevron")'));
  await click('.collab-org-card');
  await wait('!!document.querySelector(".collab-service-card")','viewer service list');
  assert.deepEqual(await ev('Array.from(document.querySelectorAll("[data-org-pane]")).map(x=>x.dataset.orgPane)'),['services','activity']);
