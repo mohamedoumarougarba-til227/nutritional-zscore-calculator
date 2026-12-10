@@ -980,3 +980,19 @@ test('atomic suspension permits only explicit inactive service states',()=>{cons
 
 
 test('integrated member RPC snapshots explicit permission drafts and rejects inactive or mismatched grants',()=>{const p={read_own:true,read_all:false,contribute:false,review:false,export:false,restore:false},args={target_org:id,target_user:factor,expected_org_revision:1,org_change:null,changes:[],clinical_changes:[{service_id:id,expected_service_revision:2,expected_revision:0,permissions:p}],assignment_reason:'Synthetic permissions',request_key:challenge};const v=validatedRpc('collab_apply_member_edit_v2',args);assert.deepEqual(v,args);p.read_own=false;assert.equal(v.clinical_changes[0].permissions.read_own,true);assert.throws(()=>validatedRpc('collab_apply_member_edit_v2',{...args,assignment_reason:null}));assert.throws(()=>validatedRpc('collab_apply_member_edit_v2',{...args,org_change:{role:'member',status:'suspended',reason:'Suspend'}}));assert.throws(()=>validatedRpc('collab_apply_member_edit_v2',{...args,changes:[{service_id:id,role:'reader',status:'active',expected_revision:3}]}));assert.throws(()=>validatedRpc('collab_apply_member_edit_v2',{...args,clinical_changes:[{...args.clinical_changes[0],permissions:{...p,export:true}}]}));});
+
+
+test('email cancellation binds the current account and exact pending request and verifies provider readback',async()=>{
+ const {client,sdk,calls}=fixture({aal:'aal2'});let current='old@example.invalid',pending='typo@example.invalid';
+ sdk.auth.getUser=async()=>ok({user:{id,email:current,new_email:pending,email_confirmed_at:'now',is_anonymous:false}});
+ sdk.rpc=async(n,p)=>{calls.push(['rpc',n,p]);assert.equal(n,'collab_cancel_my_email_change');assert.deepEqual(p,{expected_current:current,expected_pending:pending});pending=null;return ok(true);};
+ sdk.auth.updateUser=async p=>{pending=p.email;return ok({});};
+ await client.signIn(current,'test-password');const ctx=await client.emailChangeContext();
+ await assert.rejects(client.cancelEmailChange({...ctx,accountId:factor}),{code:'email_change_uncertain'});
+ await assert.rejects(client.cancelEmailChange({...ctx,pending:'another@example.invalid'}),{code:'email_change_uncertain'});
+ assert.equal(calls.filter(x=>x[0]==='rpc').length,0);
+ assert.equal((await client.cancelEmailChange(ctx)).pending,null);assert.equal(client.accountEmail,current);
+ assert.equal((await client.requestEmailChange('correct@example.invalid')).pending,'correct@example.invalid');
+ sdk.rpc=async()=>ok(true);
+ await assert.rejects(client.cancelEmailChange(await client.emailChangeContext()),{code:'email_change_uncertain'});
+});

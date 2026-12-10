@@ -147,8 +147,17 @@ try{
   }
  }
  await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+ const pendingFactorCount=()=>Number(pg("select count(*) from auth.mfa_factors where user_id='"+owner.id+"' and status::text='unverified'"));
+ assert.equal(pendingFactorCount(),1);
+ await click('[data-account-tab=editProfileName]');
+ await wait('!!document.querySelector("#collaboration-action-dialog input[name=profile]:not(:disabled)")&&!document.querySelector("#collaboration-action-dialog .collab-qr")','automatic enrollment cancellation');
+ assert.equal(pendingFactorCount(),0);
+ await click('[data-account-tab=accountSecurity]');
+ await textClick('#collaboration-action-dialog .collab-account-security-card button',['Enable two-factor authentication (2FA)']);
+ await wait('!!document.querySelector("#collaboration-action-dialog .collab-account-mfa-grid input[name=totp]:not(:disabled)")','second enrollment');
  await textClick('#collaboration-action-dialog .collab-mfa-actions button',['Cancel']);
  await wait('!!document.querySelector("#collaboration-action-dialog .collab-account-sessions")&&!document.querySelector("#collaboration-action-dialog .collab-qr")','enrollment cancelled');
+ assert.equal(pendingFactorCount(),0);
  await click('#collaboration-action-dialog .collab-close');
  console.log('PASS actual local TOTP enrollment: numbered two-column desktop without scroll, stacked mobile, FR/EN/AR, icon copy, verify/cancel retained, cancelled enrollment; no secret logged');
  stage='integrated member draft';
@@ -319,11 +328,22 @@ try{
  await input('#collaboration-action-dialog input[name=newEmail]',pendingEmail);await click('#collaboration-action-dialog .collab-submit');
  await wait('document.querySelectorAll("#collaboration-action-dialog .collab-email-confirm-row input:not(:disabled)").length===2','two independent pending email codes');
  assert.equal(await ev('document.querySelectorAll("#collaboration-action-dialog .collab-account-step-track .is-done").length'),2);
- assert.ok(await ev('!!document.querySelector("#collaboration-action-dialog .collab-email-resend button")'));
+ assert.ok(await ev('!!document.querySelector("#collaboration-action-dialog .collab-account-email-progress-header .collab-email-resend button")'));
+ assert.equal(await ev('document.querySelectorAll("#collaboration-action-dialog .collab-alternate").length'),0);
  await click('[data-account-tab=editProfileName]');await wait('!!document.querySelector("#collaboration-action-dialog input[name=profile]:not(:disabled)")','profile tab after pending email');await click('[data-account-tab=emailChange]');
  await wait('document.querySelectorAll("#collaboration-action-dialog .collab-email-confirm-row input:not(:disabled)").length===2','pending email preserved on tab switch');
+ const pendingOwner=pg("select id from auth.users where email_change='"+pendingEmail+"'");
+ uuid(pendingOwner);
+ assert.equal(pg("select count(*) from auth.one_time_tokens where user_id='"+pendingOwner+"' and token_type::text in ('email_change_token_current','email_change_token_new')"),'2');
+ await assert.rejects(rpc(null,'collab_cancel_my_email_change',{expected_current:member.email,expected_pending:pendingEmail}),/Local HTTP/);
+ await assert.rejects(rpc(owner.token,'collab_cancel_my_email_change',{expected_current:member.email,expected_pending:pendingEmail}),/40001/);
+ await click('#collaboration-action-dialog .collab-email-cancel');
+ await wait('!!document.querySelector("#collaboration-action-dialog input[name=newEmail]:not(:disabled)")','server-confirmed email cancellation');
+ assert.equal(pg("select coalesce(email_change,'') from auth.users where id='"+pendingOwner+"'"),'');
+ assert.equal(pg("select count(*) from auth.one_time_tokens where user_id='"+pendingOwner+"' and token_type::text in ('email_change_token_current','email_change_token_new')"),'0');
+ assert.equal(pg("select email_change_confirm_status from auth.users where id='"+pendingOwner+"'"),'0');
  await click('#collaboration-action-dialog .collab-close');
- console.log('PASS service workspace retained and real local pending email step with two codes, no verification or external mail');
+ console.log('PASS service workspace retained, real local email request cancellation, exact account and anonymous denial, provider token invalidation, step-one form restored; no external mail');
  assert.equal(errors.length,0,JSON.stringify(errors.slice(-5)));
  console.log('PASS ordinary member actual browser: Services and Activity only, no administrative preload, date preference and scoped workspace');
  console.log('RESULT R0.106 browser qualification PASS');

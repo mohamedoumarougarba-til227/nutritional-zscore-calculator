@@ -1423,6 +1423,21 @@ class CollaborationClient {
             return after;
         });
     }
+    async cancelEmailChange(expected){
+        assert(expected&&uuid(expected.accountId)&&emailValue(expected.current)&&emailValue(expected.pending));
+        return this.#exclusive(async()=>{
+            const before=await this.#emailChangeUser();
+            assert(before.accountId===expected.accountId&&before.current===expected.current&&before.pending===expected.pending,'email_change_uncertain');
+            let response;
+            try{response=await this.#client().rpc('collab_cancel_my_email_change',{expected_current:before.current,expected_pending:before.pending});}
+            catch(_){throw fail('email_change_uncertain');}
+            if(response?.error){if(response.error.code==='40001')throw fail('email_change_uncertain');throw rpcError(response.error);}
+            assert(response?.data===true,'email_change_uncertain');
+            const after=await this.#emailChangeUser();
+            assert(after.accountId===before.accountId&&after.current===before.current&&after.pending===null,'email_change_uncertain');
+            return after;
+        });
+    }
     async confirmEmailChange(side,code,expected){
         assert(['old','new'].includes(side)&&emailOtpValue(code)&&expected&&uuid(expected.accountId)&&emailValue(expected.current)&&emailValue(expected.pending));
         return this.#exclusive(async()=>{

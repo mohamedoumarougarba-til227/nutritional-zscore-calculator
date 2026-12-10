@@ -33,8 +33,28 @@ jobs:
           root="$RUNNER_TEMP/zscore-member-r0101"
           mkdir -p "$root"
           npx --yes supabase@2.122.1 init --workdir "$root"
+          python - "$root/supabase/config.toml" <<'PY'
+          import sys,re,tomllib
+          from pathlib import Path
+          p=Path(sys.argv[1]);s=p.read_text()
+          section=r"(?ms)^\[auth\.mfa\.totp\]\s*\n(.*?)(?=^\[|\Z)"
+          def enabled(m):
+              block=m.group(0)
+              for key in ("enroll_enabled","verify_enabled"):
+                  block,count=re.subn(r"(?m)^\s*"+key+r"\s*=\s*(?:true|false)\s*$",key+" = true",block)
+                  if count!=1: raise RuntimeError("missing local MFA config "+key)
+              return block+"\n"
+          s,n=re.subn(section,enabled,s)
+          assert n==1 and all(tomllib.loads(s)["auth"]["mfa"]["totp"][k] for k in ("enroll_enabled","verify_enabled"))
+          p.write_text(s)
+          PY
           mkdir -p "$root/supabase/migrations"
           cp -a supabase/migrations/. "$root/supabase/migrations/"
+          # Generate a local migration for isolated qualification; the hosted DB remains untouched.
+          npx --yes supabase@2.122.1 migration new collaboration_cancel_email_change --workdir "$root"
+          candidate=$(find "$root/supabase/migrations" -maxdepth 1 -name '*_collaboration_cancel_email_change.sql' -print)
+          test -f "$candidate"
+          cp supabase/tests/email_change_cancel_candidate.sql "$candidate"
           npx --yes supabase@2.122.1 start --workdir "$root"
           npx --yes supabase@2.122.1 migration list --local --workdir "$root"
       - name: Synthetic member, clinical, security, activity and workspace fixtures
