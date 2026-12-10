@@ -4,6 +4,7 @@
     ".github/ISSUE_TEMPLATE/bug.md",
     ".github/ISSUE_TEMPLATE/feature.md",
     ".github/PULL_REQUEST_TEMPLATE.md",
+    ".github/workflows/collab-clinical-qualification.yml",
     ".github/workflows/public-checks.yml",
     ".gitignore",
     "CONTRIBUTING.md",

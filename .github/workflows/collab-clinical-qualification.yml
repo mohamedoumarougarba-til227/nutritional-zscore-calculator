@@ -1,0 +1,45 @@
+name: Isolated collaboration qualification
+on:
+  push:
+    branches: ['feat/collab-clinical-editor-r0101']
+permissions:
+  contents: read
+concurrency:
+  group: collab-clinical-qualification
+  cancel-in-progress: true
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Isolated Supabase stack and candidate migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/zscore-member-r0101"
+          mkdir -p "$root"
+          npx --yes supabase@2.122.1 init --workdir "$root"
+          mkdir -p "$root/supabase/migrations"
+          cp -a supabase/migrations/. "$root/supabase/migrations/"
+          npx --yes supabase@2.122.1 start --workdir "$root"
+          npx --yes supabase@2.122.1 migration list --local --workdir "$root"
+      - name: Synthetic member, clinical, security, activity and workspace fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          db=supabase_db_zscore-member-r0101
+          docker inspect "$db" --format '{{.Name}}'
+          for fixture in membership_control clinical_authorization service_roster workspace_discovery service_activity_closed management_overview_local service_notification_state_local security_baseline; do
+            echo "=== $fixture ==="
+            docker exec -i "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v zscore_local_fixture=true < "supabase/tests/$fixture.sql"
+          done
+          docker exec "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT synthetic_enabled FROM zscore_private.clinical_gate WHERE singleton) IS DISTINCT FROM false THEN RAISE EXCEPTION 'gate not closed'; END IF; END \$\$;"
+      - name: Stop isolated stack
+        if: always()
+        run: npx --yes supabase@2.122.1 stop --workdir "$RUNNER_TEMP/zscore-member-r0101" || true

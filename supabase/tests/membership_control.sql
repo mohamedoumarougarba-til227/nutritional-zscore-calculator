@@ -95,9 +95,15 @@ do $declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_set
  r:=public.collab_apply_member_edit_v2(o,u,9,null,'[]','clinical only',jsonb_build_array(jsonb_build_object('service_id',s,'expected_service_revision',10,'expected_revision',1,'permissions',p||'{"review":false}')),gen_random_uuid());
  if (r->'clinical'->0->>'revision')::bigint<>2 then raise exception 'clinical only';end if;
  if (public.collab_organization_history_page(o,'assignments',1)->>'total')::int<>7 then raise exception 'clinical records polluted assignment history';end if;
+ -- One transaction changes all three scopes, including explicit replacement of stale permissions.
+ r:=public.collab_apply_member_edit_v2(o,u,9,jsonb_build_object('role','admin','status','active','reason','synthetic promotion'),jsonb_build_array(jsonb_build_object('service_id',s,'role','reader','status','active','expected_revision',10)),'synthetic assignment and authorization',jsonb_build_array(jsonb_build_object('service_id',s,'expected_service_revision',10,'expected_revision',2,'permissions','{"read_own":true,"read_all":true,"contribute":false,"review":true,"export":true,"restore":false}'::jsonb)),gen_random_uuid());
+ if (r->>'org_revision')::bigint<>10 or (r->'assignments'->0->>'revision')::bigint<>11 or (r->'clinical'->0->>'revision')::bigint<>3 then raise exception 'triple transaction';end if;
+ if (public.collab_member_edit_assignment_page_v2(o,u,1)->'rows'->0->'clinical_permissions'->>'export')::boolean is distinct from true then raise exception 'explicit post-change grant';end if;
+ if (public.collab_member_edit_assignment_page_v2(o,u,1)->'rows'->0->'clinical_permissions'->>'contribute')::boolean is distinct from false then raise exception 'old permission revived';end if;
  begin perform public.collab_member_edit_assignment_page_v2(gen_random_uuid(),u,1);raise exception 'foreign clinical page';exception when insufficient_privilege then null;end;
 end$;
 reset role;
+do $begin if (select synthetic_enabled from zscore_private.clinical_gate where singleton) is distinct from false then raise exception 'clinical gate opened';end if;end$;
 select 'PASS: integrated clinical draft, atomic rollback, replay, stale revisions, history isolation' as outcome;
 
 rollback;
