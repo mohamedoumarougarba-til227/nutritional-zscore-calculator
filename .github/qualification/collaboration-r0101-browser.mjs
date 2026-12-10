@@ -150,13 +150,13 @@ try{
  await rpc(owner.token,'collab_change_shared_contribution_in_lot',{...sc,target_lot:lot,target_contribution:entry.id,operation:'submit',expected_revision:1,new_observation:null,reason:null,request_key:randomUUID()});
  await pane('activity');
  const actBefore=countName('collab_organization_management_overview');
- await click('.collab-org-periods button:first-child');
+ await click('.collab-org-activity-form button[type=submit]');
  await until(()=>countName('collab_organization_management_overview')>actBefore);
- await wait('!!document.querySelector(".collab-org-pane .collab-metric-grid")&&!document.querySelector(".collab-org-periods button:disabled")','activity metrics');
+ await wait('!!document.querySelector(".collab-org-pane .collab-metric-grid")&&!document.querySelector(".collab-org-activity-form button[type=submit]:disabled")','activity metrics');
  await pane('services');
  await click('.collab-service-card .collab-service-actions button.primary');
  await wait('!!document.querySelector(".collab-workspace-heading")&&document.body.textContent.includes("Synthetic activity lot")','actual workspace and lot');
- await textClick('#collaboration-dialog button',['Activity dashboard','Activity']);
+ await click('[data-workspace-pane=activity]');
  await wait('!!document.querySelector("#collab-detail-target_lot")','service activity filter');
  const apply=async state=>{
   await invoke(({lot,member,state})=>{const f=document.querySelector('#collab-detail-target_lot').form;for(const [k,v] of Object.entries({target_lot:lot,target_member:member,current_status:state,event_action:'submit'})){const x=f.elements.namedItem(k);if(![...x.options].some(o=>o.value===v))throw Error('missing option '+k);x.value=v;}f.requestSubmit();return true;},{lot,member:owner.id,state});
@@ -166,7 +166,9 @@ try{
  assert.deepEqual(await apply('submitted'),['1','1','0','0','0']);
  assert.deepEqual(await apply('validated'),['0','0','0','0','0']);
  assert.equal(errors.length,0,JSON.stringify(errors.slice(0,5)));
- console.log('PASS real service workspace, organization activity, exact positive and zero activity filters');
+ const ui=await ev('(()=>{const f=document.querySelector(".collab-activity-filters"),r=[...f.querySelectorAll(".collab-field")].map(x=>x.getBoundingClientRect());return {rows:new Set(r.map(x=>Math.round(x.top))).size,fields:r.length,nav:document.querySelectorAll(".collab-service-tabs button").length,professional:document.querySelector("#collaboration-dialog").classList.contains("collab-professional"),date:document.querySelector("[data-collab-date]").dataset.collabDate};})()');
+ assert.equal(ui.rows,1);assert.equal(ui.fields,4);assert.ok(ui.nav>=3);assert.equal(ui.professional,true);assert.equal(ui.date,'iso');
+ console.log('PASS real service workspace, organization activity, exact positive and zero activity filters and compact filter row');
  console.log('RESULT R0.101 browser qualification PASS');
 }catch(e){console.error('R0.101 browser stage '+stage+': '+e.message);console.error('Local response paths/status: '+JSON.stringify(responses.slice(-35)));console.error('Browser errors: '+JSON.stringify(errors.slice(-8)));process.exitCode=1;}
 finally{try{pg('update zscore_private.clinical_gate set synthetic_enabled=false where singleton');assert.equal(pg('select synthetic_enabled from zscore_private.clinical_gate'),'f');}catch{console.error('Local synthetic gate close failed');process.exitCode=1;}ws?.close();browser?.kill();if(server)await new Promise(r=>server.close(r));if(profile)try{rmSync(profile,{recursive:true,force:true});}catch{}}

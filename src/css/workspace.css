@@ -2499,3 +2499,40 @@ body:has(#import-toast:not([hidden])) .zscore-notice-stack,body:has(#update-noti
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-reset-full{display:none}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-reset-short{display:inline}
 }
+
+/* R0.106 — service workspace: normal page flow, compact navigation and cards. */
+#collaboration-dialog.collab-page-mode.collab-dashboard.collab-professional[open]{height:auto;min-height:0;max-height:none;overflow:visible}
+#collaboration-dialog.collab-page-mode.collab-professional .collab-body{display:flex;flex-direction:column;overflow:visible;max-height:none;min-height:0;gap:12px}
+#main:has(#collaboration-dialog.collab-professional) #page-content{height:auto;min-height:0;overflow:visible;flex:1 0 auto}
+#main:has(#collaboration-dialog.collab-professional)>.compact-footer{position:static;flex-shrink:0;margin-block-start:20px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-professional-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0;min-width:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-toolbar>.btn{width:auto;max-width:100%;min-height:36px;padding:7px 10px;margin:0;font-size:12px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-service-tabs{padding:0 4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow-x:auto;min-width:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-service-tabs>.btn{width:auto;max-width:none;min-width:max-content;padding:8px 12px;margin:0;font-size:12px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-professional-panel{display:grid;gap:10px;min-width:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-card{padding:14px;min-width:0;box-shadow:none;display:grid;gap:10px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-section-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-section-title h3{font-size:15px;margin:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-section-title .collab-icon-button{width:27px;min-width:27px;height:27px;min-height:27px;padding:4px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-period{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:8px;align-items:end;margin-block:6px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-activity-period{grid-template-columns:minmax(0,1.2fr) repeat(2,minmax(0,1fr)) auto}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-period>.btn,:is(#collaboration-dialog,#collaboration-action-dialog) .collab-activity-filters>.btn{width:auto;min-height:38px;padding:6px 12px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-date-control{position:relative;display:flex;gap:3px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-date-control>input:not(.collab-date-native){flex:1;min-width:0;width:100%;font-size:13px;min-height:38px;padding:6px 8px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-date-control>.collab-date-picker{width:36px;min-width:36px;min-height:38px;padding:6px;margin:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-date-picker svg{width:18px;height:18px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-date-native{position:absolute;inset-inline-end:0;inset-block-start:0;width:1px;min-width:0;min-height:0;height:1px;opacity:0;padding:0;border:0;pointer-events:none}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-activity-filters{grid-template-columns:repeat(4,minmax(0,1fr)) auto;align-items:end;gap:8px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-activity-filters select,:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-toolbar select{min-height:38px;font-size:13px;padding:6px 8px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-table-wrap{min-width:0;max-width:100%;overflow-x:auto}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-table-wrap .collab-history-table{min-width:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-table-wrap td{vertical-align:middle;font-size:12px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-lot-create{justify-self:start;max-width:100%}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-lot-create>summary{cursor:pointer;display:inline-flex;min-height:38px;list-style:none}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-lot-create[open]{width:100%}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-lot-create-form,:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-file-form{grid-template-columns:minmax(0,1fr) auto;align-items:end;margin-block:8px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-lot-create-form>.btn,:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-file-form>.btn{width:auto;min-height:38px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-backup-restore>.card{padding:12px;box-shadow:none;border-radius:10px}
+@media(max-width:1000px){:is(#collaboration-dialog,#collaboration-action-dialog) .collab-activity-filters{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-activity-filters>.btn{justify-self:start}}
+@media(max-width:680px){:is(#collaboration-dialog,#collaboration-action-dialog) .collab-professional-heading{padding:9px}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-card{padding:10px;gap:8px}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-period{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-activity-period>.collab-field:first-child{grid-column:1/-1}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-period>.btn{grid-column:1/-1;justify-self:start}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-lot-create-form,:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-file-form{grid-template-columns:minmax(0,1fr)}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-file-form>.btn{justify-self:start}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-workspace-table-wrap .collab-history-table{min-width:410px}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
