@@ -14,7 +14,11 @@ function keys(v,required,optional=[]){
 function token(v){if(typeof v!=='string'||!TOKEN.test(v))fail('correlation');return v;}
 function decimal(v,{positive=false,percent=false}={}){
   if(typeof v!=='string'||v.length>40||!DECIMAL.test(v)||!Number.isFinite(Number(v)))fail('decimal');
-  if(positive&&!(Number(v)>0)||percent&&(Number(v)<0||Number(v)>100))fail('decimalRange');
+  if(positive&&!(Number(v)>0))fail('decimalRange');
+  if(percent){
+    const [whole,fraction='']=v.split('.'),magnitude=whole.replace(/^-/,'');
+    if(whole.startsWith('-')&&(/[1-9]/.test(magnitude+fraction))||magnitude.length>3||Number(magnitude)>100||magnitude==='100'&&/[1-9]/.test(fraction))fail('decimalRange');
+  }
   return v; // Never round, format or coerce the stored value.
 }
 function days(v,min,max){if(!Number.isSafeInteger(v)||v<min||v>max)fail('age');return v;}
@@ -34,7 +38,7 @@ function normalize(input){
     if(input.mode==='birthsize'&&infant.observations.length!==1)fail('birthsizeSingleObservation');
     // Provisional conservative endpoints from user manuals. Exact day inclusivity to be qualified.
     const birth=infant.birthGestationalDays===undefined?undefined:days(infant.birthGestationalDays,154,input.mode==='birthsize'?294:258);
-    let prior=-1;
+    let prior=-1,inferredBirth=birth;
     const observations=infant.observations.map(o=>{
       if(++count>MAX_ROWS)fail('rowCount');
       keys(o,['observationId','ageDays','measures'],['chronologicalDays']);
@@ -44,6 +48,11 @@ function normalize(input){
       const chronologicalDays=o.chronologicalDays===undefined?undefined:days(o.chronologicalDays,0,196);
       if(input.mode==='birthsize'&&(chronologicalDays!==undefined&&chronologicalDays!==0||birth!==undefined&&birth!==ageDays))fail('birthsizeAgeMismatch');
       if(input.mode==='growth'&&(birth!==undefined&&ageDays<birth||chronologicalDays!==undefined&&birth!==undefined&&birth+chronologicalDays!==ageDays))fail('ageMismatch');
+      if(input.mode==='growth'&&chronologicalDays!==undefined){
+        const inferred=days(ageDays-chronologicalDays,154,258);
+        if(inferredBirth!==undefined&&inferredBirth!==inferred)fail('ageMismatch');
+        inferredBirth=inferred;
+      }
       if(ageDays<prior)fail('seriesOrder');prior=ageDays;
       keys(o.measures,[],MEASURES);
       const measures={};for(const k of MEASURES)if(Object.hasOwn(o.measures,k))measures[k]=decimal(o.measures[k],{positive:true});
