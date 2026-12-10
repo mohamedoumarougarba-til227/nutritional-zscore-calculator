@@ -1382,8 +1382,21 @@ class CollaborationClient {
     async cancelEnrollment(){
         return this.#exclusive(async()=>{
             assert(this.#enrollment&&this.#state.accountId,'no_enrollment');
+            const account=this.#state.accountId,factorId=this.#enrollment;
             await this.#inspect();
-            await this.#authResult(this.#client().auth.mfa.unenroll({factorId:this.#enrollment}));this.#enrollment=null;
+            assert(this.#state.accountId===account&&this.#enrollment===factorId&&!this.#recovery,'invalid_factor');
+            const sdk=this.#client();
+            const reply=await sdk.rpc('collab_cancel_unverified_totp',{target_factor:factorId});
+            if(reply?.error)throw rpcError(reply.error);
+            if(reply?.data==='challenged'){
+                // Preserve the existing supported Auth path after a challenge has been issued.
+                // Never silently delete a challenged factor from the managed Auth schema:
+                // an in-flight verification could still reference it.
+                const factors=await this.#authResult(sdk.auth.mfa.listFactors());
+                assert((factors?.all??[]).some(f=>f.id===factorId&&f.status==='unverified'&&f.factor_type==='totp'),'invalid_factor');
+                await this.#authResult(sdk.auth.mfa.unenroll({factorId}));
+            }else assert(reply?.data==='cancelled','invalid_response');
+            this.#enrollment=null;
         });
     }
     async verifyTotp(factorId,code){

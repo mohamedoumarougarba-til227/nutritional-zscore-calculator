@@ -1,7 +1,7 @@
 name: Isolated collaboration qualification
 on:
   push:
-    branches: ['feat/collab-clinical-editor-r0101', 'feat/collab-ui-ux-preview']
+    branches: ['feat/collab-clinical-editor-r0101', 'feat/collab-ui-ux-preview', 'feat/collab-mfa-cancel-qualification-r0112']
     paths:
       - '.github/workflows/collab-clinical-qualification.yml'
       - '.github/qualification/collaboration-r0101-browser.mjs'
@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: collab-clinical-qualification
+  group: collab-clinical-qualification-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   isolated:
@@ -46,10 +46,13 @@ jobs:
               return block+"\n"
           s,n=re.subn(section,enabled,s)
           assert n==1 and all(tomllib.loads(s)["auth"]["mfa"]["totp"][k] for k in ("enroll_enabled","verify_enabled"))
+          s += '\n[auth.email.notification.mfa_factor_unenrolled]\nenabled = true\nsubject = "R0112 synthetic MFA removal"\n' if "[auth.email.notification.mfa_factor_unenrolled]" not in s else ""
+          assert tomllib.loads(s)["auth"]["email"]["notification"]["mfa_factor_unenrolled"]["enabled"]
           p.write_text(s)
           PY
           mkdir -p "$root/supabase/migrations"
           cp -a supabase/migrations/. "$root/supabase/migrations/"
+          cp supabase/tests/candidate_cancel_unverified_totp.sql "$root/supabase/migrations/20261210193000_candidate_cancel_unverified_totp.sql"
           npx --yes supabase@2.122.1 start --workdir "$root"
           npx --yes supabase@2.122.1 migration list --local --workdir "$root"
       - name: Synthetic member, clinical, security, activity and workspace fixtures
