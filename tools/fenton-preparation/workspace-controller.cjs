@@ -1,0 +1,67 @@
+'use strict';
+const {prepareLot}=require('./workspace-bridge.cjs'),{prepare}=require('./batch-client.cjs'),{validate}=require('./results.cjs'),{attempt}=require('./request-control.cjs'),{fail,token}=require('./contract.cjs');
+const clone=x=>JSON.parse(JSON.stringify(x));
+// Source-only integration controller. Production use intentionally disabled.
+// Caller must provide an isolated synthetic harness; no adapter is imported from the browser,
+// no real transport, persistence, or mutation of WorkspaceApp.state.
+const PUBLIC_ENABLED=false;
+function createController({testOnly=false,localCalculate,send,serialize,maxBytes,tokenFactory,schedule,timeoutMs=15000,appVersion='5.15.0'}={}){
+  if(testOnly!==true)fail('fentonDisabled');
+  for(const f of [localCalculate,send,serialize,tokenFactory,schedule])if(typeof f!=='function')fail('controllerConfiguration');
+  let active=null,used=new Set();
+  async function run(entries,{explicit=false,online=false,isCurrent=()=>true,onProgress=()=>{}}={}){
+    if(explicit!==true)fail('explicitConfirmationRequired');
+    if(active)fail('calculationBusy');
+    if(typeof isCurrent!=='function'||typeof onProgress!=='function'||!Array.isArray(entries))fail('controllerConfiguration');
+    const fresh=()=>{const id=token(tokenFactory());if(used.has(id)||used.size>=1000000)fail('correlation');used.add(id);return id;};
+    // Full snapshot before any asynchronous operation; no identity sent to remote.
+    const snapshot=clone(entries),plan=prepareLot(snapshot,{tokenFactory:fresh});
+    const packets=online===true?plan.requests.flatMap(r=>prepare(r,{serialize,maxBytes,tokenFactory:fresh}).packets):[];
+    const links=new Map(plan.links.map(x=>[x.observationId,x.index]));
+    const rows=snapshot.map((_,index)=>({index,state:'pending',family:plan.local.includes(index)?'local':'FENTON2025'}));
+    const job={controller:new AbortController(),rows,localResults:new Map(),externalResults:new Map()};
+    active=job;
+    const progress=()=>{try{onProgress({rows:rows.map(x=>({...x})),complete:rows.filter(x=>x.state==='complete').length,total:rows.length});}catch(_){}};
+    const current=()=>active===job&&!job.controller.signal.aborted&&isCurrent()===true;
+    function cancelPending(){for(const r of rows)if(r.state==='pending')r.state='cancelled';}
+    function finish(){
+      if(!isCurrent())return {kind:'discarded-stale-run',rows:[],localResults:[],externalResults:[]};
+      cancelPending();progress();
+      return {kind:'synthetic-workspace-run',rows:clone(rows),localResults:[...job.localResults].map(([index,result])=>({index,result})),externalResults:[...job.externalResults].map(([index,result])=>({index,result})),archivable:false};
+    }
+    try{
+      progress();
+      for(const index of plan.local){
+        if(!current())return finish();
+        rows[index].state='calculating';
+        try{const result=await localCalculate(clone(snapshot[index].child));if(!current())return finish();job.localResults.set(index,result);rows[index].state='complete';}
+        catch(_){if(!current())return finish();rows[index].state='failed';}
+        progress();
+      }
+      if(online!==true){for(const link of plan.links)rows[link.index].state='offline';return finish();}
+      for(const packet of packets){
+        if(!current())break;
+        const ids=packet.request.infants.flatMap(i=>i.observations.map(o=>o.observationId)),indices=ids.map(id=>links.get(id));
+        if(indices.some(i=>i===undefined))fail('responseCorrelation');
+        for(const index of indices)rows[index].state='calculating';progress();
+        const outcome=await attempt({dispatch:()=>send(packet.request,packet.body,{signal:job.controller.signal}),schedule,timeoutMs,signal:job.controller.signal});
+        if(!isCurrent())return finish();
+        if(outcome.state!=='complete'){
+          for(const index of indices)rows[index].state=outcome.state==='uncertain'?'uncertain':outcome.state==='cancelled'?'cancelled':'failed';
+          break;
+        }
+        let result;try{result=validate(packet.request,outcome.value,{source:'simulated',referenceVersion:null,apiVersion:null,appVersion});}
+        catch(_){for(const index of indices)rows[index].state='failed';break;}
+        if(!current()){for(const index of indices)rows[index].state='uncertain';break;}
+        for(const r of result.rows){
+          const index=links.get(r.observationId);job.externalResults.set(index,{mode:result.mode,provenance:result.provenance,row:r});rows[index].state='complete';
+        }
+        progress();
+      }
+      return finish();
+    }finally{if(active===job)active=null;}
+  }
+  function cancel(){active?.controller.abort();}
+  return Object.freeze({run,cancel});
+}
+module.exports={PUBLIC_ENABLED,createController};
