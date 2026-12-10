@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync,mkdtempSync,rmSync} from 'node:fs';
-import {randomUUID,randomBytes,createHash} from 'node:crypto';
+import {randomUUID,randomBytes,createHash,createHmac} from 'node:crypto';
 import {spawn,execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {join} from 'node:path';
@@ -154,13 +154,58 @@ try{
  await click('[data-account-tab=editProfileName]');
  await wait('!!document.querySelector("#collaboration-action-dialog input[name=profile]:not(:disabled)")&&!document.querySelector("#collaboration-action-dialog .collab-qr")','automatic enrollment cancellation');
  assert.equal(pendingFactorCount(),0);
+ assert.equal(countName('collab_cancel_unverified_totp'),1);
+ assert.equal(responses.filter(r=>r.method==='DELETE'&&r.path.startsWith('/auth/v1/factors/')).length,0);
  await click('[data-account-tab=accountSecurity]');
  await textClick('#collaboration-action-dialog .collab-account-security-card button',['Enable two-factor authentication (2FA)']);
  await wait('!!document.querySelector("#collaboration-action-dialog .collab-account-mfa-grid input[name=totp]:not(:disabled)")','second enrollment');
  await textClick('#collaboration-action-dialog .collab-mfa-actions button',['Cancel']);
  await wait('!!document.querySelector("#collaboration-action-dialog .collab-account-sessions")&&!document.querySelector("#collaboration-action-dialog .collab-qr")','enrollment cancelled');
  assert.equal(pendingFactorCount(),0);
+ assert.equal(countName('collab_cancel_unverified_totp'),2);
+ assert.equal(responses.filter(r=>r.method==='DELETE'&&r.path.startsWith('/auth/v1/factors/')).length,0);
+ assert.equal(Number(pg("select count(*) from zscore_private.totp_enrollment_cancellations where actor_id='"+owner.id+"'")),2);
+ await click('[data-account-tab=accountSecurity]');
+ await textClick('#collaboration-action-dialog .collab-account-security-card button',['Enable two-factor authentication (2FA)']);
+ await wait('!!document.querySelector("#collaboration-action-dialog .collab-account-mfa-grid input[name=totp]:not(:disabled)")','third enrollment');
+ const target=uuid(pg("select id from auth.mfa_factors where user_id='"+owner.id+"' and status::text='unverified'"));
+ await assert.rejects(rpc(member.token,'collab_cancel_unverified_totp',{target_factor:target}));
+ await assert.rejects(rpc(null,'collab_cancel_unverified_totp',{target_factor:target}));
+ assert.equal(pendingFactorCount(),1);
  await click('#collaboration-action-dialog .collab-close');
+ await wait('!document.querySelector("#collaboration-action-dialog").open','close cancels enrollment');
+ assert.equal(pendingFactorCount(),0);
+ assert.equal(countName('collab_cancel_unverified_totp'),3);
+ assert.equal(responses.filter(r=>r.method==='DELETE'&&r.path.startsWith('/auth/v1/factors/')).length,0);
+ assert.equal(Number(pg("select count(*) from zscore_private.totp_enrollment_cancellations where actor_id='"+owner.id+"'")),3);
+ const mailbox=await fetch('http://127.0.0.1:54324/api/v1/messages',{signal:AbortSignal.timeout(5000)}).then(r=>{assert.equal(r.status,200);return r.json()});
+ assert.ok(Array.isArray(mailbox.messages),'local Mailpit API');
+ assert.equal(mailbox.messages.filter(m=>m.Subject==='R0112 synthetic MFA removal').length,0,'never-challenged cancellation must not send alert');
+ console.log('PASS cancelled three real never-challenged enrollments; foreign/anonymous RPC denied; no native DELETE and zero local removal alerts');
+ stage='positive and negative MFA notification controls';
+ const control=await makeUser('synthetic-mfa-alert');
+ const factor=await post('/auth/v1/factors',{factor_type:'totp',friendly_name:'Synthetic verified control'},control.token);
+ const factorId=uuid(factor.id),challenge=await post('/auth/v1/factors/'+factorId+'/challenge',{},control.token);
+ function syntheticTotp(secret){
+  let acc=0,bits=0,bytes=[];for(const c of secret.toUpperCase().replace(/=+$/,'')){const n='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c);assert.ok(n>=0);acc=(acc<<5)|n;bits+=5;if(bits>=8){bits-=8;bytes.push((acc>>>bits)&255);}}
+  const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));const digest=createHmac('sha1',Buffer.from(bytes)).update(counter).digest(),offset=digest[digest.length-1]&15;
+  return String((digest.readUInt32BE(offset)&0x7fffffff)%1000000).padStart(6,'0');
+ }
+ assert.equal(await rpc(control.token,'collab_cancel_unverified_totp',{target_factor:factorId}),'challenged');
+ assert.equal(pg("select status::text from auth.mfa_factors where id='"+factorId+"'"),'unverified');
+ const verified=await post('/auth/v1/factors/'+factorId+'/verify',{challenge_id:uuid(challenge.id),code:syntheticTotp(factor.totp.secret)},control.token);
+ assert.ok(verified.access_token);
+ assert.equal(pg("select status::text from auth.mfa_factors where id='"+factorId+"'"),'verified');
+ await assert.rejects(rpc(verified.access_token,'collab_cancel_unverified_totp',{target_factor:factorId}));
+ assert.equal(pg("select status::text from auth.mfa_factors where id='"+factorId+"'"),'verified');
+ const removed=await fetch(api.origin+'/auth/v1/factors/'+factorId,{method:'DELETE',headers:{apikey:key,Authorization:'Bearer '+verified.access_token},signal:AbortSignal.timeout(15000)});
+ assert.equal(removed.status,200,'native verified removal');
+ assert.equal(pg("select count(*) from auth.mfa_factors where id='"+factorId+"'"),'0');
+ let subjects=[];
+ for(let i=0;i<40;i++){const m=await fetch('http://127.0.0.1:54324/api/v1/messages',{signal:AbortSignal.timeout(5000)}).then(r=>r.json());subjects=m.messages.map(x=>x.Subject);if(subjects.includes('R0112 synthetic MFA removal')&&subjects.includes('R0112 synthetic MFA activation'))break;await pause(250);}
+ assert.equal(subjects.filter(s=>s==='R0112 synthetic MFA activation').length,1,'real activation must send alert');
+ assert.equal(subjects.filter(s=>s==='R0112 synthetic MFA removal').length,1,'real removal must send alert');
+ console.log('PASS positive mail control: actual TOTP activation and verified native removal each send exactly one alert; direct cancellation RPC rejects verified factor and preserves challenged factor');
  console.log('PASS actual local TOTP enrollment: numbered two-column desktop without scroll, stacked mobile, FR/EN/AR, icon copy, verify/cancel retained, cancelled enrollment; no secret logged');
  stage='integrated member draft';
  await pane('members');

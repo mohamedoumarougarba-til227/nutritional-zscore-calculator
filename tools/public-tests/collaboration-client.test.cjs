@@ -996,3 +996,28 @@ test('email cancellation binds the current account and exact pending request and
  sdk.rpc=async()=>ok(true);
  await assert.rejects(client.cancelEmailChange(await client.emailChangeContext()),{code:'email_change_uncertain'});
 });
+
+
+test('unverified TOTP cancellation uses only scoped RPC; an uncertain or verified response never falls back to native removal',async()=>{
+ const {client,sdk,calls}=fixture({aal:'aal2'});await client.signIn('test@example.invalid','test-password');
+ sdk.auth.mfa.enroll=async()=>ok({id:factor,totp:{secret:'ABCDEFGHIJKLMNOP'}});
+ sdk.auth.mfa.listFactors=async()=>ok({all:[],totp:[]});
+ let native=0;sdk.auth.mfa.unenroll=async()=>{native++;return ok({});};
+ await client.enrollTotp();
+ sdk.rpc=async(n,p)=>{calls.push(['rpc',n,p]);return {data:null,error:{code:'42501',message:'forbidden'}};};
+ await assert.rejects(client.cancelEnrollment());assert.equal(native,0);
+ sdk.rpc=async(n,p)=>{assert.equal(n,'collab_cancel_unverified_totp');assert.deepEqual(p,{target_factor:factor});return ok('cancelled');};
+ await client.cancelEnrollment();assert.equal(native,0);
+ await assert.rejects(client.cancelEnrollment(),{code:'no_enrollment'});
+});
+test('challenged cancellation preserves native path only for exact still-unverified factor',async()=>{
+ const {client,sdk}=fixture({aal:'aal2'});await client.signIn('test@example.invalid','test-password');
+ sdk.auth.mfa.listFactors=async()=>ok({all:[],totp:[]});
+ sdk.auth.mfa.enroll=async()=>ok({id:factor,totp:{secret:'ABCDEFGHIJKLMNOP'}});
+ await client.enrollTotp();let native=0;sdk.auth.mfa.unenroll=async()=>{native++;return ok({});};
+ sdk.rpc=async()=>ok('challenged');
+ sdk.auth.mfa.listFactors=async()=>ok({all:[{id:factor,status:'verified',factor_type:'totp'}],totp:[]});
+ await assert.rejects(client.cancelEnrollment(),{code:'invalid_factor'});assert.equal(native,0);
+ sdk.auth.mfa.listFactors=async()=>ok({all:[{id:factor,status:'unverified',factor_type:'totp'}],totp:[]});
+ await client.cancelEnrollment();assert.equal(native,1);
+});
