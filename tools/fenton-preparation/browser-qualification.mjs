@@ -6,19 +6,47 @@ import {join} from 'node:path';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{serve}=require('./browser-fixture.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let browser,ws,server,profile;const errors=[],external=[];let seq=0;const pending=new Map();
+let browser,server,profile,session,stderr='',browserFailure=null;const errors=[],external=[];let seq=0;const pending=new Map();
 try{
  server=serve();await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  profile=mkdtempSync(join(tmpdir(),'zscore-fenton-chrome-'));
- browser=spawn(existsSync('/opt/google/chrome/chrome')?'/opt/google/chrome/chrome':'google-chrome',['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
- let pages;
- for(let i=0;i<100&&!pages;i++){try{const port=readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0];const p=await(await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(1000)})).json();if(p.some(x=>x.type==='page'))pages=p;}catch{}await sleep(100);}
- assert.ok(pages,'Chrome CDP unavailable');ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}
- if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);
- if(m.method==='Network.requestWillBeSent'&&/^https?:/.test(m.params.request.url)&&!m.params.request.url.startsWith(origin+'/'))external.push('nonlocal request');
- };
- function send(method,params={}){return new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout '+method));},15000);pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));});}
+ // Private CDP pipes avoid DevToolsActivePort polling, port races and WebSocket setup.
+ browser=spawn(existsSync('/opt/google/chrome/chrome')?'/opt/google/chrome/chrome':'google-chrome',
+  ['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--no-first-run','--no-default-browser-check','--remote-debugging-pipe','--user-data-dir='+profile,'about:blank'],
+  {stdio:['ignore','ignore','pipe','pipe','pipe']});
+ browser.stderr.on('data',data=>{stderr=(stderr+String(data)).slice(-4000);});
+ function rejectPending(error){browserFailure=error;for(const q of pending.values()){clearTimeout(q.timer);q.reject(error);}pending.clear();}
+ browser.on('error',error=>rejectPending(Error('Chrome process unavailable: '+error.message)));
+ browser.on('exit',(code,signal)=>rejectPending(Error('Chrome exited: '+code+'/'+signal)));
+ browser.stdio[3].on('error',error=>rejectPending(error));browser.stdio[4].on('error',error=>rejectPending(error));
+ let buffered='';
+ browser.stdio[4].setEncoding('utf8');
+ browser.stdio[4].on('data',chunk=>{
+  buffered+=chunk;
+  if(buffered.length>16000000){rejectPending(Error('CDP message too large'));browser.kill();return;}
+  let offset;
+  while((offset=buffered.indexOf('\0'))>=0){
+   const raw=buffered.slice(0,offset);buffered=buffered.slice(offset+1);
+   if(!raw)continue;let m;try{m=JSON.parse(raw);}catch(_){rejectPending(Error('Invalid CDP JSON'));return;}
+   if(m.id&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error('CDP '+m.error.message)):p.resolve(m.result);}
+   if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);
+   if(m.method==='Network.requestWillBeSent'&&/^https?:/.test(m.params.request.url)&&!m.params.request.url.startsWith(origin+'/'))external.push('nonlocal request');
+  }
+ });
+ function send(method,params={},targetSession=session,timeout=20000){
+  if(browserFailure)return Promise.reject(browserFailure);
+  return new Promise((resolve,reject)=>{
+   const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout '+method));},timeout);
+   pending.set(id,{resolve,reject,timer});
+   browser.stdio[3].write(JSON.stringify({id,method,params,...(targetSession?{sessionId:targetSession}:{})})+'\0');
+  });
+ }
+ const version=await send('Browser.getVersion',{},null,45000);
+ assert.match(version.product,/Chrome\//);
+ const target=await send('Target.createTarget',{url:'about:blank'},null);
+ session=(await send('Target.attachToTarget',{targetId:target.targetId,flatten:true},null)).sessionId;
+ assert.ok(session);
+ console.log('Chrome pipe connected: '+version.product);
  async function ev(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;}
  const invoke=(fn,arg)=>ev('('+fn.toString()+')('+JSON.stringify(arg)+')');
  async function wait(expr){for(let i=0;i<100;i++){try{if(await ev(expr))return;}catch{}await sleep(100);}throw Error('Timeout '+expr);}
@@ -47,4 +75,4 @@ try{
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  console.log('PASS 18 real Chrome synthetic form combinations; no external network, storage or provider calls.');
-}finally{ws?.close();browser?.kill();if(server)await new Promise(r=>server.close(r));if(profile)try{rmSync(profile,{recursive:true,force:true});}catch{}}
+}catch(error){console.error('Chrome fixture failed: '+error.message);if(stderr)console.error(stderr);throw error;}finally{if(browser){const closed=new Promise(r=>browser.once('close',r));browser.kill();await Promise.race([closed,sleep(2000)]);}if(server)await new Promise(r=>server.close(r));if(profile)try{rmSync(profile,{recursive:true,force:true});}catch{}}
