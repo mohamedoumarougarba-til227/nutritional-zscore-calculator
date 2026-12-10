@@ -105,10 +105,14 @@ try{
  await wait('!!document.querySelector("#collaboration-action-dialog .collab-batch-row")&&!document.querySelector("#collaboration-action-dialog .collab-batch-row select:disabled")||!!document.querySelector("#collaboration-action-dialog .collab-batch-row .collab-batch-check input:not(:disabled)")','assignment page');
  await input('#collaboration-action-dialog textarea[name=assignmentReason]','Synthetic atomic service reason');
  await click('#collaboration-action-dialog .collab-batch-row .collab-batch-check input');
- await input('#collaboration-action-dialog .collab-batch-row select','manager');
- await click('#collaboration-action-dialog .collab-inline-clinical summary');
- await click('#collaboration-action-dialog .collab-clinical-check:nth-child(1) input');
- await click('#collaboration-action-dialog .collab-clinical-check:nth-child(2) input');
+ const selectedPermissions=()=>ev('Array.from(document.querySelectorAll("#collaboration-action-dialog .collab-clinical-check input")).map(x=>x.checked)');
+ assert.deepEqual(await selectedPermissions(),[true,true,false,false,false,false]);
+ await input('#collaboration-action-dialog .collab-batch-row select','contributor');assert.deepEqual(await selectedPermissions(),[true,false,true,false,false,false]);
+ await click('#collaboration-action-dialog .collab-clinical-check:nth-child(3) input');assert.deepEqual(await selectedPermissions(),[true,false,false,false,false,false]);
+ await input('#collaboration-action-dialog .collab-batch-row select','manager');assert.deepEqual(await selectedPermissions(),[true,true,true,true,false,false]);
+ assert.ok(await ev('!!document.querySelector(".collab-service-role-label .collab-info button")'));
+ await click('#collaboration-action-dialog .collab-clinical-check:nth-child(3) input');
+ await click('#collaboration-action-dialog .collab-clinical-check:nth-child(4) input');assert.deepEqual(await selectedPermissions(),[true,true,false,false,false,false]);
  await textClick('#collaboration-action-dialog .collab-member-edit-tabs button',['Edit membership','Membership','Modification','Edit']);
  assert.equal(await ev('document.querySelector("#collaboration-action-dialog textarea[name=reason]").value'),'Synthetic atomic organization reason');
  await textClick('#collaboration-action-dialog .collab-member-edit-tabs button',['Assignments','Service assignments']);
@@ -136,7 +140,7 @@ try{
  await until(()=>countName('collab_apply_member_edit_v2')>=writes+1);
  assert.equal(countName('collab_apply_member_edit_v2'),writes+1,'exactly one POST (CORS preflight excluded)');
  const data=await rpc(owner.token,'collab_member_edit_assignment_page_v2',{target_org:org,target_user:member.id,requested_page:1});
- assert.equal(data.rows[0].role,'manager');assert.equal(data.rows[0].status,'active');assert.equal(data.rows[0].clinical_org_revision,2);assert.equal(data.rows[0].clinical_permissions.read_all,true);assert.equal(data.rows[0].clinical_permissions.read_own,true);
+ assert.equal(data.rows[0].role,'manager');assert.equal(data.rows[0].status,'active');assert.equal(data.rows[0].clinical_org_revision,2);assert.equal(data.rows[0].clinical_permissions.read_all,true);assert.equal(data.rows[0].clinical_permissions.read_own,true);assert.equal(data.rows[0].clinical_permissions.contribute,false);assert.equal(data.rows[0].clinical_permissions.review,false);
  await pane('history');
  await wait('document.querySelectorAll(".collab-history-section").length===3&&!document.querySelector(".collab-history-section .collab-local-loading")','all three histories');
  assert.ok((await ev('document.querySelector(".collab-org-pane").textContent')).includes('Synthetic atomic organization reason'));
@@ -153,6 +157,7 @@ try{
  await click('.collab-org-activity-form button[type=submit]');
  await until(()=>countName('collab_organization_management_overview')>actBefore);
  await wait('!!document.querySelector(".collab-org-pane .collab-metric-grid")&&!document.querySelector(".collab-org-activity-form button[type=submit]:disabled")','activity metrics');
+ assert.equal(await ev('document.querySelectorAll(".collab-org-activity-dashboard>.collab-metric-grid").length'),3);assert.ok(await ev('!!document.querySelector(".collab-org-activity-table table")&&!document.querySelector(".collab-org-activity-dashboard .collab-list-row")'));await click('.collab-org-activity-switch button:nth-child(2)');assert.equal(await ev('document.querySelectorAll(".collab-org-activity-table thead th").length'),10);await click('.collab-org-activity-switch button:first-child');
  await pane('services');
  await click('.collab-service-card .collab-service-actions button.primary');
  await wait('!!document.querySelector(".collab-workspace-heading")&&document.body.textContent.includes("Synthetic activity lot")','actual workspace and lot');
@@ -183,8 +188,9 @@ try{
  const bounds={from_date:'2026-12-01',to_date:'2026-12-31',page_offset:0,page_size:25};
  for(const [i,role] of ['reader','contributor','manager'].entries()){
   await rpc(owner.token,'collab_change_service_member',{...sc,target_user:viewer.id,new_role:role,new_status:'active',expected_revision:i,reason:'Synthetic role '+role,request_key:randomUUID()});
-  const permissions={...none,read_own:true,read_all:role!=='contributor',contribute:role!=='reader',review:role==='manager'};
+  const permissions={...none,read_own:true,read_all:role!=='contributor',contribute:role==='manager',review:role==='manager'};
   await rpc(owner.token,'collab_set_clinical_authorization_checked',{...sc,target_user:viewer.id,permissions,expected_revision:i,expected_org_revision:1,expected_service_revision:i+1,reason:'Synthetic explicit permission',request_key:randomUUID()});
+  if(role==='contributor'){const ctx=await rpc(viewer.token,'collab_service_workspace_context',sc);assert.equal(ctx.permissions.contribute,false);await assert.rejects(rpc(viewer.token,'collab_create_shared_lot',{...sc,lot_name:'Denied contribution',request_key:randomUUID()}),/42501/);}
   const report=await rpc(viewer.token,'collab_service_activity',{...sc,...bounds});
   assert.equal(report.scope,role==='manager'?'service':'self');if(role!=='manager')assert.ok(report.rows.every(x=>x.user_id===viewer.id));
   for(const [name,args] of [
