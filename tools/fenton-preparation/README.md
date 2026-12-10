@@ -26,3 +26,11 @@ F02–F03: harden contract with official age/measurement semantics, design durab
 ## Additional isolated preparation candidate
 
 `csv-import.cjs` injects the existing CSV lexer (CSVManager.rows); the local template groups observations without passing local labels into the internal request. It is not the official CSV schema. `ui-state.cjs` is a pure test-only view state; public state remains disabled, stale responses ignored, uncertain submission not retried. `content-draft.md` is trilingual proposed References/Help copy, not published. `integration.test.cjs` covers these components and stricter age/percentile validation. Native combined command: `node --test tools/fenton-preparation/*.test.cjs`. Before any branch promotion, address inherited release archive integrity: the current Vercel preview branch list omits Fenton. Do not bypass checks or modify hosted settings without authorization.
+
+## Advanced independent candidate
+
+- `admission.cjs`: pure atomic-transaction-ready fixed-window state machine; global/actor request and row caps, concurrency, duplicate rejection within window, uncertain reservations retained across rollover, no refunds. Not a durable limiter alone. Concrete transactional backend, trusted actor derivation, anti-abuse, initialization vs outage distinction, clock, cross-window idempotency and operator reconciliation remain required. Test quotas are synthetic.
+- `request-control.cjs`: test-only timeout orchestration; pre-dispatch cancellation vs uncertain outcome; late completion ignored. No real transport or network deadline enforcement.
+- `csv-observed.cjs`: three known web Growth export layouts, existing CSV lexer, exact numerical text and delta presence, reject formulas/unknown/oversized fields; numerical export excludes dates, titles and identifiers. Not an API decoder, no Birthsize or automatic clinical correlation.
+- `archive-contract.cjs`: independent envelope shape check, simulation rejected, no actual storage or shared backup changes. A provenance string is not authenticity proof. Trusted ingress required before any official persistence.
+- Native tests: `node --test tools/fenton-preparation/*.test.cjs`. Public qualification remains separate; inherited Preview failure is not suppressed.

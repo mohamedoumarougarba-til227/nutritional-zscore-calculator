@@ -59,6 +59,7 @@ function normalize(input){
       if(!Object.keys(measures).length)fail('missingMeasures');
       return {observationId,ageDays,...(chronologicalDays===undefined?{}:{chronologicalDays}),measures};
     });
+    if(input.mode==='growth'&&inferredBirth!==undefined&&observations.some(o=>o.ageDays<inferredBirth))fail('ageMismatch');
     return {infantId,sex:infant.sex,...(birth===undefined?{}:{birthGestationalDays:birth}),observations};
   });
   return {version:1,mode:input.mode,requestId,infants};

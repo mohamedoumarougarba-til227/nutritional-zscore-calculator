@@ -14,12 +14,13 @@ function syntheticGateway({adapter,admission,appVersion='5.15.0'}={}){
     const normalized=normalize(input);
     let permit;try{permit=await admission({rows:normalized.infants.reduce((n,i)=>n+i.observations.length,0)});}catch(_){fail('quotaUnavailable');}
     if(!permit||permit.allowed!==true||typeof permit.release!=='function')fail('quotaDenied');
+    let outcome='settled';
     try{
       if(signal?.aborted)fail('cancelled');
-      let response;try{response=await adapter(normalized,{signal});}catch(_){fail(signal?.aborted?'cancelled':'upstreamUncertain');}
-      if(signal?.aborted)fail('cancelled');
+      let response;try{response=await adapter(normalized,{signal});}catch(_){outcome='uncertain';fail('upstreamUncertain');}
+      if(signal?.aborted){outcome='uncertain';fail('upstreamUncertain');}
       return validate(normalized,response,{source:'simulated',referenceVersion:null,apiVersion:null,appVersion});
-    }finally{await permit.release();}
+    }finally{await permit.release(outcome);}
   };
 }
 module.exports={PUBLIC_ENABLED,publicGateway,syntheticGateway};
