@@ -821,5 +821,5 @@ test('shared confirmation localized keywords and monotonic countdown never accep
 test('all explicit application confirmations use the shared dialog, and history categories reuse cached server pages',()=>{
  const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),c=read('src/js/components/collaboration-account.js'),a=read('src/js/workspace-app.js');
  assert.doesNotMatch(c,/\bwindow\.confirm\(/);assert.doesNotMatch(a,/\bwindow\.confirm\(/);assert.ok(c.includes("this.#confirm('inviteCreateConfirm'"));assert.ok(c.includes("this.#confirm('inviteJoinConfirm'"));
- assert.ok(c.includes("for(const kind of [this.#historyKind])"));assert.ok(c.includes("if(!this.#historyPages.has(kind))"));assert.ok(a.includes("keyword:'delete',countdown:3"));
+ assert.ok(c.includes("for(const kind of [this.#historyKind])"));assert.ok(c.includes("this.#historyKind=kind;this.#closeHistoryMenu(true);this.#navigateOrgPane('history',org)"));assert.ok(c.includes("trigger.setAttribute('aria-haspopup','menu')"));assert.ok(c.includes("option.setAttribute('role','menuitemradio')"));assert.doesNotMatch(c,/collab-history-tabs/);assert.ok(a.includes("keyword:'delete',countdown:3"));
 });

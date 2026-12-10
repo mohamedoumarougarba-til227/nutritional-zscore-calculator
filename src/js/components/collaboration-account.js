@@ -853,7 +853,7 @@ class CollaborationAccountPanel{
     #metadataTarget=null;#memberFilters=null;
     #dialog;#pageDialog;#actionDialog;#startup=null;#paneReading=false;#quietBusy=false;#orgLoading=false;#renderedOrg=null;#renderedPane=null;#pageHost=null;#desktopTop=null;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#infoTimer=null;#activeInfo=null;#activeInfoTip=null;#backdropPointer=false; #mfaDeferred=false;#orgPane='services';#inviteFormOpen=false; #orgListCollapsed=null;#mobileOrgListCollapsed=true;#myInvitationsOpen=false;#accountSecurityOpen=false;#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
     #members=[];#memberCursor=null;#memberTotal=0;#memberTarget=null;#membersOpen=false;#memberService=null;#memberPreferredService=null;
-    #historyKind='invitations';#memberFilterOpen=true;#historyPages=new Map();#warmTimer=null;#warmFlight=null;#warmOrg=null;#warmSteps=new Set();#profileSnapshot=null;
+    #historyKind='invitations';#historyMenu=null;#memberFilterOpen=true;#historyPages=new Map();#warmTimer=null;#warmFlight=null;#warmOrg=null;#warmSteps=new Set();#profileSnapshot=null;
     #invitations=[];#inviteCursor=null;#inviteTotal=0;#inviteHistoryRows=[];#inviteHistoryPage=1;#inviteHistoryTotal=0;#inviteOpen=false;#inviteHistoryOpen=false;#inviteAttempt=new InvitationAttempt();#inviteDelivery=null;#inviteCodeHidden=false;#inviteCopyState='';
     #ownershipOffers=[];#ownershipOpen=false;
     #clinicalTarget=null;#clinicalContext=null;
@@ -866,18 +866,19 @@ class CollaborationAccountPanel{
         this.#dialog=this.#pageDialog=dialog;this.#clinicalUI=clinicalUI;
         this.#actionDialog=document.createElement('dialog');this.#actionDialog.id='collaboration-action-dialog';this.#actionDialog.setAttribute('aria-labelledby','collaboration-action-dialog-title');document.body.append(this.#actionDialog);
         this.#bindSurface(dialog);this.#bindSurface(this.#actionDialog);
-        window.addEventListener('resize',()=>{this.#hideInfo();this.#syncDesktopHeader();globalThis.ZScoreNotices?.refresh();});
+        document.addEventListener('pointerdown',e=>{const h=this.#historyMenu;if(h&&!h.trigger.contains(e.target)&&!h.menu.contains(e.target))this.#closeHistoryMenu();},true);
+        window.addEventListener('resize',()=>{this.#closeHistoryMenu();this.#hideInfo();this.#syncDesktopHeader();globalThis.ZScoreNotices?.refresh();});
         window.matchMedia('(max-width: 760px)').addEventListener?.('change',()=>{if(this.#pageDialog.open&&this.#view==='spaces'&&this.#client?.state.phase==='ready'&&!this.#busy){this.#accountSecurityOpen=false;this.#render();}});
     }
     #bindSurface(dialog){
         const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};
         dialog.addEventListener('pointerdown',e=>{this.#backdropPointer=outside(e);if(!e.target.closest?.('.collab-info'))this.#hideInfo();if(!e.target.closest?.('.collab-security-more')){const menu=dialog.querySelector('.collab-security-more[open]');if(menu){menu.open=false;this.#accountSecurityOpen=false;}}});
         dialog.addEventListener('pointercancel',()=>{this.#backdropPointer=false;});
-        dialog.addEventListener('scroll',e=>{if(this.#activeInfoTip&&!this.#activeInfoTip.contains(e.target))this.#hideInfo();},true);
+        dialog.addEventListener('scroll',e=>{if(this.#historyMenu&&!this.#historyMenu.menu.contains(e.target))this.#closeHistoryMenu();if(this.#activeInfoTip&&!this.#activeInfoTip.contains(e.target))this.#hideInfo();},true);
         dialog.addEventListener('click',async e=>{const startedOutside=this.#backdropPointer;this.#backdropPointer=false;if(!e.target.closest?.('.collab-info'))this.#hideInfo();if(!outside(e))return;e.preventDefault();if(startedOutside&&dialog.classList.contains('collab-dashboard')&&window.matchMedia('(max-width: 680px)').matches&&!this.#busy&&!this.#enrollment&&await this.#mayLeaveClinical())dialog.close();});
         dialog.addEventListener('keydown',e=>{if(e.key==='Escape'&&this.#activeInfo){e.preventDefault();e.stopPropagation();this.#hideInfo();}});
         dialog.addEventListener('cancel',async e=>{e.preventDefault();if(dialog===this.#dialog&&this.#accountReturn){this.#closeAccount();return;}if(this.#busy||this.#enrollment)return;if(this.#view==='memberEdit'&&this.#memberTarget&&memberDraftCount(this.#memberTarget)&&!await this.#confirm('memberDraftDiscard'))return;if(!await this.#mayLeaveClinical()||this.#busy||this.#enrollment||!dialog.open)return;if(this.#pageHost?.isConnected&&this.#client?.state.phase==='ready'){if(this.#workspace&&['workspace','contributions'].includes(this.#view))this.#clearWorkspace();await this.#switch('spaces');}else dialog.close();});
-        dialog.addEventListener('close',()=>{if(dialog.open||dialog!==this.#dialog)return;if(dialog===this.#actionDialog){if(this.#client?.state.phase==='ready')this.#switch('spaces');return;}this.#clearDesktopHeader();this.#pageHost?.classList.remove('has-live-panel');this.#myInvitationsOpen=false;this.#accountSecurityOpen=false;this.#resetPasswordCode();this.#hideInfo();this.#backdropPointer=false;this.#clearInviteNotices();globalThis.ZScoreNotices?.clear('collaboration');this.#sessionRecovery.clear();dialog.replaceChildren();this.#clearWorkspace();if(['workspace','contributions'].includes(this.#view))this.#view='spaces';this.#inviteDelivery=null;this.#message='';clearInterval(this.#resendTimer);this.#resendTimer=null;this.#opener?.focus({preventScroll:true});});
+        dialog.addEventListener('close',()=>{if(dialog.open||dialog!==this.#dialog)return;this.#closeHistoryMenu();if(dialog===this.#actionDialog){if(this.#client?.state.phase==='ready')this.#switch('spaces');return;}this.#clearDesktopHeader();this.#pageHost?.classList.remove('has-live-panel');this.#myInvitationsOpen=false;this.#accountSecurityOpen=false;this.#resetPasswordCode();this.#hideInfo();this.#backdropPointer=false;this.#clearInviteNotices();globalThis.ZScoreNotices?.clear('collaboration');this.#sessionRecovery.clear();dialog.replaceChildren();this.#clearWorkspace();if(['workspace','contributions'].includes(this.#view))this.#view='spaces';this.#inviteDelivery=null;this.#message='';clearInterval(this.#resendTimer);this.#resendTimer=null;this.#opener?.focus({preventScroll:true});});
     }
     get sessionStatus(){return this.#client?.state.phase||'signed_out';}
     #initClient(){
@@ -1287,7 +1288,7 @@ class CollaborationAccountPanel{
     }
     #navigateOrgPane(key,org){
         if(this.#org!==org||!organizationPanes(org.role).includes(key)||this.#orgLoading||this.#busy&&!this.#paneReading)return;
-        this.#orgPane=key;
+        this.#closeHistoryMenu();this.#orgPane=key;
         if(this.#paneReading||this.#paneLoaded(key)){this.#updateOrgPane();return;}
         this.#paneReading=true;this.#updateOrgPane();
         void this.#run(()=>this.#selectOrgPane(key,org),{quiet:true,paneOnly:true}).finally(()=>{
@@ -1299,7 +1300,7 @@ class CollaborationAccountPanel{
         if(this.#view!=='spaces')return;
         const pane=this.#dialog.querySelector('.collab-org-pane');if(!pane||!this.#org)return;
         for(const tab of this.#dialog.querySelectorAll('.collab-org-tabs [data-org-pane]'))tab.setAttribute('aria-pressed',String(tab.dataset.orgPane===this.#orgPane));
-        pane.replaceChildren();this.#renderOrgPane(pane,this.#org,['owner','admin'].includes(this.#org.role));
+        this.#syncHistoryMenu();pane.replaceChildren();this.#renderOrgPane(pane,this.#org,['owner','admin'].includes(this.#org.role));
     }
     async #selectOrgPane(key,org){
         if(this.#org!==org||!organizationPanes(org.role).includes(key))throw coded('forbidden');
@@ -1778,10 +1779,50 @@ class CollaborationAccountPanel{
         if(this.#org!==org||this.#client.state.accountId!==account||this.#client.state.phase!=='ready')throw coded('forbidden');
         kinds.forEach((k,i)=>this.#historyPages.set(k,safeNumberedPage(values[i],page,k==='invitations'?rows=>safeRecentInvitationHistory(rows,org.role):rows=>safeMembershipHistory(rows,k))));
     }
-    #historyView(parent,org){
+    #closeHistoryMenu(restoreFocus=false){
+        const h=this.#historyMenu;if(!h)return;this.#historyMenu=null;
+        if(h.layered){try{h.menu.hidePopover();}catch{}}
+        h.menu.classList.remove('is-fallback-open');h.menu.removeAttribute('popover');
+        h.trigger.setAttribute('aria-expanded','false');
+        if(restoreFocus&&h.trigger.isConnected)h.trigger.focus({preventScroll:true});
+    }
+    #syncHistoryMenu(){
+        const menu=this.#dialog.querySelector('.collab-history-menu');if(!menu)return;
+        for(const b of menu.querySelectorAll('[data-history-kind]')){
+            const kind=b.dataset.historyKind,selected=this.#orgPane==='history'&&this.#historyKind===kind,data=this.#historyPages.get(kind),count=b.querySelector('.collab-count-pill');
+            b.setAttribute('aria-checked',String(selected));count.hidden=!data;count.textContent=data?data.total.toLocaleString(this.#lang):'';
+        }
+    }
+    #historyMenuControl(trigger,section,org){
         const kinds=['invitations','members','assignments'],titles={invitations:'inviteHistory',members:'historyMembers',assignments:'historyAssignments'};
-        const tabs=this.#el('nav','','collab-history-tabs');tabs.setAttribute('aria-label',this.#t('historyCategoryNav'));parent.append(tabs);
-        for(const kind of kinds){const data=this.#historyPages.get(kind),button=this.#button(tabs,titles[kind],()=>{if(this.#busy||this.#org!==org||this.#historyKind===kind)return;this.#historyKind=kind;this.#updateOrgPane();this.#dialog.querySelector('[data-history-kind="'+kind+'"]')?.focus({preventScroll:true});if(!this.#historyPages.has(kind))void this.#run(()=>this.#loadHistory(org,kind),{quiet:true,paneOnly:true});});button.dataset.historyKind=kind;button.setAttribute('aria-pressed',String(this.#historyKind===kind));if(data)button.append(this.#el('span',data.total.toLocaleString(this.#lang),'collab-count-pill'));}
+        const menu=this.#el('div','','collab-history-menu');menu.id='collab-history-menu';menu.setAttribute('role','menu');menu.setAttribute('aria-label',this.#t('historyCategoryNav'));section.append(menu);
+        trigger.setAttribute('aria-haspopup','menu');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-controls',menu.id);
+        const chevron=this.#glyph('chevron');chevron.classList.add('collab-history-chevron');trigger.append(chevron);
+        const options=[];
+        for(const kind of kinds){
+            const option=this.#el('button','','collab-history-option');option.type='button';option.dataset.historyKind=kind;option.setAttribute('role','menuitemradio');option.tabIndex=-1;
+            const text=this.#el('span',this.#t(titles[kind]),'collab-history-option-text'),count=this.#el('span','','collab-count-pill'),check=this.#el('span','✓','collab-history-option-check');check.setAttribute('aria-hidden','true');option.append(text,count,check);menu.append(option);options.push(option);
+            option.addEventListener('click',()=>{if(!this.#historyMenu||this.#historyMenu.menu!==menu||this.#org!==org||this.#orgLoading||this.#busy&&!this.#paneReading)return;this.#historyKind=kind;this.#closeHistoryMenu(true);this.#navigateOrgPane('history',org);});
+        }
+        const open=()=>{
+            if(!trigger.isConnected||this.#org!==org||this.#orgLoading||this.#busy&&!this.#paneReading)return;
+            this.#closeHistoryMenu();this.#syncHistoryMenu();let layered=false;
+            if(typeof menu.showPopover==='function'){try{menu.setAttribute('popover','auto');menu.showPopover();layered=menu.matches(':popover-open');}catch{}}
+            if(!layered){menu.removeAttribute('popover');menu.classList.add('is-fallback-open');}
+            this.#historyMenu={menu,trigger,layered};trigger.setAttribute('aria-expanded','true');
+            const a=trigger.getBoundingClientRect(),r=menu.getBoundingClientRect(),margin=8,gap=5,vw=document.documentElement.clientWidth,vh=window.innerHeight;
+            const x=this.#lang==='ar'?a.right-r.width:a.left;
+            const y=a.bottom+gap+r.height<=vh-margin?a.bottom+gap:a.top-gap-r.height;
+            menu.style.left=Math.max(margin,Math.min(x,vw-r.width-margin))+'px';menu.style.top=Math.max(margin,Math.min(y,vh-r.height-margin))+'px';
+            (options.find(o=>o.getAttribute('aria-checked')==='true')||options[0]).focus({preventScroll:true});
+        };
+        trigger.addEventListener('click',()=>{if(this.#historyMenu?.menu===menu)this.#closeHistoryMenu(true);else open();});
+        trigger.addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();if(this.#historyMenu?.menu!==menu)open();else (e.key==='ArrowUp'?options.at(-1):options[0]).focus({preventScroll:true});}});
+        menu.addEventListener('keydown',e=>{const i=options.indexOf(document.activeElement);let next;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.#closeHistoryMenu(true);return;}if(e.key==='Tab'){this.#closeHistoryMenu(true);return;}if(e.key==='ArrowDown')next=(i+1)%options.length;else if(e.key==='ArrowUp')next=(i+options.length-1)%options.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=options.length-1;else return;e.preventDefault();options[next].focus({preventScroll:true});});
+        menu.addEventListener('toggle',()=>{if(this.#historyMenu?.menu===menu&&this.#historyMenu.layered&&!menu.matches(':popover-open'))this.#closeHistoryMenu();});
+        this.#syncHistoryMenu();
+    }
+    #historyView(parent,org){
         for(const kind of [this.#historyKind]){
             const data=this.#historyPages.get(kind),area=this.#el('section','','card collab-history-section'),head=this.#el('div','','collab-section-heading');head.append(this.#el('h3',this.#t({invitations:'inviteHistory',members:'historyMembers',assignments:'historyAssignments'}[kind])+(data?' ('+data.total.toLocaleString(this.#lang)+')':'')));this.#iconButton(head,'refresh','refresh',()=>void this.#run(()=>this.#loadHistory(org,kind,data?.page??1),{quiet:true,paneOnly:true}));area.append(head);parent.append(area);
             if(!data){this.#localLoading(area);continue;}if(!data.total){this.#p(area,this.#t('historyEmpty'),'hint');continue;}
@@ -3382,7 +3423,7 @@ class CollaborationAccountPanel{
             const panes=[['services','services','folder'],['activity','tabActivity','activity'],['members','membersInvitations','people'],['ownership','tabSettings','settings'],['history','tabHistory','history']].filter(([key])=>organizationPanes(o.role).includes(key));
             if(!panes.some(([k])=>k===this.#orgPane))this.#orgPane='services';
             const tabs=this.#el('nav','','collab-org-tabs');tabs.setAttribute('aria-label',this.#t('dashboardOrgNav'));section.append(tabs);
-            if(!serviceMode)for(const [key,label,glyph] of panes){const b=this.#button(tabs,label,()=>this.#navigateOrgPane(key,o));b.dataset.orgPane=key;b.prepend(this.#glyph(glyph));b.setAttribute('aria-pressed',String(this.#orgPane===key));}
+            if(!serviceMode)for(const [key,label,glyph] of panes){const b=this.#button(tabs,label,()=>{if(key!=='history')this.#navigateOrgPane(key,o);});b.dataset.orgPane=key;b.prepend(this.#glyph(glyph));b.setAttribute('aria-pressed',String(this.#orgPane===key));if(key==='history')this.#historyMenuControl(b,section,o);}
             const pane=this.#el('div','','collab-org-pane');section.append(pane);
             if(serviceMode)this.#workspaceView(pane,tabs);else this.#renderOrgPane(pane,o,canManage);
         }else{const empty=this.#el('section','','collab-dashboard-section collab-empty-state collab-select-empty');empty.append(this.#glyph('folder'),this.#el('strong',this.#t('chooseOrg')));this.#p(empty,this.#t('chooseOrgHelp'),'hint');detailHost.append(empty);}
@@ -3470,6 +3511,7 @@ class CollaborationAccountPanel{
         this.#button(body,'back',()=>this.#switch('spaces'));
     }
     #render(){
+        this.#closeHistoryMenu();
         const overlay=this.#client.state.phase==='ready'&&this.#pageDialog.open&&this.#pageDialog.classList.contains('collab-page-mode')&&['password','emailChange','mfaSetup','joinInvitation','createOrganization','createService','memberEdit','renameOrganization','editServiceMetadata','editProfileName','mfaManage','accountSecurity'].includes(this.#view);
         this.#hideInfo();
         if(overlay){this.#dialog=this.#actionDialog;this.#accountSecurityOpen=false;const security=this.#desktopTop?.querySelector('.collab-security-more')||this.#pageDialog.querySelector('.collab-security-more');if(security)security.open=false;}

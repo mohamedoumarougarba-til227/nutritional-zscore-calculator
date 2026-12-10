@@ -71,7 +71,8 @@ try{
  const input=(selector,value)=>invoke(({selector,value})=>{const e=document.querySelector(selector);if(!e||e.disabled)throw Error('missing input '+selector);e.value=value;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return e.value;},{selector,value});
  const acceptConfirm=async()=>{await wait('!!document.querySelector(".zscore-confirm-dialog[open]")','shared confirmation');await invoke(()=>{const input=document.querySelector(".zscore-confirm-dialog input");if(input){input.value=document.querySelector(".zscore-confirm-word").textContent;input.dispatchEvent(new Event("input",{bubbles:true}));}return true;},null);await wait('!!document.querySelector(".zscore-confirm-dialog [data-confirm-accept]:not(:disabled)")','confirm ready');await click('.zscore-confirm-dialog [data-confirm-accept]');await wait('!document.querySelector(".zscore-confirm-dialog[open]")','confirmation closed');};
  const cancelConfirm=async()=>{await wait('!!document.querySelector(".zscore-confirm-dialog[open]")','shared cancellation');await click('.zscore-confirm-dialog [data-confirm-cancel]');await wait('!document.querySelector(".zscore-confirm-dialog[open]")','confirmation cancelled');};
- const pane=async k=>{await click('[data-org-pane="'+k+'"]');await wait('document.querySelector("[data-org-pane='+k+'][aria-pressed=true]")&&!document.querySelector(".collab-org-pane .collab-local-loading")','pane '+k);};
+ const chooseHistory=async kind=>{await click('[data-org-pane=history]');await wait('document.querySelector("[data-org-pane=history]").getAttribute("aria-expanded")==="true"','history dropdown open');await click('[data-history-kind='+kind+']');await wait('document.querySelector("[data-org-pane=history]").getAttribute("aria-expanded")==="false"&&document.querySelector("[data-history-kind='+kind+']").getAttribute("aria-checked")==="true"&&!document.querySelector(".collab-org-pane .collab-local-loading")','history '+kind);};
+ const pane=async k=>{if(k==='history')await chooseHistory('invitations');else await click('[data-org-pane="'+k+'"]');await wait('document.querySelector("[data-org-pane='+k+'][aria-pressed=true]")&&!document.querySelector(".collab-org-pane .collab-local-loading")','pane '+k);};
  const rpcCount=()=>responses.filter(r=>r.method==='POST'&&r.path.startsWith('/rest/v1/rpc/')).length;
  const countName=name=>responses.filter(r=>r.method==='POST'&&r.path==='/rest/v1/rpc/'+name&&r.status<400).length;
  const until=async fn=>{for(let i=0;i<150;i++){if(fn())return;await pause(200);}throw Error('network warm timeout');};
@@ -90,7 +91,7 @@ try{
  await pause(350);
  const baseline=rpcCount(),latencies=[];
  for(let i=0;i<2;i++)for(const k of ['activity','members','ownership','history','services']){
-  const ms=await invoke(k=>{const b=document.querySelector('[data-org-pane="'+k+'"]');const start=performance.now();b.click();if(b.getAttribute('aria-pressed')!=='true'&&!document.querySelector('[data-org-pane="'+k+'"][aria-pressed=true]'))throw Error('tab not selected');return performance.now()-start;},k);
+  const ms=await invoke(k=>{const b=document.querySelector('[data-org-pane="'+k+'"]');const start=performance.now();b.click();if(k==='history')document.querySelector('[data-history-kind=invitations]').click();if(b.getAttribute('aria-pressed')!=='true'&&!document.querySelector('[data-org-pane="'+k+'"][aria-pressed=true]'))throw Error('tab not selected');return performance.now()-start;},k);
   latencies.push(ms);
  }
  await pause(400);
@@ -292,10 +293,30 @@ try{
  await pane('history');
  await wait('document.querySelectorAll(".collab-history-section").length===1&&document.querySelectorAll("[data-history-kind]").length===3&&!document.querySelector(".collab-history-section .collab-local-loading")','three history categories');
  const historyReads=countName('collab_organization_history_page');
- await click('[data-history-kind=members]');assert.ok((await ev('document.querySelector(".collab-history-section").textContent')).includes('Synthetic atomic organization reason'));
- await click('[data-history-kind=assignments]');assert.ok((await ev('document.querySelector(".collab-history-section").textContent')).includes('Synthetic atomic service reason'));
- await click('[data-history-kind=invitations]');assert.equal(countName('collab_organization_history_page'),historyReads,'cached history tabs');
- console.log('PASS exactly one atomic HTTP mutation, database readback and refreshed history');
+ await chooseHistory('members');assert.ok((await ev('document.querySelector(".collab-history-section").textContent')).includes('Synthetic atomic organization reason'));
+ await chooseHistory('assignments');assert.ok((await ev('document.querySelector(".collab-history-section").textContent')).includes('Synthetic atomic service reason'));
+ await chooseHistory('invitations');assert.equal(countName('collab_organization_history_page'),historyReads,'cached history tabs');
+ stage='history dropdown responsive, dismissal and cached selection';
+ for(const width of [360,1440])for(const language of ['fr','en','ar']){
+    await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});
+    await invoke(lang=>{window.panel.open(lang,document.querySelector('#open'),document.querySelector('#collaboration-page'));return true;},language);
+    await wait('!!document.querySelector("[data-org-pane=history]")','history trigger');
+    await invoke(()=>{document.querySelector('[data-org-pane=history]').scrollIntoView({block:'nearest',inline:'nearest'});return true;},null);
+    await pause(100);
+    await click('[data-org-pane=history]');await wait('document.querySelector("[data-org-pane=history]").getAttribute("aria-expanded")==="true"','responsive menu');
+    const geometry=await ev('(()=>{const m=document.querySelector(".collab-history-menu"),r=m.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:innerWidth,height:innerHeight,options:m.querySelectorAll("[data-history-kind]").length,selected:m.querySelectorAll("[aria-checked=true]").length,extra:document.querySelectorAll(".collab-history-tabs").length,section:document.querySelectorAll(".collab-history-section").length,counts:[...m.querySelectorAll(".collab-count-pill")].every(c=>!c.hidden&&c.textContent.length>0)};})()');
+    assert.ok(geometry.left>=0&&geometry.right<=geometry.width+1&&geometry.top>=0&&geometry.bottom<=geometry.height+1,JSON.stringify(geometry));assert.equal(geometry.options,3);assert.equal(geometry.selected,1);assert.equal(geometry.extra,0);assert.equal(geometry.section,1);assert.ok(geometry.counts);
+    await invoke(()=>{document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));return true;},null);
+    assert.equal(await ev('document.activeElement.dataset.historyKind'),'members');
+    await invoke(()=>{document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));return true;},null);
+    assert.equal(await ev('document.querySelector("[data-org-pane=history]").getAttribute("aria-expanded")'),'false');assert.equal(await ev('document.activeElement.dataset.orgPane'),'history');
+ }
+ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+ await invoke(()=>{window.panel.open('en',document.querySelector('#open'),document.querySelector('#collaboration-page'));return true;},null);
+ await click('[data-org-pane=history]');await invoke(()=>{document.querySelector('.collab-history-section').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));return true;},null);assert.equal(await ev('document.querySelector("[data-org-pane=history]").getAttribute("aria-expanded")'),'false');
+ assert.equal(countName('collab_organization_history_page'),historyReads,'dropdown layout and dismissal must not refetch cached histories');
+ console.log('PASS exactly one atomic HTTP mutation, database readback and refreshed history; single-row history dropdown, FR/EN/AR mobile/desktop, keyboard and outside dismissal, cached counts');
+
  stage='synthetic activity and service workspace';
  assert.equal(pg('update zscore_private.clinical_gate set synthetic_enabled=true where singleton returning synthetic_enabled'),'t');
  const lot=uuid(await rpc(owner.token,'collab_create_shared_lot',{...sc,lot_name:'Synthetic activity lot',request_key:randomUUID()}));
