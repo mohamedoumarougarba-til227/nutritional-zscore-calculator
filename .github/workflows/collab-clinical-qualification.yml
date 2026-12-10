@@ -47,6 +47,8 @@ jobs:
           s,n=re.subn(section,enabled,s)
           assert n==1 and all(tomllib.loads(s)["auth"]["mfa"]["totp"][k] for k in ("enroll_enabled","verify_enabled"))
           s += '\n[auth.email.notification.mfa_factor_unenrolled]\nenabled = true\nsubject = "R0112 synthetic MFA removal"\n' if "[auth.email.notification.mfa_factor_unenrolled]" not in s else ""
+          s += '\n[auth.email.notification.mfa_factor_enrolled]\nenabled = true\nsubject = "R0112 synthetic MFA activation"\n' if "[auth.email.notification.mfa_factor_enrolled]" not in s else ""
+          assert tomllib.loads(s)["auth"]["email"]["notification"]["mfa_factor_enrolled"]["enabled"]
           assert tomllib.loads(s)["auth"]["email"]["notification"]["mfa_factor_unenrolled"]["enabled"]
           p.write_text(s)
           PY
