@@ -40,7 +40,7 @@ try{
  pg("insert into public.collab_org_memberships(organization_id,user_id,role) values ('"+org+"','"+member.id+"','member')");
  const sc={target_org:org,target_service:service};
  await rpc(owner.token,'collab_change_service_member',{...sc,target_user:owner.id,new_role:'manager',new_status:'active',expected_revision:0,reason:'Synthetic owner assignment',request_key:randomUUID()});
- await rpc(owner.token,'collab_set_clinical_authorization_checked',{...sc,target_user:owner.id,permissions:{...none,read_own:true,read_all:true,contribute:true,review:true},expected_revision:0,expected_org_revision:1,expected_service_revision:1,reason:'Synthetic owner authorization',request_key:randomUUID()});
+ await rpc(owner.token,'collab_set_clinical_authorization_checked',{...sc,target_user:owner.id,permissions:{...none,read_own:true,read_all:true,contribute:true,review:true,export:true,restore:true},expected_revision:0,expected_org_revision:1,expected_service_revision:1,reason:'Synthetic owner authorization',request_key:randomUUID()});
  const p=readFileSync('src/js/components/collaboration-account.js','utf8').replace(/const ORIGIN='[^']+';/,()=> "const ORIGIN='"+api.origin+"';").replace(/const PUBLISHABLE_KEY="[^"]+";/,()=> 'const PUBLISHABLE_KEY="'+key+'";');
  const c=readFileSync('src/js/services/collaboration-client.js','utf8').replace(/const ZSCORE_COLLAB_URL='[^']+';/,()=> "const ZSCORE_COLLAB_URL='"+api.origin+"';");
  assert.ok(p.includes("const ORIGIN='"+api.origin+"';")&&p.includes('const PUBLISHABLE_KEY="'+key+'";')&&c.includes("const ZSCORE_COLLAB_URL='"+api.origin+"';"));
@@ -169,6 +169,14 @@ try{
  const ui=await ev('(()=>{const f=document.querySelector(".collab-activity-filters"),r=[...f.querySelectorAll(".collab-field")].map(x=>x.getBoundingClientRect());return {rows:new Set(r.map(x=>Math.round(x.top))).size,fields:r.length,nav:document.querySelectorAll(".collab-service-tabs button").length,professional:document.querySelector("#collaboration-dialog").classList.contains("collab-professional"),date:document.querySelector("[data-collab-date]").dataset.collabDate};})()');
  assert.equal(ui.rows,1);assert.equal(ui.fields,4);assert.ok(ui.nav>=3);assert.equal(ui.professional,true);assert.equal(ui.date,'iso');
  console.log('PASS real service workspace, organization activity, exact positive and zero activity filters and compact filter row');
+ stage='professional notification, backup and lot modal layout';
+ await click('[data-workspace-pane=notifications]');await wait('!!document.querySelector(".collab-professional-panel .collab-workspace-table-wrap")&&!!document.querySelector(".collab-professional-panel .collab-metric-grid")','notifications table');
+ await click('[data-workspace-pane=backup]');await wait('!!document.querySelector(".collab-backup-export")&&!!document.querySelector(".collab-backup-restore")','backup sections');
+ await textClick('.collab-professional-panel button',['My restore receipts','Restore receipts']);await wait('!!document.querySelector(".collab-backup-receipts .collab-history-table")','receipt table');
+ await click('[data-workspace-pane=lots]');await wait('!!document.querySelector(".collab-lot-modal")','lot creation dialog');
+ await click('.collab-workspace-section-title button.primary');await wait('document.querySelector(".collab-lot-modal").open','lot modal opened');
+ await textClick('.collab-lot-modal button',['Cancel']);assert.equal(await ev('document.querySelector(".collab-lot-modal").open'),false);
+ console.log('PASS actual notifications, backup/receipt sections and lot creation modal without production writes');
  stage='ordinary member reader, contributor and manager';
  const viewer=await makeUser('synthetic-viewer');
  pg("insert into public.collab_org_memberships(organization_id,user_id,role) values ('"+org+"','"+viewer.id+"','member')");
