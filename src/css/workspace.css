@@ -2797,3 +2797,14 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
  :is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-identity{flex-shrink:0}
  :is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-tabs{flex-shrink:0}
 }
+
+/* Member modal header and action layout follow the approved administrative mockups. */
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide{width:min(790px,calc(100% - 24px));max-width:790px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide .collab-top{justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-block-end:10px;flex-shrink:0}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide .collab-member-header-summary{text-align:start;flex:1 1 auto}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide .collab-member-header-summary h2{font-size:19px;line-height:1.3}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide .collab-body>*{flex-shrink:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-form{grid-template-columns:minmax(0,1.5fr) minmax(180px,1fr)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-checks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check:not([hidden]){white-space:normal;overflow-wrap:anywhere}
+@media(max-width:760px){:is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide{width:calc(100% - 16px);max-width:480px}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-form{grid-template-columns:minmax(0,1fr)}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-checks{grid-template-columns:repeat(2,minmax(0,1fr))}}

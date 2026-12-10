@@ -1295,6 +1295,7 @@ class WorkspaceApp {
         const source=this.state,batch=source.batch,selected=[...new Set(indices)].sort((a,b)=>a-b);
         if(!selected.length||selected.some(i=>!Number.isInteger(i)||i<0||i>=batch.length))return;
         if(!await this.confirmAction(this.t('batchDeleteConfirm').replace('{count}',this.number(selected.length,0)),{severity:'danger',keyword:'delete',countdown:3,isCurrent:()=>this.state===source&&source.batch===batch&&this.page==='batch'&&!this.batchDeleting&&!this.batchComputing&&!this.csvBusy&&!this.csvReading&&!this.batchCorrection?.busy&&!this.batchInlineEdit}))return;
+        if(this.state!==source||source.batch!==batch||this.page!=='batch'||this.batchDeleting||this.batchComputing||this.csvBusy||this.csvReading||this.batchCorrection?.busy||this.batchInlineEdit)return;
         this.batchDeleting=true;this.syncBatchSelection();
         try{
             const next=WorkspaceApp.batchWithoutRows(source,selected);

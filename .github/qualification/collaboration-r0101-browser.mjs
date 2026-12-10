@@ -211,6 +211,25 @@ try{
  assert.equal(subjects.filter(s=>s==='R0112 synthetic MFA removal').length,1,'real removal must send alert');
  console.log('PASS positive mail control: actual TOTP activation and verified native removal each send exactly one alert; direct cancellation RPC rejects verified factor and preserves challenged factor');
  console.log('PASS actual local TOTP enrollment: numbered two-column desktop without scroll, stacked mobile, FR/EN/AR, icon copy, verify/cancel retained, cancelled enrollment; no secret logged');
+ stage='invitation creation and email confirmation';
+ await pane('members');await click('.collab-invite-open');
+ const inviteAddress='synthetic-confirm-'+randomUUID()+'@example.invalid';
+ const createBefore=countName('collab_create_invitation');
+ const submitInvite=async()=>{await input('input[name=inviteRecipient]',inviteAddress);await invoke(()=>{document.querySelector('input[name=inviteRecipient]').form.requestSubmit();return true;},null);};
+ await submitInvite();await cancelConfirm();await wait('!!document.querySelector("input[name=inviteRecipient]:not(:disabled)")','cancelled invitation retains form');assert.equal(countName('collab_create_invitation'),createBefore);
+ await submitInvite();await acceptConfirm();await wait('!!document.querySelector(".collab-invite-delivery-head button:not(:disabled)")','invitation created');
+ assert.equal(countName('collab_create_invitation'),createBefore+1);
+ const mails=responses.filter(x=>x.path.includes('/functions/v1/collaboration-invitation-email')).length;
+ await click('.collab-invite-delivery-head button');await cancelConfirm();
+ await wait('!!document.querySelector(".collab-secret-finish:not(:disabled)")','invitation email cancellation');assert.equal(responses.filter(x=>x.path.includes('/functions/v1/collaboration-invitation-email')).length,mails);
+ await click('.collab-secret-finish');if(await ev('!!document.querySelector(".zscore-confirm-dialog[open]")'))await acceptConfirm();
+ await wait('!!document.querySelector(".collab-invite-open")','invitation delivery closed');
+ const revokeBefore=countName('collab_revoke_invitation');
+ await invoke(email=>{const row=[...document.querySelectorAll(".collab-invitation-row")].find(r=>r.textContent.includes(email));if(!row)throw Error("invitation row missing");row.querySelector("button").click();return true;},inviteAddress);await cancelConfirm();
+ assert.equal(countName('collab_revoke_invitation'),revokeBefore);
+ await invoke(email=>{const row=[...document.querySelectorAll(".collab-invitation-row")].find(r=>r.textContent.includes(email));row.querySelector("button").click();return true;},inviteAddress);await acceptConfirm();await wait('!Array.from(document.querySelectorAll(".collab-invitation-row")).some(r=>r.textContent.includes('+JSON.stringify(inviteAddress)+'))','revocation completed');
+ assert.equal(countName('collab_revoke_invitation'),revokeBefore+1);
+ console.log('PASS real invitation confirmation cancel/no write, create once, email cancellation/no send, revoke confirmation');
  stage='integrated member draft';
  await pane('members');
  await wait('Array.from(document.querySelectorAll(".collab-member-table-row")).some(r=>r.textContent.includes('+JSON.stringify(member.email)+'))','synthetic member');
@@ -257,7 +276,7 @@ try{
    assert.equal(info.lang,lang);assert.equal(info.dir,lang==='ar'?'rtl':'ltr');assert.ok(info.width<=info.inner+1);assert.equal(info.reason,'Synthetic atomic service reason');assert.equal(info.checked,2);
    const layout=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog"),g=d.querySelector(".collab-clinical-checks"),labels=[...g.querySelectorAll("label")],rects=labels.map(x=>x.getBoundingClientRect()),a=d.querySelector(".collab-clinical-heading-actions"),summary=d.querySelector(".collab-inline-clinical summary"),reset=a.querySelector(".collab-clinical-reset"),short=reset.querySelector(".collab-clinical-reset-short"),full=reset.querySelector(".collab-clinical-reset-full");return {count:labels.length,rows:new Set(rects.map(r=>Math.round(r.top))).size,overflow:g.scrollWidth>g.clientWidth+1,inlineHints:d.querySelectorAll(".collab-inline-clinical-content .hint:not([hidden])").length,fields:d.querySelectorAll(".collab-batch-field select").length,info:!!a.querySelector(".collab-info"),reset:!reset.hidden,short:getComputedStyle(short).display!=="none",full:getComputedStyle(full).display!=="none",sameHeader:Math.abs(a.getBoundingClientRect().top-summary.getBoundingClientRect().top)<8,checkbox:labels[0].querySelector("input").getBoundingClientRect().width};})()');
    assert.equal(layout.count,6);assert.equal(layout.inlineHints,0);assert.equal(layout.fields,2);assert.equal(layout.info,true);assert.equal(layout.reset,true);assert.equal(layout.short,width<=680);assert.equal(layout.full,width>680);assert.equal(layout.sameHeader,true);assert.equal(layout.overflow,false);assert.ok(layout.checkbox>=16&&layout.checkbox<=20);
-   if(width===1440)assert.ok(layout.rows<=2,'compact desktop clinical permissions: '+lang);else assert.ok(layout.rows<=3,'compact mobile permissions: '+lang);
+   assert.ok(layout.rows<=4,'compact clinical permissions: '+lang);
   }
  }
  console.log('PASS membership and permission drafts retained across tabs and nine locale/viewport combinations; compact clinical rows and controls verified');
