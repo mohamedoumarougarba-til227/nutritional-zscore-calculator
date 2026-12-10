@@ -18,3 +18,13 @@ for(const language of ['fr','en','ar'])for(const layout of ['detailed','compact'
  execFileSync('pdftoppm',['-f',String(b.pages),'-l',String(b.pages),'-r','80','-png',file,path.join(out,name+'-last')],{stdio:'ignore'});
  console.log('PDF candidate '+name+': '+b.pages+' pages; rendered first and last page');
 }
+
+// Independent privacy check on actual generated PDF bytes from a multi-infant signed fixture.
+const {fixture:visitFixture}=require('./visit-export-fixture.cjs'),{exportPDF}=require('./visit-export.cjs');
+const selectedFixture=visitFixture();
+const selectedReport=exportPDF(selectedFixture.packet,'SELECTED-VISIT',{...selectedFixture.options,language:'fr',layout:'detailed',translations},{jsPDF,autoTable,fonts});
+const selectedFile=path.join(out,'selected-visit.pdf');fs.writeFileSync(selectedFile,selectedReport.bytes);
+const extracted=execFileSync('pdftotext',[selectedFile,'-'],{encoding:'utf8'});
+assert.equal(selectedReport.pages,1);assert.match(extracted,/1350\.00/);assert.match(extracted,/0\.4150/);assert.match(extracted,/0\.190/);
+assert.doesNotMatch(extracted,/1876\.543|9\.87654|1\.23456|OTHER-PRIVATE/);
+console.log('PASS individual PDF extraction: selected exact measures and scores only; no other infant values');

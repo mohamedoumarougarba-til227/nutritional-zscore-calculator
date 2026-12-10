@@ -20,7 +20,7 @@ function create({testOnly=false,locks,resolveVisits,send,validate,schedule,timeo
   try{
    const out=await attempt({dispatch:()=>send(req,{signal:ctl.signal}),schedule,timeoutMs,signal:ctl.signal});
    if(out.state==='complete'&&!ctl.signal.aborted){
-    try{value=validate(req,out.value);if(value&&typeof value.then==='function')fail('visitLockValidation');state='complete';}catch(_){state='uncertain';}
+    try{value=validate(req,out.value);if(value===undefined||value===null||value===false||value&&typeof value.then==='function')fail('visitLockValidation');state='complete';}catch(_){state='uncertain';}
    }
    if(ctl.signal.aborted)state='uncertain';
   }finally{
