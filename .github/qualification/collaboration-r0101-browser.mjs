@@ -169,6 +169,47 @@ try{
  const ui=await ev('(()=>{const f=document.querySelector(".collab-activity-filters"),r=[...f.querySelectorAll(".collab-field")].map(x=>x.getBoundingClientRect());return {rows:new Set(r.map(x=>Math.round(x.top))).size,fields:r.length,nav:document.querySelectorAll(".collab-service-tabs button").length,professional:document.querySelector("#collaboration-dialog").classList.contains("collab-professional"),date:document.querySelector("[data-collab-date]").dataset.collabDate};})()');
  assert.equal(ui.rows,1);assert.equal(ui.fields,4);assert.ok(ui.nav>=3);assert.equal(ui.professional,true);assert.equal(ui.date,'iso');
  console.log('PASS real service workspace, organization activity, exact positive and zero activity filters and compact filter row');
- console.log('RESULT R0.101 browser qualification PASS');
+ stage='ordinary member reader, contributor and manager';
+ const viewer=await makeUser('synthetic-viewer');
+ pg("insert into public.collab_org_memberships(organization_id,user_id,role) values ('"+org+"','"+viewer.id+"','member')");
+ const bounds={from_date:'2026-12-01',to_date:'2026-12-31',page_offset:0,page_size:25};
+ for(const [i,role] of ['reader','contributor','manager'].entries()){
+  await rpc(owner.token,'collab_change_service_member',{...sc,target_user:viewer.id,new_role:role,new_status:'active',expected_revision:i,reason:'Synthetic role '+role,request_key:randomUUID()});
+  const permissions={...none,read_own:true,read_all:role!=='contributor',contribute:role!=='reader',review:role==='manager'};
+  await rpc(owner.token,'collab_set_clinical_authorization_checked',{...sc,target_user:viewer.id,permissions,expected_revision:i,expected_org_revision:1,expected_service_revision:i+1,reason:'Synthetic explicit permission',request_key:randomUUID()});
+  const report=await rpc(viewer.token,'collab_service_activity',{...sc,...bounds});
+  assert.equal(report.scope,role==='manager'?'service':'self');if(role!=='manager')assert.ok(report.rows.every(x=>x.user_id===viewer.id));
+  for(const [name,args] of [
+   ['collab_member_management_page',{target_org:org,requested_page:1,search_text:'',filter_role:null,filter_status:null,filter_service:null}],
+   ['collab_organization_history_page',{target_org:org,history_kind:'members',requested_page:1}],
+   ['collab_invitation_numbered_page',{target_org:org,requested_page:1,history:false}],
+   ['collab_list_ownership_offers',{target_org:org,page_size:25}],
+   ['collab_set_service_archive',{...sc,archived:true,expected_archived:false}]
+  ])await assert.rejects(rpc(viewer.token,name,args),/42501/);
+ }
+ console.log('PASS direct API denial for administrative bypass across reader, contributor and manager; service scope self/self/service');
+ await click('.collab-dashboard-logout');
+ await wait('!!document.querySelector("input[name=password]")','viewer login form');
+ const readStart=responses.length;
+ await invoke(({email,password})=>{localStorage.setItem('zscore-ui-v2',JSON.stringify({dateFormat:'dmy'}));const f=document.querySelector('input[name=password]').form;f.elements.email.value=email;f.elements.password.value=password;f.requestSubmit();return true;},{email:viewer.email,password:viewer.password});
+ await wait('!!document.querySelector(".collab-org-card")','viewer organization list');
+ await click('.collab-org-card');
+ await wait('!!document.querySelector(".collab-service-card")','viewer service list');
+ assert.deepEqual(await ev('Array.from(document.querySelectorAll("[data-org-pane]")).map(x=>x.dataset.orgPane)'),['services','activity']);
+ assert.equal(await ev('document.querySelectorAll(".collab-org-rename,.collab-org-actions .primary,.collab-service-heading .primary,.collab-service-actions .collab-icon-button").length'),0);
+ assert.ok(await ev('!!document.querySelector(".collab-my-invitations")'));
+ await pane('activity');
+ await wait('!!document.querySelector(".collab-org-pane .collab-metric-grid")','viewer authorized activity');
+ assert.equal(await ev('document.querySelector("[data-collab-date]").dataset.collabDate'),'dmy');
+ assert.match(await ev('document.querySelector("[data-collab-date]").value'),/^\d{2}\/\d{2}\/\d{4}$/);
+ await pause(350);
+ const banned=['collab_member_management_page','collab_invitation_numbered_page','collab_list_ownership_offers','collab_organization_history_page','collab_organization_management_overview'];
+ assert.equal(responses.slice(readStart).filter(r=>r.method==='POST'&&banned.some(k=>r.path.endsWith('/'+k))).length,0,'member triggered administrative reads');
+ await pane('services');await click('.collab-service-card .collab-service-actions button.primary');
+ await wait('!!document.querySelector("[data-workspace-pane=activity]")','manager workspace');
+ assert.equal(await ev('document.querySelectorAll("[data-workspace-pane=backup]").length'),0);
+ assert.equal(errors.length,0,JSON.stringify(errors.slice(-5)));
+ console.log('PASS ordinary member actual browser: Services and Activity only, no administrative preload, date preference and scoped workspace');
+ console.log('RESULT R0.106 browser qualification PASS');
 }catch(e){console.error('R0.101 browser stage '+stage+': '+e.message);console.error('Local response paths/status: '+JSON.stringify(responses.slice(-35)));console.error('Browser errors: '+JSON.stringify(errors.slice(-8)));process.exitCode=1;}
 finally{try{pg('update zscore_private.clinical_gate set synthetic_enabled=false where singleton');assert.equal(pg('select synthetic_enabled from zscore_private.clinical_gate'),'f');}catch{console.error('Local synthetic gate close failed');process.exitCode=1;}ws?.close();browser?.kill();if(server)await new Promise(r=>server.close(r));if(profile)try{rmSync(profile,{recursive:true,force:true});}catch{}}

@@ -95,6 +95,19 @@ do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_se
  r:=public.collab_apply_member_edit_v2(o,u,9,null,'[]','clinical only',jsonb_build_array(jsonb_build_object('service_id',s,'expected_service_revision',10,'expected_revision',1,'permissions',p||'{"review":false}')),gen_random_uuid());
  if (r->'clinical'->0->>'revision')::bigint<>2 then raise exception 'clinical only';end if;
  if (public.collab_organization_history_page(o,'assignments',1)->>'total')::int<>7 then raise exception 'clinical records polluted assignment history';end if;
+ -- Current service manager remains a simple organization member: all administrative paths must deny.
+ perform set_config('request.jwt.claims','{"sub":"41000000-0000-4000-8000-000000000003","role":"authenticated","session_id":"42000000-0000-4000-8000-000000000003","aal":"aal2"}',true);
+ begin perform public.collab_member_management_page(o,1,'',null,null,null);raise exception 'member directory bypass';exception when insufficient_privilege then null;end;
+ begin perform public.collab_organization_history_page(o,'assignments',1);raise exception 'member history bypass';exception when insufficient_privilege then null;end;
+ begin perform public.collab_invitation_numbered_page(o,1,false);raise exception 'member invitations bypass';exception when insufficient_privilege then null;end;
+ begin perform public.collab_list_ownership_offers(o,25);raise exception 'member transfer list bypass';exception when insufficient_privilege then null;end;
+ begin perform public.collab_organization_management_overview(o,current_date,current_date+1,null,5);raise exception 'member admin overview bypass';exception when insufficient_privilege then null;end;
+ begin perform public.collab_create_service(o,'Denied synthetic service',gen_random_uuid());raise exception 'member create service bypass';exception when insufficient_privilege then null;end;
+ begin perform public.collab_rename_organization(o,'Denied name','Membership test');raise exception 'member rename bypass';exception when insufficient_privilege then null;end;
+ begin perform public.collab_set_service_archive(o,s,true,false);raise exception 'member archive bypass';exception when insufficient_privilege then null;end;
+ begin perform public.collab_edit_service_metadata(o,s,'Denied','Denied','Synthetic service','');raise exception 'member service edit bypass';exception when insufficient_privilege then null;end;
+ perform public.collab_my_pending_invitation_count();
+ perform set_config('request.jwt.claims','{"sub":"41000000-0000-4000-8000-000000000001","role":"authenticated","session_id":"42000000-0000-4000-8000-000000000001","aal":"aal2"}',true);
  -- One transaction changes all three scopes, including explicit replacement of stale permissions.
  r:=public.collab_apply_member_edit_v2(o,u,9,jsonb_build_object('role','admin','status','active','reason','synthetic promotion'),jsonb_build_array(jsonb_build_object('service_id',s,'role','reader','status','active','expected_revision',10)),'synthetic assignment and authorization',jsonb_build_array(jsonb_build_object('service_id',s,'expected_service_revision',10,'expected_revision',2,'permissions','{"read_own":true,"read_all":true,"contribute":false,"review":true,"export":true,"restore":false}'::jsonb)),gen_random_uuid());
  if (r->>'org_revision')::bigint<>10 or (r->'assignments'->0->>'revision')::bigint<>11 or (r->'clinical'->0->>'revision')::bigint<>3 then raise exception 'triple transaction';end if;
