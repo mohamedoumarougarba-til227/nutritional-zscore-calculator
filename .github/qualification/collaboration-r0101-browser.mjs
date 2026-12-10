@@ -138,10 +138,12 @@ try{
  await click('[data-account-tab=accountSecurity]');
  await textClick('#collaboration-action-dialog .collab-account-security-card button',['Enable two-factor authentication (2FA)']);
  await wait('!!document.querySelector("#collaboration-action-dialog .collab-account-mfa-grid input[name=totp]:not(:disabled)")','synthetic enrollment');
- for(const [width,height] of [[1440,900],[1366,650],[1024,600],[390,720],[320,600]]){
+ for(const [width,height] of [[1440,900],[1366,650],[1024,600],[390,720],[360,800],[320,600]]){
   await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
   for(const lang of ['fr','ar','en']){
    await invoke(lang=>window.panel.open(lang,document.querySelector('#open'),document.querySelector('#collaboration-page')),lang);
+   const identity=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog"),s=d.querySelector(".collab-account-summary"),n=d.querySelector(".collab-account-tabs"),copy=s.querySelector("div"),r=s.getBoundingClientRect(),c=copy.getBoundingClientRect(),t=n.getBoundingClientRect();return {summary:r.height,content:c.height,inside:c.top>=r.top-1&&c.bottom<=r.bottom+1,separate:r.bottom<=t.top+1,tabHeight:t.height,overflow:s.scrollWidth>s.clientWidth+1}})()');
+   assert.ok(identity.inside&&identity.separate&&!identity.overflow&&identity.summary>=identity.content&&identity.tabHeight>=42,'identity/tab geometry '+width+'x'+height+' '+lang+' '+JSON.stringify(identity));
    const info=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog"),body=d.querySelector(".collab-body"),g=d.querySelector(".collab-account-mfa-grid"),a=g.children[0].getBoundingClientRect(),b=g.children[1].getBoundingClientRect(),qr=g.querySelector("img"),copy=g.querySelector(".collab-secret-copy-action"),r=d.getBoundingClientRect();return {side:Math.abs(a.top-b.top)<2,stack:b.top>=a.bottom,qr:!!qr&&qr.complete&&qr.naturalWidth>0,copy:!!copy.querySelector("svg")&&!copy.textContent.trim(),steps:[...g.querySelectorAll(".collab-account-mfa-number")].map(x=>x.textContent),verify:!!g.querySelector(".collab-submit"),cancel:g.querySelectorAll(".collab-mfa-actions button").length===2,scroll:body.scrollHeight>body.clientHeight+2,overflow:g.scrollWidth>g.clientWidth+1,fit:r.width<=innerWidth&&r.height<=innerHeight};})()');
    assert.equal(info.side,width>760);if(width<=760)assert.equal(info.stack,true);assert.equal(info.qr,true);assert.equal(info.copy,true);assert.deepEqual(info.steps,['1','2']);assert.equal(info.verify,true);assert.equal(info.cancel,true);assert.equal(info.overflow,false);assert.equal(info.fit,true);if(width>760)assert.equal(info.scroll,false,'desktop enrollment scroll '+width+'x'+height+' '+lang);
   }

@@ -2728,3 +2728,12 @@ body:has(#import-toast:not([hidden])) .zscore-notice-stack,body:has(#update-noti
 :is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-email-actions>.btn{min-height:44px}
 :is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-secret-icon-only .collab-secret-copy-action{min-height:44px;height:44px;min-width:44px;width:44px;flex-basis:44px}
 }
+
+/* R0.112: a short mobile viewport must scroll, not compress the identity or tab rows. */
+@media(max-width:760px){
+ :is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog>.collab-body>*{flex-shrink:0}
+ :is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-summary{flex:0 0 auto;min-height:min-content;align-items:center}
+ :is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-summary>div{flex:1 1 auto;min-width:0}
+ :is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-summary-email{overflow-wrap:anywhere;word-break:break-word}
+ :is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-tabs{flex:0 0 auto}
+}
