@@ -15,7 +15,7 @@ jobs:
   synthetic:
     if: github.ref == 'refs/heads/feat/fenton-2025-integration'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -40,3 +40,14 @@ jobs:
         run: node --test --test-reporter=tap tools/fenton-preparation/*.test.cjs
       - name: Independent scientific non-regression
         run: node tools/verification/verify.cjs
+
+      - name: Rebuild inherited release in the disposable checkout (no deploy)
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --include=dev
+          npm run build:release
+          npm run check:release
+          npm run audit:licenses
+      - name: Full existing public test suite
+        run: npm test
+      - name: Local publication package validation only
+        run: npm run prepare:public
