@@ -59,3 +59,12 @@ jobs:
       - name: Private PostgreSQL disposable quota qualification
         if: matrix.node == 24
         run: bash tools/fenton-preparation/quota-concurrency.sh
+
+      - name: Render and inspect synthetic native PDF reports
+        if: matrix.node == 24
+        run: |
+          set -eu
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          node tools/fenton-preparation/pdf-qualification.cjs "$tmp"
+          python3 tools/fenton-preparation/pdf-qualification.py "$tmp"

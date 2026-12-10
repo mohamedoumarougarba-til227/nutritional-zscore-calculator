@@ -14,13 +14,14 @@ function bundle(){
 function page(lang,prefix){
  const app=Object.assign(Object.create(WorkspaceApp.prototype),{prefs:{language:lang,growthProfile:'who',dateFormat:'iso',timeZone:'system',theme:'light'},translations});
  const form=app.formHTML(prefix,app.emptyDraft(),prefix==='batch');
- return '<!doctype html><html lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><main id="main"><div class="workspace-grid clinical-workspace"><section class="card"><div class="card-top"><button id="fixture-calculate" class="btn primary" type="submit" form="'+prefix+'-form">'+app.t('calculate')+'</button></div>'+form+'</section><section class="card" id="fixture-results"></section></div></main><dialog id="fixture-consent"><h2></h2><p></p><form method="dialog"><button class="btn" value="no"></button><button class="btn primary" value="yes"></button></form></dialog><script src="/encrypted-backup.js"></script><script src="/bundle.js"></script><script src="/harness.js"></script></body></html>';
+ return '<!doctype html><html lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><main id="main"><div class="workspace-grid clinical-workspace"><section class="card"><div class="card-top"><button id="fixture-calculate" class="btn primary" type="submit" form="'+prefix+'-form">'+app.t('calculate')+'</button></div>'+form+'</section><section class="card" id="fixture-results"></section></div></main><dialog id="fixture-consent"><h2></h2><p></p><form method="dialog"><button class="btn" value="no"></button><button class="btn primary" value="yes"></button></form></dialog><script src="/theme.js"></script><script src="/encrypted-backup.js"></script><script src="/bundle.js"></script><script src="/harness.js"></script></body></html>';
 }
 function serve(){
  const js=bundle(),css=fs.readFileSync(path.join(root,'src/css/workspace.css'),'utf8'),harness=fs.readFileSync(path.join(__dirname,'browser-harness.js'),'utf8');
  return createServer((req,res)=>{
   const u=new URL(req.url,'http://localhost');let body,type;
   if(u.pathname==='/bundle.js'){body=js;type='text/javascript';}
+  else if(u.pathname==='/theme.js'){body='window.fixtureTheme=(theme)=>{const app={prefs:{language:document.documentElement.lang,theme},t:()=>"Z-Score Niger fixture"};('+WorkspaceApp.prototype.applyPreferences.toString().replace(/^applyPreferences\(/,'function(')+').call(app);};';type='text/javascript';}
   else if(u.pathname==='/encrypted-backup.js'){body=fs.readFileSync(path.join(root,'src/js/services/encrypted-backup.js'),'utf8');type='text/javascript';}
   else if(u.pathname==='/harness.js'){body=harness;type='text/javascript';}
   else if(u.pathname==='/style.css'){body=css;type='text/css';}
