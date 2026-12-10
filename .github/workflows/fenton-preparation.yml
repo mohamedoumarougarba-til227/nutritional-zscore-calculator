@@ -1,0 +1,42 @@
+name: Isolated Fenton preparation
+on:
+  push:
+    branches: ['feat/fenton-2025-integration']
+    paths:
+      - 'tools/fenton-preparation/**'
+      - '.github/workflows/fenton-preparation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fenton-preparation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic:
+    if: github.ref == 'refs/heads/feat/fenton-2025-integration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 24]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Confirm preparation boundary
+        run: |
+          set -eu
+          base=c86ec573b1c955931db38430fc34713854cab9fc
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --name-only "$base" HEAD | while IFS= read -r file; do
+            case "$file" in tools/fenton-preparation/*|.github/workflows/fenton-preparation.yml) ;; *) echo "Unexpected shared path: $file"; exit 1;; esac
+          done
+      - name: Native Node synthetic tests (no provider or hosted database)
+        run: node --test --test-reporter=tap tools/fenton-preparation/*.test.cjs
+      - name: Independent scientific non-regression
+        run: node tools/verification/verify.cjs
