@@ -40,6 +40,13 @@ jobs:
             docker exec -i "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v zscore_local_fixture=true < "supabase/tests/$fixture.sql"
           done
           docker exec "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT synthetic_enabled FROM zscore_private.clinical_gate WHERE singleton) IS DISTINCT FROM false THEN RAISE EXCEPTION 'gate not closed'; END IF; END \$\$;"
+      - name: Real Chrome collaboration panel on isolated Auth and PostgREST
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          npx --yes supabase@2.122.1 status -o json --workdir "$RUNNER_TEMP/zscore-member-r0101" > "$RUNNER_TEMP/zscore-r0101-status.json"
+          node .github/qualification/collaboration-r0101-browser.mjs
       - name: Stop isolated stack
         if: always()
         run: npx --yes supabase@2.122.1 stop --workdir "$RUNNER_TEMP/zscore-member-r0101" || true

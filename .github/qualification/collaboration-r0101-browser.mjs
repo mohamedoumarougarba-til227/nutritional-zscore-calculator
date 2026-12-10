@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync,mkdtempSync,rmSync} from 'node:fs';
+import {randomUUID,randomBytes} from 'node:crypto';
+import {spawn,execFileSync} from 'node:child_process';
+import {createServer} from 'node:http';
+import {join} from 'node:path';
+
+const status=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/zscore-r0101-status.json','utf8'));
+const api=new URL(status.API_URL);
+assert.equal(api.origin,'http://127.0.0.1:54321');
+const key=status.PUBLISHABLE_KEY;
+assert.match(key,/^sb_publishable_[A-Za-z0-9_-]{16,256}$/);
+const serviceKey=status.SERVICE_ROLE_KEY||status.SECRET_KEY;
+assert.ok(typeof serviceKey==='string'&&serviceKey.length>30);
+const db='supabase_db_zscore-member-r0101';
+const pg=sql=>execFileSync('docker',['exec',db,'psql','-XqAt','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-c',sql],{encoding:'utf8'}).trim();
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+const uuid=v=>{assert.match(v,/^[0-9a-f-]{36}$/i);return v};
+const none={read_own:false,read_all:false,contribute:false,review:false,export:false,restore:false};
+async function post(path,body,token=null,admin=false){
+ const res=await fetch(api.origin+path,{method:'POST',headers:{apikey:admin?serviceKey:key,Authorization:'Bearer '+(token||(admin?serviceKey:key)),'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+ if(!res.ok)throw Error('Local HTTP '+path+' '+res.status+' '+(await res.json().catch(()=>({}))).code);
+ return res.json();
+}
+const rpc=(token,name,args={})=>post('/rest/v1/rpc/'+name,args,token);
+const makeUser=async name=>{
+ const email=name+'-'+randomUUID()+'@example.invalid',password='T!'+randomBytes(24).toString('hex');
+ const u=await post('/auth/v1/admin/users',{email,password,email_confirm:true},null,true);
+ const session=await post('/auth/v1/token?grant_type=password',{email,password});
+ assert.equal(session.user.id,u.id);return {id:uuid(u.id),email,password,token:session.access_token};
+};
+assert.equal(pg('select synthetic_enabled from zscore_private.clinical_gate'),'f');
+assert.equal(pg('select count(*) from auth.users'),'0');
+let browser,ws,server,profile,stage='fixture';
+const responses=[],errors=[];
+try{
+ const owner=await makeUser('synthetic-owner'),member=await makeUser('synthetic-member');
+ const org=uuid(await rpc(owner.token,'collab_create_organization',{org_name:'Synthetic organization',profile_name:'Synthetic owner',request_key:randomUUID()}));
+ const service=uuid(await rpc(owner.token,'collab_create_service',{target_org:org,service_name:'Synthetic service',request_key:randomUUID()}));
+ pg("insert into public.collab_org_memberships(organization_id,user_id,role) values ('"+org+"','"+member.id+"','member')");
+ const sc={target_org:org,target_service:service};
+ await rpc(owner.token,'collab_change_service_member',{...sc,target_user:owner.id,new_role:'manager',new_status:'active',expected_revision:0,reason:'Synthetic owner assignment',request_key:randomUUID()});
+ await rpc(owner.token,'collab_set_clinical_authorization_checked',{...sc,target_user:owner.id,permissions:{...none,read_own:true,read_all:true,contribute:true,review:true},expected_revision:0,expected_org_revision:1,expected_service_revision:1,reason:'Synthetic owner authorization',request_key:randomUUID()});
+ const p=readFileSync('src/js/components/collaboration-account.js','utf8').replace(/const ORIGIN='[^']+';/,()=> "const ORIGIN='"+api.origin+"';").replace(/const PUBLISHABLE_KEY="[^"]+";/,()=> 'const PUBLISHABLE_KEY="'+key+'";');
+ const c=readFileSync('src/js/services/collaboration-client.js','utf8').replace(/const ZSCORE_COLLAB_URL='[^']+';/,()=> "const ZSCORE_COLLAB_URL='"+api.origin+"';");
+ assert.ok(p.includes("const ORIGIN='"+api.origin+"';")&&p.includes('const PUBLISHABLE_KEY="'+key+'";')&&c.includes("const ZSCORE_COLLAB_URL='"+api.origin+"';"));
+ assert.ok(!p.includes('.supabase.co')&&!c.includes('.supabase.co'));
+ const html='<!doctype html><html lang="en" dir="ltr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><title>Synthetic collaboration panel</title><body><header><div id="collaboration-header-context"></div><div id="collaboration-header-account"></div></header><button id="open">Account</button><main><section id="collaboration-page"></section></main><dialog id="collaboration-dialog"></dialog><script src="/sdk.js"></script><script src="/client.js"></script><script src="/storage.js"></script><script src="/panel.js"></script><script src="/harness.js"></script></body></html>';
+ const files=new Map([['/',html],['/style.css',readFileSync('src/css/workspace.css','utf8')],['/sdk.js',readFileSync('src/vendor/supabase/supabase-2.120.0.umd.js','utf8')],['/client.js',c],['/storage.js',readFileSync('src/js/services/storage-manager.js','utf8')],['/panel.js',p],['/harness.js',"window.panel=new CollaborationAccountPanel(document.querySelector('#collaboration-dialog'));window.panel.open('en',document.querySelector('#open'),document.querySelector('#collaboration-page'));"]]);
+ server=createServer((req,res)=>{const body=files.get(req.url);if(body===undefined){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':req.url==='/'?'text/html; charset=utf-8':req.url.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src "+api.origin+"; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'",'Cache-Control':'no-store'});res.end(body);});
+ await new Promise(r=>server.listen(8542,'127.0.0.1',r));
+ profile=mkdtempSync(join(process.env.RUNNER_TEMP,'zscore-r0101-chrome-'));
+ browser=spawn(existsSync('/opt/google/chrome/chrome')?'/opt/google/chrome/chrome':'google-chrome',['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--remote-debugging-address=127.0.0.1','--remote-debugging-port=9222','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+ let pages;
+ for(let i=0;i<100&&!pages;i++){try{const a=await(await fetch('http://127.0.0.1:9222/json/list',{signal:AbortSignal.timeout(1000)})).json();if(a.some(x=>x.type==='page'))pages=a;}catch{}await pause(200);}
+ assert.ok(pages,'Chrome CDP unavailable');
+ ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
+ let seq=0;const pending=new Map();
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const q=pending.get(m.id);pending.delete(m.id);clearTimeout(q.timer);m.error?q.reject(Error('CDP '+m.error.message)):q.resolve(m.result);}
+ if(m.method==='Network.responseReceived'){const u=new URL(m.params.response.url);if(u.origin===api.origin)responses.push({path:u.pathname,status:m.params.response.status});else if(u.protocol==='http:'||u.protocol==='https:'){if(u.origin!=='http://127.0.0.1:8542')errors.push('nonlocal browser response');}}
+ if(m.method==='Runtime.exceptionThrown')errors.push('browser runtime exception: '+(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text).split('\n')[0]);
+ if(m.method==='Page.javascriptDialogOpening')void send('Page.handleJavaScriptDialog',{accept:true}).catch(()=>{});
+ };
+ function send(method,params={}){return new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout '+method));},20000);pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));});}
+ const ev=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('Browser expression failed: '+(r.exceptionDetails.exception?.description||r.exceptionDetails.text).split('\n')[0]);return r.result.value;};
+ const invoke=(fn,arg)=>ev('('+fn.toString()+')('+JSON.stringify(arg)+')');
+ const wait=async(expr,label)=>{for(let i=0;i<150;i++){try{const v=await ev(expr);if(v)return v;}catch{}await pause(200);}throw Error('Timeout '+label);};
+ const click=sel=>invoke(sel=>{const e=document.querySelector(sel);if(!e||e.disabled)throw Error('unavailable control '+sel);e.click();return true;},sel);
+ const textClick=(scope,words)=>invoke(({scope,words})=>{const e=[...document.querySelectorAll(scope)].find(x=>words.some(w=>x.textContent.trim()===w));if(!e||e.disabled)throw Error('missing button '+words.join('/'));e.click();return true;},{scope,words});
+ const input=(selector,value)=>invoke(({selector,value})=>{const e=document.querySelector(selector);if(!e||e.disabled)throw Error('missing input '+selector);e.value=value;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return e.value;},{selector,value});
+ const pane=async k=>{await click('[data-org-pane="'+k+'"]');await wait('document.querySelector("[data-org-pane='+k+'][aria-pressed=true]")&&!document.querySelector(".collab-org-pane .collab-local-loading")','pane '+k);};
+ const rpcCount=()=>responses.filter(r=>r.path.startsWith('/rest/v1/rpc/')).length;
+ const countName=name=>responses.filter(r=>r.path==='/rest/v1/rpc/'+name&&r.status<400).length;
+ const until=async fn=>{for(let i=0;i<150;i++){if(fn())return;await pause(200);}throw Error('network warm timeout');};
+ await send('Network.enable');await send('Runtime.enable');await send('Page.enable');
+ await send('Network.setBlockedURLs',{urls:['*supabase.co*','*brevo.com*']});
+ await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+ await send('Page.navigate',{url:'http://127.0.0.1:8542/'});
+ stage='real login';
+ await wait('!!document.querySelector("input[name=password]")','login');
+ await invoke(({email,password})=>{const f=document.querySelector('input[name=password]').form;f.elements.email.value=email;f.elements.password.value=password;f.requestSubmit();return true;},{email:owner.email,password:owner.password});
+ await wait('!!document.querySelector(".collab-org-card")','authenticated organization list');
+ await click('.collab-org-card');
+ await wait('!!document.querySelector(".collab-service-card")','organization service');
+ stage='warm navigation';
+ await until(()=>countName('collab_organization_history_page')>=3&&countName('collab_organization_management_overview')>=1&&countName('collab_member_management_page')>=1&&countName('collab_my_display_name')>=1&&countName('collab_list_ownership_offers')>=1);
+ await pause(350);
+ const baseline=rpcCount(),latencies=[];
+ for(let i=0;i<2;i++)for(const k of ['activity','members','ownership','history','services']){
+  const ms=await invoke(k=>{const b=document.querySelector('[data-org-pane="'+k+'"]');const start=performance.now();b.click();if(b.getAttribute('aria-pressed')!=='true'&&!document.querySelector('[data-org-pane="'+k+'"][aria-pressed=true]'))throw Error('tab not selected');return performance.now()-start;},k);
+  latencies.push(ms);
+ }
+ await pause(400);
+ assert.equal(rpcCount(),baseline,'cached navigation issued extra RPC');
+ console.log('PASS real cached organization navigation, 10 switches, zero additional RPC; DOM milliseconds '+JSON.stringify(latencies.map(x=>Math.round(x*10)/10)));
+ stage='integrated member draft';
+ await pane('members');
+ await wait('Array.from(document.querySelectorAll(".collab-member-table-row")).some(r=>r.textContent.includes('+JSON.stringify(member.email)+'))','synthetic member');
+ await invoke(email=>{const row=[...document.querySelectorAll('.collab-member-table-row')].find(r=>r.textContent.includes(email));row.querySelector('.collab-member-menu').click();return true;},member.email);
+ await wait('!!document.querySelector("#collaboration-action-dialog[open] textarea[name=reason]")','member administrative editor');
+ await input('#collaboration-action-dialog textarea[name=reason]','Synthetic atomic organization reason');
+ await input('#collaboration-action-dialog select[name=memberRole]','admin');
+ await textClick('#collaboration-action-dialog .collab-member-edit-tabs button',['Assignments','Service assignments']);
+ await wait('!!document.querySelector("#collaboration-action-dialog .collab-batch-row")&&!document.querySelector("#collaboration-action-dialog .collab-batch-row select:disabled")||!!document.querySelector("#collaboration-action-dialog .collab-batch-row .collab-batch-check input:not(:disabled)")','assignment page');
+ await input('#collaboration-action-dialog textarea[name=assignmentReason]','Synthetic atomic service reason');
+ await click('#collaboration-action-dialog .collab-batch-row .collab-batch-check input');
+ await input('#collaboration-action-dialog .collab-batch-row select','manager');
+ await click('#collaboration-action-dialog .collab-inline-clinical summary');
+ await click('#collaboration-action-dialog .collab-clinical-check:nth-child(1) input');
+ await click('#collaboration-action-dialog .collab-clinical-check:nth-child(2) input');
+ await textClick('#collaboration-action-dialog .collab-member-edit-tabs button',['Edit membership','Membership','Modification','Edit']);
+ assert.equal(await ev('document.querySelector("#collaboration-action-dialog textarea[name=reason]").value'),'Synthetic atomic organization reason');
+ await textClick('#collaboration-action-dialog .collab-member-edit-tabs button',['Assignments','Service assignments']);
+ await wait('!!document.querySelector("#collaboration-action-dialog textarea[name=assignmentReason]")','assignment return');
+ assert.equal(await ev('document.querySelector("#collaboration-action-dialog textarea[name=assignmentReason]").value'),'Synthetic atomic service reason');
+ assert.equal(await ev('document.querySelectorAll("#collaboration-action-dialog .collab-clinical-check input:checked").length'),2);
+ assert.match(await ev('document.querySelector("#collaboration-action-dialog [data-member-pending]").textContent'),/3/);
+ stage='responsive locales';
+ for(const width of [390,1440]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+  for(const lang of ['fr','ar','en']){
+   await invoke(lang=>window.panel.open(lang,document.querySelector('#open'),document.querySelector('#collaboration-page')),lang);
+   const info=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog");return {lang:d.lang,dir:d.dir,width:d.getBoundingClientRect().width,inner:innerWidth,reason:d.querySelector("textarea[name=assignmentReason]").value,checked:d.querySelectorAll(".collab-clinical-check input:checked").length};})()');
+   assert.equal(info.lang,lang);assert.equal(info.dir,lang==='ar'?'rtl':'ltr');assert.ok(info.width<=info.inner+1);assert.equal(info.reason,'Synthetic atomic service reason');assert.equal(info.checked,2);
+  }
+ }
+ console.log('PASS membership and permission drafts retained across tabs and six locale/viewport combinations');
+ stage='atomic save and history';
+ const writes=countName('collab_apply_member_edit_v2');
+ await click('#collaboration-action-dialog [data-member-save]');
+ await wait('!document.querySelector("#collaboration-action-dialog").open&&!!document.querySelector(".collab-member-table-row")','save complete');
+ await until(()=>countName('collab_apply_member_edit_v2')===writes+1);
+ const data=await rpc(owner.token,'collab_member_edit_assignment_page_v2',{target_org:org,target_user:member.id,requested_page:1});
+ assert.equal(data.rows[0].role,'manager');assert.equal(data.rows[0].status,'active');assert.equal(data.rows[0].clinical_org_revision,2);assert.equal(data.rows[0].clinical_permissions.read_all,true);assert.equal(data.rows[0].clinical_permissions.read_own,true);
+ await pane('history');
+ await wait('document.querySelectorAll(".collab-history-section").length===3&&!document.querySelector(".collab-history-section .collab-local-loading")','all three histories');
+ assert.ok((await ev('document.querySelector(".collab-org-pane").textContent')).includes('Synthetic atomic organization reason'));
+ assert.ok((await ev('document.querySelector(".collab-org-pane").textContent')).includes('Synthetic atomic service reason'));
+ console.log('PASS exactly one atomic HTTP mutation, database readback and refreshed history');
+ stage='synthetic activity and service workspace';
+ assert.equal(pg('update zscore_private.clinical_gate set synthetic_enabled=true where singleton returning synthetic_enabled'),'t');
+ const lot=uuid(await rpc(owner.token,'collab_create_shared_lot',{...sc,lot_name:'Synthetic activity lot',request_key:randomUUID()}));
+ const observation={schemaVersion:1,growthProfile:'who',ageMode:'months',measurementDate:'2026-11-01',ageYears:2,ageMonths:3,gender:'F',position:'H',oedema:'n',weight:12000,height:88,muac:130,careProtocol:'niger2025',maternalRisk:'n'};
+ const entry=await rpc(owner.token,'collab_create_shared_contribution',{...sc,target_lot:lot,subject_key:randomUUID(),visit_key:randomUUID(),observation,request_key:randomUUID()});
+ await rpc(owner.token,'collab_change_shared_contribution_in_lot',{...sc,target_lot:lot,target_contribution:entry.id,operation:'submit',expected_revision:1,new_observation:null,reason:null,request_key:randomUUID()});
+ await pane('activity');
+ const actBefore=countName('collab_organization_management_overview');
+ await click('.collab-org-periods button:first-child');
+ await until(()=>countName('collab_organization_management_overview')>actBefore);
+ await wait('!!document.querySelector(".collab-org-pane .collab-metric-grid")&&!document.querySelector(".collab-org-periods button:disabled")','activity metrics');
+ await pane('services');
+ await click('.collab-service-card .collab-service-actions button.primary');
+ await wait('!!document.querySelector(".collab-workspace-heading")&&document.body.textContent.includes("Synthetic activity lot")','actual workspace and lot');
+ await textClick('#collaboration-dialog button',['Activity dashboard','Activity']);
+ await wait('!!document.querySelector("#collab-detail-target_lot")','service activity filter');
+ const apply=async state=>{
+  await invoke(({lot,member,state})=>{const f=document.querySelector('#collab-detail-target_lot').form;for(const [k,v] of Object.entries({target_lot:lot,target_member:member,current_status:state,event_action:'submit'})){const x=f.elements.namedItem(k);if(![...x.options].some(o=>o.value===v))throw Error('missing option '+k);x.value=v;}f.requestSubmit();return true;},{lot,member:owner.id,state});
+  await wait('(()=>{const f=document.querySelector("#collab-detail-target_lot");return f&&f.form.nextElementSibling?.tagName==="DL"&&!f.form.querySelector("button[type=submit]").disabled;})()','filtered report');
+  return ev('Array.from(document.querySelector("#collab-detail-target_lot").form.nextElementSibling.querySelectorAll("dd")).map(d=>d.textContent)');
+ };
+ assert.deepEqual(await apply('submitted'),['1','1','0','0','0']);
+ assert.deepEqual(await apply('validated'),['0','0','0','0','0']);
+ assert.equal(errors.length,0,JSON.stringify(errors.slice(0,5)));
+ console.log('PASS real service workspace, organization activity, exact positive and zero activity filters');
+ console.log('RESULT R0.101 browser qualification PASS');
+}catch(e){console.error('R0.101 browser stage '+stage+': '+e.message);console.error('Local response paths/status: '+JSON.stringify(responses.slice(-35)));console.error('Browser errors: '+JSON.stringify(errors.slice(-8)));process.exitCode=1;}
+finally{try{pg('update zscore_private.clinical_gate set synthetic_enabled=false where singleton');assert.equal(pg('select synthetic_enabled from zscore_private.clinical_gate'),'f');}catch{console.error('Local synthetic gate close failed');process.exitCode=1;}ws?.close();browser?.kill();if(server)await new Promise(r=>server.close(r));if(profile)try{rmSync(profile,{recursive:true,force:true});}catch{}}
