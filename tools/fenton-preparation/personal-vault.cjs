@@ -53,6 +53,31 @@ function create(db,verifyEncrypted){
   }catch(e){try{tx.abort();}catch{}await done.catch(()=>{});throw e;}
  }
  async function list(){const {done,packets}=start('readonly');const rows=[];await new Promise((resolve,reject)=>{const r=packets.openCursor();r.onerror=()=>reject(Error('vaultUnavailable'));r.onsuccess=()=>{const c=r.result;if(!c){resolve();return;}const {id,revision,blob}=c.value;rows.push({id,revision,bytes:blob.size});c.continue();};});await done;return rows;}
- return Object.freeze({put,get,remove,list,close:()=>db.close()});
+ // Additive restore: authenticate every ciphertext before any write, then compare all
+ // IDs and budgets in one readwrite transaction. A collision rolls back the entire import.
+ async function restoreAll(records,{explicit=false}={}){
+  if(explicit!==true)fail('vaultConfirmation');
+  if(!Array.isArray(records)||!records.length||records.length>MAX_RECORDS)fail('vaultSize');
+  const ids=new Set(),prepared=[];let total=0;
+  for(const r of records){
+   if(!r||Object.keys(r).length!==2||!Object.hasOwn(r,'id')||!Object.hasOwn(r,'blob'))fail('vaultRestoreShape');
+   const id=token(r.id),blob=r.blob;
+   if(ids.has(id))fail('vaultConflict');ids.add(id);
+   if(!(blob instanceof Blob)||blob.size<1||blob.size>MAX||(total+=blob.size)>MAX_TOTAL)fail('vaultSize');
+   if(await blob.slice(0,11).text()!=='ZSCOREENC1\n')fail('vaultEncryptedRequired');
+   if(await verifyEncrypted(blob,id)!==true)fail('vaultUnverified');
+   prepared.push({id,revision:1,blob});
+  }
+  const {tx,done,packets,meta}=start('readwrite');
+  try{
+   const b=await request(meta.get('budget'));
+   if(!b||!Number.isSafeInteger(b.count)||!Number.isSafeInteger(b.bytes)||b.count<0||b.bytes<0||b.count+prepared.length>MAX_RECORDS||b.bytes+total>MAX_TOTAL)fail('vaultBudget');
+   for(const r of prepared)if(await request(packets.getKey(r.id))!==undefined)fail('vaultConflict');
+   for(const r of prepared)await request(packets.add(r));
+   await request(meta.put({key:'budget',count:b.count+prepared.length,bytes:b.bytes+total}));await done;
+   return prepared.map(({id,revision})=>({id,revision}));
+  }catch(e){try{tx.abort();}catch{}await done.catch(()=>{});throw e;}
+ }
+ return Object.freeze({put,get,remove,list,restoreAll,close:()=>db.close()});
 }
 module.exports={open,DB};
