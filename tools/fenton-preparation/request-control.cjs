@@ -14,8 +14,8 @@ async function attempt({dispatch,schedule,timeoutMs,signal}={}){
       if(signal&&typeof signal.addEventListener==='function')signal.addEventListener('abort',onAbort,{once:true});
       if(signal?.aborted)onAbort();
       if(settled)return;
-      started=true;
-      Promise.resolve().then(()=>dispatch()).then(value=>finish({state:'complete',value}),()=>finish({state:'uncertain'}));
+      // Set started and call dispatch in the same microtask; no abort-to-dispatch gap.
+      Promise.resolve().then(()=>{if(settled)return;started=true;return dispatch();}).then(value=>finish({state:'complete',value}),()=>finish({state:'uncertain'}));
     }catch(_){finish({state:started?'uncertain':'failed'});}
   });
   try{if(typeof cleanup==='function')cleanup();}finally{if(onAbort&&typeof signal?.removeEventListener==='function')signal.removeEventListener('abort',onAbort);}
