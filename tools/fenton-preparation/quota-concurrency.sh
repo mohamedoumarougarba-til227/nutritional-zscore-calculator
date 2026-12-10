@@ -28,3 +28,5 @@ test "$(pg -c "SELECT fenton_private.reserve(repeat('f',32),repeat('f',64),repea
 pg -c "UPDATE fenton_private.control SET enabled=false WHERE singleton"
 test "$(pg -c "SELECT fenton_private.reserve(repeat('e',32),repeat('e',64),repeat('a',64),1)")" = disabled
 echo 'PASS 12 concurrent database connections: exactly 2 admitted; uncertainty and disabled gate preserved'
+
+node tools/fenton-preparation/server-flow-postgres.cjs "$name"

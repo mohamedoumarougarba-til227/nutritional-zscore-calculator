@@ -23,17 +23,19 @@ function createController({testOnly=false,localCalculate,send,serialize,maxBytes
     const rows=snapshot.map((_,index)=>({index,state:'pending',family:localSet.has(index)?'local':'FENTON2025'}));
     const job={controller:new AbortController(),rows,localResults:new Map(),externalResults:new Map()};
     active=job;
-    const progress=()=>{try{onProgress({rows:rows.map(x=>({...x})),complete:rows.filter(x=>x.state==='complete').length,total:rows.length});}catch(_){}};
+    // Bound full snapshot notifications for large lots; final state always emitted.
+    const stride=Math.max(1,Math.ceil(rows.length/128));let changes=0;
+    const progress=(force=false)=>{if(!force&&++changes%stride!==0)return;try{onProgress({rows:rows.map(x=>({...x})),complete:rows.filter(x=>x.state==='complete').length,total:rows.length});}catch(_){}};
     const current=()=>active===job&&!job.controller.signal.aborted&&isCurrent()===true;
     function cancelPending(){for(const r of rows)if(r.state==='pending')r.state='cancelled';}
     function finish(){
       if(!isCurrent())return {kind:'discarded-stale-run',rows:[],localResults:[],externalResults:[]};
       for(const r of rows)if(r.state==='calculating')r.state='cancelled';
-      cancelPending();progress();
+      cancelPending();progress(true);
       return {kind:'synthetic-workspace-run',rows:clone(rows),localResults:[...job.localResults].map(([index,result])=>({index,result})),externalResults:[...job.externalResults].map(([index,result])=>({index,result})),archivable:false};
     }
     try{
-      progress();
+      progress(true);
       for(const index of plan.local){
         if(!current())return finish();
         rows[index].state='calculating';
