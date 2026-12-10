@@ -103,7 +103,7 @@ do $$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_se
  begin perform public.collab_member_edit_assignment_page_v2(gen_random_uuid(),u,1);raise exception 'foreign clinical page';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
-do $begin if (select synthetic_enabled from zscore_private.clinical_gate where singleton) is distinct from false then raise exception 'clinical gate opened';end if;end$;
+do $$begin if (select synthetic_enabled from zscore_private.clinical_gate where singleton) is distinct from false then raise exception 'clinical gate opened';end if;end$$;
 select 'PASS: integrated clinical draft, atomic rollback, replay, stale revisions, history isolation' as outcome;
 
 rollback;
