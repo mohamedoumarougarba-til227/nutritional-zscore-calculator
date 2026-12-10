@@ -13,7 +13,7 @@ function build(entries,{verify,testOnly=false}={}){
  const header=table.shift();
  if(!header||new Set(header).size!==header.length||extra.some(k=>header.includes(k)))fail('mixedExportSchema');
  const index=new Map(header.map((k,i)=>[k,i]));
- const rawLocal=CSVManager.results(local.map(e=>e.entry)).replace(/^\uFEFF/,'');
+
  // Existing CSVManager output is already escaped. Read rows, then re-quote verbatim instead
  // of calling its formula guard twice. Local number representation remains unchanged.
  const localRows=table.map(row=>row.map(v=>'"'+v.replace(/"/g,'""')+'"'));
@@ -42,7 +42,7 @@ function build(entries,{verify,testOnly=false}={}){
    out.push(row.concat(extension).join(','));
   }
  }
- if(cursor!==localRows.length||rawLocal.length===0)fail('mixedExportSchema');
+ if(cursor!==localRows.length)fail('mixedExportSchema');
  return '\uFEFF'+out.join('\r\n');
 }
 module.exports={build,extra};

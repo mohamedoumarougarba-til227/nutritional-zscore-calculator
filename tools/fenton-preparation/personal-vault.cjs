@@ -9,8 +9,9 @@ function token(v){if(typeof v!=='string'||!/^[a-f0-9]{32}$/.test(v))fail('vaultI
 function rev(v){if(!Number.isSafeInteger(v)||v<1)fail('vaultRevision');return v;}
 function request(r){return new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(Error('vaultUnavailable'));});}
 function complete(tx){return new Promise((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onabort=tx.onerror=()=>reject(Error('vaultTransaction'));});}
-async function open({indexedDB,testOnly=false,scope='personal'}={}){
+async function open({indexedDB,testOnly=false,scope='personal',verifyEncrypted}={}){
  if(testOnly!==true||scope!=='personal')fail('vaultDisabled');
+ if(typeof verifyEncrypted!=='function')fail('vaultVerifierRequired');
  if(!indexedDB||typeof indexedDB.open!=='function')fail('vaultUnavailable');
  const r=indexedDB.open(DB,1);
  const db=await new Promise((resolve,reject)=>{
@@ -18,16 +19,17 @@ async function open({indexedDB,testOnly=false,scope='personal'}={}){
   r.onerror=r.onblocked=()=>reject(Error('vaultUnavailable'));r.onsuccess=()=>resolve(r.result);
  });
  db.onversionchange=()=>db.close();
- return create(db);
+ return create(db,verifyEncrypted);
 }
-function create(db){
+function create(db,verifyEncrypted){
  function start(mode){const tx=db.transaction(['packets','meta'],mode),done=complete(tx);done.catch(()=>{});return {tx,done,packets:tx.objectStore('packets'),meta:tx.objectStore('meta')};}
  async function put({id,expectedRevision,blob}){
   token(id);if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision>=Number.MAX_SAFE_INTEGER)fail('vaultRevision');
   if(!(blob instanceof Blob)||blob.size<1||blob.size>MAX)fail('vaultSize');
   // Refuse accidental plaintext before starting transaction. Full decryption/authentication
   // is a separate required ingress check, not established by this magic alone.
-  if(await blob.slice(0,10).text()!=='ZSCOREENC1')fail('vaultEncryptedRequired');
+  if(await blob.slice(0,11).text()!=='ZSCOREENC1\n')fail('vaultEncryptedRequired');
+  if(await verifyEncrypted(blob,id)!==true)fail('vaultUnverified');
   const {tx,done,packets,meta}=start('readwrite');
   try{
    const old=await request(packets.get(id)),budget=await request(meta.get('budget'));
@@ -50,7 +52,7 @@ function create(db){
    await request(packets.delete(id));await request(meta.put({key:'budget',bytes:b.bytes-old.blob.size,count:b.count-1}));await done;
   }catch(e){try{tx.abort();}catch{}await done.catch(()=>{});throw e;}
  }
- async function list(){const {done,packets}=start('readonly');const rows=await request(packets.getAll());await done;return rows.map(({id,revision,blob})=>({id,revision,bytes:blob.size}));}
+ async function list(){const {done,packets}=start('readonly');const rows=[];await new Promise((resolve,reject)=>{const r=packets.openCursor();r.onerror=()=>reject(Error('vaultUnavailable'));r.onsuccess=()=>{const c=r.result;if(!c){resolve();return;}const {id,revision,blob}=c.value;rows.push({id,revision,bytes:blob.size});c.continue();};});await done;return rows;}
  return Object.freeze({put,get,remove,list,close:()=>db.close()});
 }
 module.exports={open,DB};
