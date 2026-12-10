@@ -44,7 +44,7 @@ async function retrieve(raw,{policy,explicit=false,signal,resolveHost=host=>dns.
     if(!Array.isArray(records)||!records.length||records.length>16||records.some(r=>r.family!==4||!publicIPv4(r.address)))fail('documentDNS');
     const address=records[0].address;
     const opening=Promise.resolve(open({host,address,path,signal:deadline}));
-    opening.then(r=>{if(deadline.aborted)r?.close?.();},()=>{});
+    opening.then(r=>{if(deadline.aborted)try{r?.close?.();}catch(_){}},()=>{});
     response=await bounded(opening,deadline);aborted(deadline);
     if(!response||response.status!==200||typeof response.close!=='function')fail('documentHTTP');
     const h=response.headers||{};
@@ -67,7 +67,7 @@ async function retrieve(raw,{policy,explicit=false,signal,resolveHost=host=>dns.
     if(typeof code==='string'&&/^document(?:CancelledOrTimeout|DNS|Peer|HTTP|Type|Size|Transport|Signature)$/.test(code))fail(code);
     fail('documentTransport');
   }finally{
-    clearTimeout(timer);signal?.removeEventListener('abort',cancel);response?.close?.();
+    clearTimeout(timer);signal?.removeEventListener('abort',cancel);try{response?.close?.();}catch(_){}
   }
 }
 module.exports={publicIPv4,retrieve};
