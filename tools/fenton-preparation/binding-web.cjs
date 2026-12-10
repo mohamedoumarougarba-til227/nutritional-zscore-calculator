@@ -19,7 +19,7 @@ function validateMapping(e,b,visits){
   byVisit.delete(l.visitId);expected.delete(l.observationId);
  }
 }
-function create({key,scope,verifyReceipt,subtle=globalThis.crypto?.subtle,testOnly=false}={}){
+function create({key,scope,verifyReceipt,authorizeBinding,subtle=globalThis.crypto?.subtle,testOnly=false}={}){
  if(testOnly!==true)fail('bindingDisabled');
  token(scope);
  if(!subtle||key?.type!=='secret'||key.extractable!==false||key.algorithm?.name!=='HMAC'||key.algorithm.hash?.name!=='SHA-256'||!key.usages.includes('sign')||!key.usages.includes('verify')||typeof verifyReceipt!=='function')fail('bindingKey');
@@ -37,7 +37,11 @@ function create({key,scope,verifyReceipt,subtle=globalThis.crypto?.subtle,testOn
  }
  async function seal(packet,visits,{explicit=false}={}){
   if(explicit!==true)fail('bindingConfirmation');
-  const p=await prepare(packet,visits),bytes=new Uint8Array(await subtle.sign('HMAC',key,enc('ZSCORE-FENTON-BINDING-V1\0'+canonical(p.body))));
+  const p=await prepare(packet,visits);
+  // Initial identity correlation cannot be inferred from equal scientific fields.
+  // Only the trusted pre-dispatch local mapping may authorize a new seal.
+  if(typeof authorizeBinding!=='function'||await authorizeBinding(structuredClone(p.body))!==true)fail('bindingAuthorization');
+  const bytes=new Uint8Array(await subtle.sign('HMAC',key,enc('ZSCORE-FENTON-BINDING-V1\0'+canonical(p.body))));
   return {version:1,tag:btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
  }
  async function verify(packet,visits,seal){
