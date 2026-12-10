@@ -55,3 +55,7 @@ jobs:
       - name: Real Chrome isolated actual-form fixture
         if: matrix.node == 24
         run: node tools/fenton-preparation/browser-qualification.mjs
+
+      - name: Private PostgreSQL disposable quota qualification
+        if: matrix.node == 24
+        run: bash tools/fenton-preparation/quota-concurrency.sh
