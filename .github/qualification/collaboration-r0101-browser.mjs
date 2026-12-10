@@ -117,15 +117,18 @@ try{
  assert.equal(await ev('document.querySelectorAll("#collaboration-action-dialog .collab-clinical-check input:checked").length'),2);
  assert.match(await ev('document.querySelector("#collaboration-action-dialog [data-member-pending]").textContent'),/3/);
  stage='responsive locales';
- for(const width of [390,1440]){
+ for(const width of [360,390,1440]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
   for(const lang of ['fr','ar','en']){
    await invoke(lang=>window.panel.open(lang,document.querySelector('#open'),document.querySelector('#collaboration-page')),lang);
    const info=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog");return {lang:d.lang,dir:d.dir,width:d.getBoundingClientRect().width,inner:innerWidth,reason:d.querySelector("textarea[name=assignmentReason]").value,checked:d.querySelectorAll(".collab-clinical-check input:checked").length};})()');
    assert.equal(info.lang,lang);assert.equal(info.dir,lang==='ar'?'rtl':'ltr');assert.ok(info.width<=info.inner+1);assert.equal(info.reason,'Synthetic atomic service reason');assert.equal(info.checked,2);
+   const layout=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog"),g=d.querySelector(".collab-clinical-checks"),labels=[...g.querySelectorAll("label")],rects=labels.map(x=>x.getBoundingClientRect()),a=d.querySelector(".collab-clinical-heading-actions"),summary=d.querySelector(".collab-inline-clinical summary"),reset=a.querySelector(".collab-clinical-reset"),short=reset.querySelector(".collab-clinical-reset-short"),full=reset.querySelector(".collab-clinical-reset-full");return {count:labels.length,rows:new Set(rects.map(r=>Math.round(r.top))).size,overflow:g.scrollWidth>g.clientWidth+1,inlineHints:d.querySelectorAll(".collab-inline-clinical-content .hint").length,fields:d.querySelectorAll(".collab-batch-field select").length,info:!!a.querySelector(".collab-info"),reset:!reset.hidden,short:getComputedStyle(short).display!=="none",full:getComputedStyle(full).display!=="none",sameHeader:Math.abs(a.getBoundingClientRect().top-summary.getBoundingClientRect().top)<8,checkbox:labels[0].querySelector("input").getBoundingClientRect().width};})()');
+   assert.equal(layout.count,6);assert.equal(layout.inlineHints,0);assert.equal(layout.fields,2);assert.equal(layout.info,true);assert.equal(layout.reset,true);assert.equal(layout.short,width<=680);assert.equal(layout.full,width>680);assert.equal(layout.sameHeader,true);assert.equal(layout.overflow,false);assert.ok(layout.checkbox>=16&&layout.checkbox<=20);
+   if(width===1440)assert.equal(layout.rows,1,'desktop clinical permissions must occupy one line: '+lang);else assert.ok(layout.rows<=3,'compact mobile permissions: '+lang);
   }
  }
- console.log('PASS membership and permission drafts retained across tabs and six locale/viewport combinations');
+ console.log('PASS membership and permission drafts retained across tabs and nine locale/viewport combinations; compact clinical rows and controls verified');
  stage='atomic save and history';
  const writes=countName('collab_apply_member_edit_v2');
  await click('#collaboration-action-dialog [data-member-save]');

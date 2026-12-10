@@ -2458,21 +2458,44 @@ body:has(#import-toast:not([hidden])) .zscore-notice-stack,body:has(#update-noti
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-history-table tr:last-child td{border-block-end:0}
 @media(max-width:760px){:is(#collaboration-dialog,#collaboration-action-dialog) .collab-history-table{min-width:640px}}
 
-/* R0.101 — scoped member editor, explicit permissions within each service. */
-:is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide{width:min(900px,calc(100% - 24px));max-width:900px}
+/* R0.105 — compact member editor; scoped to the collaboration dialogs. */
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide{width:min(1080px,calc(100% - 24px));max-width:1080px}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-reason{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:54px;max-height:220px;resize:vertical;border:1px solid var(--control-line);border-radius:10px;background:var(--surface);color:var(--ink);padding:9px 12px;font:inherit;line-height:1.45}
-:is(#collaboration-dialog,#collaboration-action-dialog) .collab-inline-clinical{grid-column:1/-1;min-width:0;border-block-start:1px solid var(--line);margin-block-start:3px;padding-block-start:5px}
-:is(#collaboration-dialog,#collaboration-action-dialog) .collab-inline-clinical>summary{cursor:pointer;min-height:34px;display:list-item;padding:6px 4px;color:var(--accent);font-size:13px;font-weight:650;overflow-wrap:anywhere}
-:is(#collaboration-dialog,#collaboration-action-dialog) .collab-inline-clinical-content{display:grid;gap:8px;padding:5px 4px 4px;min-width:0}
-:is(#collaboration-dialog,#collaboration-action-dialog) .collab-inline-clinical-content>.hint{margin:0;line-height:1.4;font-size:12px}
-:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-checks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px 10px;align-items:start}
-:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check{display:flex;gap:7px;align-items:center;min-width:0;min-height:36px;padding:4px 2px;font-size:12px;line-height:1.35;cursor:pointer;color:var(--muted);overflow-wrap:anywhere}
-:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check:nth-child(-n+2){grid-column:span 2}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-form{grid-template-columns:minmax(0,1fr) minmax(180px,26%);align-items:start}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-form>.collab-field{align-self:stretch}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-form .collab-member-reason{min-height:120px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-form>.collab-member-edit-pair{grid-template-columns:minmax(0,1fr);gap:8px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-form .collab-member-edit-pair select{min-height:40px;padding:7px 9px;font-size:14px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-batch-row{grid-template-columns:minmax(0,1fr) minmax(125px,19%) minmax(125px,19%);align-items:end;gap:6px 10px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-batch-check{align-self:center}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-batch-field{display:grid;gap:3px;min-width:0;font-size:11px;font-weight:600;color:var(--ink)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-batch-field select{box-sizing:border-box;min-height:36px;height:36px;padding:5px 8px;font-size:12px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-section{grid-column:1/-1;min-width:0;position:relative;border-block-start:1px solid var(--line);margin-block-start:2px;padding-block-start:3px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-inline-clinical{min-width:0;margin:0;padding:0;border:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-inline-clinical>summary{cursor:pointer;box-sizing:border-box;min-height:32px;display:list-item;padding:6px 36px 6px 3px;padding-inline-start:3px;padding-inline-end:36px;color:var(--accent);font-size:13px;font-weight:650;overflow-wrap:anywhere}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-section:has(.collab-clinical-reset:not([hidden])) .collab-inline-clinical>summary{padding-inline-end:255px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-heading-actions{position:absolute;inset-block-start:3px;inset-inline-end:0;display:flex;align-items:center;gap:4px;max-width:100%}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-heading-actions>.collab-info>.collab-icon-button{width:28px;min-width:28px;height:28px;min-height:28px;padding:4px;margin:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-heading-actions>.collab-clinical-reset{min-height:28px;height:auto;font-size:11px;line-height:1.15;padding:5px 8px;white-space:nowrap}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-reset[hidden]{display:none!important}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-reset-short{display:none}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-inline-clinical-content{display:block;padding:0 3px 3px;min-width:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-checks{display:flex;flex-wrap:wrap;gap:0 12px;align-items:center}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check{display:flex;gap:5px;align-items:center;min-width:0;min-height:29px;padding:2px 0;font-size:12px;line-height:1.25;cursor:pointer;color:var(--muted);overflow-wrap:anywhere}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check.is-checked{color:var(--ink);font-weight:650}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check>input[type=checkbox]{appearance:auto;width:18px;height:18px;min-width:18px;min-height:18px;max-width:18px;flex:0 0 18px;margin:0;padding:0;accent-color:var(--accent)}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check:has(input:disabled){cursor:default}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-reset{justify-self:start}
-:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-reset[hidden]{display:none!important}
-@media(max-width:680px){:is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide{width:calc(100% - 16px);max-width:480px}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-checks{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check:nth-child(-n+2){grid-column:1/-1}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check{min-height:42px}}
-@media(max-width:340px){:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-checks{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:1000px){:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-checks{gap:0 10px}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check{white-space:nowrap}}
+@media(max-width:680px){
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide{width:calc(100% - 16px);max-width:480px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-form{grid-template-columns:minmax(0,1fr)}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-edit-form .collab-member-reason{min-height:54px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-batch-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 8px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-batch-row>.collab-batch-check{grid-column:1/-1;min-height:26px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 7px;align-items:start}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check{min-height:30px;gap:4px;font-size:11px;line-height:1.2}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-section:has(.collab-clinical-reset:not([hidden])) .collab-inline-clinical>summary{padding-inline-end:100px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-reset-full{display:none}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-reset-short{display:inline}
+}

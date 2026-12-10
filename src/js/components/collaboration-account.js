@@ -752,6 +752,7 @@ function safeAssignmentMatrixRows(rows){
     let previous=null;return rows.map(r=>{if(!r||!isUuid(r.id)||typeof r.name!=='string'||!r.name.trim()||Array.from(r.name).length>150||!Number.isSafeInteger(r.revision)||r.revision<0||!((r.revision===0&&r.role===null&&r.status===null)||(r.revision>0&&['manager','contributor','reader'].includes(r.role)&&['active','suspended','revoked'].includes(r.status)))||(previous!==null&&r.id.toLowerCase()<=previous))throw coded('invalid_response');previous=r.id.toLowerCase();if(r.archived!==undefined&&typeof r.archived!=='boolean')throw coded('invalid_response');return {id:previous,name:r.name,role:r.role,status:r.status,revision:r.revision,archived:r.archived===true};});
 }
 for(const [lang,copy] of Object.entries({"fr":{"memberDraftConfirm":"Enregistrer toutes les modifications d’adhésion, d’affectation et les habilitations explicitement sélectionnées ?","assignmentInfo":"Sélectionnez les services, leurs rôles, statuts et habilitations explicites. Décocher suspend une affectation existante. Le motif d’affectation couvre aussi les habilitations.","assignmentOwnerInfo":"Votre rôle de propriétaire est protégé. Sélectionnez les rôles, statuts et habilitations des services. Le motif d’affectation couvre aussi les habilitations.","clinicalDraftInvalid":"Vérifiez les habilitations : le membre et le service doivent être actifs, les permissions autorisées par les rôles et la lecture globale requise pour valider, exporter ou restaurer.","clinicalDraftReset":"Annuler les changements d’habilitation","clinicalDraftRevision":"Un changement de rôle ou de statut invalide les anciennes habilitations. Seules les cases explicitement sélectionnées seront enregistrées.","clinicalDraftInactive":"Les habilitations sont configurables pour une affectation active et un membre actif.","clinicalReasonShared":"Le motif de l’affectation s’applique également aux habilitations.","clinicalPending":"Habilitations modifiées"},"en":{"memberDraftConfirm":"Save all membership, assignment and explicitly selected clinical permission changes?","assignmentInfo":"Select services, roles, statuses and explicit permissions. Unchecking suspends an existing assignment. The assignment reason also covers permissions.","assignmentOwnerInfo":"Your ownership role is protected. Select service roles, statuses and permissions. The assignment reason also covers permissions.","clinicalDraftInvalid":"Check clinical permissions: membership and assignment must be active, permissions must fit the roles, and review, export or restore require read-all.","clinicalDraftReset":"Discard permission changes","clinicalDraftRevision":"Changing a role or status invalidates previous permissions. Only explicitly selected permissions will be saved.","clinicalDraftInactive":"Permissions can be configured for an active member and active assignment.","clinicalReasonShared":"The assignment reason also applies to permissions.","clinicalPending":"Permissions changed"},"ar":{"memberDraftConfirm":"هل تريد حفظ جميع تغييرات العضوية والتعيينات والصلاحيات السريرية المحددة صراحة؟","assignmentInfo":"حدد الخدمات والأدوار والحالات والصلاحيات الصريحة. إلغاء التحديد يعلق التعيين القائم. يشمل سبب التعيين الصلاحيات أيضًا.","assignmentOwnerInfo":"دور المالك محمي. حدد أدوار الخدمات وحالاتها وصلاحياتها. يشمل سبب التعيين الصلاحيات أيضًا.","clinicalDraftInvalid":"تحقق من الصلاحيات السريرية: يجب أن تكون العضوية والتعيين نشطين وأن تتوافق الصلاحيات مع الأدوار. تتطلب المراجعة والتصدير والاستعادة قراءة الجميع.","clinicalDraftReset":"إلغاء تغييرات الصلاحيات","clinicalDraftRevision":"تغيير الدور أو الحالة يبطل الصلاحيات السابقة. لا تُحفظ إلا الصلاحيات المحددة صراحة.","clinicalDraftInactive":"يمكن ضبط الصلاحيات لعضو نشط وتعيين نشط.","clinicalReasonShared":"ينطبق سبب التعيين أيضًا على الصلاحيات.","clinicalPending":"تم تعديل الصلاحيات"}}))Object.assign(labels[lang],copy);
+for(const [lang,copy] of Object.entries({"fr":{"memberStatusLabel":"Statut du membre","assignmentStatusLabel":"Statut de l’affectation","clinicalShortOwn":"Contributions propres","clinicalShortAll":"Toutes les contributions","clinicalShortReview":"Valider/refuser","clinicalEditorInfo":"Les habilitations sont configurables pour une affectation active et un membre actif. Le motif d’affectation s’applique aux habilitations. Pour les essais, utilisez uniquement des dossiers fictifs."},"en":{"memberStatusLabel":"Member status","assignmentStatusLabel":"Assignment status","clinicalShortOwn":"Own contributions","clinicalShortAll":"All contributions","clinicalShortReview":"Review/reject","clinicalEditorInfo":"Permissions can be configured for an active assignment and active member. The assignment reason also applies to permissions. Use only fictional records for tests."},"ar":{"memberStatusLabel":"حالة العضو","assignmentStatusLabel":"حالة التعيين","clinicalShortOwn":"المساهمات الخاصة","clinicalShortAll":"كل المساهمات","clinicalShortReview":"مراجعة/رفض","clinicalEditorInfo":"يمكن ضبط الصلاحيات لعضو نشط وتعيين نشط. ينطبق سبب التعيين أيضًا على الصلاحيات. استخدم سجلات وهمية فقط للاختبارات."}}))Object.assign(labels[lang],copy);
 const emptyClinicalPermissions=()=>Object.fromEntries(clinicalKeys.map(k=>[k,false]));
 function projectedClinicalCeilings(orgRole,serviceRole){
     return {read_own:true,read_all:!(serviceRole==='contributor'&&orgRole==='member'),contribute:['manager','contributor'].includes(serviceRole),review:serviceRole==='manager'||['owner','admin'].includes(orgRole),export:['owner','admin'].includes(orgRole),restore:['owner','admin'].includes(orgRole)};
@@ -943,9 +944,9 @@ class CollaborationAccountPanel{
         this.#placeBubble(tip,button);
         this.#infoTimer=setTimeout(()=>this.#hideInfo(),4000);
     }
-    #info(key,kind='info'){
+    #info(key,kind='info',suffix=''){
         const wrap=this.#el('span','','collab-info'),b=this.#el('button','','collab-icon-button');b.type='button';b.setAttribute('aria-label',this.#t(key));b.append(this.#glyph(kind));
-        const tip=this.#el('span',this.#t(key),'collab-info-tip');tip.setAttribute('role','tooltip');tip.id='collab-info-'+key;b.setAttribute('aria-describedby',tip.id);wrap.append(b,tip);
+        const tip=this.#el('span',this.#t(key),'collab-info-tip');tip.setAttribute('role','tooltip');tip.id='collab-info-'+key+(suffix?'-'+suffix:'');b.setAttribute('aria-describedby',tip.id);wrap.append(b,tip);
         b.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')this.#showInfo(wrap);});b.addEventListener('focus',()=>this.#showInfo(wrap));b.addEventListener('click',()=>this.#showInfo(wrap));b.addEventListener('blur',()=>{if(this.#activeInfo===wrap)this.#hideInfo();});return wrap;
     }
     #iconButton(parent,key,kind,fn){const b=this.#button(parent,key,fn);b.classList.add('collab-icon-button');b.replaceChildren(this.#glyph(kind));const caption=kind==='logout'?'exitTitle':kind==='plus'&&key==='createOrg'?'createShort':kind==='refresh'&&key==='refresh'?'refresh':null;if(caption){b.classList.add('collab-labeled-icon');b.append(this.#el('span',this.#t(caption)));}b.title=this.#t(kind==='logout'?'exitTitle':key);b.setAttribute('aria-label',this.#t(key));return b;}
@@ -1316,8 +1317,8 @@ class CollaborationAccountPanel{
         if(this.#org?.id!==org.id||this.#client.state.phase!=='ready'||this.#client.state.accountId!==account)throw coded('forbidden');
         this.#members=data.rows;this.#memberCursor=data.page;this.#memberTotal=data.total;this.#membersOpen=true;
     }
-    #memberSelect(form,key,options,current){
-        const label=this.#el('label',this.#t(key),'collab-field'),select=this.#el('select');
+    #memberSelect(form,key,options,current,labelKey=key){
+        const label=this.#el('label',this.#t(labelKey),'collab-field'),select=this.#el('select');
         select.name=key;select.required=true;
         for(const value of options){const option=this.#el('option',this.#t(value));option.value=value;select.append(option);}
         select.value=current;label.append(select);form.insertBefore(label,form.querySelector('button[type="submit"]'));
@@ -1453,16 +1454,17 @@ class CollaborationAccountPanel{
         input.addEventListener('input',()=>{update(input.value);grow();});wrap.append(label,input);form.append(wrap);requestAnimationFrame(()=>{if(input.isConnected)grow();});return input;
     }
     #inlineClinical(row,target,r){
-        const details=this.#el('details','','collab-inline-clinical'),summary=this.#el('summary',this.#t('clinical'));
+        const section=this.#el('div','','collab-clinical-section'),details=this.#el('details','','collab-inline-clinical'),summary=this.#el('summary',this.#t('clinical')),actions=this.#el('div','','collab-clinical-heading-actions');
+        const info=this.#info('clinicalEditorInfo','info',r.id),infoButton=info.querySelector('button'),infoTip=info.querySelector('.collab-info-tip');
         details.open=target.clinicalExpanded.has(r.id);details.append(summary);
         details.addEventListener('toggle',()=>{if(!details.isConnected)return;if(details.open)target.clinicalExpanded.add(r.id);else target.clinicalExpanded.delete(r.id);});
-        const content=this.#el('div','','collab-inline-clinical-content'),note=this.#el('p',this.#t('clinicalClosed'),'hint'),stateHint=this.#el('p','','hint'),grid=this.#el('div','','collab-clinical-checks');
-        content.append(note,stateHint,grid);details.append(content);row.append(details);
+        const content=this.#el('div','','collab-inline-clinical-content'),grid=this.#el('div','','collab-clinical-checks');
+        content.append(grid);details.append(content);section.append(details,actions);row.append(section);actions.append(info);
         const inputs=new Map();
         const paint=()=>{
             const p=memberClinicalProjection(target,r),draft=target.clinicalChanges.get(r.id),values={...p.baseline,...draft};
-            stateHint.textContent=!p.active?this.#t('clinicalDraftInactive'):p.reset?this.#t('clinicalDraftRevision'):this.#t('clinicalReasonShared');
-            summary.textContent=this.#t('clinical')+(!sameClinicalPermissions(values,p.baseline)?' · '+this.#t('clinicalPending'):'');
+            const help=this.#t('clinicalEditorInfo')+(p.reset?' '+this.#t('clinicalDraftRevision'):'');
+            infoTip.textContent=help;infoButton.setAttribute('aria-label',help);
             for(const [key,input] of inputs){input.checked=values[key];input.disabled=this.#busy||!p.active||(!p.ceilings[key]&&!values[key]);input.closest('label').classList.toggle('is-checked',input.checked);}
             reset.hidden=!draft;
         };
@@ -1475,9 +1477,10 @@ class CollaborationAccountPanel{
                 if(!Object.keys(edits).length)target.clinicalChanges.delete(r.id);else target.clinicalChanges.set(r.id,edits);
                 paint();this.#updateMemberDraft(target);
             });
-            inputs.set(key,input);label.append(input,this.#el('span',this.#t(key)));grid.append(label);
+            const shortKey={read_own:'clinicalShortOwn',read_all:'clinicalShortAll',review:'clinicalShortReview'}[key]??key;
+            input.setAttribute('aria-label',this.#t(key));label.title=this.#t(key);inputs.set(key,input);label.append(input,this.#el('span',this.#t(shortKey)));grid.append(label);
         }
-        const reset=this.#button(content,'clinicalDraftReset',()=>{target.clinicalChanges.delete(r.id);paint();this.#updateMemberDraft(target);});reset.classList.add('collab-clinical-reset');
+        const reset=this.#button(actions,'clinicalDraftReset',()=>{target.clinicalChanges.delete(r.id);paint();this.#updateMemberDraft(target);});reset.classList.add('collab-clinical-reset');reset.setAttribute('aria-label',this.#t('clinicalDraftReset'));reset.title=this.#t('clinicalDraftReset');reset.replaceChildren(this.#el('span',this.#t('clinicalDraftReset'),'collab-clinical-reset-full'),this.#el('span',this.#t('cancel'),'collab-clinical-reset-short'));
         paint();return paint;
     }
     #batchAssignments(body,target){
@@ -1490,9 +1493,10 @@ class CollaborationAccountPanel{
         for(const r of target.batch.rows){
             const row=this.#el('div','','collab-batch-row'),checkLabel=this.#el('label','','collab-batch-check'),check=this.#el('input');check.type='checkbox';check.disabled=this.#busy||r.archived;row.dataset.status=r.archived?'archived':r.status??'unassigned';const n=this.#el('span',r.name);n.dir='auto';if(r.archived){n.append(this.#el('small',' · '+this.#t('serviceArchived'),'hint'));check.title=this.#t('assignmentArchivedHelp');}checkLabel.append(check,n);row.append(checkLabel);
             const select=this.#el('select');select.setAttribute('aria-label',this.#t('serviceRole')+' — '+r.name);for(const key of ['reader','contributor','manager']){const opt=this.#el('option',this.#t(key));opt.value=key;select.append(opt);}
-            const state=this.#el('select');state.setAttribute('aria-label',this.#t('memberStatus')+' — '+r.name);
+            const state=this.#el('select');state.setAttribute('aria-label',this.#t('assignmentStatusLabel')+' — '+r.name);
             for(const key of (r.revision===0?['','active']:['active','suspended','revoked'])){const opt=this.#el('option',key?this.#t(key):this.#t('assignmentNone'));opt.value=key;state.append(opt);}
-            const prior=target.changes.get(r.id);state.value=prior?.status??r.status??'';check.checked=state.value==='active';select.value=prior?.role??r.role??'reader';select.disabled=check.disabled||!state.value;state.disabled=check.disabled;row.append(select,state);
+            const prior=target.changes.get(r.id);state.value=prior?.status??r.status??'';check.checked=state.value==='active';select.value=prior?.role??r.role??'reader';select.disabled=check.disabled||!state.value;state.disabled=check.disabled;
+            const roleField=this.#el('label',this.#t('serviceRole'),'collab-batch-field'),statusField=this.#el('label',this.#t('assignmentStatusLabel'),'collab-batch-field');roleField.append(select);statusField.append(state);row.append(roleField,statusField);
             let paintClinical=()=>{};
             const sync=()=>{check.checked=state.value==='active';select.disabled=check.disabled||!state.value;const next=state.value||null;const role=select.value;
                 if(!next||next===r.status&&role===r.role)target.changes.delete(r.id);else target.changes.set(r.id,{service_id:r.id,role,status:next,expected_revision:r.revision});paintClinical();update();};
@@ -1519,7 +1523,7 @@ class CollaborationAccountPanel{
         const form=this.#el('form','','collab-form collab-member-edit-form');body.append(form);
         this.#memberReason(form,'reason',target.reason,value=>target.reason=value);
         this.#memberSelect(form,'memberRole',canEdit.roles,target.draftRole);
-        this.#memberSelect(form,'memberStatus',canEdit.statuses,target.draftStatus);
+        this.#memberSelect(form,'memberStatus',canEdit.statuses,target.draftStatus,'memberStatusLabel');
         const roleRow=this.#el('div','','collab-member-edit-pair'),roleInput=form.elements.namedItem('memberRole'),statusInput=form.elements.namedItem('memberStatus');roleInput.parentElement.before(roleRow);roleRow.append(roleInput.parentElement,statusInput.parentElement);
         roleInput.addEventListener('change',()=>{target.draftRole=roleInput.value;this.#updateMemberDraft(target);});statusInput.addEventListener('change',()=>{target.draftStatus=statusInput.value;this.#updateMemberDraft(target);});
         form.addEventListener('submit',e=>{e.preventDefault();this.#saveMemberDraft(target);});
