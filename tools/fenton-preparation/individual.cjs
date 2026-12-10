@@ -2,6 +2,7 @@
 const {normalize,fromWeeks,decimal,keys,token,fail}=require('./contract.cjs');
 // Exact decimal scaling by a power of ten. No floating-point rounding or unit guessing.
 function scale(value,places){
+  if(!Number.isSafeInteger(places)||places<0||places>3)fail('unit');
   decimal(value,{positive:true});
   const [whole,fraction='']=value.split('.'),digits=whole+fraction,point=whole.length+places;
   const shifted=point>=digits.length?digits+'0'.repeat(point-digits.length):digits.slice(0,point)+'.'+digits.slice(point);

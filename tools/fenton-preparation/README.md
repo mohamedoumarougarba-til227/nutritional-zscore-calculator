@@ -45,3 +45,5 @@ F02–F03: harden contract with official age/measurement semantics, design durab
 - Tests: `node --test tools/fenton-preparation/*.test.cjs`. No real Fenton requests; no changes to existing engines or collaboration.
 
 - `individual.cjs`: exact power-of-ten unit conversion, separate Birthsize/elapsed/PMA input pathways and cryptographically generated IDs required at the future client boundary (tokenFactory injected; no patient identifiers accepted). `form-view.cjs`: isolated FR/EN/AR entry fragment using real WorkspaceApp classes, no form submission, calculation and CSV action disabled. This is a visual proposal, not a public integration or a browser-qualified UI.
+
+The complete synthetic longitudinal and mixed web-export fixtures are checked against the observed December 2026 examples (not live API validation); the observed delta -0.190 is preserved rather than recomputed from rounded Z-scores. Native CI also rebuilds the inherited release only in its disposable checkout, then runs the original public suite and package checks. No public allowlist or deployed configuration is changed.

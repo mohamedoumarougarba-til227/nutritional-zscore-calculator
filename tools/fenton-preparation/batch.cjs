@@ -27,7 +27,7 @@ function plan(input,{serialize,maxBytes,maxPackets=1000}={}){
 // Local execution ledger, no persistent retries. Uncertain submissions require an explicit resolution.
 function ledger(packets){
   const states=packets.map(p=>({ordinal:p.ordinal,state:'pending'}));
-  const transitions={pending:['sending','cancelled'],sending:['complete','failed','uncertain'],complete:[],failed:[],uncertain:[],cancelled:[]};
+  const transitions={pending:['sending','cancelled'],sending:['complete','failed','uncertain','cancelled'],complete:[],failed:[],uncertain:[],cancelled:[]};
   return Object.freeze({
     transition(ordinal,next){const s=states[ordinal];if(!s||!transitions[s.state].includes(next))fail('packetTransition');s.state=next;},
     snapshot(){return states.map(s=>({...s}));},

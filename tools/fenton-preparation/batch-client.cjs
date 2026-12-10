@@ -30,7 +30,7 @@ function createRunner({send,timeoutMs,schedule,appVersion='5.15.0'}={}){
       if(options.signal?.aborted){state.cancelPending();break;}
       state.transition(p.ordinal,'sending');
       const outcome=await attempt({dispatch:()=>send(p.request,p.body,{signal:options.signal}),schedule,timeoutMs,signal:options.signal});
-      if(outcome.state!=='complete'){state.transition(p.ordinal,outcome.state==='failed'?'failed':'uncertain');state.cancelPending();break;}
+      if(outcome.state!=='complete'){state.transition(p.ordinal,outcome.state==='failed'?'failed':outcome.state==='cancelled'?'cancelled':'uncertain');state.cancelPending();break;}
       let result;try{result=validate(p.request,outcome.value,{source:'simulated',referenceVersion:null,apiVersion:null,appVersion});}
       catch(_){state.transition(p.ordinal,'failed');state.cancelPending();break;}
       state.transition(p.ordinal,'complete');completed.push({ordinal:p.ordinal,result});
