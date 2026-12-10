@@ -172,13 +172,13 @@ try{
  assert.deepEqual(await apply('validated'),['0','0','0','0','0']);
  assert.equal(errors.length,0,JSON.stringify(errors.slice(0,5)));
  const ui=await ev('(()=>{const f=document.querySelector(".collab-activity-filters"),r=[...f.querySelectorAll(".collab-field")].map(x=>x.getBoundingClientRect());return {rows:new Set(r.map(x=>Math.round(x.top))).size,fields:r.length,nav:document.querySelectorAll(".collab-service-tabs button").length,professional:document.querySelector("#collaboration-dialog").classList.contains("collab-professional"),date:document.querySelector("[data-collab-date]").dataset.collabDate};})()');
- assert.equal(ui.rows,1);assert.equal(ui.fields,4);assert.ok(ui.nav>=3);assert.equal(ui.professional,true);assert.equal(ui.date,'iso');
+ assert.equal(ui.rows,1);assert.equal(ui.fields,4);assert.ok(ui.nav>=3);assert.equal(ui.professional,true);assert.equal(ui.date,'iso');assert.equal(await ev('document.querySelectorAll("#collaboration-dialog .collab-org-tabs").length'),1);assert.ok(await ev('!!document.querySelector(".collab-list-panel")&&!!document.querySelector(".collab-org-detail>.collab-service-tabs")'));
  console.log('PASS real service workspace, organization activity, exact positive and zero activity filters and compact filter row');
  stage='professional notification, backup and lot modal layout';
- await click('[data-workspace-pane=notifications]');await wait('!!document.querySelector(".collab-professional-panel .collab-workspace-table-wrap")&&!!document.querySelector(".collab-professional-panel .collab-metric-grid")','notifications table');
- await click('[data-workspace-pane=backup]');await wait('!!document.querySelector(".collab-backup-export")&&!!document.querySelector(".collab-backup-restore")','backup sections');
- await textClick('.collab-professional-panel button',['My restore receipts','Restore receipts']);await wait('!!document.querySelector(".collab-backup-receipts .collab-history-table")','receipt table');
- await click('[data-workspace-pane=lots]');await wait('!!document.querySelector(".collab-lot-modal")','lot creation dialog');
+ await click('[data-workspace-pane=notifications]');await wait('!!document.querySelector("[data-workspace-pane=notifications][aria-pressed=true]")&&!document.querySelector("[data-workspace-pane=notifications]:disabled")&&!!document.querySelector(".collab-professional-panel .collab-workspace-table-wrap")','notifications table');
+ await click('[data-workspace-pane=backup]');await wait('!!document.querySelector("[data-workspace-pane=backup][aria-pressed=true]")&&!document.querySelector("[data-workspace-pane=backup]:disabled")&&!!document.querySelector(".collab-backup-export")&&!!document.querySelector(".collab-backup-restore")','backup sections');
+ await textClick('.collab-professional-panel button',['My restore receipts','Restore receipts']);await wait('!!document.querySelector(".collab-backup-receipts .collab-history-table")&&!document.querySelector("[data-workspace-pane=backup]:disabled")','receipt table');
+ await click('[data-workspace-pane=lots]');await wait('!!document.querySelector(".collab-lot-modal")&&!!document.querySelector("[data-workspace-pane=lots][aria-pressed=true]")&&!document.querySelector("[data-workspace-pane=lots]:disabled")','lot creation dialog');
  await click('.collab-workspace-section-title button.primary');await wait('document.querySelector(".collab-lot-modal").open','lot modal opened');
  await textClick('.collab-lot-modal button',['Cancel']);assert.equal(await ev('document.querySelector(".collab-lot-modal").open'),false);
  console.log('PASS actual notifications, backup/receipt sections and lot creation modal without production writes');
@@ -221,7 +221,7 @@ try{
  assert.equal(responses.slice(readStart).filter(r=>r.method==='POST'&&banned.some(k=>r.path.endsWith('/'+k))).length,0,'member triggered administrative reads');
  await pane('services');await click('.collab-service-card .collab-service-actions button.primary');
  await wait('!!document.querySelector("[data-workspace-pane=activity]")','manager workspace');
- assert.equal(await ev('document.querySelectorAll("[data-workspace-pane=backup]").length'),0);
+ assert.equal(await ev('document.querySelectorAll("[data-workspace-pane=backup]").length'),0);assert.equal(await ev('document.querySelectorAll("#collaboration-dialog .collab-org-tabs").length'),1);assert.ok(await ev('!!document.querySelector(".collab-my-invitations")'));
  assert.equal(errors.length,0,JSON.stringify(errors.slice(-5)));
  console.log('PASS ordinary member actual browser: Services and Activity only, no administrative preload, date preference and scoped workspace');
  console.log('RESULT R0.106 browser qualification PASS');

@@ -2574,3 +2574,21 @@ body:has(#import-toast:not([hidden])) .zscore-notice-stack,body:has(#update-noti
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-table td:last-child .btn{min-height:28px;padding:3px 7px;font-size:11px}
 @media(max-width:1100px){:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-dashboard>.collab-metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-dashboard>.collab-org-workload-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:680px){:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-dashboard>.collab-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-dashboard .collab-workspace-period{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-dashboard .collab-workspace-period>.btn{grid-column:1/-1;justify-self:start}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-org-activity-dashboard .collab-metric{padding:5px 6px}}
+
+/* R0.108 — effective permissions and shared contextual navigation. */
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-check[hidden],:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-checks[hidden],:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-preset[hidden],:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-unavailable[hidden]{display:none!important}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-unavailable{font-size:11px;line-height:1.35;padding-block:4px;color:var(--muted)}
+#collaboration-dialog.collab-professional .collab-split-layout{align-items:start;min-height:0;height:auto}
+#collaboration-dialog.collab-professional .collab-detail-host,#collaboration-dialog.collab-professional .collab-list-panel{overflow:visible;height:auto;max-height:none}
+#collaboration-dialog.collab-professional .collab-org-detail{min-height:0}
+#collaboration-dialog .collab-org-tabs.collab-service-tabs{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0;gap:4px;margin-block-end:10px;background:transparent;overflow-x:auto}
+#collaboration-dialog .collab-org-tabs.collab-service-tabs>.btn{border:0;border-bottom:2px solid transparent;border-radius:7px 7px 0 0;min-height:44px;padding:8px 10px;font-size:12px}
+#collaboration-dialog .collab-org-tabs.collab-service-tabs>.btn[aria-pressed=true]{border-bottom-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+#collaboration-dialog .collab-org-tabs.collab-service-tabs>.collab-workspace-return{border-inline-end:1px solid var(--line);border-radius:0;margin-inline-end:4px;color:var(--muted)}
+#collaboration-dialog .collab-professional-body{min-width:0;display:grid;gap:8px}
+#collaboration-dialog .collab-professional-heading{padding:4px 0 8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+#collaboration-dialog .collab-professional-heading .collab-workspace-identity{min-width:0;display:grid;gap:3px}
+#collaboration-dialog .collab-professional-heading .collab-workspace-identity>strong{font-size:16px;overflow-wrap:anywhere}
+#collaboration-dialog .collab-professional-heading .collab-workspace-roles{font-size:11px}
+#collaboration-dialog .collab-professional-panel>.collab-workspace-card{border-radius:8px;padding:10px}
+@media(max-width:760px){#collaboration-dialog .collab-org-tabs.collab-service-tabs>.btn{min-height:49px;padding:5px 8px;flex-direction:column;gap:3px;font-size:11px}#collaboration-dialog .collab-professional-heading .collab-workspace-identity>strong{font-size:14px}}
