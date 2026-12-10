@@ -1,4 +1,4 @@
--- Candidate migration installed ONLY in isolated qualification.
+-- Qualified self-service cancellation of an exact pending email-change request. No account mutation occurs on installation.
 CREATE FUNCTION zscore_private.cancel_my_email_change(expected_current text, expected_pending text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
 AS $$
