@@ -769,7 +769,7 @@ function collaborationTimestamp(value,lang,format,zone='system',withTime=true){
     const offset=Math.round((Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second)-(date.getTime()-date.getMilliseconds()))/60000),abs=Math.abs(offset),pad=n=>String(n).padStart(2,'0');
     return day+' '+p.hour+':'+p.minute+' UTC'+(offset<0?'-':'+')+pad(Math.floor(abs/60))+':'+pad(abs%60);
 }
-// Normalized geometry; the last positive segment closes the ring exactly.
+// Normalized geometry; the last positive segment closes the distribution exactly.
 function collaborationStatusSegments(counts){
     if(!Array.isArray(counts)||!counts.every(n=>Number.isSafeInteger(n)&&n>=0))throw coded('invalid_response');
     const total=counts.reduce((a,n)=>a+n,0);
@@ -3428,15 +3428,15 @@ class CollaborationAccountPanel{
         else{const [rows,report]=await this.#client.rpcReadGroup([['collab_service_catalog',{target_org:org.id,after_id:after,page_size:PAGE}],['collab_organization_management_overview',params]]);page=safeRows(rows,'service');raw=report;}
         const result=safeOrganizationOverview(raw,params,account,page);
         if(!current())throw coded('forbidden');
-        this.#orgActivity={org,page,catalog,after,account,period:{...period},result,summaryExpanded:old?.org===org?old.summaryExpanded:false};
+        this.#orgActivity={org,page,catalog,after,account,period:{...period},result};
     }
-    #activityDonut(counts,tones){
-        const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
-        svg.classList.add('collab-activity-donut');svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
-        const circle=()=>{const c=document.createElementNS(ns,'circle');c.setAttribute('cx','50');c.setAttribute('cy','50');c.setAttribute('r','38');c.setAttribute('pathLength','100');c.setAttribute('fill','none');c.setAttribute('stroke-width','17');svg.append(c);return c;};
-        circle().classList.add('collab-activity-donut-track');
-        for(const p of collaborationStatusSegments(counts)){const c=circle();c.classList.add('collab-activity-donut-part');c.dataset.tone=tones[p.index];c.setAttribute('stroke-dasharray',p.length+' '+(100-p.length));c.setAttribute('stroke-dashoffset',String(-p.start));c.setAttribute('transform','rotate(-90 50 50)');}
-        return svg;
+    #activityStatusBar(counts,tones){
+        const graph=this.#el('div','','collab-activity-status-track');
+        graph.setAttribute('aria-hidden','true');
+        for(const p of collaborationStatusSegments(counts)){
+            const part=this.#el('span','','collab-activity-status-part');part.dataset.tone=tones[p.index];part.style.flexGrow=String(p.length);graph.append(part);
+        }
+        return graph;
     }
     #organizationActivityView(body,org){
         const section=this.#el('section','','card collab-org-activity-dashboard');body.append(section);
@@ -3449,7 +3449,7 @@ class CollaborationAccountPanel{
         const workload=[['orgActivityShortContributions','contributions'],['managementLots','lots'],['managementSubmitted','submitted'],['managementCorrection','correction'],['managementValidated','validated'],['managementRefused','refused'],['managementArchived','archived'],['orgActivityShortTransfers','pending_transfers']];
         const number=(m,f)=>f==='resubmissions'?m.submissions-m.first_submissions:m[f];
         const pairs=(m,keys)=>keys.map(([k,f])=>[k,number(m,f)]);
-        const metadata=this.#el('details','','collab-activity-context');metadata.open=!!a.summaryExpanded;const summary=this.#el('summary',this.#t('activityOrgContext'));metadata.append(summary);metadata.addEventListener('toggle',()=>{if(metadata.isConnected)a.summaryExpanded=metadata.open;});
+        const metadata=this.#el('section','','collab-activity-context');this.#sectionTitle(metadata,'activityOrgContext');
         const metaGrid=this.#metrics(metadata,[['orgActivityServiceAccess',fmt(v.accessible_services)+' / '+fmt(v.total_services)],['activityContextMembers',v.active_members],['managementInvites',v.pending_invitations],...(v.metrics?[['orgActivityShortEligible',v.eligible_people],['orgActivityShortZero',v.zero_people]]:[])]);metaGrid.classList.add('collab-activity-context-grid');for(const [i,cell] of [...metaGrid.children].entries()){const icon=this.#glyph(['folder','people','mail','avatar','clipboard'][i]);icon.classList.add('collab-activity-context-icon');cell.prepend(icon);}
         if(v.metrics){
             const events=this.#metrics(section,pairs(v.metrics,activity));events.classList.add('collab-activity-event-grid');events.setAttribute('aria-label',this.#t('activityPeriodTitle'));
@@ -3461,7 +3461,7 @@ class CollaborationAccountPanel{
             const distribution=this.#el('section','','collab-activity-status-chart');distribution.append(this.#el('h4',this.#t('activityStatusSplit')));current.append(distribution);
             const states=workload.filter(([,k])=>['submitted','correction','validated','refused','archived'].includes(k)),total=v.metrics.contributions;
             const tones=['info','warning','success','danger','neutral'],counts=states.map(([,key])=>v.metrics[key]);
-            distribution.append(this.#activityDonut(counts,tones));
+            distribution.append(this.#activityStatusBar(counts,tones));
             const legend=this.#el('ul','','collab-activity-status-legend');distribution.append(legend);
             const percentage=new Intl.NumberFormat(this.#lang,{style:'percent',maximumFractionDigits:1});
             for(const [i,[label,key]] of states.entries()){const n=v.metrics[key],li=this.#el('li'),dot=this.#el('span','','collab-activity-status-dot');dot.dataset.tone=tones[i];dot.setAttribute('aria-hidden','true');li.append(dot,this.#el('span',this.#t(label)),this.#el('strong',fmt(n)+(total?' ('+percentage.format(n/total)+')':'')));legend.append(li);}
