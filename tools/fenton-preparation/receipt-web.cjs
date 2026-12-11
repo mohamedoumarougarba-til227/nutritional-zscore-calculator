@@ -41,20 +41,37 @@ async function createVerifier({manifest,rootKey,subtle=globalThis.crypto?.subtle
  const fingerprint=hex(await subtle.digest('SHA-256',enc(canonical(m))));
  if(await registry.accept({epoch:m.epoch,fingerprint})!==true)fail('manifestRollback');
  const trusted=new Map(m.keys.map(k=>[k.kid,k]));
- return async (envelope,receipt)=>{
+ // Detailed states are for the isolated trust UI. Unknown is not revoked.
+ const state=s=>({state:s});
+ async function inspect(envelope,receipt){
+  let e,r;
   try{
-   // Snapshot before awaits: never verify one object and consume a mutated one.
-   const e=validateEnvelope(structuredClone(envelope)),r=structuredClone(receipt),t=now();
+   e=validateEnvelope(structuredClone(envelope));r=structuredClone(receipt);
    keys(r,['version','kid','issuedAt','digest','signature']);
-   if(!validTime(t)||t<m.issuedAt||t>=m.expiresAt||r.version!==1||!kid(r.kid)||!validTime(r.issuedAt)||r.issuedAt>t||!/^[a-f0-9]{64}$/.test(r.digest))return null;
-   const cur=await registry.current();if(cur?.epoch!==m.epoch||cur.fingerprint!==fingerprint)return null;
-   const k=trusted.get(r.kid);if(!k||k.status==='revoked'||r.issuedAt<k.notBefore||r.issuedAt>=k.notAfter)return null;
-   if(await digest(e,subtle)!==r.digest)return null;
+   if(r.version!==1||!kid(r.kid)||!validTime(r.issuedAt)||!/^[a-f0-9]{64}$/.test(r.digest))return state('integrity-compromised');
+   unbase(r.signature,64);
+  }catch(_){return state('integrity-compromised');}
+  try{
+   const t=now();
+   if(!validTime(t)||t<m.issuedAt)return state('verification-unavailable');
+   if(t>=m.expiresAt)return state('trust-expired');
+   const cur=await registry.current();
+   if(cur?.epoch!==m.epoch||cur.fingerprint!==fingerprint)return state('verification-unavailable');
+   if(r.issuedAt>t)return state('integrity-compromised');
+   if(await digest(e,subtle)!==r.digest)return state('integrity-compromised');
+   const k=trusted.get(r.kid);
+   if(!k)return state('verification-unavailable');
+   if(r.issuedAt<k.notBefore||r.issuedAt>=k.notAfter)return state('integrity-compromised');
    const {signature,...body}=r;
-   if(!await verifySignature(subtle,k.raw,signature,'ZSCORE-FENTON-RECEIPT-V1',body))return null;
-   const latest=await registry.current();if(latest?.epoch!==m.epoch||latest.fingerprint!==fingerprint||now()>=m.expiresAt)return null;
-   return {envelope:e,receipt:r,manifestEpoch:m.epoch};
-  }catch(_){return null;}
- };
+   if(!await verifySignature(subtle,k.raw,signature,'ZSCORE-FENTON-RECEIPT-V1',body))return state('integrity-compromised');
+   const latest=await registry.current(),finalTime=now();
+   if(!validTime(finalTime)||finalTime<m.issuedAt||finalTime<r.issuedAt||latest?.epoch!==m.epoch||latest.fingerprint!==fingerprint)return state('verification-unavailable');
+   if(finalTime>=m.expiresAt)return state('trust-expired');
+   if(k.status==='revoked')return state('key-revoked');
+   return {state:'verified',value:{envelope:e,receipt:r,manifestEpoch:m.epoch}};
+  }catch(_){return state('verification-unavailable');}
+ }
+ const verify=async (envelope,receipt)=>(await inspect(envelope,receipt)).value??null;
+ return Object.freeze(Object.assign(verify,{inspect}));
 }
 module.exports={canonical,digest,createVerifier,verifyManifest,message,unbase,hex};

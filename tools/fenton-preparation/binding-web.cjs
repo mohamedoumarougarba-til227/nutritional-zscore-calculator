@@ -19,7 +19,7 @@ function validateMapping(e,b,visits){
   byVisit.delete(l.visitId);expected.delete(l.observationId);
  }
 }
-function create({key,scope,verifyReceipt,authorizeBinding,subtle=globalThis.crypto?.subtle,testOnly=false}={}){
+function create({key,scope,verifyReceipt,authorizeBinding,verifyOrigin,authorizeRestore,subtle=globalThis.crypto?.subtle,testOnly=false}={}){
  if(testOnly!==true)fail('bindingDisabled');
  token(scope);
  if(!subtle||key?.type!=='secret'||key.extractable!==false||key.algorithm?.name!=='HMAC'||key.algorithm.hash?.name!=='SHA-256'||!key.usages.includes('sign')||!key.usages.includes('verify')||typeof verifyReceipt!=='function')fail('bindingKey');
@@ -41,17 +41,52 @@ function create({key,scope,verifyReceipt,authorizeBinding,subtle=globalThis.cryp
   // Initial identity correlation cannot be inferred from equal scientific fields.
   // Only the trusted pre-dispatch local mapping may authorize a new seal.
   if(typeof authorizeBinding!=='function'||await authorizeBinding(structuredClone(p.body))!==true)fail('bindingAuthorization');
+  return sealPrepared(p);
+ }
+ async function sealPrepared(p){
   const bytes=new Uint8Array(await subtle.sign('HMAC',key,enc('ZSCORE-FENTON-BINDING-V1\0'+canonical(p.body))));
+  // A trust transition while waiting for authorization or crypto must not yield a seal.
+  const fresh=await verifyReceipt(p.verified.envelope,p.verified.receipt);
+  if(!fresh||await digest(fresh.envelope,subtle)!==p.body.packetDigest)fail('receiptUnverified');
   return {version:1,tag:btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+ }
+ // No origin key export, no implicit identity match, no archive-supplied trust root.
+ // Separate trusted interfaces are fixtures, not a production cross-device authority.
+ async function restore(packet,visits,{sourceScope,originProof,explicit=false}={}){
+  if(explicit!==true)fail('bindingConfirmation');
+  token(sourceScope);
+  if(typeof originProof!=='string'||!originProof.length||originProof.length>4096||typeof verifyOrigin!=='function'||typeof authorizeRestore!=='function')fail('restoreAuthority');
+  const p=await prepare(packet,visits);
+  const source={version:1,scope:sourceScope,packetDigest:p.body.packetDigest,binding:structuredClone(p.binding)};
+  if(await verifyOrigin(structuredClone(source),originProof)!==true)fail('restoreOrigin');
+  const target=structuredClone(p.body);
+  if(await authorizeRestore({version:1,source:structuredClone(source),target:structuredClone(target)})!==true)fail('restoreAuthorization');
+  const seal=await sealPrepared(p);
+  return {scope,packet:{envelope:p.verified.envelope,receipt:p.verified.receipt,binding:p.binding},seal};
  }
  async function verify(packet,visits,seal){
   try{
    keys(seal,['version','tag']);const s=structuredClone(seal);if(s.version!==1)return null;
    const p=await prepare(packet,visits);
    if(!await subtle.verify('HMAC',key,unbase(s.tag,32),enc('ZSCORE-FENTON-BINDING-V1\0'+canonical(p.body))))return null;
+   const fresh=await verifyReceipt(p.verified.envelope,p.verified.receipt);
+   if(!fresh||fresh.receipt.digest!==p.verified.receipt.digest)return null;
    return {envelope:p.verified.envelope,receipt:p.verified.receipt,binding:p.binding};
   }catch(_){return null;}
  }
- return Object.freeze({seal,verify});
+ async function inspect(packet,visits,seal){
+  // Never infer revocation from a failed generic verification.
+  let p,v,s;
+  try{p=structuredClone(packet);v=structuredClone(visits);s=structuredClone(seal);}catch(_){return {state:'association-unverified'};}
+  if(typeof verifyReceipt.inspect!=='function')return {state:'verification-unavailable'};
+  const status=await verifyReceipt.inspect(p?.envelope,p?.receipt);
+  if(status.state!=='verified')return {state:status.state};
+  if(!await verify(p,v,s)){
+   const fresh=await verifyReceipt.inspect(p.envelope,p.receipt);
+   return {state:fresh.state==='verified'?'association-unverified':fresh.state};
+  }
+  return {state:'verified'};
+ }
+ return Object.freeze({seal,verify,restore,inspect});
 }
 module.exports={create};
