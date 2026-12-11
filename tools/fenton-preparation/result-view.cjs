@@ -14,7 +14,7 @@ function model(input,result){
   const rowsById=new Map(clean.rows.map(r=>[r.observationId,r])),rows=[];
   request.infants.forEach((infant,i)=>infant.observations.forEach((o,j)=>{
     const row=rowsById.get(o.observationId);
-    for(const [measure,m] of Object.entries(row.metrics))rows.push({infant:i+1,observation:j+1,ageDays:o.ageDays,measure,value:o.measures[measure],z:m.z,percentile:m.percentile,delta:m.delta??null});
+    for(const [measure,m] of Object.entries(row.metrics))rows.push({infant:i+1,observation:j+1,ageDays:o.ageDays,sex:infant.sex,birthGestationalDays:request.mode==='birthsize'?o.ageDays:infant.birthGestationalDays??null,measure,value:o.measures[measure],z:m.z,percentile:m.percentile,delta:m.delta??null});
   }));
   return {mode:clean.mode,provenance:clean.provenance,rows};
 }

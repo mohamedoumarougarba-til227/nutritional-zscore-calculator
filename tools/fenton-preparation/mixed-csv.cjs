@@ -30,12 +30,12 @@ function build(entries,{verify,testOnly=false}={}){
   if(!testOnly&&(m.provenance.source!=='official'||typeof verify!=='function'||verify(item.input,item.result)!==true))fail('exportUnverified');
   // Group validated rows by one observation; no fabricated WHO/BMI/classification fields.
   const groups=new Map();
-  for(const r of m.rows){const k=r.infant+'/'+r.observation;if(!groups.has(k))groups.set(k,{ageDays:r.ageDays,measures:{}});groups.get(k).measures[r.measure]=r;}
+  for(const r of m.rows){const k=r.infant+'/'+r.observation;if(!groups.has(k))groups.set(k,{ageDays:r.ageDays,sex:r.sex,birthGestationalDays:r.birthGestationalDays,measures:{}});groups.get(k).measures[r.measure]=r;}
   for(const g of groups.values()){
    const row=header.map(()=>quote(''));
    function put(k,v){if(!index.has(k))fail('mixedExportSchema');row[index.get(k)]=quote(v);}
    put('reference_family','FENTON2025');put('growth_profile','fenton');put('status',testOnly?'SIMULATION_NOT_CLINICAL':'external-result');
-   put('reference',m.provenance.referenceVersion??'unknown');put('engineVersion','');put('postmenstrual_days',g.ageDays);
+   put('reference',m.provenance.referenceVersion??'unknown');put('engineVersion','');put('gender',g.sex);if(m.mode==='growth')put('postmenstrual_days',g.ageDays);if(g.birthGestationalDays!==null){put('birth_gestation_days',g.birthGestationalDays);put('gestational_age_weeks',Math.floor(g.birthGestationalDays/7));put('gestational_age_days',g.birthGestationalDays%7);}
    const p=m.provenance,ms=g.measures;
    const extension=[quote(m.mode),num(String(g.ageDays)),quote(p.referenceVersion),quote(p.apiVersion),quote(p.appVersion),quote(testOnly?'SIMULATION_NOT_CLINICAL':p.source),
     num(ms.weightG?.value),num(ms.lengthCm?.value),num(ms.headCm?.value),...['weightG','lengthCm','headCm'].flatMap(k=>[num(ms[k]?.z),num(ms[k]?.percentile),num(ms[k]?.delta)])];

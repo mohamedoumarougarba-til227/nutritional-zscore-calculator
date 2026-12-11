@@ -15,8 +15,8 @@ for f in sorted(p.glob("*.html")):
             assert -1<=x0<=x1<=w+1 and -1<=y0<=y1<=h+1,(f,word.text,x0,y0,x1,y1,w,h)
             count+=1
     text=" ".join("".join(word.itertext()) for word in root.findall(".//{*}word"))
+    assert "-0.4150" in text and "-0.190" in text,(f,"missing sign or precision")
     if not f.name.startswith("ar"):
-        assert "0.4150" in text and "0.190" in text,(f,"missing precision")
         assert "SIMULATION" in text,(f,"missing simulation marker")
     images=list(p.glob(f.stem+"-*.png"))
     assert len(images)==2 and all(im.stat().st_size>3000 for im in images),f
