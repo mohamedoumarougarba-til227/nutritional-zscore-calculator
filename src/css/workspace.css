@@ -2845,3 +2845,27 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 #collaboration-dialog .collab-directory-filter-popover .collab-member-search-form>:nth-child(-n+2),#collaboration-dialog .collab-filter-actions{grid-column:1/-1}
 #collaboration-dialog .collab-filter-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
 @media(max-width:380px){#collaboration-dialog .collab-directory-filter-popover .collab-member-search-form{grid-template-columns:minmax(0,1fr)}#collaboration-dialog .collab-filter-actions>.btn{flex:1 1 auto}}
+
+/* R0.117 — compact member toolbar and directory tab on narrow screens */
+.collab-directory-label-short{display:none}
+#collaboration-dialog .collab-filter-actions{justify-content:flex-end;flex-wrap:nowrap}
+#collaboration-dialog .collab-filter-actions>.btn{width:auto;flex:0 1 auto;min-width:0;white-space:normal}
+@media(max-width:760px){
+ #collaboration-dialog .collab-directory-label-wide{display:none}
+ #collaboration-dialog .collab-directory-label-short{display:inline}
+ #collaboration-dialog .collab-members-area .collab-section-heading{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+ #collaboration-dialog .collab-members-area .collab-members-heading{display:flex;align-items:center;flex-wrap:nowrap;gap:4px;white-space:nowrap;overflow:visible;text-overflow:clip;flex:1 1 auto;min-width:0;font-size:12px}
+ #collaboration-dialog .collab-members-heading .collab-count-pill{flex:none;min-width:18px;min-height:18px;padding:1px 4px}
+ #collaboration-dialog .collab-member-head-actions{flex:0 0 auto;flex-wrap:nowrap;gap:5px;min-width:0}
+ #collaboration-dialog .collab-member-head-actions>.btn{box-sizing:border-box;margin:0;flex:none;min-height:40px;height:40px;white-space:nowrap}
+ #collaboration-dialog .collab-member-head-actions>.collab-filter-trigger{position:relative;width:40px;min-width:40px;padding:7px;justify-content:center;gap:0}
+ #collaboration-dialog .collab-filter-trigger>.collab-filter-label{display:none}
+ #collaboration-dialog .collab-filter-trigger>.collab-count-pill{position:absolute;inset-block-start:-5px;inset-inline-end:-4px;min-width:16px;min-height:16px;padding:0 3px;font-size:9px;pointer-events:none}
+ #collaboration-dialog .collab-member-head-actions>.collab-labeled-icon{width:auto;min-width:0;padding:5px 7px;gap:4px;font-size:11px}
+ #collaboration-dialog .collab-member-head-actions>.collab-labeled-icon svg{width:15px;height:15px}
+ #collaboration-dialog .collab-org-tabs>[data-org-pane=members]{display:grid;grid-template-columns:auto 12px;grid-template-rows:auto auto;align-items:center;justify-content:center;align-content:center;column-gap:3px;row-gap:3px;white-space:nowrap}
+ #collaboration-dialog .collab-org-tabs>[data-org-pane=members]>svg:first-child{grid-column:1/-1;grid-row:1;justify-self:center}
+ #collaboration-dialog .collab-org-tabs>[data-org-pane=members]>.collab-directory-label-short{grid-column:1;grid-row:2}
+ #collaboration-dialog .collab-org-tabs>[data-org-pane=members]>.collab-history-chevron{grid-column:2;grid-row:2;width:12px;height:12px}
+}
+@media(max-width:380px){#collaboration-dialog .collab-filter-actions>.btn{flex:1 1 0}}
