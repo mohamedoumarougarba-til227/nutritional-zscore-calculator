@@ -1,13 +1,13 @@
 'use strict';
-const {createHmac,randomBytes,timingSafeEqual}=require('node:crypto');
+const {createHmac,timingSafeEqual}=require('node:crypto');
 const {normalize,token,keys,fail}=require('./contract.cjs');
 // No public issuance endpoint or deployed key. Trusted ingress supplies verified actor
 // and network buckets; never trust user-provided forwarded headers or arbitrary actor IDs.
 const PUBLIC_ENABLED=false;
 const hmac=(key,s)=>createHmac('sha256',key).update(s).digest('hex');
-function createAdmission({secret,reserve,finish,now=Date.now,random=()=>randomBytes(16).toString('hex'),ttlMs=120000,testOnly=false}={}){
+function createAdmission({secret,recordTicket,reserve,finish,now=Date.now,ttlMs=120000,testOnly=false}={}){
  if(testOnly!==true)fail('fentonDisabled');
- if(!(secret instanceof Uint8Array)||secret.length!==32||typeof reserve!=='function'||typeof finish!=='function'||typeof now!=='function'||typeof random!=='function'||!Number.isSafeInteger(ttlMs)||ttlMs<1000||ttlMs>300000)fail('admissionConfiguration');
+ if(!(secret instanceof Uint8Array)||secret.length!==32||typeof recordTicket!=='function'||typeof reserve!=='function'||typeof finish!=='function'||typeof now!=='function'||!Number.isSafeInteger(ttlMs)||ttlMs<1000||ttlMs>300000)fail('admissionConfiguration');
  const key=Buffer.from(secret);
  function context(c){
   keys(c,['actor','network','verified']);
@@ -15,10 +15,18 @@ function createAdmission({secret,reserve,finish,now=Date.now,random=()=>randomBy
   return {actor:hmac(key,'actor:'+c.actor),network:hmac(key,'network:'+c.network)};
  }
  function clock(){const t=now();if(!Number.isSafeInteger(t)||t<0||t>Number.MAX_SAFE_INTEGER-ttlMs)fail('clock');return t;}
- function issue(trustedContext){
-  const c=context(trustedContext),id=token(random()),expires=clock()+ttlMs;
-  const message=id+'.'+expires;
-  return message+'.'+hmac(key,'ticket:'+message+':'+c.actor+':'+c.network);
+ // Normalized input has fixed key order and exact decimal strings. Domain-separated
+ // keyed digests bind the complete request without storing raw measures.
+ const payloadHash=req=>hmac(key,'request-v2:'+JSON.stringify(req));
+ const signatureForRequest=(message,c,req)=>hmac(key,'ticket-v2:'+message+':'+c.actor+':'+c.network+':'+payloadHash(req));
+ const ticketHash=ticket=>hmac(key,'issued-v2:'+ticket);
+ async function issue(input,trustedContext){
+  const req=normalize(input),c=context(trustedContext),id=req.requestId,expires=clock()+ttlMs;
+  const message=id+'.'+expires,ticket=message+'.'+signatureForRequest(message,c,req);
+  let status;try{status=await recordTicket({requestId:id,...c,ticketHash:ticketHash(ticket)});}catch(_){fail('ticketUnavailable');}
+  if(status!=='issued')fail(status==='duplicate'?'duplicateTicket':'ticketDenied');
+  if(clock()>=expires)fail('ticketExpiredOrMismatch');
+  return ticket;
  }
  async function admit(input,ticket,trustedContext){
   const req=normalize(input),c=context(trustedContext);
@@ -27,10 +35,10 @@ function createAdmission({secret,reserve,finish,now=Date.now,random=()=>randomBy
   const [id,expiry,signature]=parts;token(id);
   const t=clock(),expires=Number(expiry);
   if(id!==req.requestId||!Number.isSafeInteger(expires)||expires<=t||expires-t>ttlMs)fail('ticketExpiredOrMismatch');
-  const expected=hmac(key,'ticket:'+id+'.'+expiry+':'+c.actor+':'+c.network);
+  const expected=signatureForRequest(id+'.'+expiry,c,req);
   if(!timingSafeEqual(Buffer.from(expected,'hex'),Buffer.from(signature,'hex')))fail('ticketInvalid');
   const rows=req.infants.reduce((n,i)=>n+i.observations.length,0);
-  let status;try{status=await reserve({requestId:id,...c,rows});}catch(_){fail('quotaUnavailable');}
+  let status;try{status=await reserve({requestId:id,...c,rows,ticketHash:ticketHash(ticket)});}catch(_){fail('quotaUnavailable');}
   if(status!=='reserved')fail(status==='duplicate'?'duplicateAdmission':'quotaDenied');
   let released=false;
   return Object.freeze({allowed:true,async release(outcome){

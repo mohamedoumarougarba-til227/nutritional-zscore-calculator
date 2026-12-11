@@ -3,7 +3,7 @@ set -euo pipefail
 # Isolated container, no host port or hosted credentials; cleanup only this container.
 name="fenton-quota-fixture-$$"
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
-docker run --rm -d --name "$name" -e POSTGRES_PASSWORD=fixture-only -e POSTGRES_DB=fixture postgres:16 >/dev/null
+docker run -d --name "$name" -e POSTGRES_PASSWORD=fixture-only -e POSTGRES_DB=fixture postgres:16 >/dev/null
 for i in $(seq 1 60); do
  if docker exec "$name" pg_isready -U postgres -d fixture >/dev/null 2>&1; then break; fi
  sleep 1
@@ -30,3 +30,15 @@ test "$(pg -c "SELECT fenton_private.reserve(repeat('e',32),repeat('e',64),repea
 echo 'PASS 12 concurrent database connections: exactly 2 admitted; uncertainty and disabled gate preserved'
 
 node tools/fenton-preparation/server-flow-postgres.cjs "$name"
+
+# Real restart inside the same disposable container only.
+docker restart "$name" >/dev/null
+for i in $(seq 1 60); do
+ if docker exec "$name" pg_isready -U postgres -d fixture >/dev/null 2>&1; then break; fi
+ sleep 1
+done
+test "$(pg -c "SELECT enabled FROM fenton_private.control WHERE singleton")" = f
+test "$(pg -c "SELECT count(*) FROM fenton_private.ticket_issue")" = 3
+test "$(pg -c "SELECT count(*) FROM fenton_private.reservation WHERE state='uncertain'")" = 1
+test "$(pg -c "SELECT count(*) FROM fenton_private.reservation WHERE state='settled'")" = 1
+echo 'PASS PostgreSQL restart: disabled gate, issued tickets, spent and uncertain reservations persisted'

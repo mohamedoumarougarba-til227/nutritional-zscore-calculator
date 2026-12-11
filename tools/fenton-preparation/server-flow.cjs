@@ -4,9 +4,9 @@ const PUBLIC_ENABLED=false;
 const scheduler=(f,ms)=>{const t=setTimeout(f,ms);return()=>clearTimeout(t);};
 // Entire synthetic server flow. Inputs arrive as bounded bytes. The trusted ingress
 // verifier and durable admission are injected; no endpoint, credentials or live adapter.
-function createFlow({testOnly=false,ingress,admission,adapter,admitTicket,maxInputBytes=1000000,maxResponseBytes=2000000,timeoutMs=15000,storeTimeoutMs=5000,schedule=scheduler,appVersion='5.15.0'}={}){
+function createFlow({testOnly=false,ingress,admission,adapter,maxInputBytes=1000000,maxResponseBytes=2000000,timeoutMs=15000,storeTimeoutMs=5000,schedule=scheduler,appVersion='5.15.0'}={}){
  if(testOnly!==true)fail('fentonDisabled');
- if(typeof ingress?.verify!=='function'||typeof admission?.issue!=='function'||typeof admission?.admit!=='function'||typeof adapter!=='function'||typeof admitTicket!=='function'||typeof schedule!=='function')fail('flowConfiguration');
+ if(typeof ingress?.verify!=='function'||typeof admission?.issue!=='function'||typeof admission?.admit!=='function'||typeof adapter!=='function'||typeof schedule!=='function')fail('flowConfiguration');
  for(const [n,min,max] of [[maxInputBytes,1,16777216],[maxResponseBytes,1,16777216],[timeoutMs,1,120000],[storeTimeoutMs,1,120000]])if(!Number.isSafeInteger(n)||n<min||n>max)fail('flowConfiguration');
  // The timeout of a store operation is not a rollback acknowledgement.
  // Do not retry or dispatch after an ambiguous admission; its reservation may be committed.
@@ -15,18 +15,23 @@ function createFlow({testOnly=false,ingress,admission,adapter,admitTicket,maxInp
   if(r.state!=='complete')fail('quotaUnavailable');
   return r.value;
  }
- async function issue(meta,cookie){
-  const ctx=ingress.verify(meta,cookie);
-  if(await store(()=>admitTicket(ctx))!==true)fail('quotaDenied');
-  return admission.issue(ctx);
+ function decode(bytes){
+  if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>maxInputBytes)fail('flowInputSize');
+  let raw;try{raw=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch(_){fail('flowInput');}
+  return normalize(raw);
+ }
+ async function issue(meta,cookie,bytes,{explicit=false,signal}={}){
+  if(explicit!==true)fail('explicitConfirmationRequired');
+  if(signal?.aborted)fail('cancelled');
+  const ctx=ingress.verify(meta,cookie),req=decode(bytes);
+  const ticket=await store(()=>admission.issue(req,ctx));
+  if(signal?.aborted)fail('cancelled');
+  return ticket;
  }
  async function run(bytes,{meta,cookie,ticket,explicit=false,signal}={}){
   if(explicit!==true)fail('explicitConfirmationRequired');
   if(signal?.aborted)fail('cancelled');
-  const ctx=ingress.verify(meta,cookie);
-  if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>maxInputBytes)fail('flowInputSize');
-  let raw;try{raw=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch(_){fail('flowInput');}
-  const req=normalize(raw);
+  const ctx=ingress.verify(meta,cookie),req=decode(bytes);
   const permit=await store(()=>admission.admit(req,ticket,ctx));
   if(!permit||permit.allowed!==true||typeof permit.release!=='function')fail('quotaDenied');
   let settlement='settled',result,error;

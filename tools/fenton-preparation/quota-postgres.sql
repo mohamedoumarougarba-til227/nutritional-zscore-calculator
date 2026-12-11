@@ -74,4 +74,63 @@ BEGIN
 END $$;
 REVOKE ALL ON ALL TABLES IN SCHEMA fenton_private FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA fenton_private FROM PUBLIC;
+
+-- Synthetic issuance policy, separate from computation quota. Never install this
+-- disposable role/schema on a hosted database without a reviewed migration.
+ALTER TABLE fenton_private.control
+ ADD COLUMN issue_global_requests integer NOT NULL DEFAULT 1000 CHECK(issue_global_requests BETWEEN 1 AND 1000000),
+ ADD COLUMN issue_actor_requests integer NOT NULL DEFAULT 100 CHECK(issue_actor_requests BETWEEN 1 AND issue_global_requests),
+ ADD COLUMN issue_network_requests integer NOT NULL DEFAULT 300 CHECK(issue_network_requests BETWEEN 1 AND issue_global_requests),
+ ADD COLUMN issue_ttl_seconds integer NOT NULL DEFAULT 120 CHECK(issue_ttl_seconds BETWEEN 1 AND 300);
+CREATE TABLE fenton_private.ticket_issue (
+ request_id text PRIMARY KEY CHECK(request_id ~ '^[0-9a-f]{32}$'),
+ actor text NOT NULL CHECK(actor ~ '^[0-9a-f]{64}$'),
+ network text NOT NULL CHECK(network ~ '^[0-9a-f]{64}$'),
+ ticket_hash text NOT NULL CHECK(ticket_hash ~ '^[0-9a-f]{64}$'),
+ window_id bigint NOT NULL,
+ issued_at timestamptz NOT NULL,
+ expires_at timestamptz NOT NULL
+);
+CREATE INDEX ON fenton_private.ticket_issue(window_id,actor);
+CREATE INDEX ON fenton_private.ticket_issue(window_id,network);
+CREATE FUNCTION fenton_private.issue_ticket(p_id text,p_actor text,p_network text,p_hash text)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,fenton_private AS $$
+DECLARE c fenton_private.control%ROWTYPE; n timestamptz; w bigint; g bigint; a bigint; net bigint;
+BEGIN
+ SELECT * INTO STRICT c FROM fenton_private.control WHERE singleton FOR UPDATE;
+ IF NOT c.enabled THEN RETURN 'disabled'; END IF;
+ IF p_id IS NULL OR p_id !~ '^[0-9a-f]{32}$' OR p_actor IS NULL OR p_actor !~ '^[0-9a-f]{64}$' OR p_network IS NULL OR p_network !~ '^[0-9a-f]{64}$' OR p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' THEN RETURN 'invalid'; END IF;
+ n:=clock_timestamp(); IF n<c.last_clock THEN RETURN 'clock'; END IF;
+ IF EXISTS(SELECT 1 FROM fenton_private.ticket_issue WHERE request_id=p_id) OR EXISTS(SELECT 1 FROM fenton_private.reservation WHERE request_id=p_id) THEN RETURN 'duplicate'; END IF;
+ IF (SELECT count(*) FROM fenton_private.ticket_issue)>=c.ledger_limit THEN RETURN 'capacity'; END IF;
+ w:=floor(extract(epoch FROM n)/c.window_seconds)::bigint;
+ SELECT count(*),count(*) FILTER(WHERE actor=p_actor),count(*) FILTER(WHERE network=p_network)
+ INTO g,a,net FROM fenton_private.ticket_issue WHERE window_id=w;
+ IF g>=c.issue_global_requests OR a>=c.issue_actor_requests OR net>=c.issue_network_requests THEN RETURN 'denied'; END IF;
+ INSERT INTO fenton_private.ticket_issue VALUES(p_id,p_actor,p_network,p_hash,w,n,n+make_interval(secs=>c.issue_ttl_seconds));
+ UPDATE fenton_private.control SET last_clock=n WHERE singleton;
+ RETURN 'issued';
+END $$;
+CREATE FUNCTION fenton_private.reserve_issued(p_id text,p_actor text,p_network text,p_rows integer,p_hash text)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,fenton_private AS $$
+DECLARE c fenton_private.control%ROWTYPE; n timestamptz;
+BEGIN
+ SELECT * INTO STRICT c FROM fenton_private.control WHERE singleton FOR UPDATE;
+ IF NOT c.enabled THEN RETURN 'disabled'; END IF;
+ n:=clock_timestamp(); IF n<c.last_clock THEN RETURN 'clock'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM fenton_private.ticket_issue WHERE request_id=p_id AND actor=p_actor AND network=p_network AND ticket_hash=p_hash AND expires_at>n) THEN RETURN 'ticket'; END IF;
+ -- Same locked control row and transaction; the reservation primary key spends the ID.
+ RETURN fenton_private.reserve(p_id,p_actor,p_network,p_rows);
+END $$;
+CREATE FUNCTION fenton_private.finish_issued(p_id text,p_outcome text)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,fenton_private AS $$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM fenton_private.ticket_issue WHERE request_id=p_id) THEN RETURN 'ticket'; END IF;
+ RETURN fenton_private.finish(p_id,p_outcome);
+END $$;
+REVOKE ALL ON ALL TABLES IN SCHEMA fenton_private FROM PUBLIC;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA fenton_private FROM PUBLIC;
+CREATE ROLE fenton_fixture_backend NOLOGIN;
+GRANT USAGE ON SCHEMA fenton_private TO fenton_fixture_backend;
+GRANT EXECUTE ON FUNCTION fenton_private.issue_ticket(text,text,text,text), fenton_private.reserve_issued(text,text,text,integer,text), fenton_private.finish_issued(text,text) TO fenton_fixture_backend;
 COMMIT;
