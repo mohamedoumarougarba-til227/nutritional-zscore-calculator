@@ -141,6 +141,7 @@ try{
    await click('.collab-account-open');
    await wait('!!document.querySelector("#collaboration-action-dialog[open] input[name=profile]")','account profile');
    const bounds=await ev('(()=>{const d=document.querySelector("#collaboration-action-dialog"),r=d.getBoundingClientRect();return [r.width,r.height,r.x,r.y]})()');
+   assert.ok(await ev('!!document.querySelector("#collaboration-action-dialog .collab-top .collab-account-summary")&&!document.querySelector("#collaboration-action-dialog .collab-top .collab-close")&&!!document.querySelector("#collaboration-action-dialog .collab-account-footer .collab-account-close")&&!document.querySelector("#collaboration-action-dialog .collab-account-avatar")'));
    for(const tab of ['emailChange','password','accountSecurity','editProfileName']){
     await click('[data-account-tab="'+tab+'"]');
     await wait('!!document.querySelector("[data-account-tab='+tab+'][aria-pressed=true]")&&!document.querySelector("#collaboration-action-dialog .collab-local-loading")&&!document.querySelector("#collaboration-action-dialog [data-account-tab]:disabled")','account tab '+tab);
@@ -148,11 +149,16 @@ try{
     assert.equal(layout.lang,lang);assert.equal(layout.dir,lang==='ar'?'rtl':'ltr');assert.equal(layout.modal,true);assert.equal(layout.count,4);assert.ok(layout.width<=layout.inner);assert.equal(layout.overflow,false);
     assert.deepEqual(await ev('(()=>{const r=document.querySelector("#collaboration-action-dialog").getBoundingClientRect();return [r.width,r.height,r.x,r.y]})()'),bounds,'stable account bounds '+lang+' '+width+' '+tab);
    }
-   await click('#collaboration-action-dialog .collab-close');await wait('!document.querySelector("#collaboration-action-dialog").open&&!!document.querySelector("[data-org-pane=services][aria-pressed=true]")','account close retains organization');
+   await click('#collaboration-action-dialog .collab-account-close');await wait('!document.querySelector("#collaboration-action-dialog").open&&!!document.querySelector("[data-org-pane=services][aria-pressed=true]")','account close retains organization');
   }
  }
  await click('.collab-list-toggle');assert.ok(await ev('document.querySelector(".collab-split-layout").classList.contains("is-list-collapsed")'));
  assert.ok(await ev('document.querySelector(".collab-list-panel").hidden&&getComputedStyle(document.querySelector(".collab-list-panel")).display==="none"'));await click('.collab-header-org-toggle');assert.ok(await ev('!document.querySelector(".collab-split-layout").classList.contains("is-list-collapsed")'));
+ stage='R0.119 authenticated create and invitation forms';
+ await pane('services');await textClick('.collab-org-pane button',['New service']);await wait('!!document.querySelector("#collaboration-action-dialog textarea[name=serviceDescription]")','create service compact');assert.ok(await ev('!document.querySelector("#collaboration-action-dialog .collab-brand")&&document.querySelector("#collaboration-action-dialog .collab-submit").disabled'));
+ const creates=countName('collab_create_service_described');await input('#collaboration-action-dialog input[name=serviceName]','Synthetic unsaved');assert.ok(await ev('!document.querySelector("#collaboration-action-dialog .collab-submit").disabled'));await click('#collaboration-action-dialog .collab-metadata-form .collab-mfa-actions button[type=button]');assert.equal(countName('collab_create_service_described'),creates);
+ await invoke(()=>{const d=document.querySelector('.collab-my-invitations');d.open=true;return true;},null);await textClick('.collab-my-invitations button',['Enter an invitation code']);await wait('!!document.querySelector("#collaboration-action-dialog input[name=inviteCode]")','compact invitation');assert.ok(await ev('!document.querySelector("#collaboration-action-dialog .collab-brand")&&document.querySelector("#collaboration-action-dialog input[name=inviteCode]").type==="password"&&document.querySelector("#collaboration-action-dialog input[name=inviteCode]").placeholder==="Enter invitation code"&&document.querySelector("#collaboration-action-dialog .collab-submit").disabled'));await click('#collaboration-action-dialog .collab-metadata-form .collab-mfa-actions button[type=button]');
+ console.log('PASS R0.119 compact service creation and confidential invitation code forms, no mutations on cancellation');
  stage='R0.118 compact metadata and default expanded organization list';
  await pane('services');
  for(const width of [360,1440]){await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});await invoke(()=>{document.documentElement.dataset.theme='dark';return true;},null);const card=await ev('(()=>{const r=document.querySelector(".collab-service-card"),meta=r.querySelector(".collab-service-meta-line"),open=r.querySelector(".collab-service-open"),edit=r.querySelector(".collab-service-edit"),name=r.querySelector(".collab-service-identity>strong"),desc=r.querySelector(".collab-service-description");return {role:!!meta.querySelector(".collab-service-role-label"),count:!!meta.querySelector(".collab-service-member-count"),order:!desc||!!(desc.compareDocumentPosition(meta)&4),open:!!open,edit:!!edit,fit:r.scrollWidth<=r.clientWidth+1,editTop:Math.abs(edit.getBoundingClientRect().top-name.getBoundingClientRect().top)<12};})()');assert.ok(card.role&&card.count&&card.order&&card.open&&card.edit&&card.fit,JSON.stringify(card));if(width===360)assert.ok(card.editTop);await invoke(()=>{document.documentElement.dataset.theme='light';return true;},null);}
@@ -181,7 +187,7 @@ try{
  await textClick('#collaboration-action-dialog .collab-account-sessions button',['Sign out all devices']);
  await cancelConfirm();
  assert.ok(await ev('document.querySelector("#collaboration-action-dialog").open'));
- await click('#collaboration-action-dialog .collab-close');
+ await click('#collaboration-action-dialog .collab-account-close');
  console.log('PASS unified account four views, stable bounds in 12 locale/viewport combinations, profile mutation/readback and header initials, sign-out confirmation cancellation, same organization after close, mobile and desktop disclosure');
  stage='real isolated MFA enrollment layout and cancellation';
  await click('.collab-account-open');await wait('!!document.querySelector("#collaboration-action-dialog input[name=profile]:not(:disabled)")','account enrollment profile');
@@ -222,7 +228,7 @@ try{
  await assert.rejects(rpc(member.token,'collab_cancel_unverified_totp',{target_factor:target}));
  await assert.rejects(rpc(null,'collab_cancel_unverified_totp',{target_factor:target}));
  assert.equal(pendingFactorCount(),1);
- await click('#collaboration-action-dialog .collab-close');
+ await click('#collaboration-action-dialog .collab-account-close');
  await wait('!document.querySelector("#collaboration-action-dialog").open','close cancels enrollment');
  assert.equal(pendingFactorCount(),0);
  assert.equal(countName('collab_cancel_unverified_totp'),3);
@@ -471,7 +477,7 @@ try{
  assert.equal(await ev('document.querySelectorAll("[data-workspace-pane=backup]").length'),0);assert.equal(await ev('document.querySelectorAll("#collaboration-dialog .collab-org-tabs").length'),1);assert.ok(await ev('!!document.querySelector(".collab-my-invitations")'));
  stage='account overlay retains professional workspace and pending email flow';
  await click('.collab-account-open');await wait('!!document.querySelector("#collaboration-action-dialog input[name=profile]:not(:disabled)")','member account profile');
- await click('#collaboration-action-dialog .collab-close');await wait('!document.querySelector("#collaboration-action-dialog").open&&!!document.querySelector("[data-workspace-pane=activity]")','account close retains service workspace');
+ await click('#collaboration-action-dialog .collab-account-close');await wait('!document.querySelector("#collaboration-action-dialog").open&&!!document.querySelector("[data-workspace-pane=activity]")','account close retains service workspace');
  await click('.collab-account-open');await wait('!!document.querySelector("#collaboration-action-dialog input[name=profile]:not(:disabled)")','member profile reopen');
  await click('[data-account-tab=emailChange]');await wait('!!document.querySelector("#collaboration-action-dialog input[name=newEmail]:not(:disabled)")','initial email step');
  const pendingEmail='synthetic-change-'+randomUUID()+'@example.invalid';
@@ -492,10 +498,32 @@ try{
  assert.equal(pg("select coalesce(email_change,'') from auth.users where id='"+pendingOwner+"'"),'');
  assert.equal(pg("select count(*) from auth.one_time_tokens where user_id='"+pendingOwner+"' and token_type::text in ('email_change_token_current','email_change_token_new')"),'0');
  assert.equal(pg("select email_change_confirm_status from auth.users where id='"+pendingOwner+"'"),'0');
- await click('#collaboration-action-dialog .collab-close');
+ await click('#collaboration-action-dialog .collab-account-close');
  console.log('PASS service workspace retained, real local email request cancellation, exact account and anonymous denial, provider token invalidation, step-one form restored; no external mail');
  assert.equal(errors.length,0,JSON.stringify(errors.slice(-5)));
  console.log('PASS ordinary member actual browser: Services and Activity only, no administrative preload, date preference and scoped workspace');
+ stage='R0.119 received invitation actions and confidential acceptance';
+ await click('.collab-dashboard-logout');await acceptConfirm();await wait('!!document.querySelector("input[name=password]")','recipient login');
+ const recipient=await makeUser('synthetic-inbox-r0119'),secret=randomBytes(32).toString('hex');
+ const invitationArgs={...sc,recipient:recipient.email,requested_org_role:'member',requested_service_role:'contributor',digest_hex:createHash('sha256').update(Buffer.from(secret,'hex')).digest('hex')};
+ const first=uuid(await rpc(owner.token,'collab_create_invitation',{...invitationArgs,request_key:randomUUID()}));
+ await invoke(({email,password})=>{const f=document.querySelector('input[name=password]').form;f.elements.email.value=email;f.elements.password.value=password;f.requestSubmit();return true;},{email:recipient.email,password:recipient.password});
+ await wait('!!document.querySelector(".collab-received-actions")','recipient inbox');
+ assert.equal(await ev('document.querySelectorAll(".collab-received-actions button").length'),2);assert.ok(await ev('document.querySelector(".collab-my-invitations").open'));
+ const declines=countName('collab_decline_invitation');await click('.collab-received-actions button:last-child');await cancelConfirm();assert.equal(countName('collab_decline_invitation'),declines);
+ await click('.collab-received-actions button:last-child');await acceptConfirm();await wait('!document.querySelector(".collab-received-invitation")','declined invitation');assert.equal(countName('collab_decline_invitation'),declines+1);
+ const secondSecret=randomBytes(32).toString('hex');const second=uuid(await rpc(owner.token,'collab_create_invitation',{...invitationArgs,digest_hex:createHash('sha256').update(Buffer.from(secondSecret,'hex')).digest('hex'),request_key:randomUUID()}));assert.notEqual(first,second);
+ await click('.collab-invitation-refresh');await wait('!!document.querySelector(".collab-received-actions button.primary")','replacement invitation');
+ await click('.collab-received-actions button.primary');await wait('!!document.querySelector("#collaboration-action-dialog input[name=inviteCode]")','recipient code dialog');
+ const accepts=countName('collab_accept_invitation');assert.ok(await ev('document.querySelector("#collaboration-action-dialog .collab-submit").disabled'));
+ await input('#collaboration-action-dialog input[name=inviteCode]',second+'.'+secondSecret);await input('#collaboration-action-dialog input[name=profile]','Synthetic inbox recipient');
+ await click('#collaboration-action-dialog .collab-submit');await cancelConfirm();assert.equal(countName('collab_accept_invitation'),accepts);
+ await wait('!!document.querySelector("#collaboration-action-dialog input[name=inviteCode]:not(:disabled)")','retry acceptance');
+ await input('#collaboration-action-dialog input[name=inviteCode]',second+'.'+secondSecret);await input('#collaboration-action-dialog input[name=profile]','Synthetic inbox recipient');await click('#collaboration-action-dialog .collab-submit');await acceptConfirm();
+ await wait('!!document.querySelector(".collab-org-card")&&!document.querySelector("#collaboration-action-dialog").open','invitation accepted in browser');assert.equal(countName('collab_accept_invitation'),accepts+1);
+ assert.equal((await rpc(recipient.token,'collab_service_workspace_context',sc)).permissions.contribute,true);
+ assert.equal(errors.length,0,JSON.stringify(errors.slice(-5)));
+ console.log('PASS R0.119 real received invitation, decline confirmation, confidential acceptance and exact scoped permissions');
  console.log('RESULT R0.106 browser qualification PASS');
 }catch(e){console.error('R0.108 browser stage '+stage+': '+(e.stack||e.message));console.error('Local response paths/status: '+JSON.stringify(responses.slice(-35)));console.error('Browser errors: '+JSON.stringify(errors.slice(-8)));process.exitCode=1;}
 finally{try{pg('update zscore_private.clinical_gate set synthetic_enabled=false where singleton');assert.equal(pg('select synthetic_enabled from zscore_private.clinical_gate'),'f');}catch{console.error('Local synthetic gate close failed');process.exitCode=1;}ws?.close();browser?.kill();if(server)await new Promise(r=>server.close(r));if(profile)try{rmSync(profile,{recursive:true,force:true});}catch{}}
