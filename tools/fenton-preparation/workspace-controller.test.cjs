@@ -20,3 +20,22 @@ test('cancel after dispatch leaves uncertain rows, no local fallback',async()=>{
 test('localized progress skeleton and status; bounded pagination',()=>{const rows=Array.from({length:10},(_,index)=>({index,state:'calculating'}));const h=P.render({lang:'ar',rows,busy:true});assert.match(h,/dir="rtl"/);assert.match(h,/aria-busy="true"/);assert.match(h,/aria-live="polite"/);assert.equal((h.match(/<tr>/g)||[]).length,9);assert.doesNotMatch(h,/<script/);assert.throws(()=>P.render({rows:[{index:0,state:'<script>'}]}),/progressRow/);});
 
 test('uncertain result blocks a fresh request within the same controller',async()=>{let h=harness({send:async()=>{throw Error('lost');}});await h.controller.run(entries(),{explicit:true,online:true});await assert.rejects(h.controller.run(entries(),{explicit:true,online:true}),/uncertainRequiresResolution/);});
+
+test('guarded dispatch uses real local engines, no duplicate send, and local work survives uncertainty',async()=>{
+ if(!globalThis.crypto)globalThis.crypto=require('node:crypto').webcrypto;
+ const {GrowthEngine}=require('../../src/js/services/growth-engine.js');
+ const engine=new GrowthEngine(require('../../src/data/who-official.json'),require('../../src/data/who-2007.json'),require('../../src/data/who-additional.json'),require('../../src/data/cdc-growth.json'));
+ const local=[{growthProfile:'who',ageMode:'totalMonths',ageTotalMonths:'18',gender:'F',weight:'10000',height:'80',position:'L',oedema:'n'},{growthProfile:'who',ageMode:'totalMonths',ageTotalMonths:'84',gender:'M',weight:'23000',height:'120',position:'H',oedema:'n'},{growthProfile:'us',ageMode:'totalMonths',ageTotalMonths:'36',gender:'F',weight:'14500',height:'95',position:'H',oedema:'n'},{growthProfile:'intergrowth',ageMode:'pma',postmenstrualDays:'245',gender:'F',weight:'2000',height:'43',headCircumference:'30',position:'L',oedema:'n'}];
+ const baseline=local.map(d=>engine.calculate(d).result),expected=['WHO2006','WHO2007','CDC2000','INTERGROWTH2015'];
+ assert.deepEqual(baseline.map(r=>r.referenceFamily),expected);
+ const L=require('./visit-lock-dispatch.cjs');let locked=false,dispatches=0,retains=0,finish=[],n=0;
+ const locks={claim:async()=>{if(locked)throw Error('visitLockUnresolved');locked=true;return true;},begin:async()=>true,finish:async(_,state)=>{finish.push(state);if(state!=='uncertain')locked=false;return true;}};
+ const dispatcher=L.create({testOnly:true,locks,resolveVisits:()=>[id(500)],send:async r=>{dispatches++;return reply(r);},validate:async(_,r)=>r,retain:async()=>{retains++;return false;},schedule:(f,ms)=>{const t=setTimeout(f,ms);return()=>clearTimeout(t);}});
+ const controller=C.createController({testOnly:true,localCalculate:d=>engine.calculate(d),guardedDispatch:(r,_,o)=>{assert.equal(o.links.length,1);return dispatcher.run(r,{...o,explicit:true});},serialize:JSON.stringify,maxBytes:200000,tokenFactory:()=>id(++n),schedule:(f,ms)=>{const t=setTimeout(f,ms);return()=>clearTimeout(t);}});
+ const e=[...local.map(child=>({child})),{child:draft}];
+ const run=await controller.run(e,{explicit:true,online:true});assert.equal(dispatches,1);assert.equal(retains,1);assert.deepEqual(finish,['uncertain']);assert.equal(run.externalResults.length,0);assert.equal(run.rows.at(-1).state,'uncertain');
+ for(let i=0;i<baseline.length;i++){const actual=run.localResults[i].result.result;assert.equal(actual.referenceFamily,expected[i]);assert.deepEqual(actual.weightForAge,baseline[i].weightForAge);assert.deepEqual(actual.heightForAge,baseline[i].heightForAge);}
+ await assert.rejects(controller.run(e,{explicit:true,online:true}),/uncertainRequiresResolution/);
+ const offline=await controller.run(e,{explicit:true,online:false});assert.equal(offline.localResults.length,4);assert.equal(offline.rows.at(-1).state,'offline');
+ const localOnly=await controller.run(e.slice(0,-1),{explicit:true,online:true});assert.equal(localOnly.localResults.length,4);assert.equal(dispatches,1);
+});

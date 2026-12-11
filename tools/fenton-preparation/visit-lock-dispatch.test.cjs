@@ -7,3 +7,20 @@ test('validated completion permits explicit fresh calculation, not old request r
 test('invalid upstream response conservatively keeps visit locked',async()=>{let h=setup({validate:()=>{throw Error('invalid');}});assert.equal((await h.make().run(input(1),{explicit:true})).state,'uncertain');await assert.rejects(h.make().run(input(4),{explicit:true}),/visitLockUnresolved/);});
 test('pre-dispatch cancellation releases only known unsent claim',async()=>{const c=new AbortController(),h=setup();const claim=h.locks.claim;h.locks.claim=async(...a)=>{const v=await claim(...a);c.abort();return v;};assert.equal((await h.make().run(input(1),{explicit:true,signal:c.signal})).state,'cancelled');assert.equal(h.calls(),0);assert.deepEqual(h.states,['notSent']);});
 test('mapping mismatch and missing confirmation refuse dispatch',async()=>{let h=setup({resolveVisits:()=>[]});await assert.rejects(h.make().run(input(1),{explicit:true}),/visitLockMapping/);await assert.rejects(h.make().run(input(1)),/explicitConfirmationRequired/);assert.equal(h.calls(),0);});
+
+test('integrated retention awaits async verification and durable acknowledgement before release',async()=>{
+ const events=[],h=setup({validate:async(_,v)=>{events.push('verify');return {value:v};},retain:async(req,value,{visits,isCurrent})=>{assert.equal(value.value,42);assert.deepEqual(visits,[visit]);assert.equal(isCurrent(),true);events.push('durable-readback');return true;}});
+ const old=h.locks.finish;h.locks.finish=async(...args)=>{events.push('finish');return old(...args);};
+ assert.equal((await h.make().run(input(1),{explicit:true})).state,'complete');assert.deepEqual(events,['verify','durable-readback','finish']);
+});
+test('lost persistence acknowledgement or changed visit keeps lock and suppresses result',async()=>{
+ for(const retain of [async()=>false,async()=>{throw Error('ack-lost');}]){
+  const h=setup({retain});const out=await h.make().run(input(1),{explicit:true});assert.equal(out.state,'uncertain');assert.equal(Object.hasOwn(out,'value'),false);await assert.rejects(h.make().run(input(4),{explicit:true}),/visitLockUnresolved/);
+ }
+ let current=true;const h=setup({retain:async()=>{current=false;return true;}});
+ assert.equal((await h.make().run(input(1),{explicit:true,isCurrent:()=>current})).state,'uncertain');assert.deepEqual(h.states,['uncertain']);
+});
+test('failed completion acknowledgement never returns a successful value or retries send',async()=>{
+ const h=setup({retain:async()=>true});h.locks.finish=async()=>{throw Error('ack-lost');};
+ await assert.rejects(h.make().run(input(1),{explicit:true}),/ack-lost/);assert.equal(h.calls(),1);await assert.rejects(h.make().run(input(4),{explicit:true}),/visitLockUnresolved/);
+});
