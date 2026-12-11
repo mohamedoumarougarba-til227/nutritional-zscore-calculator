@@ -461,7 +461,7 @@ try{
  const stored=await rpc(owner.token,'collab_member_edit_assignment_page_v2',{target_org:org,target_user:invitee.id,requested_page:1});
  assert.deepEqual(stored.rows[0].clinical_permissions,{...none,read_own:true,contribute:true});assert.equal(stored.rows[0].clinical_revision,1);
  stage='R0.122 received transfer detail modal';
- await rpc(invitee.token,'collab_submit_personal_transfer',{...sc,target_lot:lot,items:[{subject_key:randomUUID(),visit_key:randomUUID(),observation}],request_key:randomUUID()});
+ await rpc(invitee.token,'collab_submit_personal_transfer',{...sc,target_lot:lot,items:[{subject_key:'82200000-0000-8000-8000-000000000001',visit_key:'82200000-0000-8000-8000-000000000002',observation}],request_key:randomUUID()});
  await click('[data-workspace-pane=lots]');await wait('!!document.querySelector(".collab-professional-panel .collab-history-table")','lot list for transfer');
  await textClick('.collab-professional-panel button',['Open lot']);await wait('Array.from(document.querySelectorAll(".collab-professional-panel button")).some(b=>b.textContent==="Received and sent transfers")','lot transfer action');
  assert.ok(await ev('!!document.querySelector("#collaboration-header-context .collab-header-lot-context")'));
