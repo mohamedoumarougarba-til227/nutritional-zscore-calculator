@@ -2959,3 +2959,9 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
  :is(#collaboration-dialog,#collaboration-action-dialog).collab-account-dialog .collab-account-security-card{padding:10px;gap:8px}
  :is(#collaboration-dialog,#collaboration-action-dialog) .collab-account-footer>.btn{width:100%}
 }
+
+/* R0.121 — final administrative header alignment. */
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-metadata-dialog>.collab-top{align-items:center;justify-content:space-between;gap:12px}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-service-header-context{display:grid;gap:2px;text-align:end;justify-items:end;min-width:0;max-width:48%;overflow-wrap:anywhere;flex:0 1 auto}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-service-header-context>*{max-width:100%;min-width:0;margin:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-metadata-header{flex:1 1 auto;min-width:0}
