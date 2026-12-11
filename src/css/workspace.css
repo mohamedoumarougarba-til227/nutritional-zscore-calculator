@@ -3058,3 +3058,60 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
  #collaboration-dialog .collab-activity-event-grid>.collab-metric>.collab-activity-metric-icon{grid-column:2;grid-row:2}
  #collaboration-dialog .collab-activity-unified tbody tr{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* R0.124 — compact dashboard; native SVG, no chart dependency, no additional reads. */
+#collaboration-dialog .collab-org-activity-dashboard{gap:7px}
+#collaboration-dialog .collab-org-activity-dashboard .collab-workspace-section-title{margin:0}
+#collaboration-dialog .collab-org-activity-dashboard .collab-workspace-section-title h3{font-size:15px;font-weight:700}
+#collaboration-dialog .collab-activity-main-head h3{font-size:17px!important}
+#collaboration-dialog .collab-active-period{background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:7px 9px}
+#collaboration-dialog .collab-activity-event-grid>.collab-metric{grid-template-columns:26px minmax(0,1fr) auto;grid-template-rows:auto;min-height:58px;padding:9px 8px;background:color-mix(in srgb,var(--tone) 4%,var(--surface));border-color:color-mix(in srgb,var(--tone) 20%,var(--line))}
+#collaboration-dialog .collab-activity-event-grid>.collab-metric>dt{grid-column:2;grid-row:1;font-weight:650}
+#collaboration-dialog .collab-activity-event-grid>.collab-metric>dd{grid-column:3;grid-row:1;font-size:26px}
+#collaboration-dialog .collab-activity-event-grid>.collab-metric>.collab-activity-metric-icon{grid-column:1;grid-row:1;width:26px;height:26px}
+#collaboration-dialog .collab-activity-current{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:8px;align-items:stretch}
+#collaboration-dialog .collab-activity-current-summary{display:grid;align-content:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:9px;min-width:0}
+#collaboration-dialog .collab-activity-current-grid{align-content:stretch;align-items:stretch}
+#collaboration-dialog .collab-activity-current-grid>.collab-metric{grid-template-columns:23px minmax(0,1fr);grid-template-rows:auto auto;gap:4px;min-height:76px;background:color-mix(in srgb,var(--tone) 4%,var(--surface))}
+#collaboration-dialog .collab-activity-current-grid>.collab-metric>dt{grid-column:2;grid-row:1}
+#collaboration-dialog .collab-activity-current-grid>.collab-metric>dd{grid-column:1/-1;grid-row:2;text-align:center;font-size:26px}
+#collaboration-dialog .collab-activity-current-grid .collab-activity-metric-icon{grid-column:1;grid-row:1;width:23px;height:23px;padding:4px}
+#collaboration-dialog .collab-activity-status-chart{grid-template-columns:minmax(76px,108px) minmax(0,1fr);grid-template-rows:auto 1fr;align-items:center;align-content:stretch;gap:3px 12px;padding:8px}
+#collaboration-dialog .collab-activity-status-chart h4{grid-column:1/-1;font-size:14px}
+#collaboration-dialog .collab-activity-donut{width:100%;height:auto;max-height:105px;display:block}
+#collaboration-dialog .collab-activity-donut-track{stroke:var(--soft)}
+#collaboration-dialog .collab-activity-donut-part{stroke:var(--tone)}
+#collaboration-dialog .collab-activity-status-legend{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0}
+#collaboration-dialog .collab-activity-status-legend>li{display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:6px;align-items:center;font-size:12px;line-height:1.25}
+#collaboration-dialog .collab-activity-status-legend>li>strong{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:end}
+#collaboration-dialog .collab-activity-context{padding:6px 8px}
+#collaboration-dialog .collab-activity-context-grid{gap:0;border:1px solid var(--line);background:color-mix(in srgb,#16835b 4%,var(--surface));border-radius:7px;overflow:hidden;margin-top:5px}
+#collaboration-dialog .collab-activity-context-grid>.collab-metric{grid-template-columns:20px minmax(0,1fr) auto;min-height:46px;gap:5px;border:0;border-inline-end:1px solid var(--line);border-radius:0;background:transparent;padding:5px 7px}
+#collaboration-dialog .collab-activity-context-grid>.collab-metric:last-child{border-inline-end:0}
+#collaboration-dialog .collab-activity-context-grid>.collab-metric>dt{grid-column:2;font-size:12px}
+#collaboration-dialog .collab-activity-context-grid>.collab-metric>dd{grid-column:3;font-size:21px}
+#collaboration-dialog .collab-activity-context-icon{grid-column:1;grid-row:1;width:18px;height:18px;color:var(--ink);flex:none}
+#collaboration-dialog .collab-org-activity-table .collab-activity-unified :is(th,td){padding:5px 3px}
+#collaboration-dialog .collab-activity-unified tbody tr:nth-child(even){background:color-mix(in srgb,var(--soft) 45%,var(--surface))}
+@media(min-width:1101px){
+ #collaboration-dialog .collab-activity-context[open]{display:grid;grid-template-columns:minmax(140px,auto) minmax(0,1fr);gap:8px;align-items:center}
+ #collaboration-dialog .collab-activity-context-grid{margin:0}
+}
+@media(max-width:1100px){
+ #collaboration-dialog .collab-activity-current{grid-template-columns:minmax(0,1fr)}
+ #collaboration-dialog .collab-activity-context-grid>.collab-metric{border-inline-end:0;border-block-end:1px solid var(--line)}
+}
+@media(max-width:680px){
+ #collaboration-dialog .collab-activity-main-head h3{font-size:15px!important}
+ #collaboration-dialog .collab-activity-event-grid>.collab-metric{grid-template-columns:24px minmax(0,1fr);grid-template-rows:auto auto;min-height:62px;padding:6px;gap:4px}
+ #collaboration-dialog .collab-activity-event-grid>.collab-metric>dt{grid-column:2;grid-row:1;font-size:12px}
+ #collaboration-dialog .collab-activity-event-grid>.collab-metric>dd{grid-column:2;grid-row:2;text-align:start;font-size:22px}
+ #collaboration-dialog .collab-activity-event-grid>.collab-metric>.collab-activity-metric-icon{grid-column:1;grid-row:1/3;width:24px;height:24px}
+ #collaboration-dialog .collab-activity-current-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #collaboration-dialog .collab-activity-status-chart{grid-template-columns:minmax(55px,80px) minmax(0,1fr);gap:4px 7px}
+ #collaboration-dialog .collab-activity-status-legend>li{font-size:11px;gap:4px}
+ #collaboration-dialog .collab-activity-context-grid>.collab-metric{grid-template-columns:18px minmax(0,1fr);grid-template-rows:auto auto;gap:3px}
+ #collaboration-dialog .collab-activity-context-grid>.collab-metric>dt{grid-column:2;grid-row:1}
+ #collaboration-dialog .collab-activity-context-grid>.collab-metric>dd{grid-column:2;grid-row:2;text-align:start;font-size:19px}
+ #collaboration-dialog .collab-activity-context-icon{grid-row:1/3}
+}
