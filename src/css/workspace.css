@@ -3380,3 +3380,14 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 @keyframes zs-loading-pulse{from{opacity:.35}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.zs-skeleton-lines>span,.zs-action-pending::after{animation:none}}
 @media print{.zs-operation-skeleton,.collab-local-loading,.zs-action-pending::after{display:none!important}}
+
+/* R0.139: keep table headers, original geometry and unrelated content visible. */
+.zs-table-loading{position:relative}.zs-table-loading tbody{visibility:hidden}
+.zs-table-skeleton{position:absolute;inset-inline:0;box-sizing:border-box;overflow:hidden;align-content:start;margin:0;border:0;border-radius:0;padding:6px 8px;z-index:2;pointer-events:none}
+.zs-skeleton-table-grid{display:grid;gap:9px 12px;min-width:0}.zs-skeleton-table-local{grid-template-columns:repeat(6,minmax(0,1fr))}
+.zs-skeleton-table-grid>span,.zs-skeleton-chart>span{display:block;min-width:0;height:9px;background:var(--line);border-radius:4px;animation:zs-loading-pulse 1.2s ease-in-out infinite alternate}
+.zs-skeleton-table-grid>span:nth-child(3n){opacity:.7;animation-delay:.15s}
+.zs-skeleton-chart{min-height:96px;display:flex;gap:8px;align-items:end;padding:12px 6px;border-block-end:1px solid var(--line)}
+.zs-skeleton-chart>span{height:48px;flex:1}.zs-skeleton-chart>span:nth-child(2n){height:70px}.zs-skeleton-chart>span:nth-child(3n){height:35px}
+@media(prefers-reduced-motion:reduce){.zs-skeleton-table-grid>span,.zs-skeleton-chart>span{animation:none}}
+@media print{.zs-table-loading tbody{visibility:visible}}

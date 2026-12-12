@@ -737,12 +737,14 @@ class NavigationReadAhead{
         const item=this.#entries.get(key);
         if(!item)return null;
         if(this.#now()-item.started>12000||!current()||!item.current()){this.#entries.delete(key);return null;}
+        this.#entries.delete(key);this.#entries.set(key,item);
         return item.promise;
     }
     start(key,current,read){
         const existing=this.find(key,current);if(existing)return existing;
         if(!current())return Promise.reject(coded('forbidden'));
         const item={started:this.#now(),current,promise:null};
+        for(const [k,v] of this.#entries)if(this.#now()-v.started>12000)this.#entries.delete(k);
         while(this.#entries.size>=6)this.#entries.delete(this.#entries.keys().next().value);
         this.#entries.set(key,item);
         item.promise=Promise.resolve().then(()=>{if(!current()||this.#entries.get(key)!==item)throw coded('forbidden');return read();}).then(value=>{if(!current()||this.#entries.get(key)!==item)throw coded('forbidden');return value;}).catch(e=>{if(this.#entries.get(key)===item)this.#entries.delete(key);throw e;});
@@ -1227,8 +1229,29 @@ class CollaborationAccountPanel{
         indicator.append(this.#el('span',this.#t('loadingSection'),'zs-loading-label'));
         const bars=this.#el('div','','zs-skeleton-lines');bars.setAttribute('aria-hidden','true');
         for(let i=0;i<3;i++)bars.append(this.#el('span'));indicator.append(bars);
-        const timer=setTimeout(()=>{if(target.isConnected&&!target.querySelector('.collab-local-loading'))target.prepend(indicator);},120);
-        return ()=>{clearTimeout(timer);indicator.remove();if(prior===null)target.removeAttribute('aria-busy');else target.setAttribute('aria-busy',prior);};
+        let tableWrap=null;
+        const timer=setTimeout(()=>{
+            if(!target.isConnected||target.querySelector('.collab-local-loading'))return;
+            // A pagination action has an explicit section host. Keep the existing table header and dimensions.
+            const table=host?.isConnected?[...target.querySelectorAll('table')].find(t=>t.tHead&&t.tBodies[0]?.rows.length&&t.getClientRects().length):null;
+            const wrap=table?.closest('.collab-workspace-table-wrap');
+            const header=table?.tHead?.rows[table.tHead.rows.length-1],body=table?.tBodies[0];
+            if(wrap&&target.contains(wrap)&&header&&body&&body.getBoundingClientRect().height>=20){
+                const columns=header.cells.length,rect=wrap.getBoundingClientRect(),bounds=body.getBoundingClientRect();
+                if(columns>=1&&columns<=12){
+                    tableWrap=wrap;indicator.classList.add('zs-table-skeleton');
+                    indicator.style.insetBlockStart=Math.max(0,bounds.top-rect.top)+'px';
+                    indicator.style.height=Math.max(20,bounds.height)+'px';
+                    const grid=this.#el('div','','zs-skeleton-table-grid');
+                    grid.style.gridTemplateColumns=Array.from(header.cells,cell=>Math.max(1,cell.getBoundingClientRect().width)+'fr').join(' ');
+                    const rows=Math.min(6,body.rows.length);
+                    for(let i=0;i<rows*columns;i++)grid.append(this.#el('span'));
+                    bars.replaceWith(grid);wrap.classList.add('zs-table-loading');wrap.append(indicator);return;
+                }
+            }
+            target.prepend(indicator);
+        },120);
+        return ()=>{clearTimeout(timer);indicator.remove();tableWrap?.classList.remove('zs-table-loading');if(prior===null)target.removeAttribute('aria-busy');else target.setAttribute('aria-busy',prior);};
     }
     async #run(fn,{quiet=false,paneOnly=false,workspaceOnly=false,navigationRead=false,loadingHost=null}={}){
         if(this.#busy)return;
@@ -2635,7 +2658,7 @@ class CollaborationAccountPanel{
             host.replaceChildren();const start=(page-1)*size-a.offset;
             this.#dataTable(host,['workspaceContributor','orgActivityShortFirst','orgActivityShortResubmit'],r.rows.slice(Math.max(0,start),Math.max(0,start)+size).map(row=>[row.display_name||row.user_id,row.first_submissions.toLocaleString(this.#lang),(row.submissions-row.first_submissions).toLocaleString(this.#lang)]));
             if(limit<total)this.#p(host,this.#t('activityPage')+' : '+limit.toLocaleString(this.#lang)+' / '+total.toLocaleString(this.#lang),'hint');
-            if(limit>size)this.#numberedPage(host,page,limit,n=>{const offset=Math.floor((n-1)*size/PAGE)*PAGE;if(offset===a.offset){page=n;a.rankPage=n;paint();}else void this.#run(()=>this.#loadActivityRank(a,offset,n),{quiet:true,workspaceOnly:true,navigationRead:true});},size,true,n=>{const offset=Math.floor((n-1)*size/PAGE)*PAGE;return offset===a.offset?null:this.#serviceReadRequest(a.scope,this.#workspaceContext,[['collab_service_activity',this.#activityRequests(a.scope,a.period,offset,this.#emptyActivityFilters())[0][1]]]);});
+            if(limit>size)this.#numberedPage(host,page,limit,n=>{const offset=Math.floor((n-1)*size/PAGE)*PAGE;if(offset===a.offset){page=n;a.rankPage=n;paint();}else void this.#run(()=>this.#loadActivityRank(a,offset,n),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:host});},size,true,n=>{const offset=Math.floor((n-1)*size/PAGE)*PAGE;return offset===a.offset?null:this.#serviceReadRequest(a.scope,this.#workspaceContext,[['collab_service_activity',this.#activityRequests(a.scope,a.period,offset,this.#emptyActivityFilters())[0][1]]]);});
         };paint();
     }
     #activityView(body){
@@ -2703,7 +2726,7 @@ class CollaborationAccountPanel{
         const metrics=[['notificationUnread',f.unread_count]];if(f.pending_transfers!==null)metrics.push(['notificationPendingTransfers',f.pending_transfers],['notificationPendingContributions',f.pending_contributions]);this.#metrics(area,metrics);
         const rows=f.items.map(item=>{const actions=this.#el('div','','collab-workspace-toolbar');this.#button(actions,item.read?'notificationMarkUnread':'notificationMarkRead',()=>void this.#run(()=>this.#changeNotificationRead(item)));const date=new Date(item.created_at);return [this.#t(item.kind),this.#timestamp(date),this.#t(item.read?'notificationRead':'notificationUnreadState'),item.revision.toLocaleString(this.#lang),actions];});
         this.#dataTable(area,['workspaceNotificationEvent','workspaceNotificationDate','workspaceNotificationState','revision','workspaceActions'],rows);
-        const pager=this.#el('div','','collab-workspace-toolbar');area.append(pager);const page=(label,after)=>{const b=this.#button(pager,label,()=>void this.#run(()=>this.#loadNotifications(n.days,after,after?f.only_unread:null),{quiet:true,workspaceOnly:true,navigationRead:true}));const warm=()=>{if(this.#notifications!==n||this.#workspace?.scope!==n.scope)return;this.#warmNavigation(this.#serviceReadRequest(n.scope,this.#workspaceContext,[['collab_service_notification_page',this.#notificationParams(n.scope,n.days,after)]]));};b.addEventListener('pointerenter',warm);b.addEventListener('focus',warm);};if(n.after)page('notificationFirst',null);
+        const pager=this.#el('div','','collab-workspace-toolbar');area.append(pager);const page=(label,after)=>{const b=this.#button(pager,label,()=>void this.#run(()=>this.#loadNotifications(n.days,after,after?f.only_unread:null),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:area}));const warm=()=>{if(this.#notifications!==n||this.#workspace?.scope!==n.scope)return;this.#warmNavigation(this.#serviceReadRequest(n.scope,this.#workspaceContext,[['collab_service_notification_page',this.#notificationParams(n.scope,n.days,after)]]));};b.addEventListener('pointerenter',warm);b.addEventListener('focus',warm);};if(n.after)page('notificationFirst',null);
         if(f.truncated){this.#p(pager,this.#t('notificationMore'),'hint');page('notificationOlder',f.items.at(-1));}
     }
     #updateProfessionalPane(){
@@ -2755,7 +2778,7 @@ class CollaborationAccountPanel{
                 });form.classList.add('collab-lot-modal-form');const actions=this.#el('div','','collab-workspace-toolbar collab-lot-modal-actions'),submit=form.querySelector('button[type=submit]');if(submit){submit.before(actions);actions.append(submit);}else form.append(actions);this.#button(actions,'cancel',()=>{if(!this.#busy)create.close();});
             }
             const rows=this.#lots.map(lot=>{const actions=this.#el('div','','collab-workspace-toolbar');if(this.#clinicalUI&&(ctx.permissions.read_own||ctx.permissions.read_all))this.#button(actions,'openLot',()=>void this.#run(()=>this.#loadLot(lot),{quiet:true}));return [lot.name,this.#timestamp(lot.createdAt,false),actions];});
-            this.#dataTable(area,['lotName','workspaceDateCreated','workspaceActions'],rows);const pager=this.#el('div','','collab-workspace-toolbar');area.append(pager);const page=(label,after)=>{const b=this.#button(pager,label,()=>void this.#run(()=>this.#reloadWorkspaceLots(after),{quiet:true,workspaceOnly:true,navigationRead:true}));const warm=()=>{if(this.#workspace!==w)return;this.#warmNavigation(this.#serviceReadRequest(scope,this.#workspaceContext,[['collab_list_shared_lots',{...this.#params(),after_id:after,page_size:PAGE}]]));};b.addEventListener('pointerenter',warm);b.addEventListener('focus',warm);};if(this.#lotCursor)page('first',null);if(this.#lots.length===PAGE)page('next',this.#lots.at(-1).id);
+            this.#dataTable(area,['lotName','workspaceDateCreated','workspaceActions'],rows);const pager=this.#el('div','','collab-workspace-toolbar');area.append(pager);const page=(label,after)=>{const b=this.#button(pager,label,()=>void this.#run(()=>this.#reloadWorkspaceLots(after),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:area}));const warm=()=>{if(this.#workspace!==w)return;this.#warmNavigation(this.#serviceReadRequest(scope,this.#workspaceContext,[['collab_list_shared_lots',{...this.#params(),after_id:after,page_size:PAGE}]]));};b.addEventListener('pointerenter',warm);b.addEventListener('focus',warm);};if(this.#lotCursor)page('first',null);if(this.#lots.length===PAGE)page('next',this.#lots.at(-1).id);
         }
     }
     #params(){

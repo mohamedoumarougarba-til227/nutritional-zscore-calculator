@@ -1585,17 +1585,28 @@ class WorkspaceApp {
         const name=this.historyName(session),aliases=name===this.t('draft')?this.t('draftSearchAliases'):'';
         return this.historySearchKey(`${session.summary?.searchText || this.historySearchIndex.get(session) || ''} ${name} ${aliases}`);
     }
-    loadingSkeletonHTML(){return `<div class="zs-operation-skeleton" role="status"><span class="zs-loading-label">${this.t('uiLoadingSection')}</span><div class="zs-skeleton-lines" aria-hidden="true"><span></span><span></span><span></span></div></div>`;}
+    loadingSkeletonHTML(kind='list'){
+        const shape=kind==='chart'?'<div class="zs-skeleton-chart" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>':kind==='table'?'<div class="zs-skeleton-table-grid zs-skeleton-table-local" aria-hidden="true">'+ '<span></span>'.repeat(18)+'</div>':'<div class="zs-skeleton-lines" aria-hidden="true"><span></span><span></span><span></span></div>';
+        return `<div class="zs-operation-skeleton" role="status"><span class="zs-loading-label">${this.t('uiLoadingSection')}</span>${shape}</div>`;
+    }
+    pendingHistoryCatalog(){
+        const history=this.history,saving=this.saving,previous=this.historyCatalogFlight;
+        if(previous?.history===history&&previous.saving===saving)return previous.promise;
+        const work={history,saving,promise:null};
+        work.promise=Promise.resolve(history.catalog()).finally(()=>{if(this.historyCatalogFlight===work)this.historyCatalogFlight=null;});
+        this.historyCatalogFlight=work;return work.promise;
+    }
     async openHistoryPage(pane='backup',focus='main'){
         const request=this.historyCatalogRequest=(this.historyCatalogRequest||0)+1;
-        this.page='history';this.historyPane=pane;this.historyCatalogLoading=true;this.render(focus);
-        try{const sessions=await this.history.catalog();if(request!==this.historyCatalogRequest||this.page!=='history')return;this.sessions=sessions;}
-        catch(_){if(request===this.historyCatalogRequest&&this.page==='history')this.toast('historyReadFailed',true);}
-        finally{if(request===this.historyCatalogRequest){this.historyCatalogLoading=false;if(this.page==='history')this.renderHistoryList();}}
+        const history=this.history;this.page='history';this.historyPane=pane;this.historyCatalogLoading=true;this.historyCatalogError=false;this.render(focus);
+        try{const sessions=await this.pendingHistoryCatalog();if(request!==this.historyCatalogRequest||this.page!=='history'||this.history!==history)return;this.sessions=sessions;}
+        catch(_){if(request===this.historyCatalogRequest&&this.page==='history'&&this.history===history){this.historyCatalogError=true;this.toast('historyReadFailed',true);}}
+        finally{if(request===this.historyCatalogRequest){this.historyCatalogLoading=false;if(this.page==='history'&&this.history===history)this.renderHistoryList();}}
     }
     renderHistoryList(document=globalThis.document) {
         if(this.historyCatalogLoading){const list=document.getElementById('history-list'),pages=document.getElementById('history-pages');if(list){list.setAttribute('aria-busy','true');list.innerHTML=this.loadingSkeletonHTML();}if(pages)pages.innerHTML='';return;}
         document.getElementById('history-list')?.removeAttribute?.('aria-busy');
+        if(this.historyCatalogError){const list=document.getElementById('history-list'),pages=document.getElementById('history-pages');if(list)list.innerHTML='<p class="notice warn">'+this.esc(this.t('historyReadFailed'))+'</p><button class="btn" data-action="history-retry">'+this.esc(this.t('updateRetry'))+'</button>';if(pages)pages.innerHTML='';return;}
         const query = this.historySearchKey(this.search);
         const filter=this.historyFilter||'all';
         const filtered=this.sessions.filter(s=>(!query||this.historySearchText(s).includes(query))&&WorkspaceApp.historyMatches(s,filter));
@@ -2063,6 +2074,7 @@ class WorkspaceApp {
             this.historyFilter=(this.historyFilter||'all')===button.dataset.value?'all':button.dataset.value;this.historyPage=0;this.renderHistoryList();
             document.querySelector?.('[data-action="history-kpi"][data-value="'+button.dataset.value+'"]')?.focus({preventScroll:true});
         }
+        else if(action==='history-retry')await this.openHistoryPage(this.historyPane||'versions','main');
         else if(action==='history-previous'||action==='history-next'){this.historyPage+=action==='history-next'?1:-1;this.renderHistoryList();this.focusPagination('history-page');}
         else if(action==='history-page'){const page=Number(button.dataset.page);if(Number.isInteger(page)&&page>=0){this.historyPage=page;this.renderHistoryList();this.focusPagination('history-page');}}
         else if(action==='preview')await this.previewSession(this.sessions.find(s=>s.id===button.dataset.id));
@@ -2547,15 +2559,16 @@ class WorkspaceApp {
     }
     async renderFollowup(){
         const entry=this.state.single,child=entry?.child,epoch=this.renderEpoch;if(!entry?.result)return;
-        const current=()=>epoch===this.renderEpoch&&this.page==='single'&&this.state.single===entry;
+        const generation=this.followupGeneration=(this.followupGeneration||0)+1;
+        const current=()=>generation===this.followupGeneration&&epoch===this.renderEpoch&&this.page==='single'&&this.state.single===entry;
         const placeholders=Array.from(document.querySelectorAll('#single-results [data-single-charts],#single-results [data-single-history]'));
-        for(const node of placeholders){node.setAttribute('aria-busy','true');node.innerHTML=this.loadingSkeletonHTML();}
+        for(const node of placeholders){node.setAttribute('aria-busy','true');node.innerHTML=this.loadingSkeletonHTML(node.hasAttribute('data-single-charts')?'chart':'table');}
         let result;
         try{result=child.caseId?await this.pendingFollowupRead(entry):{entries:[entry],identityConflict:false};}
         catch(error){if(current())for(const node of placeholders){node.removeAttribute('aria-busy');node.innerHTML='<p class="notice warn">'+this.esc(this.t('historyReadFailed'))+'</p>';}throw error;}
-        finally{for(const node of placeholders)node.removeAttribute('aria-busy');}
+        finally{if(current())for(const node of placeholders)node.removeAttribute('aria-busy');}
         const {entries,identityConflict}=result;
-        if(epoch!==this.renderEpoch || this.page!=='single' || this.state.single!==entry)return;
+        if(!current())return;
         const target=document.getElementById('single-results');if(!target)return;
         const visits=target.querySelector('[data-single-visits]'),charts=target.querySelector('[data-single-charts]');
         if(visits&&child.caseId)visits.innerHTML=identityConflict?`<p class="notice warn">${this.t('followupIdentityWarning')}</p>`:'';

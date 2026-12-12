@@ -473,7 +473,11 @@ try{
  const detailReads=countName('collab_service_activity_detail');
  await click('.collab-service-daily summary');await wait('!document.querySelector(".collab-service-daily").open','daily closes independently');await click('.collab-service-daily summary');await wait('document.querySelector(".collab-service-daily").open','daily disclosure');
  assert.ok(await ev('document.querySelectorAll(".collab-service-daily tbody tr").length<=6&&document.querySelectorAll(".collab-service-daily thead th").length===6'));
- if(await ev('!!document.querySelector(".collab-service-daily .collab-numbered-nav button:last-child:not(:disabled)")')){await click('.collab-service-daily .collab-numbered-nav button:last-child');assert.ok(await ev('document.querySelector(".collab-service-daily .collab-numbered-nav [aria-current=page]").textContent==="2"'));}
+ if(await ev('!!document.querySelector(".collab-service-daily .collab-numbered-nav button:last-child:not(:disabled)")')){
+  const timings=await ev('(()=>{const d=document.querySelector(".collab-service-daily");const before=performance.now();d.querySelector(".collab-numbered-nav button:last-child").click();const forward=performance.now()-before;const next=d.querySelector("[aria-current=page]").textContent;const backStart=performance.now();d.querySelector(".collab-numbered-nav button:first-child").click();return {forward,back:performance.now()-backStart,next,previous:d.querySelector("[aria-current=page]").textContent,loading:!!d.querySelector(".zs-operation-skeleton")};})()');
+  assert.equal(timings.next,'2');assert.equal(timings.previous,'1');assert.equal(timings.loading,false);
+  console.log('R0.139 PERF synthetic daily forward/back DOM ms '+JSON.stringify({forward:timings.forward,back:timings.back}));
+ }
  assert.equal(countName('collab_service_activity_detail'),detailReads,'daily pagination must not refetch');
  assert.ok(await ev('(()=>{const d=document.querySelector(".collab-service-daily"),n=d.querySelectorAll("tbody tr").length;return n<=6&&(!d.querySelector(".collab-numbered-nav")||n===6||!!d.querySelector("[aria-current=page]"));})()'));
  await click('.collab-service-daily summary');
