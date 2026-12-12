@@ -3258,3 +3258,46 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 @media(max-width:1100px){#collaboration-dialog .collab-service-activity-dashboard>.collab-activity-event-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:680px){#collaboration-dialog .collab-service-activity-dashboard>.collab-activity-event-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#collaboration-dialog .collab-service-activity-dashboard .collab-activity-event-grid dt{font-size:12px}#collaboration-dialog .collab-service-trend-svg{min-height:100px}#collaboration-dialog .collab-service-ranking-metrics{grid-template-columns:minmax(0,1fr)}#collaboration-dialog .collab-service-activity-filter-fields{grid-template-columns:minmax(0,1fr)}}
 @media(pointer:coarse){#collaboration-dialog .collab-service-activity-disclosure>summary{min-height:44px}}
+
+/* R0.132 — compact professional activity; container-based two-column layout. */
+#collaboration-dialog .collab-service-activity-dashboard{container-type:inline-size;min-width:0;max-width:100%}
+#collaboration-dialog .collab-service-activity-heading{min-width:0;max-width:100%;align-items:center}
+#collaboration-dialog .collab-service-activity-heading .collab-activity-head-actions{min-width:0;max-width:100%;gap:6px;flex:0 1 auto}
+#collaboration-dialog .collab-service-activity-heading .collab-active-period{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#collaboration-dialog .collab-service-activity-heading .collab-activity-filter-trigger{flex:none}
+#collaboration-dialog .collab-service-activity-heading .collab-service-activity-refresh.collab-labeled-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:auto;min-width:max-content;max-width:none;height:auto;min-height:38px;gap:5px;padding:6px 9px;white-space:nowrap;box-sizing:border-box}
+#collaboration-dialog .collab-service-activity-heading .collab-service-activity-refresh svg{width:16px;height:16px;flex:none}
+#collaboration-dialog .collab-service-analysis-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start;min-width:0;max-width:100%;border-top:1px solid var(--line)}
+@container (min-width:780px){
+ #collaboration-dialog .collab-service-analysis-grid{grid-template-columns:minmax(0,43fr) minmax(0,57fr);gap:12px}
+ #collaboration-dialog .collab-service-daily{border-inline-start:1px solid var(--line);padding-inline-start:12px}
+}
+#collaboration-dialog .collab-service-analysis-grid>.collab-service-activity-disclosure{display:block;min-width:0;max-width:100%;border-top:0;padding-block-start:5px}
+#collaboration-dialog .collab-service-analysis-grid>.collab-service-activity-disclosure>summary{margin-block-end:4px}
+#collaboration-dialog .collab-service-trend-legend{gap:4px 10px;margin-block:3px 6px;min-width:0}
+#collaboration-dialog .collab-trend-series{font-size:11px;min-width:0;max-width:100%;flex-wrap:wrap}
+#collaboration-dialog .collab-trend-total{font-size:12px;font-variant-numeric:tabular-nums;margin-inline-start:1px}
+#collaboration-dialog .collab-service-trend-svg{display:block;width:100%;height:auto;max-height:none;min-height:0;aspect-ratio:600/216;overflow:visible;direction:ltr}
+#collaboration-dialog .collab-service-trend-svg text{font-size:11px}
+#collaboration-dialog .collab-service-daily .collab-history-table{width:100%;min-width:0;table-layout:fixed;font-size:11px}
+#collaboration-dialog .collab-service-daily .collab-history-table :is(th,td){padding:6px 4px;white-space:normal;overflow-wrap:anywhere;font-size:11px;line-height:1.25;text-align:center;font-variant-numeric:tabular-nums}
+#collaboration-dialog .collab-service-daily .collab-history-table :is(th,td):first-child{width:20%;text-align:start}
+#collaboration-dialog .collab-service-daily .collab-numbered-page{gap:4px;flex-wrap:wrap}
+#collaboration-dialog .collab-service-daily .collab-numbered-nav{flex-wrap:wrap;max-width:100%}
+#collaboration-dialog .collab-service-contributor-counts{display:flex;align-items:center;flex-wrap:wrap;gap:5px 14px;margin:6px 0 8px;min-width:0;font-size:12px}
+#collaboration-dialog .collab-service-contributor-counts>span{display:inline-flex;align-items:baseline;gap:5px}
+#collaboration-dialog .collab-service-contributor-counts strong{font-size:14px;font-variant-numeric:tabular-nums}
+#collaboration-dialog .collab-service-contributor-ratio{height:7px;min-width:80px;max-width:150px;flex:1 1 100px;background:var(--line);border-radius:9px;overflow:hidden}
+#collaboration-dialog .collab-service-contributor-ratio>span{display:block;height:100%;background:#ca841d}
+#collaboration-dialog .collab-service-period-filter{width:min(820px,calc(100vw - 16px))}
+#collaboration-dialog .collab-service-period-filter .collab-workspace-period{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#collaboration-dialog .collab-service-period-filter .collab-service-activity-filter-fields{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#collaboration-dialog .collab-service-period-filter .collab-field select{min-width:0;width:100%;max-width:100%}
+#collaboration-dialog .collab-service-period-filter .collab-date-control{display:block;position:relative}
+#collaboration-dialog .collab-service-period-filter .collab-date-control>input:not(.collab-date-native){padding-inline-end:39px;width:100%;box-sizing:border-box}
+#collaboration-dialog .collab-service-period-filter .collab-date-control>.collab-date-picker{position:absolute;inset-inline-end:2px;inset-block-start:50%;transform:translateY(-50%);width:32px;min-width:32px;height:32px;min-height:32px;padding:4px;border:0;background:transparent;box-shadow:none}
+#collaboration-dialog .collab-service-period-filter .collab-date-control>.collab-date-picker:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(max-width:760px){#collaboration-dialog .collab-service-period-filter .collab-service-activity-filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){#collaboration-dialog .collab-service-period-filter .collab-workspace-period,#collaboration-dialog .collab-service-period-filter .collab-service-activity-filter-fields{grid-template-columns:minmax(0,1fr)}#collaboration-dialog .collab-service-activity-heading .collab-activity-head-actions{justify-content:flex-start}#collaboration-dialog .collab-service-activity-heading .collab-active-period{flex:1 1 100%}}
+
+#collaboration-dialog .collab-service-analysis-grid .collab-service-trend-svg text{font-size:15px}

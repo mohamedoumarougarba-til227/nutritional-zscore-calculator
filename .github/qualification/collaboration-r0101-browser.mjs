@@ -440,19 +440,26 @@ try{
  await wait('!!document.querySelector("#collab-detail-target_lot")','service activity filter');
  assert.ok(await ev('(()=>{const h=document.querySelector(".collab-activity-context-heading"),b=document.querySelector(".collab-service-activity-heading .collab-service-activity-refresh");return h&&getComputedStyle(h).display==="none"&&b&&b.getBoundingClientRect().width>0&&!!document.querySelector("#collaboration-header-context .collab-header-service-context");})()'));
  const serviceReads=countName('collab_service_activity');
- assert.equal(await ev('document.querySelectorAll(".collab-service-activity-dashboard .collab-activity-event-grid .collab-metric").length'),5);
+ assert.equal(await ev('document.querySelectorAll(".collab-service-activity-dashboard .collab-activity-event-grid .collab-metric").length'),0);
+ assert.equal(await ev('document.querySelectorAll(".collab-service-trend-legend .collab-trend-total").length'),5);
  assert.equal(await ev('document.querySelectorAll(".collab-service-trend-svg [data-series]").length'),5);
- assert.ok(await ev('document.querySelector(".collab-service-daily").open===false&&document.querySelector(".collab-service-ranking").open===true'));
+ assert.ok(await ev('document.querySelector(".collab-service-daily").open===true&&document.querySelector(".collab-service-activity-trend").open===true&&document.querySelector(".collab-service-ranking").open===true'));
+ const layoutOK=()=>ev('(()=>{const d=document.querySelector(".collab-service-activity-dashboard"),g=d.querySelector(".collab-service-analysis-grid"),a=g.querySelector(".collab-service-activity-trend").getBoundingClientRect(),b=g.querySelector(".collab-service-daily").getBoundingClientRect(),r=d.querySelector(".collab-service-activity-refresh").getBoundingClientRect(),t=d.querySelector(".collab-service-activity-refresh span").getBoundingClientRect(),s=d.querySelector(".collab-service-trend-svg").getBoundingClientRect();return d.scrollWidth<=d.clientWidth+2&&r.right<=d.getBoundingClientRect().right+1&&t.left>=r.left-1&&t.right<=r.right+1&&Math.abs(s.left-a.left)<3&&(g.clientWidth<780||Math.abs(a.top-b.top)<3);})()');
+ assert.ok(await layoutOK(),'professional layout fit');
+ await click('#collaboration-header-context .collab-header-org-toggle');await pause(100);assert.ok(await layoutOK(),'professional layout fit after organization list toggle');
+ await click('#collaboration-header-context .collab-header-org-toggle');await pause(100);assert.ok(await layoutOK(),'professional layout fit after organization list restored');
+ await click('.collab-service-activity-trend summary');await wait('!document.querySelector(".collab-service-activity-trend").open','trend closes');assert.ok(await ev('document.querySelector(".collab-service-daily").open'));
+ await click('.collab-service-activity-trend summary');await wait('document.querySelector(".collab-service-activity-trend").open','trend reopens');
  const apply=async state=>{
   await click('.collab-service-activity-dashboard .collab-activity-filter-trigger');
   await invoke(({lot,member,state})=>{const f=document.querySelector('#collab-detail-target_lot').form;for(const [k,v] of Object.entries({target_lot:lot,target_member:member,current_status:state,event_action:'submit'})){const x=f.elements.namedItem(k);if(![...x.options].some(o=>o.value===v))throw Error('missing option '+k);x.value=v;}f.requestSubmit();return true;},{lot,member:owner.id,state});
   await wait('(()=>{const f=document.querySelector("#collab-detail-target_lot"),b=document.querySelector(".collab-service-activity-dashboard .collab-activity-filter-trigger");return f&&b.getAttribute("aria-expanded")==="false"&&!b.disabled&&!!document.querySelector(".collab-service-active-filters");})()','filtered report');
-  return ev('Array.from(document.querySelectorAll(".collab-service-activity-dashboard .collab-activity-event-grid dd")).map(d=>d.textContent)');
+  return ev('Array.from(document.querySelectorAll(".collab-service-trend-legend .collab-trend-total")).map(d=>d.textContent)');
  };
  assert.deepEqual(await apply('submitted'),['1','0','0','0','0']);
  assert.deepEqual(await apply('validated'),['0','0','0','0','0']);
  const detailReads=countName('collab_service_activity_detail');
- await click('.collab-service-daily summary');await wait('document.querySelector(".collab-service-daily").open','daily disclosure');
+ await click('.collab-service-daily summary');await wait('!document.querySelector(".collab-service-daily").open','daily closes independently');await click('.collab-service-daily summary');await wait('document.querySelector(".collab-service-daily").open','daily disclosure');
  assert.ok(await ev('document.querySelectorAll(".collab-service-daily tbody tr").length<=5&&document.querySelectorAll(".collab-service-daily thead th").length===6'));
  if(await ev('!!document.querySelector(".collab-service-daily .collab-numbered-nav button:last-child:not(:disabled)")')){await click('.collab-service-daily .collab-numbered-nav button:last-child');assert.ok(await ev('document.querySelector(".collab-service-daily .collab-numbered-nav [aria-current=page]").textContent==="2"'));}
  assert.equal(countName('collab_service_activity_detail'),detailReads,'daily pagination must not refetch');
@@ -461,6 +468,7 @@ try{
  await click('.collab-service-activity-dashboard .collab-activity-filter-trigger');
  const ui=await ev('(()=>{const f=document.querySelector(".collab-service-activity-filter-fields"),r=f.getBoundingClientRect();return {fit:r.left>=0&&r.right<=innerWidth+1,fields:f.querySelectorAll("select").length,nav:document.querySelectorAll(".collab-service-tabs button").length,professional:document.querySelector("#collaboration-dialog").classList.contains("collab-professional"),date:document.querySelector("[data-collab-date]").dataset.collabDate};})()');
  assert.ok(ui.fit);assert.equal(ui.fields,4);assert.ok(ui.nav>=3);assert.equal(ui.professional,true);assert.equal(ui.date,'iso');
+ assert.ok(await ev('(()=>{const p=document.querySelector(".collab-service-period-filter"),s=[...p.querySelectorAll("select")],d=[...p.querySelectorAll(".collab-date-control")];return (innerWidth<=760||new Set(s.map(e=>Math.round(e.getBoundingClientRect().top))).size===1)&&d.length===2&&d.every(e=>{const a=e.querySelector("input:not(.collab-date-native)").getBoundingClientRect(),b=e.querySelector(".collab-date-picker").getBoundingClientRect();return b.left>=a.left-1&&b.right<=a.right+1&&b.top>=a.top-1&&b.bottom<=a.bottom+1;});})()'),'compact filters and integrated date picker');
  await invoke(()=>{document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));return true;},null);
  assert.equal(errors.length,0,JSON.stringify(errors.slice(0,5)));assert.equal(await ev('document.querySelectorAll("#collaboration-dialog .collab-org-tabs").length'),1);assert.ok(await ev('!!document.querySelector(".collab-list-panel")&&!!document.querySelector(".collab-org-detail>.collab-service-tabs")'));
  console.log('PASS real service workspace, organization activity, exact positive and zero activity filters and compact filter row');
