@@ -55,8 +55,9 @@ try{
  for(let i=0;i<100&&!pages;i++){try{const port=readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0];assert.match(port,/^\d+$/);const a=await(await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(1000)})).json();if(a.some(x=>x.type==='page'))pages=a;}catch{}await pause(200);}
  assert.ok(pages,'Chrome CDP unavailable');
  ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
- let seq=0;const pending=new Map();
+ let seq=0;const pending=new Map();let heldActivityRequest=null;
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const q=pending.get(m.id);pending.delete(m.id);clearTimeout(q.timer);m.error?q.reject(Error('CDP '+m.error.message)):q.resolve(m.result);}
+ if(m.method==='Fetch.requestPaused')heldActivityRequest=m.params.requestId;
  if(m.method==='Network.requestWillBeSent'){requestMethods.set(m.params.requestId,m.params.request.method);try{requestPayloads.set(m.params.requestId,JSON.parse(m.params.request.postData||'null'));}catch{requestPayloads.set(m.params.requestId,null);}}
  if(m.method==='Network.responseReceived'){const u=new URL(m.params.response.url);const method=requestMethods.get(m.params.requestId);if(u.origin===api.origin){if(method!=='OPTIONS'&&m.params.type!=='Preflight')responses.push({path:u.pathname,status:m.params.response.status,method,payload:requestPayloads.get(m.params.requestId)});}else if(u.protocol==='http:'||u.protocol==='https:'){if(u.origin!=='http://127.0.0.1:8542')errors.push('nonlocal browser response');}}
  if(m.method==='Runtime.exceptionThrown')errors.push('browser runtime exception: '+(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text).split('\n')[0]);
@@ -433,12 +434,19 @@ try{
  assert.equal(countName('collab_organization_management_overview'),dashboardReads);
  await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});await invoke(lang=>window.panel.open(lang,document.querySelector('#open'),document.querySelector('#collaboration-page')),'en');await pause(120);
  await pane('services');
+ await send('Fetch.enable',{patterns:[{urlPattern:api.origin+'/rest/v1/rpc/collab_service_activity',requestStage:'Request'}]});
  await click('.collab-service-card .collab-service-actions button.primary');
  await wait('!!document.querySelector(".collab-workspace-heading")&&document.body.textContent.includes("Synthetic activity lot")','actual workspace and lot');
  assert.ok(await ev('!!document.querySelector("#collaboration-header-context .collab-header-service-context")'));
  console.log('PASS R0.123 period popover reset/cancel/apply, exact event and current-workload metrics, unified responsive service table');
+ stage='R0.136 foreground navigation during in-flight read-ahead';
+ await invoke(()=>{document.querySelector('[data-workspace-pane=activity]').dispatchEvent(new PointerEvent('pointerenter'));return true;},null);
+ await until(()=>!!heldActivityRequest);
  await click('[data-workspace-pane=activity]');
- await wait('!!document.querySelector("#collab-detail-target_lot")','service activity filter');
+ await pause(150); // The speculative RPC is still holding the real client lock.
+ await send('Fetch.continueRequest',{requestId:heldActivityRequest});await send('Fetch.disable');
+ await wait('!!document.querySelector("#collab-detail-target_lot")','service activity filter after overlapping read-ahead');
+ console.log('PASS R0.136 foreground waits for the actual in-flight speculative RPC');
  assert.ok(await ev('(()=>{const h=document.querySelector(".collab-activity-context-heading"),b=document.querySelector(".collab-service-activity-heading .collab-service-activity-refresh");return h&&getComputedStyle(h).display==="none"&&b&&b.getBoundingClientRect().width>0&&!!document.querySelector("#collaboration-header-context .collab-header-service-context");})()'));
  const serviceReads=countName('collab_service_activity');
  assert.equal(await ev('document.querySelectorAll(".collab-service-activity-dashboard .collab-activity-event-grid .collab-metric").length'),0);
