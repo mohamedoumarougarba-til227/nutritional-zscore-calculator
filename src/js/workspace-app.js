@@ -1576,7 +1576,17 @@ class WorkspaceApp {
         const name=this.historyName(session),aliases=name===this.t('draft')?this.t('draftSearchAliases'):'';
         return this.historySearchKey(`${session.summary?.searchText || this.historySearchIndex.get(session) || ''} ${name} ${aliases}`);
     }
+    loadingSkeletonHTML(){return `<div class="zs-operation-skeleton" role="status"><span class="zs-loading-label">${this.t('uiLoadingSection')}</span><div class="zs-skeleton-lines" aria-hidden="true"><span></span><span></span><span></span></div></div>`;}
+    async openHistoryPage(pane='backup',focus='main'){
+        const request=this.historyCatalogRequest=(this.historyCatalogRequest||0)+1;
+        this.page='history';this.historyPane=pane;this.historyCatalogLoading=true;this.render(focus);
+        try{const sessions=await this.history.catalog();if(request!==this.historyCatalogRequest||this.page!=='history')return;this.sessions=sessions;}
+        catch(_){if(request===this.historyCatalogRequest&&this.page==='history')this.toast('historyReadFailed',true);}
+        finally{if(request===this.historyCatalogRequest){this.historyCatalogLoading=false;if(this.page==='history')this.renderHistoryList();}}
+    }
     renderHistoryList(document=globalThis.document) {
+        if(this.historyCatalogLoading){const list=document.getElementById('history-list'),pages=document.getElementById('history-pages');if(list){list.setAttribute('aria-busy','true');list.innerHTML=this.loadingSkeletonHTML();}if(pages)pages.innerHTML='';return;}
+        document.getElementById('history-list')?.removeAttribute?.('aria-busy');
         const query = this.historySearchKey(this.search);
         const filter=this.historyFilter||'all';
         const filtered=this.sessions.filter(s=>(!query||this.historySearchText(s).includes(query))&&WorkspaceApp.historyMatches(s,filter));
@@ -1727,7 +1737,7 @@ class WorkspaceApp {
             const calendar=event.target.closest('[data-calendar-open]');
             if(calendar){this.openCalendar(calendar);return;}
             const button = event.target.closest('[data-action]'); if (!button) return;
-            event.preventDefault(); this.action(button.dataset.action,button).catch(error => this.toast(error.message,true));
+            event.preventDefault(); this.actionWithFeedback(button.dataset.action,button).catch(error => this.toast(error.message,true));
         });
     }
     workspaceDialogKey(event) {
@@ -1896,6 +1906,14 @@ class WorkspaceApp {
         const host=document.getElementById('collaboration-page');
         this.accountPanel.open(this.prefs.language,document.getElementById('collaboration-entry-button'),host);
     }
+    async actionWithFeedback(action,button){
+        // Do not disable or replace inputs: individual operations own their write guards.
+        // A short delay avoids a loading flash on synchronous/local pagination.
+        const previous=button.getAttribute('aria-busy'),token={};this.actionFeedback??=new WeakMap();this.actionFeedback.set(button,token);
+        const timer=setTimeout(()=>{if(button.isConnected&&this.actionFeedback.get(button)===token){button.setAttribute('aria-busy','true');button.classList.add('zs-action-pending');}},120);
+        try{return await this.action(action,button);}
+        finally{clearTimeout(timer);if(this.actionFeedback.get(button)===token){this.actionFeedback.delete(button);button.classList.remove('zs-action-pending');if(previous===null)button.removeAttribute('aria-busy');else button.setAttribute('aria-busy',previous);}}
+    }
     async action(action,button) {
         if(action==='mass-csv-export'){await this.massCSVExport(button);return;}
         if(action==='mass-csv-backup-save'){await this.massCSVBackupSave(button);return;}
@@ -1935,7 +1953,7 @@ class WorkspaceApp {
             button.setAttribute('aria-expanded',String(open));
             for(const id of ['csv-tools-body','csv-heading-actions'])document.getElementById(id).hidden=!open;
         }
-        else if(action==='batch-page'){const page=Number(button.dataset.page);if(Number.isInteger(page)){this.batchPage=page;this.render('batch-results-title');}}
+        else if(action==='batch-page'){const page=Number(button.dataset.page);if(Number.isInteger(page)){this.batchPage=page;if(document.getElementById('batch-browser-live')){this.refreshBatchBrowser();this.focusPagination('batch-page');}else this.render('batch-results-title');}}
         else if(action==='mobile-actions')this.openMobileActions();
         else if(action==='header-panel')this.openHeaderPanel(button.dataset.kind);
         else if(action==='close-header')document.getElementById('header-dialog').close();
@@ -1943,7 +1961,7 @@ class WorkspaceApp {
         else if(action==='header-page'){
             if(!['single','batch','history','references','collaboration','settings'].includes(button.dataset.value))return;
             const d=document.getElementById('header-dialog');d.dataset.opener='';d.close();
-            this.page=button.dataset.value;if(this.page==='history'){this.historyPane='backup';this.sessions=await this.history.catalog();}this.render('main');
+            if(button.dataset.value==='history'){await this.openHistoryPage('backup');return;}this.page=button.dataset.value;this.render('main');
         }
         else if(action==='apply-update')await this.applyUpdate();
         else if(action==='install-app')await this.installApp();
@@ -1957,7 +1975,7 @@ class WorkspaceApp {
         else if(action==='stage-detail-previous'||action==='stage-detail-next'){this.stagePreviewPage+=(action==='stage-detail-next'?1:-1);this.renderStagePreview();this.focusPagination('stage-detail-page');}
         else if(action==='stage-detail-page'){const page=Number(button.dataset.page);if(Number.isInteger(page)&&page>=0){this.stagePreviewPage=page;this.renderStagePreview();this.focusPagination('stage-detail-page');}}
         else if(action==='stage-back'&&this.preparedImport)this.showImportPreview(this.preparedImport,this.importOverview.name,this.importOverview.duplicate);
-        else if(action==='page'){ this.page=button.dataset.page; if(this.page==='history'){this.historyPane=button.dataset.historyPane==='versions'?'versions':'backup';this.sessions=await this.history.catalog();} this.render(); document.getElementById('main').focus({preventScroll:true}); }
+        else if(action==='page'){ if(button.dataset.page==='history'){await this.openHistoryPage(button.dataset.historyPane==='versions'?'versions':'backup');return;}this.page=button.dataset.page;this.render();document.getElementById('main').focus({preventScroll:true}); }
         else if(action==='edit-measures'||action==='show-results'){
             this.singleEditing=action==='edit-measures';
             if(this.singleEditing&&!this.state.stale&&this.state.single)this.singleEditBaseline={entry:this.state.single,signature:DraftHistoryUI.signature({draft:this.state.draft})};
@@ -1972,7 +1990,7 @@ class WorkspaceApp {
             if(child.growthProfile==='intergrowth')Object.assign(this.state.draft,{gestationalAgeWeeks:child.gestationalAgeWeeks,gestationalAgeDays:child.gestationalAgeDays,postmenstrualDays:'',ageDays:''});
             this.page='single';await this.saveImmediate('automatic');this.render('single-caseId');
         }
-        else if(action==='view-case'){this.historyFilter='all';this.search=button.dataset.caseId;this.historyPage=0;this.sessions=await this.history.catalog();this.page='history';this.historyPane='versions';this.render('history-search');}
+        else if(action==='view-case'){this.historyFilter='all';this.search=button.dataset.caseId;this.historyPage=0;await this.openHistoryPage('versions','history-search');}
         else if(action==='calculate-batch'){
             if(this.batchComputing||this.csvBusy||this.csvReading)return;
             button.disabled=true;const workspace=this.state,entries=[];this.batchComputing=true;
@@ -2512,7 +2530,14 @@ class WorkspaceApp {
     }
     async renderFollowup(){
         const entry=this.state.single,child=entry?.child,epoch=this.renderEpoch;if(!entry?.result)return;
-        const {entries,identityConflict}=child.caseId?await this.history.caseVisits(child.caseId,child.gender,child.birthDate):{entries:[entry],identityConflict:false};
+        const current=()=>epoch===this.renderEpoch&&this.page==='single'&&this.state.single===entry;
+        const placeholders=Array.from(document.querySelectorAll('#single-results [data-single-charts],#single-results [data-single-history]'));
+        for(const node of placeholders){node.setAttribute('aria-busy','true');node.innerHTML=this.loadingSkeletonHTML();}
+        let result;
+        try{result=child.caseId?await this.history.caseVisits(child.caseId,child.gender,child.birthDate):{entries:[entry],identityConflict:false};}
+        catch(error){if(current())for(const node of placeholders){node.removeAttribute('aria-busy');node.innerHTML='<p class="notice warn">'+this.esc(this.t('historyReadFailed'))+'</p>';}throw error;}
+        finally{for(const node of placeholders)node.removeAttribute('aria-busy');}
+        const {entries,identityConflict}=result;
         if(epoch!==this.renderEpoch || this.page!=='single' || this.state.single!==entry)return;
         const target=document.getElementById('single-results');if(!target)return;
         const visits=target.querySelector('[data-single-visits]'),charts=target.querySelector('[data-single-charts]');

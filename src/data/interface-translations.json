@@ -1092,7 +1092,8 @@
     "updateWaitingHelp": "Reconnectez votre appareil à Internet pour poursuivre la mise à jour.",
     "updateFinishWork": "Terminez ou sauvegardez le travail en cours, fermez les fenêtres ouvertes, puis réessayez.",
     "updateImportantNotice": "Mise à jour importante : installez-la dès que possible.",
-    "updateCriticalNotice": "Correctif critique : n’utilisez pas les fonctionnalités concernées avant installation."
+    "updateCriticalNotice": "Correctif critique : n’utilisez pas les fonctionnalités concernées avant installation.",
+    "uiLoadingSection": "Chargement en cours…"
   },
   "en": {
     "pdfOedemaSuspended": "Withheld (oedema)",
@@ -2187,7 +2188,8 @@
     "updateWaitingHelp": "Reconnect your device to the internet to continue the update.",
     "updateFinishWork": "Finish or save your current work, close open dialogs, and try again.",
     "updateImportantNotice": "Important update: install it as soon as possible.",
-    "updateCriticalNotice": "Critical fix: do not use affected features before installation."
+    "updateCriticalNotice": "Critical fix: do not use affected features before installation.",
+    "uiLoadingSection": "Loading…"
   },
   "ar": {
     "pdfOedemaSuspended": "معلّق (الوذمة)",
@@ -3282,6 +3284,7 @@
     "updateWaitingHelp": "أعد توصيل جهازك بالإنترنت لمتابعة التحديث.",
     "updateFinishWork": "أكمل عملك الحالي أو احفظه، وأغلق النوافذ المفتوحة، ثم أعد المحاولة.",
     "updateImportantNotice": "تحديث مهم: ثبّته في أقرب وقت ممكن.",
-    "updateCriticalNotice": "إصلاح حرج: لا تستخدم الوظائف المتأثرة قبل التثبيت."
+    "updateCriticalNotice": "إصلاح حرج: لا تستخدم الوظائف المتأثرة قبل التثبيت.",
+    "uiLoadingSection": "جارٍ التحميل…"
   }
 }
