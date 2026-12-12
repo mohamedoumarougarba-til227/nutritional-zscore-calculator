@@ -2557,7 +2557,7 @@ class WorkspaceApp {
     updateNoticeState(){
         const available=!!this.offlineRegistration?.waiting||!!this.reloadAvailable,installing=!!this.offlineRegistration?.active&&this.offlineRegistration?.installing?.state==='installing';
         const detected=!!this.pendingUpdate||installing||available,error=this.updateError||'';
-        const stage=this.updateApplying?'applying':error?'failed':available?'ready':detected&&globalThis.navigator?.onLine===false?'offline':installing?'downloading':detected?'detected':'';
+        const stage=this.updateApplying?'applying':detected&&!available&&globalThis.navigator?.onLine===false?'offline':error?'failed':available?'ready':installing?'downloading':detected?'detected':'';
         const title={applying:'updateSaving',failed:'updateFailed',ready:'updateReady',offline:'updateWaitingConnection',downloading:'updateDownloading',detected:'updateDetected'}[stage];
         const help={applying:'updateHelp',failed:'updateFailedHelp',ready:'updateHelp',offline:'updateWaitingHelp',downloading:'updateDownloadingHelp',detected:'updateDetectedHelp'}[stage];
         return {available,error,stage,title,help,severity:this.pendingUpdate?.severity??'normal',busy:!!this.updateApplying||!!this.updateChecking||installing,key:stage?JSON.stringify([stage,error,this.pendingUpdate?.target,this.updateAssetError||'']):''};
@@ -2583,7 +2583,7 @@ class WorkspaceApp {
         window.addEventListener('offline',()=>this.updateUpdateStatus());
         window.addEventListener('focus',()=>check());window.addEventListener('pageshow',()=>check());
         document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});
-        window.addEventListener('storage',event=>{if(event.key==='zscore-pending-release-v1'){if(!event.newValue&&!this.offlineRegistration?.installing&&!this.offlineRegistration?.waiting&&!this.reloadAvailable)this.pendingUpdate=null;else this.restorePendingUpdate();this.updateUpdateStatus();}});
+        window.addEventListener('storage',event=>{if(event.key==='zscore-pending-release-v1'){if(event.newValue)this.restorePendingUpdate();else check(true);this.updateUpdateStatus();}});
         this.updateMonitorTimer=setInterval(()=>check(),900000);check(true);
     }
     async checkUpdate(manual=true){

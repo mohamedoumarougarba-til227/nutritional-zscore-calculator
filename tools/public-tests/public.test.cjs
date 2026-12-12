@@ -956,3 +956,17 @@ test('mass archive duplicate identities produce a distinct error and rollback th
         assert.equal(await store.abandon(id,partial),true);assert.equal(await store.job(id),undefined);
     }finally{store.close();global.indexedDB=oldDB;global.IDBKeyRange=oldRange;}
 });
+
+test('release metadata detects a same-version revision before worker download and persists it without trusting malformed metadata',async t=>{
+ const originalDoc=global.document,originalStorage=global.localStorage,originalFetch=global.fetch,originalNavigator=Object.getOwnPropertyDescriptor(global,'navigator');
+ const from='a'.repeat(64),target='b'.repeat(64),values=new Map();let meta={format:1,version:'5.15.0',revision:target,id:'c'.repeat(64),updateSeverity:'normal'};
+ global.document={baseURI:'https://example.invalid/',querySelector:()=>({content:from})};global.localStorage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ Object.defineProperty(global,'navigator',{configurable:true,value:{onLine:true,serviceWorker:{}}});
+ global.fetch=async(url,opts)=>{assert.equal(String(url),'https://example.invalid/release-manifest.json');assert.equal(opts.cache,'no-store');return {ok:true,json:async()=>meta};};
+ t.after(()=>{global.document=originalDoc;global.localStorage=originalStorage;global.fetch=originalFetch;if(originalNavigator)Object.defineProperty(global,'navigator',originalNavigator);else delete global.navigator;});
+ const app=Object.assign(Object.create(WorkspaceApp.prototype),{updateUpdateStatus(){},offlineRegistration:{active:{}}});
+ await app.inspectPublishedRelease();assert.equal(app.pendingUpdate.target,target);assert.equal(app.updateNoticeState().stage,'detected');assert.equal(app.updateNoticeState().available,false);
+ navigator.onLine=false;assert.equal(app.updateNoticeState().stage,'offline');assert.ok(values.size);
+ navigator.onLine=true;meta={...meta,revision:'invalid'};await app.inspectPublishedRelease();assert.equal(app.pendingUpdate.target,target);
+ meta={...meta,revision:from};await app.inspectPublishedRelease();assert.equal(app.pendingUpdate,null);assert.equal(values.size,0);
+});
