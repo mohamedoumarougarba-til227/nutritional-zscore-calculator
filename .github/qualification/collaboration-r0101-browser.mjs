@@ -438,6 +438,7 @@ try{
  console.log('PASS R0.123 period popover reset/cancel/apply, exact event and current-workload metrics, unified responsive service table');
  await click('[data-workspace-pane=activity]');
  await wait('!!document.querySelector("#collab-detail-target_lot")','service activity filter');
+ assert.ok(await ev('(()=>{const h=document.querySelector(".collab-activity-context-heading"),b=document.querySelector(".collab-service-activity-heading .collab-service-activity-refresh");return h&&getComputedStyle(h).display==="none"&&b&&b.getBoundingClientRect().width>0&&!!document.querySelector("#collaboration-header-context .collab-header-service-context");})()'));
  const apply=async state=>{
   await invoke(({lot,member,state})=>{const f=document.querySelector('#collab-detail-target_lot').form;for(const [k,v] of Object.entries({target_lot:lot,target_member:member,current_status:state,event_action:'submit'})){const x=f.elements.namedItem(k);if(![...x.options].some(o=>o.value===v))throw Error('missing option '+k);x.value=v;}f.requestSubmit();return true;},{lot,member:owner.id,state});
   await wait('(()=>{const f=document.querySelector("#collab-detail-target_lot");return f&&f.form.nextElementSibling?.tagName==="DL"&&!f.form.querySelector("button[type=submit]").disabled;})()','filtered report');

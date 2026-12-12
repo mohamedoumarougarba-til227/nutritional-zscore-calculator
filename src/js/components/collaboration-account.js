@@ -354,6 +354,7 @@ function safeSharedLots(rows,after=null){
     });
 }
 for(const [lang,copy] of Object.entries({fr:{workspaceSafetyInfo:'Connexion requise. Les dossiers personnels restent séparés : aucun transfert automatique ni copie locale professionnelle. Accès selon vos habilitations cliniques. Pour les présentations, utilisez uniquement des dossiers fictifs.',ownerMailSent:'Notifications de transfert envoyées. Vérifiez la réception.',ownerMailCheck:'Le transfert est enregistré. Vérifiez les e-mails ou consultez la proposition dans l’application.'},en:{workspaceSafetyInfo:'Connection required. Personal records remain separate: no automatic transfer or local professional copy. Access depends on your clinical permissions. Use only fictional records for demonstrations.',ownerMailSent:'Transfer notifications sent. Check receipt.',ownerMailCheck:'The transfer action is saved. Check email or view the proposal in the app.'},ar:{workspaceSafetyInfo:'الاتصال مطلوب. تبقى السجلات الشخصية منفصلة دون نقل تلقائي أو نسخة مهنية محلية. الوصول حسب الصلاحيات السريرية. استخدم سجلات وهمية فقط للعروض.',ownerMailSent:'تم إرسال إشعارات نقل الملكية. تحقق من الاستلام.',ownerMailCheck:'تم تسجيل إجراء النقل. تحقق من البريد أو راجع العرض في التطبيق.'}}))Object.assign(labels[lang],copy);
+for(const lang of ['fr','en','ar'])labels[lang].serviceActivityIntro=labels[lang].activityIntro+' '+labels[lang].workspaceSafetyInfo;
 function canReadLots(context){return context?.synthetic===true&&['read_own','read_all','contribute','review'].some(k=>context.permissions[k]===true);}
 const contributionStates=['draft','submitted','correction','validated','refused','archived'];
 const contributionActions=['create','edit','submit','request_correction','validate','refuse','archive'];
@@ -2445,7 +2446,7 @@ class CollaborationAccountPanel{
     }
     #activityView(body){
         const a=this.#activity;if(!a||a.scope!==this.#workspace?.scope)return;
-        const stats=this.#el('section','','card collab-workspace-card');body.append(stats);this.#sectionTitle(stats,'activity','activityIntro');
+        const stats=this.#el('section','','card collab-workspace-card');body.append(stats);const heading=this.#sectionTitle(stats,'activity','serviceActivityIntro');heading.classList.add('collab-service-activity-heading');const refresh=this.#iconButton(heading,'refresh','refresh',()=>void this.#run(()=>this.#loadActivity(a.period,a.offset)));refresh.classList.add('collab-service-activity-refresh');
         this.#periodForm(stats,a.period,p=>this.#loadActivity(p));
         const r=a.report;this.#sectionTitle(stats,r.scope==='service'?'activityService':'activitySelf');this.#metrics(stats,this.#activityMetrics(r));
         const ranking=this.#el('section','','card collab-workspace-card');body.append(ranking);this.#sectionTitle(ranking,'activityRanking','activityHistorical');
@@ -2510,15 +2511,15 @@ class CollaborationAccountPanel{
     #workspaceView(body,nav){
         const w=this.#workspace,ctx=this.#workspaceContext;
         if(!w||!ctx||this.#client.state.accountId!==w.scope.accountId){this.#clearWorkspace();this.#view='spaces';return;}
-        const {org,service,scope}=w;body.classList.add('collab-professional-body');
-        const head=this.#el('div','','collab-workspace-heading collab-professional-heading'),identity=this.#el('div','','collab-workspace-identity'),destination=this.#el('strong',service.name);destination.dir='auto';identity.append(destination);const roles=this.#el('div','','collab-workspace-roles');roles.append(this.#el('span',org.name+' · '+this.#t(ctx.orgRole)+' · '+this.#t(ctx.serviceRole)),this.#info('workspaceSafetyInfo'));identity.append(roles);head.append(identity);body.append(head);
+        const {org,service,scope}=w;body.classList.add('collab-professional-body');const activityOnly=!!this.#activity&&this.#view!=='contributions'&&ctx.synthetic&&canReadLots(ctx);
+        const head=this.#el('div','','collab-workspace-heading collab-professional-heading'),identity=this.#el('div','','collab-workspace-identity'),destination=this.#el('strong',service.name);destination.dir='auto';identity.append(destination);const roles=this.#el('div','','collab-workspace-roles');roles.append(this.#el('span',org.name+' · '+this.#t(ctx.orgRole)+' · '+this.#t(ctx.serviceRole)));if(!activityOnly)roles.append(this.#info('workspaceSafetyInfo'));identity.append(roles);head.append(identity);body.append(head);if(activityOnly&&this.#pageHost?.isConnected&&document.getElementById('collaboration-header-account')&&document.getElementById('collaboration-header-context'))head.classList.add('collab-activity-context-heading');
         const headActions=this.#el('div','','collab-workspace-toolbar');head.append(headActions);
         nav.classList.add('collab-service-tabs');nav.dataset.serviceId=scope.serviceId;nav.setAttribute('aria-label',this.#t('serviceContext'));
         const leave=this.#button(nav,'serviceNavBack',async()=>{if(!await this.#canSwitchOrganization())return;this.#clearWorkspace();this.#orgPane='services';this.#switch('spaces');});leave.title=this.#t('workspaceBackOrg');leave.setAttribute('aria-label',this.#t('workspaceBackOrg'));leave.classList.add('collab-workspace-return');leave.prepend(this.#glyph('folder'));
         const active=this.#backup?'backup':this.#activity?'activity':this.#notifications?'notifications':'lots',inLot=this.#view==='contributions';
         nav.dataset.workspaceMode=inLot?'contributions':active;
         const open=async key=>{if(this.#busy||key===active&&!inLot||!await this.#mayLeaveClinical())return;void this.#run(async()=>{if(inLot){await this.#openWorkspace(org,service,this.#lotCursor);if(key==='lots')return;}this.#stopAutomaticBackup();this.#backup=null;this.#activity=null;this.#notifications=null;if(key==='backup')await this.#openBackup();else if(key==='activity')await this.#loadActivity(activityPeriod('week'));else if(key==='notifications')await this.#loadNotifications();else await this.#openWorkspace(org,service,this.#lotCursor);});};
-        if(active!=='backup'&&!inLot)this.#iconButton(headActions,'refresh','refresh',()=>void this.#run(()=>active==='activity'?this.#loadActivity(this.#activity.period,this.#activity.offset):active==='notifications'?this.#loadNotifications(this.#notifications.days):this.#openWorkspace(org,service,this.#lotCursor)));
+        if(active!=='backup'&&!inLot&&!activityOnly)this.#iconButton(headActions,'refresh','refresh',()=>void this.#run(()=>active==='activity'?this.#loadActivity(this.#activity.period,this.#activity.offset):active==='notifications'?this.#loadNotifications(this.#notifications.days):this.#openWorkspace(org,service,this.#lotCursor)));
         if(!ctx.synthetic)this.#p(body,this.#t('workspaceClosed'),'notice');
         else if(!canReadLots(ctx))this.#p(body,this.#t('workspaceNoRights'),'notice');
         else{
