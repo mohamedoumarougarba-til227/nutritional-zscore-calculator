@@ -442,13 +442,16 @@ try{
  stage='R0.136 foreground navigation during in-flight read-ahead';
  await invoke(()=>{document.querySelector('[data-workspace-pane=activity]').dispatchEvent(new PointerEvent('pointerenter'));return true;},null);
  await until(()=>!!heldActivityRequest);
+ const loadingBefore=await ev('(()=>{const p=document.querySelector(".collab-professional-panel"),r=p.getBoundingClientRect(),h=p.firstElementChild.getBoundingClientRect();return {top:r.top,height:r.height,cardTop:h.top,cardHeight:h.height};})()');
  await click('[data-workspace-pane=activity]');
- await wait('!!document.querySelector(".collab-professional-panel[aria-busy=true] .zs-operation-skeleton")','R0.138 scoped skeleton while speculative RPC is paused');
+ await wait('!!document.querySelector(".collab-professional-panel[aria-busy=true].zs-pane-loading > .zs-pane-skeleton")','R0.140 in-place skeleton while speculative RPC is paused');
+ const loadingDuring=await ev('(()=>{const p=document.querySelector(".collab-professional-panel"),r=p.getBoundingClientRect(),h=p.firstElementChild.getBoundingClientRect(),s=p.querySelector(".zs-pane-skeleton"),q=document.querySelector("[data-collab-status]");return {top:r.top,height:r.height,cardTop:h.top,cardHeight:h.height,absolute:getComputedStyle(s).position==="absolute",oldHidden:getComputedStyle(p.firstElementChild).visibility==="hidden",quiet:q.classList.contains("zs-progress-sr")&&q.getBoundingClientRect().width<=1};})()');
+ for(const k of Object.keys(loadingBefore))assert.ok(Math.abs(loadingDuring[k]-loadingBefore[k])<=1,'no loading-induced layout movement: '+k);assert.ok(loadingDuring.absolute&&loadingDuring.oldHidden&&loadingDuring.quiet,'in-place replacement and no duplicate floating loading notification');
  assert.ok(await ev('!!document.querySelector(".collab-list-panel")&&!!document.querySelector("[data-workspace-pane=activity]:disabled")'));
  await send('Fetch.continueRequest',{requestId:heldActivityRequest});await send('Fetch.disable');
  await wait('!!document.querySelector("#collab-detail-target_lot")','service activity filter after overlapping read-ahead');
  await wait('!document.querySelector(".zs-operation-skeleton")&&!document.querySelector(".collab-professional-panel[aria-busy=true]")','R0.138 skeleton removed after rendering');
- console.log('PASS R0.138 foreground waits for speculative RPC with scoped skeleton and cleans loading state');
+ console.log('PASS R0.140 foreground waits for speculative RPC; in-place skeleton preserves geometry and no duplicate loading notification');
  assert.ok(await ev('(()=>{const h=document.querySelector(".collab-activity-context-heading"),b=document.querySelector(".collab-service-activity-heading .collab-service-activity-refresh");return h&&getComputedStyle(h).display==="none"&&b&&b.getBoundingClientRect().width>0&&!!document.querySelector("#collaboration-header-context .collab-header-service-context");})()'));
  const serviceReads=countName('collab_service_activity');
  assert.equal(await ev('document.querySelectorAll(".collab-service-activity-dashboard .collab-activity-event-grid .collab-metric").length'),0);
