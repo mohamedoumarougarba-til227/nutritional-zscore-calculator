@@ -209,7 +209,7 @@ class WorkspaceApp {
         this.closeInfo();this.closeChoice();
         const d=document.getElementById('header-dialog');d.dataset.opener=opener;
         d.classList.remove('mobile-actions-dialog','mobile-navigation-dialog');d.classList.add('app-info-dialog');
-        const text=key==='appInfo'?`<p class="app-info-version"><strong>${this.esc(this.t('appVersionLabel'))} : v${this.esc(WorkspaceApp.version)}</strong></p>`+['appUsageNotice','free','scopeText','privacyText'].map(k=>`<p>${this.esc(this.t(k))}</p>`).join(''):key==='scoreHelp'?['weightForAge','heightForAge','weightForHeight','bmiForAge','bmiHelp','resultsIntro'].map(k=>`<p>${this.esc(this.t(k))}</p>`).join(''):`<p>${this.esc(this.t(key))}</p>`;
+        const text=key==='appInfo'?`<p class="app-info-version"><strong>${this.esc(this.t('appVersionLabel'))} : v${this.esc(WorkspaceApp.version)}</strong></p>`+(this.releaseRevision()?`<p>${this.esc(this.t('releaseRevisionLabel'))} : <bdi>${this.esc(this.releaseRevision().slice(0,12))}</bdi></p>`:'')+['appUsageNotice','free','scopeText','privacyText'].map(k=>`<p>${this.esc(this.t(k))}</p>`).join(''):key==='scoreHelp'?['weightForAge','heightForAge','weightForHeight','bmiForAge','bmiHelp','resultsIntro'].map(k=>`<p>${this.esc(this.t(k))}</p>`).join(''):`<p>${this.esc(this.t(key))}</p>`;
         d.innerHTML=`<div class="dialog-top"><h2 id="header-dialog-title">${this.t('aboutShort')}</h2>${this.toolButton('close','close','close-header')}</div><div class="dialog-body">${text}</div>`;
         d.showModal();
     }

@@ -444,6 +444,7 @@ try{
  await until(()=>!!heldActivityRequest);
  const loadingBefore=await ev('(()=>{const p=document.querySelector(".collab-professional-panel"),r=p.getBoundingClientRect(),h=p.firstElementChild.getBoundingClientRect();return {top:r.top,height:r.height,cardTop:h.top,cardHeight:h.height};})()');
  await click('[data-workspace-pane=activity]');
+ assert.ok(await ev('document.querySelector("[data-workspace-pane=activity]").getAttribute("aria-pressed")==="true"'));
  await wait('!!document.querySelector(".collab-professional-panel[aria-busy=true].zs-pane-loading > .zs-pane-skeleton")','R0.140 in-place skeleton while speculative RPC is paused');
  const loadingDuring=await ev('(()=>{const p=document.querySelector(".collab-professional-panel"),r=p.getBoundingClientRect(),h=p.firstElementChild.getBoundingClientRect(),s=p.querySelector(".zs-pane-skeleton"),q=document.querySelector("[data-collab-status]");return {top:r.top,height:r.height,cardTop:h.top,cardHeight:h.height,absolute:getComputedStyle(s).position==="absolute",oldHidden:getComputedStyle(p.firstElementChild).visibility==="hidden",quiet:q.classList.contains("zs-progress-sr")&&q.getBoundingClientRect().width<=1};})()');
  for(const k of Object.keys(loadingBefore))assert.ok(Math.abs(loadingDuring[k]-loadingBefore[k])<=1,'no loading-induced layout movement: '+k);assert.ok(loadingDuring.absolute&&loadingDuring.oldHidden&&loadingDuring.quiet,'in-place replacement and no duplicate floating loading notification');

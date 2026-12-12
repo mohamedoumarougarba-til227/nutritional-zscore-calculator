@@ -1264,15 +1264,16 @@ class CollaborationClient {
         assert(Array.isArray(all),'invalid_response');
         return all.some(f=>f?.status==='verified');
     }
+    async #timed(label,fn){const start=globalThis.ZScorePerformanceAudit===true?performance.now():null;try{return await fn();}finally{if(start!==null)try{console.debug('[ZScore perf]',label,Math.round(performance.now()-start));}catch(_){}}}
     async #inspect(){
         const sdk=this.#client();
         try{
-            const {user}=await this.#authResult(sdk.auth.getUser());
+            const {user}=await this.#timed('auth.getUser',()=>this.#authResult(sdk.auth.getUser()));
             assert(uuid(user?.id)&&user.email_confirmed_at&&!user.is_anonymous,'unverified_session');
             assert(!this.#state.accountId||this.#state.accountId===user.id,'unverified_session');
-            const aal=await this.#authResult(sdk.auth.mfa.getAuthenticatorAssuranceLevel());
+            const aal=await this.#timed('auth.assurance',()=>this.#authResult(sdk.auth.mfa.getAuthenticatorAssuranceLevel()));
             assert(['aal1','aal2'].includes(aal?.currentLevel),'unverified_session');
-            const needsFactor=aal.currentLevel==='aal1'&&await this.#hasVerifiedFactor(sdk);
+            const needsFactor=aal.currentLevel==='aal1'&&await this.#timed('auth.factors',()=>this.#hasVerifiedFactor(sdk));
             this.#accountEmail=emailValue(user.email)?user.email:null;
             const pending=typeof user.new_email==='string'&&user.new_email!==''?user.new_email:null;
             this.#emailSnapshot=this.#accountEmail&&(pending===null||emailValue(pending))?Object.freeze({accountId:user.id,current:this.#accountEmail,pending}):null;
@@ -1522,7 +1523,7 @@ class CollaborationClient {
             assert(state.accountId===account&&state.phase==='ready','mfa_required');
             const sdk=this.#client();
             const results=await Promise.allSettled(requests.map(async([name,payload])=>{
-                let result;try{result=await sdk.rpc(name,payload);}catch{throw fail('request_failed');}
+                let result;try{result=await this.#timed('rpc.'+name,()=>sdk.rpc(name,payload));}catch{throw fail('request_failed');}
                 if(result?.error)throw rpcError(result.error);
                 assert(result&&Object.hasOwn(result,'data'),'request_failed');return result.data;
             }));
@@ -1579,7 +1580,7 @@ class CollaborationClient {
             if(name==='collab_write_evidenced_observation')assert(await scientificDigest(payload.evidence_text)===payload.evidence_digest);
             const state=await this.#inspect();
             assert(state.accountId===account&&state.phase==='ready','mfa_required');
-            let result;try{result=await this.#client().rpc(name,payload);}catch(_){throw fail('request_failed');}
+            let result;try{result=await this.#timed('rpc.'+name,()=>this.#client().rpc(name,payload));}catch(_){throw fail('request_failed');}
             if(result?.error)throw rpcError(result.error);
             assert(result&&Object.hasOwn(result,'data'),'request_failed');
             return result.data;

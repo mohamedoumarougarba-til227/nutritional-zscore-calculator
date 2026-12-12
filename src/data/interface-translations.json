@@ -1093,7 +1093,8 @@
     "updateFinishWork": "Terminez ou sauvegardez le travail en cours, fermez les fenêtres ouvertes, puis réessayez.",
     "updateImportantNotice": "Mise à jour importante : installez-la dès que possible.",
     "updateCriticalNotice": "Correctif critique : n’utilisez pas les fonctionnalités concernées avant installation.",
-    "uiLoadingSection": "Chargement en cours…"
+    "uiLoadingSection": "Chargement en cours…",
+    "releaseRevisionLabel": "Révision de publication"
   },
   "en": {
     "pdfOedemaSuspended": "Withheld (oedema)",
@@ -2189,7 +2190,8 @@
     "updateFinishWork": "Finish or save your current work, close open dialogs, and try again.",
     "updateImportantNotice": "Important update: install it as soon as possible.",
     "updateCriticalNotice": "Critical fix: do not use affected features before installation.",
-    "uiLoadingSection": "Loading…"
+    "uiLoadingSection": "Loading…",
+    "releaseRevisionLabel": "Release revision"
   },
   "ar": {
     "pdfOedemaSuspended": "معلّق (الوذمة)",
@@ -3285,6 +3287,7 @@
     "updateFinishWork": "أكمل عملك الحالي أو احفظه، وأغلق النوافذ المفتوحة، ثم أعد المحاولة.",
     "updateImportantNotice": "تحديث مهم: ثبّته في أقرب وقت ممكن.",
     "updateCriticalNotice": "إصلاح حرج: لا تستخدم الوظائف المتأثرة قبل التثبيت.",
-    "uiLoadingSection": "جارٍ التحميل…"
+    "uiLoadingSection": "جارٍ التحميل…",
+    "releaseRevisionLabel": "معرّف الإصدار"
   }
 }
