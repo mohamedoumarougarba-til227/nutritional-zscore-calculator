@@ -7,7 +7,7 @@ const generated=new Set(['src/sw.js','src/release-manifest.json','src/legal.html
 const archived=new Set(['src/vendor/pdf/jspdf-4.2.1.umd.min.js']);
 function canonicalHTML(text){
     // Keep sources stable when the release builder first adds crossorigin to a new resource.
-    return text.replace(/\s+integrity="[^"]*"/g,'').replace(/\s*<meta name="zscore-data-integrity"[^>]*>/g,'').replace(/<(script|link)\b[^>]*>/g,tag=>{
+    return text.replace(/\s+integrity="[^"]*"/g,'').replace(/\s*<meta name="zscore-(?:data-integrity|release-revision)"[^>]*>/g,'').replace(/<(script|link)\b[^>]*>/g,tag=>{
         if(tag.startsWith('<link')&&!/rel="stylesheet"/.test(tag)||/\bcrossorigin=/.test(tag))return tag;
         return tag.replace(/>$/,' crossorigin="anonymous">');
     }).replace(/\s*<\/head>/,'\n</head>');

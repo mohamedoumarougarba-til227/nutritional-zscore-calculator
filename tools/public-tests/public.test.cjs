@@ -446,15 +446,22 @@ test('equivalent measurement units do not create a new version but a changed qua
     assert.equal(store.records.sessions.length,2);
 });
 
-test('update notices dismiss without removing update or retry actions from Settings',()=>{
- const app=Object.assign(Object.create(WorkspaceApp.prototype),{translations,prefs:{language:'fr',theme:'light',growthProfile:'who'},updateError:'updateFailedHelp',offlineRegistration:{waiting:{}}});
- const old=global.document;global.document={getElementById:()=>null};
- try{
-  assert.ok(app.updateHTML().includes('dismiss-update-notice'));assert.ok(app.updateHTML().includes('update-toast'));
-  app.dismissUpdateNotice();assert.equal(app.updateHTML(),'');assert.equal(app.updateError,'updateFailedHelp');assert.ok(app.offlineRegistration.waiting);
-  assert.ok(app.settingsHTML().includes('data-action="apply-update"'));assert.ok(app.settingsHTML().includes('data-action="check-update"'));
-  app.updateError=null;assert.ok(app.updateHTML().includes(translations.fr.updateReady));
- }finally{global.document=old;}
+test('detected updates are persistent, non-dismissible and keep Settings actions in all languages',()=>{
+ const app=Object.assign(Object.create(WorkspaceApp.prototype),{translations,prefs:{language:'fr',theme:'light',growthProfile:'who'},pendingUpdate:{severity:'normal'}});
+ for(const language of ['fr','en','ar']){
+  app.prefs.language=language;assert.ok(app.updateHTML().includes(translations[language].updateDetected));assert.ok(!app.updateHTML().includes('dismiss-update-notice'));assert.ok(app.updateHTML().includes('update-toast'));
+  app.offlineRegistration={active:{},installing:{state:'installing'}};assert.ok(app.updateHTML().includes(translations[language].updateDownloading));
+  app.offlineRegistration={waiting:{}};assert.ok(app.updateHTML().includes(translations[language].updateReady));assert.ok(app.settingsHTML().includes('data-action="apply-update"'));
+  app.updateError='updateFailedHelp';assert.ok(app.updateHTML().includes(translations[language].updateFailed));assert.ok(app.settingsHTML().includes('data-action="check-update"'));
+  app.updateError=null;app.offlineRegistration=null;
+ }
+});
+test('pending release metadata survives restart and is removed only for the loaded target revision',t=>{
+ const oldDoc=global.document,oldStorage=global.localStorage,values=new Map(),from='a'.repeat(64),target='b'.repeat(64);let current=from;
+ global.document={querySelector:()=>({content:current})};global.localStorage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ t.after(()=>{global.document=oldDoc;global.localStorage=oldStorage;});
+ const app=Object.create(WorkspaceApp.prototype);app.rememberPendingUpdate({revision:target,version:'5.15.0',updateSeverity:'important'});const restarted=Object.create(WorkspaceApp.prototype);restarted.restorePendingUpdate();assert.equal(restarted.pendingUpdate.target,target);assert.equal(restarted.pendingUpdate.severity,'important');
+ current=target;const updated=Object.create(WorkspaceApp.prototype);updated.restorePendingUpdate();assert.equal(updated.pendingUpdate,undefined);assert.equal(values.size,0);
 });
 test('reference help keeps all fourteen sources and verification metadata without backup search in every language',()=>{
  for(const language of ['fr','en','ar']){

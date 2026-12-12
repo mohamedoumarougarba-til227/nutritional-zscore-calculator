@@ -908,7 +908,7 @@ class CollaborationAccountPanel{
     #dialog;#pageDialog;#actionDialog;#startup=null;#paneReading=false;#quietBusy=false;#orgLoading=false;#renderedOrg=null;#renderedPane=null;#pageHost=null;#desktopTop=null;#client=null;#lang='en';#view='login';#email='';#busy=false;#message='';#infoTimer=null;#activeInfo=null;#activeInfoTip=null;#backdropPointer=false; #mfaDeferred=false;#orgPane='services';#inviteFormOpen=false; #orgListCollapsed=false;#mobileOrgListCollapsed=false;#myInvitationsOpen=false;#accountSecurityOpen=false;#factors=[];#enrollment=null;#opener=null;#keys=new RequestKeys();
     #members=[];#memberCursor=null;#memberTotal=0;#memberDirectoryTotal=null;#memberTarget=null;#membersOpen=false;#memberService=null;#memberPreferredService=null;
     #historyKind='invitations';#directoryKind='members';#historyMenu=null;#historyPages=new Map();#warmTimer=null;#warmFlight=null;#warmOrg=null;#warmSteps=new Set();#profileSnapshot=null;
-    #navigationAhead=new NavigationReadAhead();#navigationRead=false;#aheadTimer=null;#aheadFlight=null;
+    #navigationAhead=new NavigationReadAhead();#navigationRead=false;#aheadTimer=null;#aheadFlight=null;#aheadEpoch=0;
     #invitations=[];#inviteCursor=null;#inviteTotal=0;#inviteHistoryRows=[];#inviteHistoryPage=1;#inviteHistoryTotal=0;#inviteOpen=false;#inviteHistoryOpen=false;#inviteAttempt=new InvitationAttempt();#inviteDelivery=null;#inviteCodeHidden=false;#inviteCopyState='';
     #ownershipOffers=[];#ownershipOpen=false;
     #clinicalTarget=null;#clinicalContext=null;
@@ -1000,6 +1000,7 @@ class CollaborationAccountPanel{
         if(this.#desktopTop){this.#pageDialog.prepend(this.#desktopTop);this.#desktopTop=null;}
         if(this.#pageDialog.classList.contains('collab-page-mode')&&this.#pageDialog.parentElement!==document.body)document.body.append(this.#pageDialog);
     }
+    canApplyReleaseUpdate(){return !this.#busy&&!this.#leaveRisk()&&!this.#enrollment&&!this.#actionDialog.open&&!this.#inviteFormOpen&&!this.#inviteDelivery&&!this.#inviteAttempt.organization&&!this.#memberTarget&&!this.#accountReturn&&!this.#backup&&(!this.#pageDialog.open||['spaces','workspace','contributions','login'].includes(this.#view));}
     async leavePage(){
         if(this.#busy||this.#enrollment||this.#actionDialog.open||!await this.#mayLeaveClinical()||this.#busy||this.#enrollment)return false;
         const d=this.#pageDialog;
@@ -1220,7 +1221,7 @@ class CollaborationAccountPanel{
     }
     async #run(fn,{quiet=false,paneOnly=false,workspaceOnly=false,navigationRead=false}={}){
         if(this.#busy)return;
-        clearTimeout(this.#aheadTimer);this.#aheadTimer=null;if(!navigationRead)this.#invalidateNavigationAhead();this.#navigationRead=navigationRead;
+        clearTimeout(this.#aheadTimer);this.#aheadTimer=null;this.#aheadEpoch++;if(!navigationRead)this.#invalidateNavigationAhead();this.#navigationRead=navigationRead;
         clearTimeout(this.#warmTimer);this.#warmTimer=null;
         this.#busy=true;this.#quietBusy=quiet;clearInterval(this.#resendTimer);this.#resendTimer=null;this.#message='';const controls=[...new Set([...this.#dialog.querySelectorAll('button,input,select,textarea'),...(this.#dialog===this.#actionDialog?this.#pageDialog.querySelectorAll('button,input,select,textarea'):[]),...(this.#desktopTop?.querySelectorAll('button,input,select')||[])])];const disabled=controls.map(x=>[x,x.disabled]);for(const x of controls){if(!paneOnly||!x.closest('.collab-org-tabs'))x.disabled=true;}
         const status=this.#dialog.querySelector('[data-collab-status]');if(status){status.textContent=quiet?'':this.#t('busy');}
@@ -1511,18 +1512,26 @@ class CollaborationAccountPanel{
     #quotaLine(body,q,key,count,limit){
         if(q&&Number.isSafeInteger(q[count])&&Number.isSafeInteger(q[limit]))this.#p(body,this.#t(key)+': '+q[count]+' / '+q[limit],'hint');
     }
-    #invalidateNavigationAhead(){clearTimeout(this.#aheadTimer);this.#aheadTimer=null;this.#navigationAhead.clear();}
+    #invalidateNavigationAhead(){clearTimeout(this.#aheadTimer);this.#aheadTimer=null;this.#aheadEpoch++;this.#navigationAhead.clear();}
     #adminRequest(org,name,args){
         const account=this.#client.state.accountId,current=()=>this.#org===org&&this.#client.state.phase==='ready'&&this.#client.state.accountId===account&&['owner','admin'].includes(org.role)&&this.#view==='spaces'&&this.#dialog===this.#pageDialog&&this.#dialog.open&&!document.hidden&&navigator.onLine!==false;
         return {key:JSON.stringify([account,org.id,org.role,name,args]),current,read:()=>this.#client.rpc(name,args)};
     }
-    #readNavigation(request){
+    async #readNavigation(request){
         if(this.#navigationRead&&request.current())return this.#navigationAhead.start(request.key,request.current,request.read);
-        return request.read();
+        const value=await request.read();
+        if(request.current())this.#navigationAhead.start(request.key,request.current,()=>value).catch(()=>{});
+        return value;
+    }
+    #cachedServiceNavigation(scope,ctx,reads){
+        if(!this.#navigationRead)return null;
+        const request=this.#serviceReadRequest(scope,ctx,reads);
+        return this.#navigationAhead.find(request.key,request.current);
     }
     #warmNavigation(request){
         if(this.#busy||this.#warmFlight||this.#aheadFlight||!request.current()||this.#navigationAhead.find(request.key,request.current))return;
         this.#aheadFlight=this.#navigationAhead.start(request.key,request.current,request.read).catch(()=>{if(!this.#busy&&this.#client.state.phase==='signed_out'){this.#afterSignout();this.#render();}else if(!this.#busy&&this.#client.state.phase!=='ready'){this.#clearSpaces();this.#view='mfa';this.#render();}}).finally(()=>{this.#aheadFlight=null;this.#scheduleWarm();});
+        return this.#aheadFlight;
     }
     #memberPageRequest(org,page){
         const f=this.#memberFilters?.org===org.id?this.#memberFilters:null;
@@ -1541,7 +1550,12 @@ class CollaborationAccountPanel{
         const previous=this.#button(nav,'numberedPrevious',()=>go(page-1));previous.textContent=rtl?'›':'‹';previous.title=this.#t('numberedPrevious');previous.setAttribute('aria-label',previous.title);previous.disabled=this.#busy||page<=1;warm(previous,page-1);
         for(const n of numberedPageLinks(page,total,size)){if(n===null){nav.append(this.#el('span','…','collab-page-gap'));continue;}const b=this.#button(nav,'numberedPage',()=>go(n));b.textContent=fmt(n);b.title=this.#t('numberedPage').replace('{page}',fmt(n));b.setAttribute('aria-label',b.title);if(n===page){b.setAttribute('aria-current','page');b.disabled=true;}else warm(b,n);}
         const next=this.#button(nav,'numberedNext',()=>go(page+1));next.textContent=rtl?'‹':'›';next.title=this.#t('numberedNext');next.setAttribute('aria-label',next.title);next.disabled=this.#busy||page>=last;warm(next,page+1);
-        if(prefetch&&last>1&&!this.#aheadTimer){const adjacent=page<last?page+1:page-1;this.#aheadTimer=setTimeout(()=>{this.#aheadTimer=null;if(bar.isConnected&&bar.getClientRects().length){const request=prefetch(adjacent);if(request)this.#warmNavigation(request);}},450);}
+        if(prefetch&&last>1&&!this.#aheadTimer){
+            const epoch=this.#aheadEpoch,adjacent=[page+1,page-1].filter(n=>n>=1&&n<=last);
+            this.#aheadTimer=setTimeout(async()=>{this.#aheadTimer=null;
+                for(const n of adjacent){if(epoch!==this.#aheadEpoch||this.#busy||!bar.isConnected||!bar.getClientRects().length)return;const request=prefetch(n);if(request)await this.#warmNavigation(request);}
+            },450);
+        }
     }
     async #loadMembers(org,after,preserveHistory=false){
         if(!preserveHistory)this.#clearMembers();
@@ -2465,8 +2479,23 @@ class CollaborationAccountPanel{
     }
     #scheduleProfessionalAhead(){
         if(this.#aheadTimer||this.#busy||this.#view!=='workspace'||this.#lot||this.#backup||!this.#workspace||document.hidden)return;
-        const w=this.#workspace,key=this.#activity?'notifications':'activity';
-        this.#aheadTimer=setTimeout(()=>{this.#aheadTimer=null;if(this.#view!=='workspace'||this.#workspace!==w||this.#lot||this.#backup)return;const request=this.#professionalAheadRequest(key,w);if(request)this.#warmNavigation(request);},450);
+        const w=this.#workspace,epoch=this.#aheadEpoch,active=this.#activity?'activity':this.#notifications?'notifications':'lots';
+        this.#aheadTimer=setTimeout(async()=>{
+            this.#aheadTimer=null;
+            const current=()=>epoch===this.#aheadEpoch&&!this.#busy&&this.#view==='workspace'&&this.#workspace===w&&!this.#lot&&!this.#backup&&!document.hidden;
+            const scope=w.scope,ctx=this.#workspaceContext;if(!current()||!ctx)return;
+            const pages=[];
+            if(active==='lots'){
+                if(this.#lots.length===PAGE)pages.push(['collab_list_shared_lots',{target_org:scope.organizationId,target_service:scope.serviceId,after_id:this.#lots.at(-1).id,page_size:PAGE}]);
+                if(this.#lotCursor)pages.push(['collab_list_shared_lots',{target_org:scope.organizationId,target_service:scope.serviceId,after_id:null,page_size:PAGE}]);
+            }else if(active==='notifications'){
+                const n=this.#notifications;
+                if(n.feed.truncated&&n.feed.items.length)pages.push(['collab_service_notification_page',this.#notificationParams(scope,n.days,n.feed.items.at(-1))]);
+                if(n.after)pages.push(['collab_service_notification_page',this.#notificationParams(scope,n.days)]);
+            }
+            for(const read of pages){if(!current())return;await this.#warmNavigation(this.#serviceReadRequest(scope,ctx,[read]));}
+            for(const key of ['activity','notifications','lots']){if(!current())return;if(key===active)continue;const request=this.#professionalAheadRequest(key,w);if(request)await this.#warmNavigation(request);}
+        },450);
     }
     async #loadActivity(period,offset=0,filters=null,rankPage=1,initial=null){
         const scope=this.#workspace?.scope,prior=this.#activity;
@@ -2477,9 +2506,11 @@ class CollaborationAccountPanel{
         const group=ctx.permissions.read_all&&(['owner','admin'].includes(ctx.orgRole)||ctx.serviceRole==='manager');
         const selected=filters??this.#emptyActivityFilters(),reads=this.#activityRequests(scope,period,offset,selected);
         if(initial)reads.push(['collab_list_shared_lots',{...this.#params(),after_id:initial.after,page_size:PAGE}]);
-        const values=await this.#readNavigation(this.#serviceReadRequest(scope,ctx,reads));
+        const prefetched=this.#cachedServiceNavigation(scope,ctx,reads);
+        const values=await (prefetched??this.#readNavigation(this.#serviceReadRequest(scope,ctx,reads)));
         const report=safeActivity(values[0],reads[0][1],scope.accountId,group),data=safeActivityDetail(values[1],reads[1][1],scope.accountId,group);
-        const latest=await this.#freshContext();
+        // A cached read completed before the fresh authorization check at entry; cold reads still recheck after transport.
+        const latest=prefetched?ctx:await this.#freshContext();
         if(this.#workspace?.scope!==scope||this.#client.state.phase!=='ready'||JSON.stringify(latest)!==JSON.stringify(ctx))throw coded('forbidden');
         if(initial){if(!canReadLots(latest))throw coded('forbidden');this.#lots=safeSharedLots(values[2],initial.after);this.#lotCursor=initial.after;}
         if(offset>0&&offset>=report.eligible)return this.#loadActivity(period,0,filters,1);
@@ -2511,8 +2542,9 @@ class CollaborationAccountPanel{
         const ctx=await this.#freshContext(),group=ctx.permissions.read_all&&(['owner','admin'].includes(ctx.orgRole)||ctx.serviceRole==='manager');
         if(!group||a.report.scope!=='service')throw coded('forbidden');
         const params=this.#activityRequests(scope,a.period,offset,this.#emptyActivityFilters())[0][1];
-        const [raw]=await this.#readNavigation(this.#serviceReadRequest(scope,ctx,[['collab_service_activity',params]]));const report=safeActivity(raw,params,scope.accountId,group);
-        const latest=await this.#freshContext();
+        const reads=[['collab_service_activity',params]],prefetched=this.#cachedServiceNavigation(scope,ctx,reads);
+        const [raw]=await (prefetched??this.#readNavigation(this.#serviceReadRequest(scope,ctx,reads)));const report=safeActivity(raw,params,scope.accountId,group);
+        const latest=prefetched?ctx:await this.#freshContext();
         if(this.#activity!==a||this.#workspace?.scope!==scope||JSON.stringify(latest)!==JSON.stringify(ctx))throw coded('forbidden');
         if(offset>0&&offset>=report.eligible)return this.#loadActivityRank(a,0,1);
         a.report=report;a.offset=offset;a.rankPage=page;
@@ -2603,12 +2635,13 @@ class CollaborationAccountPanel{
         const ctx=await this.#freshContext();
         if(!current()||!ctx.permissions.read_own)throw coded('forbidden');
         const params=this.#notificationParams(scope,days,after),review=ctx.permissions.review&&ctx.permissions.read_all;
-        const [raw]=await this.#readNavigation(this.#serviceReadRequest(scope,ctx,[['collab_service_notification_page',params]]));
+        const reads=[['collab_service_notification_page',params]],prefetched=this.#cachedServiceNavigation(scope,ctx,reads);
+        const [raw]=await (prefetched??this.#readNavigation(this.#serviceReadRequest(scope,ctx,reads)));
         const feed=window.CollaborationObservation.safeServiceNotificationPage(raw,scope,params,review);
         if(expectedPreference!==null&&feed.only_unread!==expectedPreference)throw coded('revision_conflict');
         if(!current())throw coded('forbidden');
         // Recheck rights before rendering review counters or decisions.
-        const latest=await this.#freshContext();
+        const latest=prefetched?ctx:await this.#freshContext();
         if(!current()||!latest.permissions.read_own||review!==(latest.permissions.review&&latest.permissions.read_all))throw coded('forbidden');
         this.#notifications={scope,days,feed,after};
     }
@@ -2660,8 +2693,9 @@ class CollaborationAccountPanel{
         if(!scope||this.#lot)throw coded('forbidden');
         const ctx=await this.#freshContext();
         if(!canReadLots(ctx))throw coded('forbidden');
-        const [raw]=await this.#readNavigation(this.#serviceReadRequest(scope,ctx,[['collab_list_shared_lots',{...this.#params(),after_id:after,page_size:PAGE}]]));const rows=safeSharedLots(raw,after);
-        const latest=await this.#freshContext();if(JSON.stringify(latest)!==JSON.stringify(ctx)||!canReadLots(latest))throw coded('forbidden');
+        const reads=[['collab_list_shared_lots',{...this.#params(),after_id:after,page_size:PAGE}]],prefetched=this.#cachedServiceNavigation(scope,ctx,reads);
+        const [raw]=await (prefetched??this.#readNavigation(this.#serviceReadRequest(scope,ctx,reads)));const rows=safeSharedLots(raw,after);
+        const latest=prefetched?ctx:await this.#freshContext();if(JSON.stringify(latest)!==JSON.stringify(ctx)||!canReadLots(latest))throw coded('forbidden');
         if(this.#workspace!==w||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
         this.#lots=rows;this.#lotCursor=after;
     }

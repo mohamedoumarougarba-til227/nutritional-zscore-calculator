@@ -1083,7 +1083,16 @@
     "massCsvQuota": "Espace de stockage insuffisant. Libérez de l’espace ou reprenez le même fichier ultérieurement.",
     "massCsvIdentityCollision": "Identifiant de mesure, de visite ou de résultat en double dans l’archive. Le bloc a été refusé ; les autres travaux restent intacts.",
     "massCsvSourceLine": "Ligne physique du fichier : {line}",
-    "massCsvCheckpoint": "Dernier point confirmé : {count} mesures"
+    "massCsvCheckpoint": "Dernier point confirmé : {count} mesures",
+    "updateDetected": "Nouvelle version disponible",
+    "updateDetectedHelp": "Une nouvelle version est détectée. Maintenez votre connexion Internet pour la télécharger.",
+    "updateDownloading": "Téléchargement de la mise à jour…",
+    "updateDownloadingHelp": "La nouvelle version est en cours de téléchargement et de vérification. Maintenez votre connexion Internet.",
+    "updateWaitingConnection": "Mise à jour en attente de connexion",
+    "updateWaitingHelp": "Reconnectez votre appareil à Internet pour poursuivre la mise à jour.",
+    "updateFinishWork": "Terminez ou sauvegardez le travail en cours, fermez les fenêtres ouvertes, puis réessayez.",
+    "updateImportantNotice": "Mise à jour importante : installez-la dès que possible.",
+    "updateCriticalNotice": "Correctif critique : n’utilisez pas les fonctionnalités concernées avant installation."
   },
   "en": {
     "pdfOedemaSuspended": "Withheld (oedema)",
@@ -2169,7 +2178,16 @@
     "massCsvQuota": "Insufficient storage space. Free space or resume the same file later.",
     "massCsvIdentityCollision": "Duplicate measurement, visit or result identity in the archive. The block was rejected; other jobs remain unchanged.",
     "massCsvSourceLine": "Physical source line: {line}",
-    "massCsvCheckpoint": "Last confirmed checkpoint: {count} measurements"
+    "massCsvCheckpoint": "Last confirmed checkpoint: {count} measurements",
+    "updateDetected": "New version available",
+    "updateDetectedHelp": "A new version has been detected. Keep your internet connection active to download it.",
+    "updateDownloading": "Downloading update…",
+    "updateDownloadingHelp": "The new version is being downloaded and verified. Keep your internet connection active.",
+    "updateWaitingConnection": "Update waiting for connection",
+    "updateWaitingHelp": "Reconnect your device to the internet to continue the update.",
+    "updateFinishWork": "Finish or save your current work, close open dialogs, and try again.",
+    "updateImportantNotice": "Important update: install it as soon as possible.",
+    "updateCriticalNotice": "Critical fix: do not use affected features before installation."
   },
   "ar": {
     "pdfOedemaSuspended": "معلّق (الوذمة)",
@@ -3255,6 +3273,15 @@
     "massCsvQuota": "مساحة التخزين غير كافية. حرّر مساحة أو تابع الملف نفسه لاحقًا.",
     "massCsvIdentityCollision": "معرّف قياس أو زيارة أو نتيجة مكرر في الأرشيف. تم رفض الكتلة وبقيت الأعمال الأخرى دون تغيير.",
     "massCsvSourceLine": "رقم السطر الفعلي في الملف: {line}",
-    "massCsvCheckpoint": "آخر نقطة تحقق مؤكدة: {count} قياس"
+    "massCsvCheckpoint": "آخر نقطة تحقق مؤكدة: {count} قياس",
+    "updateDetected": "يتوفر إصدار جديد",
+    "updateDetectedHelp": "تم اكتشاف إصدار جديد. أبقِ الاتصال بالإنترنت نشطًا لتنزيله.",
+    "updateDownloading": "جارٍ تنزيل التحديث…",
+    "updateDownloadingHelp": "يجري تنزيل الإصدار الجديد والتحقق منه. أبقِ الاتصال بالإنترنت نشطًا.",
+    "updateWaitingConnection": "التحديث بانتظار الاتصال",
+    "updateWaitingHelp": "أعد توصيل جهازك بالإنترنت لمتابعة التحديث.",
+    "updateFinishWork": "أكمل عملك الحالي أو احفظه، وأغلق النوافذ المفتوحة، ثم أعد المحاولة.",
+    "updateImportantNotice": "تحديث مهم: ثبّته في أقرب وقت ممكن.",
+    "updateCriticalNotice": "إصلاح حرج: لا تستخدم الوظائف المتأثرة قبل التثبيت."
   }
 }
