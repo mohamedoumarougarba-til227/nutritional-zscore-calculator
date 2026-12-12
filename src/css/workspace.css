@@ -3301,3 +3301,38 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 @media(max-width:420px){#collaboration-dialog .collab-service-period-filter .collab-workspace-period,#collaboration-dialog .collab-service-period-filter .collab-service-activity-filter-fields{grid-template-columns:minmax(0,1fr)}#collaboration-dialog .collab-service-activity-heading .collab-activity-head-actions{justify-content:flex-start}#collaboration-dialog .collab-service-activity-heading .collab-active-period{flex:1 1 100%}}
 
 #collaboration-dialog .collab-service-analysis-grid .collab-service-trend-svg text{font-size:15px}
+
+/* R0.133 — clearer compact service activity and stable professional shell. */
+#collaboration-dialog .collab-service-activity-dashboard{gap:7px}
+#collaboration-dialog .collab-service-analysis-grid{gap:9px}
+#collaboration-dialog .collab-service-activity-disclosure>summary{min-height:30px;line-height:1.35;font-size:15px;color:var(--accent)}
+#collaboration-dialog .collab-service-trend-legend{gap:5px 9px;align-items:center;margin-block:2px 5px}
+#collaboration-dialog .collab-trend-series{font-size:12px;line-height:1.25;color:var(--ink);font-weight:550;flex-wrap:nowrap;align-items:center}
+#collaboration-dialog .collab-trend-series>span{max-width:112px;white-space:normal;overflow-wrap:normal}
+#collaboration-dialog .collab-trend-total{font-size:13px;color:var(--ink);font-weight:700}
+#collaboration-dialog .collab-service-analysis-grid .collab-service-trend-svg{aspect-ratio:600/182}
+#collaboration-dialog .collab-service-analysis-grid .collab-service-trend-svg text{fill:var(--ink)}
+#collaboration-dialog .collab-service-daily .collab-history-table :is(th,td){font-size:12px;color:var(--ink);vertical-align:middle;padding:6px 4px;line-height:1.25}
+#collaboration-dialog .collab-service-daily .collab-history-table th{font-weight:700;text-align:center;vertical-align:middle}
+#collaboration-dialog .collab-service-daily .collab-history-table th>span{display:block}
+#collaboration-dialog .collab-service-daily .collab-history-table td:first-child{font-variant-numeric:tabular-nums;white-space:normal}
+#collaboration-dialog .collab-service-activity-dashboard .collab-numbered-page .hint{font-size:12px;color:var(--ink)}
+#collaboration-dialog .collab-service-ranking-summary{display:inline-flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;vertical-align:middle;width:calc(100% - 22px);min-width:0}
+#collaboration-dialog .collab-service-ranking-label{display:inline-flex;align-items:center;gap:3px;white-space:normal}
+#collaboration-dialog .collab-service-ranking-summary .collab-service-contributor-counts{display:inline-flex;margin:0;gap:4px 12px;font-size:12px;color:var(--ink);font-weight:500;justify-content:flex-end}
+#collaboration-dialog .collab-service-ranking-summary .collab-service-contributor-counts strong{font-size:14px;color:var(--ink)}
+#collaboration-dialog .collab-service-ranking-table .collab-history-table :is(th,td){font-size:13px;color:var(--ink);vertical-align:middle;padding:8px}
+#collaboration-dialog .collab-service-ranking-table .collab-history-table :is(th,td):not(:first-child){text-align:center}
+#collaboration-dialog .collab-lots-heading{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#collaboration-dialog .collab-lots-heading>.collab-service-activity-refresh.collab-labeled-icon{display:inline-flex;flex:0 0 auto;width:auto;min-width:max-content;height:auto;min-height:34px;white-space:nowrap;padding:5px 9px;gap:5px;margin-inline-start:auto}
+#collaboration-dialog .collab-lots-heading>.btn.primary{margin-inline-start:0}
+#collaboration-dialog[dir=rtl] .collab-workspace-return svg{transform:scaleX(-1)}
+@media(min-width:1100px) and (min-height:580px){
+ #collaboration-dialog.collab-page-mode.collab-dashboard.collab-professional[open]{height:calc(100dvh - 155px);min-height:400px;max-height:none;overflow:visible}
+ #collaboration-dialog.collab-page-mode.collab-professional .collab-body{flex:1;min-height:0;overflow:visible;gap:8px}
+ #collaboration-dialog.collab-professional .collab-split-layout{flex:1;min-height:0;height:auto;align-items:stretch}
+ #collaboration-dialog.collab-professional .collab-detail-host,#collaboration-dialog.collab-professional .collab-list-panel{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0}
+}
+@media(pointer:coarse){#collaboration-dialog .collab-service-activity-disclosure>summary{min-height:44px}}
+
+#collaboration-dialog .collab-service-daily .collab-history-table th:first-child{text-align:center;vertical-align:middle}

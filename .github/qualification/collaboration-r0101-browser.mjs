@@ -473,7 +473,9 @@ try{
  assert.equal(errors.length,0,JSON.stringify(errors.slice(0,5)));assert.equal(await ev('document.querySelectorAll("#collaboration-dialog .collab-org-tabs").length'),1);assert.ok(await ev('!!document.querySelector(".collab-list-panel")&&!!document.querySelector(".collab-org-detail>.collab-service-tabs")'));
  console.log('PASS real service workspace, organization activity, exact positive and zero activity filters and compact filter row');
  stage='professional notification, backup and lot modal layout';
+ await invoke(()=>{window.__r133Shell=document.querySelector('.collab-list-panel');return true;},null);
  await click('[data-workspace-pane=notifications]');await wait('!!document.querySelector("[data-workspace-pane=notifications][aria-pressed=true]")&&!document.querySelector("[data-workspace-pane=notifications]:disabled")&&!!document.querySelector(".collab-professional-panel .collab-workspace-table-wrap")','notifications table');
+ assert.ok(await ev('window.__r133Shell===document.querySelector(".collab-list-panel")'));
  await click('[data-workspace-pane=backup]');await wait('!!document.querySelector("[data-workspace-pane=backup][aria-pressed=true]")&&!document.querySelector("[data-workspace-pane=backup]:disabled")&&!!document.querySelector(".collab-backup-export")&&!!document.querySelector(".collab-backup-restore")','backup sections');
  await textClick('.collab-professional-panel button',['My restore receipts','Restore receipts']);await wait('!!document.querySelector(".collab-backup-receipts .collab-history-table")&&!document.querySelector("[data-workspace-pane=backup]:disabled")','receipt table');
  await click('[data-workspace-pane=lots]');await wait('!!document.querySelector(".collab-lot-modal")&&!!document.querySelector("[data-workspace-pane=lots][aria-pressed=true]")&&!document.querySelector("[data-workspace-pane=lots]:disabled")','lot creation dialog');
