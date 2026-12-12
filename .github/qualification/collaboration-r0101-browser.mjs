@@ -32,7 +32,7 @@ const makeUser=async name=>{
 assert.equal(pg('select synthetic_enabled from zscore_private.clinical_gate'),'f');
 assert.equal(pg('select count(*) from auth.users'),'0');
 let browser,ws,server,profile,stage='fixture';
-const responses=[],errors=[],requestMethods=new Map();
+const responses=[],errors=[],requestMethods=new Map(),requestPayloads=new Map();
 try{
  const owner=await makeUser('synthetic-owner'),member=await makeUser('synthetic-member');
  const org=uuid(await rpc(owner.token,'collab_create_organization',{org_name:'Synthetic organization',profile_name:'Synthetic owner',request_key:randomUUID()}));
@@ -57,8 +57,8 @@ try{
  ws=new WebSocket(pages.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
  let seq=0;const pending=new Map();
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const q=pending.get(m.id);pending.delete(m.id);clearTimeout(q.timer);m.error?q.reject(Error('CDP '+m.error.message)):q.resolve(m.result);}
- if(m.method==='Network.requestWillBeSent')requestMethods.set(m.params.requestId,m.params.request.method);
- if(m.method==='Network.responseReceived'){const u=new URL(m.params.response.url);const method=requestMethods.get(m.params.requestId);if(u.origin===api.origin){if(method!=='OPTIONS'&&m.params.type!=='Preflight')responses.push({path:u.pathname,status:m.params.response.status,method});}else if(u.protocol==='http:'||u.protocol==='https:'){if(u.origin!=='http://127.0.0.1:8542')errors.push('nonlocal browser response');}}
+ if(m.method==='Network.requestWillBeSent'){requestMethods.set(m.params.requestId,m.params.request.method);try{requestPayloads.set(m.params.requestId,JSON.parse(m.params.request.postData||'null'));}catch{requestPayloads.set(m.params.requestId,null);}}
+ if(m.method==='Network.responseReceived'){const u=new URL(m.params.response.url);const method=requestMethods.get(m.params.requestId);if(u.origin===api.origin){if(method!=='OPTIONS'&&m.params.type!=='Preflight')responses.push({path:u.pathname,status:m.params.response.status,method,payload:requestPayloads.get(m.params.requestId)});}else if(u.protocol==='http:'||u.protocol==='https:'){if(u.origin!=='http://127.0.0.1:8542')errors.push('nonlocal browser response');}}
  if(m.method==='Runtime.exceptionThrown')errors.push('browser runtime exception: '+(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text).split('\n')[0]);
  if(m.method==='Page.javascriptDialogOpening'){errors.push('Unexpected native confirmation');void send('Page.handleJavaScriptDialog',{accept:false}).catch(()=>{});}
  };
@@ -76,6 +76,7 @@ try{
  const pane=async k=>{if(k==='history')await chooseHistory('invitations');else if(k==='members')await chooseDirectory('members');else await click('[data-org-pane="'+k+'"]');await wait('document.querySelector("[data-org-pane='+k+'][aria-pressed=true]")&&!document.querySelector(".collab-org-pane .collab-local-loading")','pane '+k);};
  const rpcCount=()=>responses.filter(r=>r.method==='POST'&&r.path.startsWith('/rest/v1/rpc/')).length;
  const countName=name=>responses.filter(r=>r.method==='POST'&&r.path==='/rest/v1/rpc/'+name&&r.status<400).length;
+ const countPage=(name,page)=>responses.filter(r=>r.method==='POST'&&r.path==='/rest/v1/rpc/'+name&&r.status<400&&r.payload?.requested_page===page).length;
  const until=async fn=>{for(let i=0;i<150;i++){if(fn())return;await pause(200);}throw Error('network warm timeout');};
  await send('Network.enable');await send('Runtime.enable');await send('Page.enable');
  await send('Network.setBlockedURLs',{urls:['*supabase.co*','*brevo.com*']});
@@ -355,10 +356,10 @@ try{
  assert.equal(data.rows[0].role,'manager');assert.equal(data.rows[0].status,'active');assert.equal(data.rows[0].clinical_org_revision,2);assert.equal(data.rows[0].clinical_permissions.read_all,true);assert.equal(data.rows[0].clinical_permissions.read_own,true);assert.equal(data.rows[0].clinical_permissions.contribute,false);assert.equal(data.rows[0].clinical_permissions.review,false);
  await pane('history');
  await wait('document.querySelectorAll(".collab-history-section").length===1&&document.querySelectorAll("[data-history-kind]").length===3&&!document.querySelector(".collab-history-section .collab-local-loading")','three history categories');
- const historyReads=countName('collab_organization_history_page');
+ const historyReads=countPage('collab_organization_history_page',1);
  await chooseHistory('members');assert.ok((await ev('document.querySelector(".collab-history-section").textContent')).includes('Synthetic atomic organization reason'));
  await chooseHistory('assignments');assert.ok((await ev('document.querySelector(".collab-history-section").textContent')).includes('Synthetic atomic service reason'));
- await chooseHistory('invitations');assert.equal(countName('collab_organization_history_page'),historyReads,'cached history tabs');
+ await chooseHistory('invitations');assert.equal(countPage('collab_organization_history_page',1),historyReads,'cached history tabs');
  stage='history dropdown responsive, dismissal and cached selection';
  for(const width of [360,1440])for(const language of ['fr','en','ar']){
     await send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:false});
@@ -377,7 +378,7 @@ try{
  await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
  await invoke(()=>{window.panel.open('en',document.querySelector('#open'),document.querySelector('#collaboration-page'));return true;},null);
  await click('[data-org-pane=history]');await invoke(()=>{document.querySelector('.collab-history-section').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));return true;},null);assert.equal(await ev('document.querySelector("[data-org-pane=history]").getAttribute("aria-expanded")'),'false');
- assert.equal(countName('collab_organization_history_page'),historyReads,'dropdown layout and dismissal must not refetch cached histories');
+ assert.equal(countPage('collab_organization_history_page',1),historyReads,'dropdown layout and dismissal must not refetch cached histories');
  console.log('PASS exactly one atomic HTTP mutation, database readback and refreshed history; single-row history dropdown, FR/EN/AR mobile/desktop, keyboard and outside dismissal, cached counts');
 
  stage='synthetic activity and service workspace';
@@ -461,9 +462,10 @@ try{
  assert.deepEqual(await apply('validated'),['0','0','0','0','0']);
  const detailReads=countName('collab_service_activity_detail');
  await click('.collab-service-daily summary');await wait('!document.querySelector(".collab-service-daily").open','daily closes independently');await click('.collab-service-daily summary');await wait('document.querySelector(".collab-service-daily").open','daily disclosure');
- assert.ok(await ev('document.querySelectorAll(".collab-service-daily tbody tr").length<=5&&document.querySelectorAll(".collab-service-daily thead th").length===6'));
+ assert.ok(await ev('document.querySelectorAll(".collab-service-daily tbody tr").length<=6&&document.querySelectorAll(".collab-service-daily thead th").length===6'));
  if(await ev('!!document.querySelector(".collab-service-daily .collab-numbered-nav button:last-child:not(:disabled)")')){await click('.collab-service-daily .collab-numbered-nav button:last-child');assert.ok(await ev('document.querySelector(".collab-service-daily .collab-numbered-nav [aria-current=page]").textContent==="2"'));}
  assert.equal(countName('collab_service_activity_detail'),detailReads,'daily pagination must not refetch');
+ assert.ok(await ev('(()=>{const d=document.querySelector(".collab-service-daily"),n=d.querySelectorAll("tbody tr").length;return n<=6&&(!d.querySelector(".collab-numbered-nav")||n===6||!!d.querySelector("[aria-current=page]"));})()'));
  await click('.collab-service-daily summary');
  assert.equal(countName('collab_service_activity'),serviceReads,'detail-only filters must not reload ranking');
  await click('.collab-service-activity-dashboard .collab-activity-filter-trigger');

@@ -1511,9 +1511,9 @@ class CollaborationClient {
         });
     }
     async rpcReadGroup(reads){
-        // Only non-clinical dashboard metadata. One fresh provider identity check for this bounded group.
+        // Only dashboard metadata and scoped event aggregates, never patient records, backup or writes. One fresh provider identity check for this bounded group.
         // Each RPC still independently enforces session, role and organization authorization in PostgreSQL.
-        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page','collab_member_management_page','collab_list_ownership_offers','collab_organization_management_overview','collab_my_display_name']);
+        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page','collab_member_management_page','collab_list_ownership_offers','collab_organization_management_overview','collab_my_display_name','collab_service_activity','collab_service_activity_detail','collab_service_notification_page','collab_list_shared_lots']);
         assert(Array.isArray(reads)&&reads.length>0&&reads.length<=3&&reads.every(r=>Array.isArray(r)&&r.length===2&&allowed.has(r[0])),'unsupported_operation');
         const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]);
         return this.#exclusive(async()=>{

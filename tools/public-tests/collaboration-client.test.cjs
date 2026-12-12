@@ -1021,3 +1021,5 @@ test('challenged cancellation preserves native path only for exact still-unverif
  sdk.auth.mfa.listFactors=async()=>ok({all:[{id:factor,status:'unverified',factor_type:'totp'}],totp:[]});
  await client.cancelEnrollment();assert.equal(native,1);
 });
+
+test('R0.135 grouped service aggregate reads are allowed without extending the mutation allowlist',async()=>{const {client,sdk,calls}=fixture({aal:'aal2'});await client.signIn('test@example.invalid','test-password');const org='81000000-0000-4000-8000-000000000001',service='81000000-0000-4000-8000-000000000002';const reads=[['collab_list_shared_lots',{target_org:org,target_service:service,after_id:null,page_size:25}]];assert.deepEqual(await client.rpcReadGroup(reads),[{success:true}]);await assert.rejects(client.rpcReadGroup([['collab_create_service_backup',{target_org:org,target_service:service}]]),{code:'unsupported_operation'});});
