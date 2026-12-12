@@ -3165,3 +3165,24 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 @media(max-width:420px){
  #collaboration-dialog .collab-activity-status-chart .collab-activity-status-legend{gap:6px}
 }
+
+/* R0.127 — compact administrative counters, accessible per-service status disclosure. */
+#collaboration-dialog .collab-activity-context-grid dt .collab-info{display:inline-flex;vertical-align:middle;margin-inline-start:3px}
+#collaboration-dialog .collab-activity-context-grid dt .collab-icon-button{width:20px;height:20px;min-width:20px;padding:2px}
+#collaboration-dialog .collab-service-status-detail{min-width:0;width:100%;text-align:start}
+#collaboration-dialog .collab-service-status-detail>summary{cursor:pointer;list-style:none;display:grid;gap:4px;min-width:0;line-height:1.3;padding:3px 0}
+#collaboration-dialog .collab-service-status-detail>summary::-webkit-details-marker{display:none}
+#collaboration-dialog .collab-service-status-detail>summary>span{font-size:11px;color:var(--ink);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+#collaboration-dialog .collab-service-status-detail>summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:3px}
+#collaboration-dialog .collab-service-status-detail .collab-activity-status-track{width:100%;height:10px;min-width:0;border:1px solid var(--line);box-sizing:border-box}
+#collaboration-dialog .collab-service-status-detail .collab-activity-status-part{flex-shrink:0}
+#collaboration-dialog .collab-service-status-values{list-style:none;padding:5px 0 0;margin:0;display:grid;gap:4px}
+#collaboration-dialog .collab-service-status-detail:not([open])>.collab-service-status-values{display:none}
+#collaboration-dialog .collab-service-status-values>li{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:3px;font-size:11px;overflow-wrap:anywhere}
+#collaboration-dialog .collab-service-status-values .collab-activity-status-dot{width:7px;height:7px}
+#collaboration-dialog .collab-service-status-values strong{font-variant-numeric:tabular-nums}
+@media(min-width:1101px){
+ #collaboration-dialog .collab-org-activity-table .collab-activity-unified :is(th,td){font-size:13px;padding:6px 4px}
+ #collaboration-dialog .collab-org-activity-table .collab-activity-unified tr:nth-child(2) th:is(:first-child,:last-child){font-size:0}
+ #collaboration-dialog .collab-activity-unified .collab-activity-group-row th:last-child{width:9%}
+}
