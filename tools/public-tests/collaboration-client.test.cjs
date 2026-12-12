@@ -1023,3 +1023,47 @@ test('challenged cancellation preserves native path only for exact still-unverif
 });
 
 test('R0.135 grouped service aggregate reads are allowed without extending the mutation allowlist',async()=>{const {client,sdk,calls}=fixture({aal:'aal2'});await client.signIn('test@example.invalid','test-password');const org='81000000-0000-4000-8000-000000000001',service='81000000-0000-4000-8000-000000000002';const reads=[['collab_list_shared_lots',{target_org:org,target_service:service,after_id:null,page_size:25}]];assert.deepEqual(await client.rpcReadGroup(reads),[{success:true}]);await assert.rejects(client.rpcReadGroup([['collab_create_service_backup',{target_org:org,target_service:service}]]),{code:'unsupported_operation'});});
+
+
+test('foreground RPC proceeds when an unrelated grouped read aborts without weakening the session check',async()=>{
+    const {client,sdk}=fixture({aal:'aal2'});
+    await client.signIn('test@example.invalid','test-password');
+    const allow=[['collab_platform_is_admin',{}]];
+    const controller=new AbortController();
+    let start;
+    const inFlight=new Promise(resolve=>{start=resolve;});
+    let verifications=0;
+    const getUser=sdk.auth.getUser;
+    sdk.auth.getUser=()=>{verifications++;return getUser();};
+    sdk.rpc=()=>({
+        abortSignal(signal){
+            start();
+            return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+        }
+    });
+    const abandoned=client.rpcReadGroup(allow,{signal:controller.signal});
+    const observed=assert.rejects(abandoned,{name:'AbortError'});
+    await inFlight;
+    await assert.rejects(client.rpc('collab_platform_is_admin'),{code:'operation_in_progress'});
+    controller.abort();
+    await observed;
+    assert.equal(client.state.phase,'ready');
+    sdk.rpc=async()=>ok(false);
+    assert.equal(await client.rpc('collab_platform_is_admin'),false);
+    assert.equal(verifications,2);
+});
+
+test('cancelling a speculative round during identity verification does not dispatch its RPC',async()=>{
+    const {client,sdk,calls}=fixture({aal:'aal2'});
+    await client.signIn('test@example.invalid','test-password');
+    const checked=await sdk.auth.getUser();
+    let finish;
+    sdk.auth.getUser=()=>new Promise(resolve=>{finish=()=>resolve(checked);});
+    const controller=new AbortController();
+    const result=assert.rejects(client.rpcReadGroup([['collab_platform_is_admin',{}]],{signal:controller.signal}),{name:'AbortError'});
+    controller.abort();
+    finish();
+    await result;
+    assert.equal(calls.filter(c=>c[0]==='rpc').length,0);
+    assert.equal(client.state.phase,'ready');
+});
