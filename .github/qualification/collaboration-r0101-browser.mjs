@@ -443,10 +443,12 @@ try{
  await invoke(()=>{document.querySelector('[data-workspace-pane=activity]').dispatchEvent(new PointerEvent('pointerenter'));return true;},null);
  await until(()=>!!heldActivityRequest);
  await click('[data-workspace-pane=activity]');
- await pause(150); // The speculative RPC is still holding the real client lock.
+ await wait('!!document.querySelector(".collab-professional-panel[aria-busy=true] .zs-operation-skeleton")','R0.138 scoped skeleton while speculative RPC is paused');
+ assert.ok(await ev('!!document.querySelector(".collab-list-panel")&&!!document.querySelector("[data-workspace-pane=activity]:disabled")'));
  await send('Fetch.continueRequest',{requestId:heldActivityRequest});await send('Fetch.disable');
  await wait('!!document.querySelector("#collab-detail-target_lot")','service activity filter after overlapping read-ahead');
- console.log('PASS R0.136 foreground waits for the actual in-flight speculative RPC');
+ await wait('!document.querySelector(".zs-operation-skeleton")&&!document.querySelector(".collab-professional-panel[aria-busy=true]")','R0.138 skeleton removed after rendering');
+ console.log('PASS R0.138 foreground waits for speculative RPC with scoped skeleton and cleans loading state');
  assert.ok(await ev('(()=>{const h=document.querySelector(".collab-activity-context-heading"),b=document.querySelector(".collab-service-activity-heading .collab-service-activity-refresh");return h&&getComputedStyle(h).display==="none"&&b&&b.getBoundingClientRect().width>0&&!!document.querySelector("#collaboration-header-context .collab-header-service-context");})()'));
  const serviceReads=countName('collab_service_activity');
  assert.equal(await ev('document.querySelectorAll(".collab-service-activity-dashboard .collab-activity-event-grid .collab-metric").length'),0);

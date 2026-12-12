@@ -1151,7 +1151,7 @@ class WorkspaceApp {
     lotSummaryHTML(options={}){return this.lotModels().map(model=>LotAnalysis.html(model,this,options)).join('');}
     batchDisplayView(){
         const query=this.historySearchKey(this.batchSearch||''),filter=this.batchFilter||'all',size=8;
-        const signalled=filter==='quality'?new Set(QualityUI.build(this.state.batch).rows.filter(r=>r.codes.length).map(r=>r.index-1)):null;
+        const signalled=filter==='quality'?new Set(this.qualityReport().rows.filter(r=>r.codes.length).map(r=>r.index-1)):null;
         const rows=this.state.batch.map((entry,index)=>({entry,index})).filter(({entry,index})=>{
             const {child,result}=entry;
             return (!query||this.historySearchKey([child.name,child.caseId,child.measurementDate].filter(Boolean).join(' ')).includes(query))&&(filter==='all'||(filter==='quality'?signalled.has(index):filter==='pending'?!result:filter==='unclassified'?!!result&&!result.nutrition?.category:result?.nutrition?.category===filter));
@@ -1319,7 +1319,7 @@ class WorkspaceApp {
     }
     batchMobileFilterHTML(){
         const active=this.batchFilter||'all',opts=[{key:'all',count:this.state.batch.length,label:'uiAll',disabled:false},...this.batchKpiOptions()];
-        if(active==='quality')opts.push({key:'quality',count:QualityUI.build(this.state.batch).rows.filter(r=>r.codes.length).length,label:'qualityTitle',disabled:false});
+        if(active==='quality')opts.push({key:'quality',count:this.qualityReport().rows.filter(r=>r.codes.length).length,label:'qualityTitle',disabled:false});
         return '<select id="batch-mobile-filter" class="batch-mobile-filter" aria-label="'+this.esc(this.t('uiScreeningFilter'))+'">'+opts.map(({key,count,label,disabled})=>'<option value="'+this.esc(key)+'"'+(active===key?' selected':'')+(disabled?' disabled':'')+'>'+this.esc(this.t(label)+' · '+(disabled?'—':this.number(count,0)))+'</option>').join('')+'</select>';
     }
     batchKpisHTML(){
@@ -1337,6 +1337,15 @@ class WorkspaceApp {
         this.refreshBatchBrowser();
     }
     batchHTML() {
+        const previous=this.batchRenderQuality;this.batchRenderQuality=null;
+        try{return this.batchHTMLContent();}
+        finally{this.batchRenderQuality=previous;}
+    }
+    qualityReport(){
+        if(this.batchRenderQuality===undefined)return QualityUI.build(this.state.batch);
+        return this.batchRenderQuality??=QualityUI.build(this.state.batch);
+    }
+    batchHTMLContent() {
         const view=this.batchView(),disabled=!view.total;
         const active=['entry','results','quality','statistics'].includes(this.batchPane)?this.batchPane:(view.total?'results':'entry');
         const hide=key=>active===key?'':' hidden';
@@ -1347,7 +1356,7 @@ class WorkspaceApp {
     }
     qualityHTML({open=false}={}) {
         if(this.qualityWorkspace!==this.state||this.qualityBatch!==this.state.batch){this.qualityWorkspace=this.state;this.qualityBatch=this.state.batch;this.qualityPage=0;this.qualityFilter='';}
-        const report=QualityUI.build(this.state.batch),rows=report.rows.filter(r=>r.codes.length&&(!this.qualityFilter||r.codes.includes(this.qualityFilter))),pages=Math.max(1,Math.ceil(rows.length/8));
+        const report=this.qualityReport(),rows=report.rows.filter(r=>r.codes.length&&(!this.qualityFilter||r.codes.includes(this.qualityFilter))),pages=Math.max(1,Math.ceil(rows.length/8));
         this.qualityPage=Math.min(Math.max(0,this.qualityPage||0),pages-1);
         const start=this.qualityPage*8,shown=rows.slice(start,start+8),e=v=>this.esc(v),t=k=>e(this.t(k));
         const mobile='<div class="quality-mobile-bar"><span class="quality-mobile-total">'+e(this.number(report.signalledRows,0))+' / '+e(this.number(report.total,0))+' '+this.infoButton('qualityHelp','qualityTitle','quality-mobile-info')+'</span><select id="quality-mobile-filter" aria-label="'+t('qualityTitle')+'"><option value=""'+(!this.qualityFilter?' selected':'')+'>'+t('mobileAllSignals')+' · '+e(this.number(report.signalledRows,0))+'</option>'+QualityUI.codes.filter(k=>report.counts[k]).map(k=>'<option value="'+e(k)+'"'+(this.qualityFilter===k?' selected':'')+'>'+t(k)+' · '+e(this.number(report.counts[k],0))+'</option>').join('')+'</select></div>';
@@ -2528,13 +2537,21 @@ class WorkspaceApp {
         return this.chartEngines(entries).map(engine=>GrowthChart.referenceHTML(entries.filter(e=>e.result?.referenceVersion===engine.data.referenceVersion),engine,this,{compactHelp:true})+GrowthChart.html(entries,engine.data.referenceVersion,this)).join('')
             +(this.engine.additional&&additional.length?GrowthChart.referenceHTML(additional,this.engine.additional,this,{compactHelp:true})+GrowthChart.html(additional,this.engine.additional.data.referenceVersion,this):'');
     }
+    pendingFollowupRead(entry){
+        const child=entry.child,history=this.history,saving=this.saving;
+        const previous=this.followupRead;
+        if(previous?.entry===entry&&previous.history===history&&previous.saving===saving)return previous.promise;
+        const work={entry,history,saving,promise:null};
+        work.promise=Promise.resolve().then(()=>history.caseVisits(child.caseId,child.gender,child.birthDate)).finally(()=>{if(this.followupRead===work)this.followupRead=null;});
+        this.followupRead=work;return work.promise;
+    }
     async renderFollowup(){
         const entry=this.state.single,child=entry?.child,epoch=this.renderEpoch;if(!entry?.result)return;
         const current=()=>epoch===this.renderEpoch&&this.page==='single'&&this.state.single===entry;
         const placeholders=Array.from(document.querySelectorAll('#single-results [data-single-charts],#single-results [data-single-history]'));
         for(const node of placeholders){node.setAttribute('aria-busy','true');node.innerHTML=this.loadingSkeletonHTML();}
         let result;
-        try{result=child.caseId?await this.history.caseVisits(child.caseId,child.gender,child.birthDate):{entries:[entry],identityConflict:false};}
+        try{result=child.caseId?await this.pendingFollowupRead(entry):{entries:[entry],identityConflict:false};}
         catch(error){if(current())for(const node of placeholders){node.removeAttribute('aria-busy');node.innerHTML='<p class="notice warn">'+this.esc(this.t('historyReadFailed'))+'</p>';}throw error;}
         finally{for(const node of placeholders)node.removeAttribute('aria-busy');}
         const {entries,identityConflict}=result;
