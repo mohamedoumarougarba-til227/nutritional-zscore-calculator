@@ -2918,7 +2918,8 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
  :is(#collaboration-dialog,#collaboration-action-dialog) .collab-member-tab-group>.btn{font-size:12px}
  :is(#collaboration-dialog,#collaboration-action-dialog) .collab-clinical-footer-actions>.btn{flex:1 1 120px}
  #collaboration-dialog .collab-service-card{display:grid;grid-template-columns:minmax(0,1fr);padding:10px;gap:7px}
- #collaboration-dialog .collab-service-card.has-service-edit .collab-service-identity>strong{padding-inline-end:42px;min-height:30px;align-content:center}
+ #collaboration-dialog .collab-service-card.has-service-edit .collab-service-identity{padding-inline-end:42px}
+ #collaboration-dialog .collab-service-card.has-service-edit .collab-service-identity>strong{min-height:30px;align-content:center}
  #collaboration-dialog .collab-service-actions{display:contents}
  #collaboration-dialog .collab-service-actions>.collab-service-edit{position:absolute;inset-block-start:8px;inset-inline-end:8px;width:34px;min-width:34px;min-height:34px;height:34px}
  #collaboration-dialog .collab-service-actions>.collab-service-open{width:100%;min-height:40px;margin:0}

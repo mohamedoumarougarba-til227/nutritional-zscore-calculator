@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 13546171,
-  "sha256": "0d9ff55cb04775acde067516707a7b28323518cb4dfabb14aca5f37c5ddf798d",
+  "bytes": 13546258,
+  "sha256": "787b9e5d8163533eb43c97024caf93f9cd076f84f028c9003816fb3e94434a17",
   "files": [
     {
       "file": ".gitattributes",
@@ -363,8 +363,8 @@
     },
     {
       "file": "src/css/workspace.css",
-      "bytes": 394088,
-      "sha256": "d0251384b094e292523ee59e846a37bcb7eb07c9a1cee2fd5754982418b61231"
+      "bytes": 394175,
+      "sha256": "0fa9d5e7bd3e7b38aaab478a60689c5c79b1fb3ddaba7df4279b616f3bfdae40"
     },
     {
       "file": "src/data/LICENSE-TIL.txt",
