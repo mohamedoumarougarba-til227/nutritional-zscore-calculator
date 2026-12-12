@@ -404,7 +404,7 @@ try{
  const statusRowHeight=await ev('document.querySelector(".collab-service-status-trigger").closest("tr").getBoundingClientRect().height');
  assert.ok(await ev('(()=>{const b=document.querySelector(".collab-service-status-trigger");return b.tagName==="BUTTON"&&b.textContent.trim()===""&&b.getAttribute("aria-haspopup")==="dialog"&&b.getAttribute("aria-expanded")==="false";})()'));
  await click('.collab-service-status-trigger');
- assert.ok(await ev('(()=>{const b=document.querySelector(".collab-service-status-trigger"),d=document.getElementById(b.getAttribute("aria-controls")),r=d.getBoundingClientRect();return b.getAttribute("aria-expanded")==="true"&&!d.closest("table")&&d.querySelectorAll(".collab-service-status-values li").length===5&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;})()'));
+ assert.ok(await ev('(()=>{const b=document.querySelector(".collab-service-status-trigger"),d=document.getElementById(b.getAttribute("aria-controls")),r=d.getBoundingClientRect();return b.getAttribute("aria-expanded")==="true"&&!d.closest("table")&&d.querySelectorAll(".collab-service-status-values li").length===5&&d.querySelectorAll(".collab-service-status-heading>*").length===2&&!d.querySelector("button")&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;})()'));
  assert.equal(await ev('document.querySelector(".collab-service-status-trigger").closest("tr").getBoundingClientRect().height'),statusRowHeight,'opening detail must not enlarge table row');
  await invoke(()=>{document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));return true;},null);
  assert.ok(await ev('(()=>{const b=document.querySelector(".collab-service-status-trigger");return b.getAttribute("aria-expanded")==="false"&&document.activeElement===b;})()'));
@@ -413,8 +413,10 @@ try{
  assert.ok(await ev('document.querySelector(".collab-service-status-trigger").getAttribute("aria-expanded")==="false"'));
  assert.ok(await ev('Array.from(document.querySelectorAll("#collaboration-dialog .collab-info-button")).every(b=>{const c=getComputedStyle(b),g=b.querySelector("svg");return c.borderTopWidth==="0px"&&c.boxShadow==="none"&&g.getBoundingClientRect().width<=15.1;})'));
  assert.equal(countName('collab_organization_management_overview'),dashboardReads,'status details must not refetch');
+ await click('.collab-activity-table-head');await wait('!document.querySelector(".collab-org-activity-services").open','native service disclosure closes');assert.ok(await ev('document.querySelector(".collab-org-activity-table").getBoundingClientRect().height===0'));
  await pane('services');await pane('activity');
  await wait('!!document.querySelector(".collab-activity-status-track")','cached activity status bar');
+ assert.ok(await ev('!document.querySelector(".collab-org-activity-services").open'));await click('.collab-activity-table-head');await wait('document.querySelector(".collab-org-activity-services").open','native service disclosure reopens');
  assert.equal(countName('collab_organization_management_overview'),dashboardReads,'return to activity must not refetch overview');
 
  for(const width of [320,390,1440])for(const lang of ['fr','en','ar']){

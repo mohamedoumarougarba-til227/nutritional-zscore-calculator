@@ -3201,3 +3201,17 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-info>button.collab-icon-button.collab-info-button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .field-info{border:0;box-shadow:none;background:transparent}
 .field-info .ui-icon{width:15px;height:15px}
+
+/* R0.129 — native disclosure, shared local numbered paging and compact status panel. */
+#collaboration-dialog details.collab-org-activity-services{display:block}
+#collaboration-dialog details.collab-org-activity-services>summary.collab-activity-table-head{display:list-item;list-style:revert;cursor:pointer;color:var(--accent);font-size:14px;font-weight:650;min-height:34px;line-height:1.4;align-content:center}
+#collaboration-dialog details.collab-org-activity-services>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#collaboration-dialog details.collab-org-activity-services:not([open])>:not(summary){display:none}
+#collaboration-dialog details.collab-org-activity-services[open]>.collab-org-activity-table{margin-block-start:6px}
+#collaboration-dialog .collab-service-status-popover{width:max-content;min-width:min(250px,calc(100vw - 16px));max-width:calc(100vw - 16px);gap:8px}
+#collaboration-dialog .collab-service-status-heading{display:grid;gap:3px;min-width:0;border-bottom:1px solid var(--line);padding-block-end:7px}
+#collaboration-dialog .collab-service-status-heading>strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#collaboration-dialog .collab-service-status-name{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:min(280px,calc(100vw - 48px))}
+#collaboration-dialog .collab-service-status-values>li{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px}
+#collaboration-dialog .collab-service-status-separator{color:var(--muted)}
+@media(pointer:coarse){#collaboration-dialog details.collab-org-activity-services>summary.collab-activity-table-head{min-height:44px}}
