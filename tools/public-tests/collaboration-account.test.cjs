@@ -1000,6 +1000,6 @@ test('R0.151 compact contribution layout and foreground reads retain fresh scope
  assert.ok(s.includes("collab-contribution-row-actions"));assert.ok(s.includes("collab-contribution-decision-actions"));
  assert.ok(s.includes("collab-context-in-desktop-header"));
  assert.ok(c.includes("data-collab-pending-label]::before"));
- const read=s.slice(s.indexOf('    async #readTransferInbox('),s.indexOf('    #transferInboxView('));
- assert.ok(read.includes('await this.#freshContext()'));assert.ok(read.includes("await this.#client.rpc('collab_read_personal_transfer'"));assert.ok(read.includes("await this.#client.rpc('collab_personal_transfer_receipt'"));
+ const transferRead=s.slice(s.indexOf('    async #readTransferInbox('),s.indexOf('    #transferInboxView('));
+ assert.ok(transferRead.includes('await this.#freshContext()'));assert.ok(transferRead.includes("await this.#client.rpc('collab_read_personal_transfer'"));assert.ok(transferRead.includes("await this.#client.rpc('collab_personal_transfer_receipt'"));
 });
