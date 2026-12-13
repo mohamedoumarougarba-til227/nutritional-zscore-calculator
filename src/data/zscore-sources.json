@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 13546258,
-  "sha256": "787b9e5d8163533eb43c97024caf93f9cd076f84f028c9003816fb3e94434a17",
+  "bytes": 13550772,
+  "sha256": "548b1a2d46bb6715513b7e2e1bc7196cc81c8297a1b2fc211b5d59155f33b7f6",
   "files": [
     {
       "file": ".gitattributes",
@@ -433,8 +433,8 @@
     },
     {
       "file": "src/js/components/collaboration-account.js",
-      "bytes": 578980,
-      "sha256": "d93c86c1bc3270da37cf5af9c07ad586c546e1d2c9f3cab5f057d022cbbef5b7"
+      "bytes": 580921,
+      "sha256": "ce41125a737dd09b8be42215a5c442707fe55928ae250abe8161e54b8ab0c6b0"
     },
     {
       "file": "src/js/components/growth-chart.js",
@@ -458,8 +458,8 @@
     },
     {
       "file": "src/js/services/collaboration-client.js",
-      "bytes": 131411,
-      "sha256": "06f9ce3a115d5d559c0d8afd1a9c05acc40fd38d63d321306f6254f343e300b4"
+      "bytes": 131501,
+      "sha256": "10b0fe42ee0762a039c1ef94d292f85d4910f22a82155c8d081bc39db7e39fbe"
     },
     {
       "file": "src/js/services/csv-manager.js",
@@ -1148,8 +1148,8 @@
     },
     {
       "file": "tools/public-tests/collaboration-account.test.cjs",
-      "bytes": 142849,
-      "sha256": "842e00d1a61c001c1bbb8087299d146c86c9e154f04b2a2a0531d6840c9fa5cb"
+      "bytes": 145332,
+      "sha256": "bfe248c917684ab78f79799726b07ce56ed3553bbdedcf86ef50f4954aa4558a"
     },
     {
       "file": "tools/public-tests/collaboration-client.test.cjs",
