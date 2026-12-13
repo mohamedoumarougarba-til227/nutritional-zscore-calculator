@@ -4057,7 +4057,7 @@ class CollaborationAccountPanel{
         }
         if(accountMode){const footer=this.#el('div','','collab-account-footer');this.#button(footer,'close',()=>this.#closeAccount()).classList.add('collab-account-close');d.append(footer);}
         const status=this.#el('p','','collab-operation-progress');status.dataset.collabStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
-        this.#present();this.#syncPageEntry();if(!overlay){this.#syncDesktopHeader();this.#renderedOrg=orgId;this.#renderedPane=this.#orgPane;const detail=d.querySelector('.collab-detail-host'),list=d.querySelector('.collab-list-panel');if(detail)detail.scrollTop=oldDetail;if(list)list.scrollTop=oldList;}
+        this.#syncPageEntry();this.#present();if(!overlay){this.#syncDesktopHeader();this.#renderedOrg=orgId;this.#renderedPane=this.#orgPane;const detail=d.querySelector('.collab-detail-host'),list=d.querySelector('.collab-list-panel');if(detail)detail.scrollTop=oldDetail;if(list)list.scrollTop=oldList;}
         const transferDetail=d.querySelector('.collab-transfer-detail-modal');if(transferDetail?.isConnected&&!transferDetail.open)transferDetail.showModal();
         d.append(status);status.classList.toggle('zs-progress-sr',this.#quietBusy);status.textContent=this.#busy?this.#t(this.#quietBusy?'loadingSection':'busy'):'';
         if(!this.#busy&&this.#message){
