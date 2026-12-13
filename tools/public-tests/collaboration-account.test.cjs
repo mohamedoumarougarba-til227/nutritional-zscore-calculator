@@ -577,7 +577,7 @@ test('desktop account controls and active organization occupy the real applicati
 test('desktop account opens a single dialog and logout keeps a non-shrinking SVG',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(path.join(__dirname,'../../src/css/workspace.css'),'utf8');assert.ok(s.includes("accountOpen.setAttribute('aria-haspopup','dialog')"));assert.ok(s.includes("this.#openAccountTab('editProfileName')"));assert.ok(c.includes('.collab-account-open svg{width:17px;height:17px;flex:0 0 17px}'));assert.ok(c.includes('grid-template-columns:repeat(4,minmax(0,1fr))'));assert.ok(c.includes('#collaboration-header-account .collab-account-open{order:1}'));});
 
 
-test('session preparation is initiated at app boot; account actions retain the underlying page; cached pane navigation does not require a new read',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),a=read('src/js/workspace-app.js'),c=read('src/css/workspace.css');assert.match(a,/this\.ensureCollaborationPanel\(\)\?\.prepare\(this\.prefs\.language\)/);assert.match(s,/if\(this\.#startup\)return this\.#startup/);assert.match(s,/await this\.prepare\(lang\)/);assert.match(s,/this\.#actionDialog\.id='collaboration-action-dialog'/);assert.match(s,/\['password','emailChange','mfaSetup','joinInvitation','createOrganization','createService','memberEdit','renameOrganization','editServiceMetadata','editProfileName','mfaManage','accountSecurity'\]\.includes\(this\.#view\)/);assert.match(s,/if\(d===this\.#actionDialog\)\{if\(!d\.open\)d\.showModal\(\);return;/);assert.match(s,/this\.#orgPane=key;/);assert.match(s,/if\(this\.#paneReading\|\|this\.#paneLoaded\(key\)\)\{this\.#updateOrgPane\(\);return;/);assert.match(s,/this\.#paneReading=true;this\.#updateOrgPane\(\)/);assert.match(s,/quiet:true,paneOnly:true/);assert.match(s,/this\.#org=org;if\(window\.matchMedia/);assert.match(c,/#collaboration-action-dialog\.collab-auth-compact/);});
+test('session preparation is initiated at app boot; account actions retain the underlying page; cached pane navigation does not require a new read',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),a=read('src/js/workspace-app.js'),c=read('src/css/workspace.css');assert.match(a,/this\.ensureCollaborationPanel\(\)\?\.prepare\(this\.prefs\.language\)/);assert.match(s,/if\(this\.#startup\)return this\.#startup/);assert.match(s,/const startup=this\.prepare\(lang\);this\.#syncPageEntry\(\);\s*await startup/);assert.match(s,/this\.#actionDialog\.id='collaboration-action-dialog'/);assert.match(s,/\['password','emailChange','mfaSetup','joinInvitation','createOrganization','createService','memberEdit','renameOrganization','editServiceMetadata','editProfileName','mfaManage','accountSecurity'\]\.includes\(this\.#view\)/);assert.match(s,/if\(d===this\.#actionDialog\)\{if\(!d\.open\)d\.showModal\(\);return;/);assert.match(s,/this\.#orgPane=key;/);assert.match(s,/if\(this\.#paneReading\|\|this\.#paneLoaded\(key\)\)\{this\.#updateOrgPane\(\);return;/);assert.match(s,/this\.#paneReading=true;this\.#updateOrgPane\(\)/);assert.match(s,/quiet:true,paneOnly:true/);assert.match(s,/this\.#org=org;if\(window\.matchMedia/);assert.match(c,/#collaboration-action-dialog\.collab-auth-compact/);});
 
 
 test('compact organization panel shows membership count and action dialogs omit duplicate account controls',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),v=s.slice(s.indexOf('    #spaces(body){'),s.indexOf('    async #loadAccounts'));assert.match(v,/orgsAndInvitations/);assert.match(v,/this\.#orgs.length.toLocaleString/);assert.match(v,/if\(collapsed\)left.append\(listToolbar\);else listHead.append\(listToolbar\)/);assert.doesNotMatch(v,/dashboardNoOrg|dashboardOrgHelp|dashboardCheckInvite|dashboardSelectedOrg|collab-dashboard-note/);assert.match(s,/!this\.#enrollment&&!\['mfaSetup','password','emailChange','joinInvitation','createOrganization','createService','memberEdit','renameOrganization','editServiceMetadata','editProfileName','mfaManage','accountSecurity'\].includes\(this\.#view\)/);assert.match(s,/this\.#view='mfaSetup';this\.#render\(\);/);assert.match(s,/this\.#actionDialog.close\(\);this\.#actionDialog.replaceChildren\(\);this\.#view='spaces'/);});
@@ -908,4 +908,29 @@ test('landing metadata optional endpoint errors preserve independent authorized 
     await assert.rejects(read(client,id),{code:'forbidden'});assert.deepEqual(calls,['group']);
     client.state={phase:'ready',accountId:id};calls.length=0;client.rpcReadGroup=async()=>{calls.push('group');throw error('network_unavailable');};
     await assert.rejects(read(client,id),{code:'network_unavailable'});assert.deepEqual(calls,['group']);
+});
+
+test('collaboration entry never offers sign-in while a stored session is being verified or already verified',()=>{
+    const {CollaborationAccountPanel:P}=require('../../src/js/components/collaboration-account.js');
+    const {WorkspaceApp:W}=require('../../src/js/workspace-app.js');
+    const before=globalThis.CollaborationAccountPanel;globalThis.CollaborationAccountPanel=P;
+    try{
+        for(const language of ['fr','en','ar']){
+            const copy=P.entryCopy(language,'restoring'),signed=P.entryCopy(language,'signed_out'),ready=P.entryCopy(language,'ready'),challenge=P.entryCopy(language,'continue');
+            assert.equal(copy.loading,true);assert.equal(copy.action,'');assert.ok(copy.message);assert.equal(signed.loading,false);assert.ok(signed.action);assert.notEqual(ready.action,signed.action);assert.notEqual(challenge.action,signed.action);
+            const render=status=>W.prototype.collaborationHTML.call({prefs:{language},accountPanel:{entryStatus:status},t:()=> 'Collaboration',esc:s=>String(s)});
+            const restoring=render('restoring');
+            assert.match(restoring,/aria-busy="true"/);assert.match(restoring,/hidden disabled/);assert.ok(restoring.includes(copy.message));assert.ok(!restoring.includes(signed.action));
+            assert.ok(render('ready').includes(ready.action));assert.ok(!render('ready').includes(signed.action));
+            assert.ok(render('continue').includes(challenge.action));assert.ok(render('signed_out').includes(signed.action));assert.doesNotMatch(render('signed_out'),/aria-busy="true"|hidden disabled/);
+        }
+    }finally{if(before===undefined)delete globalThis.CollaborationAccountPanel;else globalThis.CollaborationAccountPanel=before;}
+});
+test('session entry refreshes the current host and ignores obsolete navigation after restoration',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    assert.match(s,/if\(this\.#startup\|\|\(!this\.#restoreAttempted&&this\.#client\.state\.phase==='signed_out'&&this\.#client\.hasStoredSession\)\)/);
+    assert.match(s,/finally\{this\.#startup=null;this\.#syncPageEntry\(\);\}/);
+    assert.match(s,/if\(epoch!==this\.#openEpoch\|\|host&&!this\.#pageHost\?\.isConnected\)return/);
+    assert.match(s,/\+\+this\.#openEpoch;this\.#clearDesktopHeader/);
+    assert.match(s,/this\.#pageHost=host;this\.#lang=locale\(lang\);this\.#syncPageEntry\(\)/);
 });

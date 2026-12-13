@@ -414,8 +414,8 @@ class WorkspaceApp {
         return `<button type="button" class="${kind==='menu'?'header-choice':kind==='toolbar'?'icon-button collab-avatar':'btn'}" data-action="collaboration-account" title="${this.esc(label)}" aria-label="${this.esc(label)}">${person}${kind==='toolbar'?'':`<span>${this.esc(label)}</span>`}</button>`;
     }
     collaborationHTML(){
-        const title=this.t('collaboration'),copy=({fr:['Connectez-vous pour accéder à vos organisations, services et invitations.','Se connecter ou créer un compte'],en:['Sign in to access your organizations, services and invitations.','Sign in or create an account'],ar:['سجّل الدخول للوصول إلى مؤسساتك وخدماتك ودعواتك.','تسجيل الدخول أو إنشاء حساب']})[this.prefs.language]||['Sign in to access your workspace.','Sign in'];
-        return `<section id="collaboration-page" aria-label="${this.esc(title)}"><div class="card collab-page-entry"><h2>${this.esc(title)}</h2><p>${this.esc(copy[0])}</p><button type="button" class="btn primary" data-action="collaboration-account" id="collaboration-entry-button">${this.esc(copy[1])}</button></div></section>`;
+        const title=this.t('collaboration'),Panel=globalThis.CollaborationAccountPanel,copy=Panel?.entryCopy(this.prefs.language,this.accountPanel?.entryStatus||'signed_out')||{message:'',action:'',loading:false};
+        return `<section id="collaboration-page" aria-label="${this.esc(title)}"${copy.loading?' aria-busy="true"':''}><div class="card collab-page-entry${copy.loading?' collab-session-loading':''}"><h2>${this.esc(title)}</h2><p role="status">${this.esc(copy.message)}</p><button type="button" class="btn primary" data-action="collaboration-account" id="collaboration-entry-button"${copy.loading||!Panel?' hidden disabled':''}>${this.esc(copy.action)}</button></div></section>`;
     }
     workspaceHTML() {
         return `
