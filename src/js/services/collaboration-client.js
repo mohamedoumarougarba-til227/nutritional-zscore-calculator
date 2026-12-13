@@ -1239,10 +1239,10 @@ class CollaborationClient {
             if(!this.hasStoredSession)return this.#state;
             const sdk=this.#client(true);
             try{
-                const stored=await this.#authResult(sdk.auth.getSession());
+                const stored=await this.#timed('auth.restore.getSession',()=>this.#authResult(sdk.auth.getSession()));
                 if(!stored?.session){this.#discard();return this.#state;}
                 // The local record is never proof of identity. Refresh also checks revocation.
-                const refreshed=await this.#authResult(sdk.auth.refreshSession());
+                const refreshed=await this.#timed('auth.restore.refreshSession',()=>this.#authResult(sdk.auth.refreshSession()));
                 assert(refreshed?.session,'unverified_session');
                 return await this.#inspect();
             }catch(e){this.#discard({preserveStored:e?.code==='network_unavailable'||e?.code==='rate_limited'});throw e;}
