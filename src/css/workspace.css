@@ -2871,7 +2871,7 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 @media(max-width:380px){#collaboration-dialog .collab-filter-actions>.btn{flex:1 1 0}}
 
 /* R0.118 — stable member editor and compact service administration. */
-:is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide[open]{box-sizing:border-box;height:min(680px,calc(100dvh - 24px));max-height:calc(100dvh - 24px);gap:10px}
+:is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide[open]{box-sizing:border-box;height:min(580px,calc(100dvh - 24px));max-height:calc(100dvh - 24px);gap:10px}
 :is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide>.collab-body{flex:1 1 0;min-height:0;overflow:auto;scrollbar-gutter:stable}
 :is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide>.collab-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 :is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide .collab-member-edit-identity{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:0;border:0;background:transparent;text-align:end;overflow-wrap:anywhere;line-height:1.25}
@@ -2911,7 +2911,7 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 #collaboration-dialog .collab-service-description{white-space:pre-wrap;overflow-wrap:anywhere}
 #collaboration-dialog .collab-service-open-short{display:none}
 @media(max-width:760px){
- :is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide[open]{height:calc(100dvh - 16px);max-height:calc(100dvh - 16px);padding:12px;gap:8px}
+ :is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide[open]{height:min(640px,calc(100dvh - 16px));max-height:calc(100dvh - 16px);padding:12px;gap:8px}
  :is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide>.collab-top{grid-template-columns:minmax(0,1fr);gap:5px;padding-bottom:6px}
  :is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide .collab-member-edit-identity{text-align:start;gap:1px;font-size:12px}
  :is(#collaboration-dialog,#collaboration-action-dialog).collab-member-wide .collab-member-edit-identity small{font-size:11px}
