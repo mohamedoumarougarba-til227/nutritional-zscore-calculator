@@ -934,3 +934,21 @@ test('session entry refreshes the current host and ignores obsolete navigation a
     assert.match(s,/\+\+this\.#openEpoch;this\.#clearDesktopHeader/);
     assert.match(s,/this\.#pageHost=host;this\.#lang=locale\(lang\);this\.#syncPageEntry\(\)/);
 });
+
+test('R0.148 long numbered pagination keeps seven ordered slots at every boundary',()=>{
+    const {numberedPageLinks:L}=require('../../src/js/components/collaboration-account.js');
+    for(const last of [8,9,10,25,100,1001])for(let page=1;page<=last;page++){
+        const links=L(page,last*5,5),nums=links.filter(n=>n!==null);
+        assert.equal(links.length,7);assert.equal(nums[0],1);assert.equal(nums.at(-1),last);
+        assert.ok(nums.includes(page));assert.deepEqual(nums,[...new Set(nums)].sort((a,b)=>a-b));
+        for(let i=0;i<links.length;i++)if(links[i]===null)assert.ok(links[i+1]-links[i-1]>1);
+    }
+});
+test('R0.148 single-page pagination is omitted before creating any footer; fixed slots and local focus are scoped',()=>{
+    const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),css=read('src/css/workspace.css');
+    const numbered=s.slice(s.indexOf('    #numberedPage(parent'),s.indexOf('    async #loadMembers(')),cursor=s.slice(s.indexOf('    #page(parent'),s.indexOf('    #quotaLine('));
+    assert.ok(numbered.indexOf('if(last<=1)return')<numbered.indexOf("this.#el('div'"));
+    assert.ok(cursor.indexOf('if(!cursor&&rows.length<PAGE)return')<cursor.indexOf("this.#el('div'"));
+    assert.match(numbered,/local\)\{const focused=document.activeElement===origin;load\(n\);if\(focused&&!bar.isConnected&&parent.isConnected\)/);
+    assert.match(css,/--collab-page-digits,1/);
+});
