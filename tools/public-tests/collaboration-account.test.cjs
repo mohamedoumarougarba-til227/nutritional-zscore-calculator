@@ -1040,3 +1040,13 @@ test('R0.153 retains the daily page only as scoped presentation and clamps it to
  assert.ok(s.includes('dailyPage:a.dailyPage'));assert.ok(s.includes("['trendOpen','dailyOpen','dailyPage','rankingOpen']"));assert.ok(s.includes("prior.period.from===period.from&&prior.period.to===period.to"));
  assert.ok(s.includes("a.dailyPage=1;"));assert.ok(s.includes("panel.backup-ready"));assert.ok(s.includes("panel.notifications-ready"));
 });
+
+test('R0.153 short cursor pages omit empty bars, and administrative table loading keeps the real header',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ assert.ok(s.includes("if(after||rows.length===PAGE)section.append(pager)"));
+ assert.ok(s.includes("if(this.#lotCursor||this.#lots.length===PAGE)area.append(pager)"));
+ assert.ok(s.includes("table?.closest('.collab-workspace-table-wrap,.collab-member-table-wrap,.collab-history-wrap')"));
+ assert.ok(s.includes("Math.abs(content.clientWidth-width)>1"));
+ assert.ok(c.includes(" .collab-detail-host{scrollbar-gutter:stable}"));
+ assert.ok(c.includes("[data-numbered-layout] > [data-numbered-rows]{box-sizing:border-box}"));
+});

@@ -3430,3 +3430,7 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 /* R0.153: bounded geometry reserve on a short final page, without artificial rows. */
 #collaboration-dialog .collab-invitation-page-rows{display:grid;gap:12px;align-content:start;min-width:0}
 @media(max-width:760px){#collaboration-dialog .collab-invitation-page-rows{gap:10px}}
+
+/* Keep the numbered administrative surface at the same inline size while row count changes. */
+@media(min-width:761px){#collaboration-dialog:not(.collab-professional) .collab-detail-host{scrollbar-gutter:stable}}
+#collaboration-dialog [data-numbered-layout] > [data-numbered-rows]{box-sizing:border-box}
