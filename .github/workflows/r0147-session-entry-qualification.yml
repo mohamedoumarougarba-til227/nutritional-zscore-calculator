@@ -50,6 +50,21 @@ jobs:
           npm run check:public -- --tracked
           npm run build:release
           git diff --exit-code
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 20
+      - name: Verify same reconstructed candidate with Node 20
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/zscore-startup-candidate"
+          npm test
+          npm run verify:public
+          npm run check:release
+          npm run audit:licenses
+          npm run build:release
+          git diff --exit-code
+          test "$(git write-tree)" = "$(cut -d= -f2 "$RUNNER_TEMP/candidate-tree")"
       - name: Preserve rebuilt release bytes on qualification branch only
         shell: bash
         env:
