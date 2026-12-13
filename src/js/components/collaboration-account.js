@@ -3769,7 +3769,7 @@ class CollaborationAccountPanel{
                 if(visible.length===size){fullHeight=wrap.getBoundingClientRect().height;fullWidth=width;}
                 else if(fullHeight>0&&width>0&&Math.abs(width-fullWidth)<=1){wrap.style.minBlockSize=fullHeight+'px';}
             }
-            if(rows.length>size)this.#numberedPage(content,page,rows.length,n=>{page=n;paint();},size,true);
+            if(rows.length>size)this.#numberedPage(content,page,rows.length,n=>{if(wrap&&visible.length===size&&content.clientWidth>0){fullHeight=wrap.getBoundingClientRect().height;fullWidth=content.clientWidth;}page=n;paint();},size,true);
         };paint();
     }
     #sectionTitle(parent,key,help){const head=this.#el('div','','collab-workspace-section-title');head.append(this.#el('h3',this.#t(key)));if(help)head.append(this.#info(help));parent.append(head);return head;}
