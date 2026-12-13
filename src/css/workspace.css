@@ -3413,3 +3413,11 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
     font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;justify-content:center;padding-inline:4px;
 }
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-numbered-nav > .collab-page-gap{min-block-size:34px;margin:0}
+
+/* R0.151 — compact contribution actions and visible foreground read feedback. */
+:is(#collaboration-dialog,#collaboration-action-dialog) :is(.collab-contribution-row-actions,.collab-contribution-decision-actions,.collab-transfer-inbox-actions){display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0}
+:is(#collaboration-dialog,#collaboration-action-dialog) :is(.collab-contribution-row-actions,.collab-contribution-decision-actions,.collab-transfer-inbox-actions)>.btn{width:auto;max-width:100%;min-height:40px;white-space:normal;overflow-wrap:anywhere}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-contribution-decision{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+@media(min-width:761px){#collaboration-dialog.collab-page-mode .collab-context-in-desktop-header{display:none}}
+:is(#collaboration-dialog,#collaboration-action-dialog) .zs-action-pending[data-collab-pending-label]::before{content:attr(data-collab-pending-label);position:absolute;inset:2px 2px 4px;display:grid;place-items:center;padding:2px;border-radius:inherit;background:var(--surface);color:var(--ink);font-size:11px;line-height:1.15;text-align:center;overflow-wrap:anywhere;z-index:1;pointer-events:none}
+@media(max-width:480px){:is(#collaboration-dialog,#collaboration-action-dialog) :is(.collab-contribution-row-actions,.collab-contribution-decision-actions,.collab-transfer-inbox-actions)>.btn{flex:1 1 120px}}

@@ -979,3 +979,27 @@ test('R0.150 member editor retains a viewport-bounded compact fixed shell, scrol
     assert.match(c,/\.collab-member-wide>\.collab-body\{flex:1 1 0;min-height:0;overflow:auto;scrollbar-gutter:stable\}/);
     assert.match(c,/\.collab-member-wide>\.collab-member-edit-actions\{position:static;flex:none/);
 });
+
+test('R0.151 foreground directory uses one bounded fresh identity group and validates both pages before publication',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const b=s.slice(s.indexOf('    async #loadInitialDirectory('),s.indexOf('    async #loadMembers('));
+ assert.match(b,/rpcReadGroup\(requests.map\(request=>request.rpc\)\)/);
+ assert.match(b,/\[this.#invitationPageRequest\(org,1\),this.#memberPageRequest\(org,1\)\]/);
+ assert.ok(b.indexOf('safeNumberedPage(rawMembers')<b.indexOf('this.#clearMembers()'));
+ assert.match(b,/this.#client.state.accountId!==account\|\|this.#memberFilters!==filters/);
+ assert.match(s,/if\(!this.#inviteOpen&&!this.#membersOpen\)await this.#loadInitialDirectory\(org\)/);
+});
+test('R0.151 compact contribution layout and foreground reads retain fresh scoped clinical checks',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ assert.match(s,/if\(inLot\)\{this.#clearLot\(\);this.#view='workspace';\}/);
+ assert.match(s,/catch\(e\)\{if\(inLot&&this.#workspace===w\)\{this.#clearWorkspace\(\);this.#view='spaces';\}throw e;/);
+ assert.ok(s.includes("this.#readButton(toolbar,'transferInbox',()=>this.#loadTransferInbox(),{loadingHost:body})"));
+ assert.ok(s.includes("this.#readButton(section,'transferRead',()=>this.#readTransferInbox(row),{loadingHost:section})"));
+ assert.ok(s.includes("trigger.setAttribute('aria-busy','true')"));
+ assert.ok(s.includes("trigger?.removeAttribute('aria-busy')"));
+ assert.ok(s.includes("collab-contribution-row-actions"));assert.ok(s.includes("collab-contribution-decision-actions"));
+ assert.ok(s.includes("collab-context-in-desktop-header"));
+ assert.ok(c.includes("data-collab-pending-label]::before"));
+ const transferRead=s.slice(s.indexOf('    async #readTransferInbox('),s.indexOf('    #transferInboxView('));
+ assert.ok(transferRead.includes('await this.#freshContext()'));assert.ok(transferRead.includes("await this.#client.rpc('collab_read_personal_transfer'"));assert.ok(transferRead.includes("await this.#client.rpc('collab_personal_transfer_receipt'"));
+});

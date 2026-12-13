@@ -1,15 +1,15 @@
 {
   "format": 1,
   "version": "5.15.0",
-  "revision": "d9ed8695a5c461ddedab81705cf2f03fdc4e3022a828d5a2113b016b90325165",
+  "revision": "43c3f7f31a2d7e071f2353bcf6e5d0d59f6a419b6ef90b82038d7d06522c5c45",
   "updateSeverity": "normal",
   "assets": {
-    "./": "1a4bef31a803293569eb8d72bf7d925e8cd986bac6e68b801f7cac2f42e895d0",
-    "index.html": "1a4bef31a803293569eb8d72bf7d925e8cd986bac6e68b801f7cac2f42e895d0",
+    "./": "83a7f4c758137e45eab73861c09a2448edfd27af77a466e400fb7407dd599f54",
+    "index.html": "83a7f4c758137e45eab73861c09a2448edfd27af77a466e400fb7407dd599f54",
     "robots.txt": "dee3e612d442359183376a1dfe9f04c9334786bf0ffe5f87c170ea1e77f9d459",
     "sitemap.xml": "09e69596fdf0dd9a13750e66074b62836b2276800a2bbf80be611e848b6d5036",
     "manifest.json": "6d6f5493c56069d6d4f94760656330e45b9b86384c031db4114b94b1e463c5e2",
-    "css/workspace.css": "316f454f0d884b6df0edbfeb39b1e283b0be01654d44cb0a12f9f4a8887ec811",
+    "css/workspace.css": "033bb9ba2220c064a7b3d721768f6d8ea89346ebdabdd5cd6425ea2599554b73",
     "data/who-official.json": "3f563c1dc59b6a5d7f7521f70536b101687af301d391b8181a54440baf008d40",
     "data/who-manifest.json": "9667ed4dca4e8d71d1b9ee52e463bad52192e0ebb881779277638e7288872fc7",
     "data/interface-translations.json": "04cd749f5a9bf456999c8018cae7c4ffbfbf16db3a8e1fc169e9ce574f42d7af",
@@ -48,14 +48,14 @@
     "js/services/reference-2007.js": "a82fbeac33911ac6d85c86896aebe7127fa4bb1028aaf41e89e13f311f578fe8",
     "js/services/growth-engine.js": "7d595106e89d86cb26e998bedd081a59d31ba21b3376e9ae0a39c5c924553df1",
     "css/legal.css": "327242333fad456650c8ebdc92498f0f5a036fc8da7dee1fd28e8645113e223b",
-    "legal.html": "c0a9d7d25e3f515f718d295d066cb31ca011d3ad01942e25e6c0b63f5b90bc06",
-    "legal-en.html": "f6d6a57adcfa373ffe8168394747f986b19e136fc37c413041d86790898b6dd5",
-    "legal-ar.html": "c9b54877e995466e2b13ced233cbab678c01c080e646c303ce5d30f6df346cff",
+    "legal.html": "015f30b9fbec4495bedcd22dbe641b0a8de51995ff93c05a7dd3a2812c6b7690",
+    "legal-en.html": "30c19007f7a1d75322016a3b5efea10d5c7c6f4798313c1bfda63fd7d840836e",
+    "legal-ar.html": "57435f60870f9fca0efd0796bf6efd4d6776a94c4d8fc7b121d4ee10f1de4eb9",
     "data/LICENSE-TIL.txt": "60ab90104a6fce406ad678d3b5dc8492dc7f0165912152d013723d4e37cb9b3b",
     "data/who-data-sources.zip": "b1af0334e74603f1825193f2a8d0bd1cffcce285fe0ad422e14541150a760b37",
     "data/who-data-sources.json": "641eb776f3dee5894bb19649c55c79ed38060d1346c61e8e917a65c5bafbd8cc",
-    "data/zscore-sources.zip": "a172b3784f969e451178a6c67111924b0576ab199c2d5b7bfa9c0b88d3c46212",
-    "data/zscore-sources.json": "0a6a9854d4ef60a9c97527d0ddf353eb5f9864625ecfe6afb972549e79f6938f",
+    "data/zscore-sources.zip": "743983bb06d849ac1dec299b1f55e40b1ce6c417d614593f3016996a6450ce86",
+    "data/zscore-sources.json": "71b5a8373e449c6871ae9dd86a014c90123719b77984c14260e856d20921b795",
     "vendor/pdf/NOTICE-report.txt": "62737eead55cce21047c84826116418612d79ee09ee686d25ae4279ba528b4e0",
     "vendor/pdf/report-provenance.json": "3772c55fc0cea5d50363d27dcad524f3aa0481c7831a514ff43cbed5e67c8652",
     "js/services/pcima-niger-2025.js": "7b6d69fb8027cd7ca5c0b387de07c34e822ce47a85e4900ad489dc980501a602",
@@ -80,8 +80,8 @@
     "vendor/supabase/supabase-2.120.0.umd.js.LICENSE.txt": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936",
     "vendor/supabase/NOTICE-supabase.txt": "c4df6ea388d2dbb3263500b9516fd95dccc1e790fdfac504518436483a7f3d26",
     "vendor/supabase/provenance.json": "7589f9a7adec2b0e5e89c9d32013d7db828224ad61e8fbe14bc2f07032fa5f01",
-    "js/components/collaboration-account.js": "fb8327bc3178bc0a7ca377a1a3b10558aa50701515c58012bbfdacb09bacda1f"
+    "js/components/collaboration-account.js": "3f2ad00c03f40299abf180083339e23a68bb430fe2a53c91202985b576b152a5"
   },
   "workerTemplateSHA256": "8b6262842f9adbfc4b419f983e8c079bf66f643ac084638e8978a02fe0f2f118",
-  "id": "d41716dfc6022a53788b8a7d4f17fe7aa768ff537ea6018edbbd9a2aa84569b0"
+  "id": "b491d4515310b719befa3e51695bcf8eca7ff54fd37635c8e5672af3c137bd38"
 }
