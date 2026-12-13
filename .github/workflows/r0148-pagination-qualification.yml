@@ -37,8 +37,8 @@ jobs:
           cd "$candidate"
           npm ci --ignore-scripts --no-audit --no-fund --include=dev
           npm run build:release
-          git add -- src/js/components/collaboration-account.js src/css/workspace.css tools/public-tests/collaboration-account.test.cjs src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js
-          printf '%s\n' src/js/components/collaboration-account.js src/css/workspace.css tools/public-tests/collaboration-account.test.cjs src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js | sort > "$RUNNER_TEMP/expected-paths"
+          git add -- src/js/components/collaboration-account.js src/css/workspace.css tools/public-tests/collaboration-account.test.cjs src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js src/legal.html src/legal-en.html src/legal-ar.html
+          printf '%s\n' src/js/components/collaboration-account.js src/css/workspace.css tools/public-tests/collaboration-account.test.cjs src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js src/legal.html src/legal-en.html src/legal-ar.html | sort > "$RUNNER_TEMP/expected-paths"
           git diff --cached --name-only | sort > "$RUNNER_TEMP/actual-paths"
           diff -u "$RUNNER_TEMP/expected-paths" "$RUNNER_TEMP/actual-paths"
           git diff --cached --check
@@ -74,9 +74,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$GITHUB_REF" = "refs/heads/qualification/r0148-pagination-20261213"
           candidate="$RUNNER_TEMP/zscore-startup-candidate"
-          for f in src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js; do cp "$candidate/$f" "$f"; done
-          git add -- src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js
-          printf '%s\n' src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js | sort > "$RUNNER_TEMP/expected-artifacts"
+          for f in src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js src/legal.html src/legal-en.html src/legal-ar.html; do cp "$candidate/$f" "$f"; done
+          git add -- src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js src/legal.html src/legal-en.html src/legal-ar.html
+          printf '%s\n' src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js src/legal.html src/legal-en.html src/legal-ar.html | sort > "$RUNNER_TEMP/expected-artifacts"
           git diff --cached --name-only | sort | diff -u "$RUNNER_TEMP/expected-artifacts" -
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'build: preserve qualified pagination release bytes'
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
