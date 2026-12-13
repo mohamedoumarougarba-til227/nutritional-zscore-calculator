@@ -1,0 +1,85 @@
+name: Consolidated UI candidate qualification
+on:
+  push:
+    branches: ['qualification/r0151-consolidated-ui-20261213']
+    paths:
+      - '.github/workflows/r0151-consolidated-ui-qualification.yml'
+      - 'src/js/components/collaboration-account.js'
+      - 'src/css/workspace.css'
+      - 'tools/public-tests/collaboration-account.test.cjs'
+permissions:
+  contents: write
+concurrency:
+  group: r0151-consolidated-ui-qualification
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Reconstruct exact application-only candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "20362cbafbce2180c58d799b0102baa3c826d810" HEAD
+          test "$(git rev-parse 20362cbafbce2180c58d799b0102baa3c826d810^{tree})" = "d716d697351e141a9cbb07a245b0efa4d4d0cea9"
+          candidate="$RUNNER_TEMP/zscore-startup-candidate"
+          git worktree add --detach "$candidate" "20362cbafbce2180c58d799b0102baa3c826d810"
+          for f in src/js/components/collaboration-account.js src/css/workspace.css tools/public-tests/collaboration-account.test.cjs; do cp "$f" "$candidate/$f"; done
+          cd "$candidate"
+          npm ci --ignore-scripts --no-audit --no-fund --include=dev
+          npm run build:release
+          git add -- src/js/components/collaboration-account.js src/css/workspace.css tools/public-tests/collaboration-account.test.cjs src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js src/legal.html src/legal-en.html src/legal-ar.html
+          printf '%s\n' src/js/components/collaboration-account.js src/css/workspace.css tools/public-tests/collaboration-account.test.cjs src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js src/legal.html src/legal-en.html src/legal-ar.html | sort > "$RUNNER_TEMP/expected-paths"
+          git diff --cached --name-only | sort > "$RUNNER_TEMP/actual-paths"
+          diff -u "$RUNNER_TEMP/expected-paths" "$RUNNER_TEMP/actual-paths"
+          git diff --cached --check
+          echo "CANDIDATE_TREE=$(git write-tree)" | tee "$RUNNER_TEMP/candidate-tree"
+          npm run check:release
+          npm test
+          npm run verify:public
+          npm run audit:licenses
+          npm run check:public -- --tracked
+          npm run build:release
+          git diff --exit-code
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 20
+      - name: Verify same reconstructed candidate with Node 20
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/zscore-startup-candidate"
+          npm test
+          npm run verify:public
+          npm run check:release
+          npm run audit:licenses
+          npm run build:release
+          git diff --exit-code
+          test "$(git write-tree)" = "$(cut -d= -f2 "$RUNNER_TEMP/candidate-tree")"
+      - name: Preserve rebuilt release bytes on qualification branch only
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = "refs/heads/qualification/r0151-consolidated-ui-20261213"
+          candidate="$RUNNER_TEMP/zscore-startup-candidate"
+          for f in src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js src/legal.html src/legal-en.html src/legal-ar.html; do cp "$candidate/$f" "$f"; done
+          git add -- src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js src/legal.html src/legal-en.html src/legal-ar.html
+          printf '%s\n' src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js src/legal.html src/legal-en.html src/legal-ar.html | sort > "$RUNNER_TEMP/expected-artifacts"
+          git diff --cached --name-only | sort | diff -u "$RUNNER_TEMP/expected-artifacts" -
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'build: preserve qualified pagination release bytes'
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:$GITHUB_REF"
+          cat "$RUNNER_TEMP/candidate-tree"
+          echo "QUALIFICATION_HEAD=$(git rev-parse HEAD)"
