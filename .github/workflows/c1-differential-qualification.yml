@@ -1,0 +1,93 @@
+name: C1 differential isolated qualification
+on:
+  push:
+    branches: ['qualification/c1-differential-20261213']
+permissions:
+  contents: read
+concurrency:
+  group: c1-differential-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: 85b98b14fb97f42e1bb01d8aaf954e1260310948
+      - name: Verify exact signed candidate checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "85b98b14fb97f42e1bb01d8aaf954e1260310948"
+          test "$(git rev-parse HEAD^{tree})" = "2841bd9431dd10b43dcbb0853fc7e96526c566e3"
+          test -z "$(git status --porcelain)"
+          echo "Exact candidate 85b98b14fb97f42e1bb01d8aaf954e1260310948 / 2841bd9431dd10b43dcbb0853fc7e96526c566e3"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Isolated Supabase stack and candidate migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/zscore-member-r0101"
+          mkdir -p "$root"
+          npx --yes supabase@2.122.1 init --workdir "$root"
+          python - "$root/supabase/config.toml" <<'PY'
+          import sys,re,tomllib
+          from pathlib import Path
+          p=Path(sys.argv[1]);s=p.read_text()
+          section=r"(?ms)^\[auth\.mfa\.totp\]\s*\n(.*?)(?=^\[|\Z)"
+          def enabled(m):
+              block=m.group(0)
+              for key in ("enroll_enabled","verify_enabled"):
+                  block,count=re.subn(r"(?m)^\s*"+key+r"\s*=\s*(?:true|false)\s*$",key+" = true",block)
+                  if count!=1: raise RuntimeError("missing local MFA config "+key)
+              return block+"\n"
+          s,n=re.subn(section,enabled,s)
+          assert n==1 and all(tomllib.loads(s)["auth"]["mfa"]["totp"][k] for k in ("enroll_enabled","verify_enabled"))
+          s += '\n[auth.email.notification.mfa_factor_unenrolled]\nenabled = true\nsubject = "R0112 synthetic MFA removal"\n' if "[auth.email.notification.mfa_factor_unenrolled]" not in s else ""
+          s += '\n[auth.email.notification.mfa_factor_enrolled]\nenabled = true\nsubject = "R0112 synthetic MFA activation"\n' if "[auth.email.notification.mfa_factor_enrolled]" not in s else ""
+          assert tomllib.loads(s)["auth"]["email"]["notification"]["mfa_factor_enrolled"]["enabled"]
+          assert tomllib.loads(s)["auth"]["email"]["notification"]["mfa_factor_unenrolled"]["enabled"]
+          p.write_text(s)
+          PY
+          mkdir -p "$root/supabase/migrations"
+          cp -a supabase/migrations/. "$root/supabase/migrations/"
+          npx --yes supabase@2.122.1 start --workdir "$root"
+          npx --yes supabase@2.122.1 migration list --local --workdir "$root"
+      - name: Synthetic member, clinical, security, activity and workspace fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          db=supabase_db_zscore-member-r0101
+          docker inspect "$db" --format '{{.Name}}'
+          for fixture in membership_control clinical_authorization service_roster workspace_discovery service_activity_closed management_overview_local service_notification_state_local security_baseline invitation_boundary; do
+            echo "=== $fixture ==="
+            docker exec -i "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v zscore_local_fixture=true < "supabase/tests/$fixture.sql"
+          done
+          docker exec "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT synthetic_enabled FROM zscore_private.clinical_gate WHERE singleton) IS DISTINCT FROM false THEN RAISE EXCEPTION 'gate not closed'; END IF; END \$\$;"
+      - name: Real Chrome collaboration panel on isolated Auth and PostgREST
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          npx --yes supabase@2.122.1 status -o json --workdir "$RUNNER_TEMP/zscore-member-r0101" > "$RUNNER_TEMP/zscore-r0101-status.json"
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('.github/qualification/collaboration-r0101-browser.mjs')
+          s=p.read_text()
+          changes=[["let heldActivityRequest=null;","let heldActivityRequest=null,heldActivityNetworkId=null;const canceledActivityIds=new Set();"],["if(m.method==='Fetch.requestPaused')heldActivityRequest=m.params.requestId;","if(m.method==='Fetch.requestPaused'){heldActivityRequest=m.params.requestId;heldActivityNetworkId=m.params.networkId;}\n if(m.method==='Network.loadingFailed'&&m.params.canceled)canceledActivityIds.add(m.params.requestId);"],[" stage='R0.136 foreground navigation during in-flight read-ahead';"," stage='C1 unrelated speculative read yields to foreground';\n await invoke(()=>{document.querySelector('[data-workspace-pane=activity]').dispatchEvent(new PointerEvent('pointerenter'));return true;},null);\n await until(()=>!!heldActivityRequest);\n const canceledId=heldActivityNetworkId;assert.ok(canceledId,'paused speculative network id');\n const cancellationStart=Date.now();\n await click('[data-workspace-pane=notifications]');\n let foregroundReady=false;\n while(Date.now()-cancellationStart<12000){\n  foregroundReady=await ev('!!document.querySelector(\"[data-workspace-pane=notifications][aria-pressed=true]:not(:disabled)\")&&!!document.querySelector(\".collab-professional-panel .collab-workspace-table-wrap\")');\n  if(foregroundReady&&canceledActivityIds.has(canceledId))break;await pause(100);\n }\n assert.ok(foregroundReady,'unrelated foreground completes without resuming paused RPC');\n assert.ok(canceledActivityIds.has(canceledId),'speculative network request canceled');\n assert.ok(Date.now()-cancellationStart<12000,'no wait for 20-second transport timeout');\n await send('Fetch.disable');\n console.log('PASS C1 unrelated speculative RPC canceled before foreground notifications completed; no release of held request');\n await click('.collab-workspace-return');\n await wait('!!document.querySelector(\".collab-service-card .collab-service-actions button.primary:not(:disabled)\")','return to organization after C1 cancellation');\n heldActivityRequest=null;heldActivityNetworkId=null;\n await send('Fetch.enable',{patterns:[{urlPattern:api.origin+'/rest/v1/rpc/collab_service_activity',requestStage:'Request'}]});\n await click('.collab-service-card .collab-service-actions button.primary');\n await wait('!!document.querySelector(\".collab-workspace-heading\")&&document.body.textContent.includes(\"Synthetic activity lot\")','reopened service for exact destination coalescence');\n stage='R0.136 foreground navigation during in-flight read-ahead';"]]
+          for old,new in changes:
+              assert s.count(old)==1, 'qualification fixture anchor changed'
+              s=s.replace(old,new,1)
+          p.write_text(s)
+          PY
+          node --check .github/qualification/collaboration-r0101-browser.mjs
+          git diff --name-only | grep -Fx '.github/qualification/collaboration-r0101-browser.mjs'
+          test "$(git diff --name-only | wc -l)" -eq 1
+          node .github/qualification/collaboration-r0101-browser.mjs
+      - name: Stop isolated stack
+        if: always()
+        run: npx --yes supabase@2.122.1 stop --workdir "$RUNNER_TEMP/zscore-member-r0101" || true
