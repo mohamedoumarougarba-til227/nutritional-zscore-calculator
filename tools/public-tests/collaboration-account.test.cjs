@@ -966,7 +966,7 @@ test('R0.149 assignment pagination uses only already validated pages in the curr
 test('R0.149 local daily pagination retains measured full-page table height only at matching width, without fake rows',()=>{
     const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
     const block=s.slice(s.indexOf('    #localActivityTable('),s.indexOf('    #sectionTitle('));
-    assert.match(block,/const size=6;let page=1,fullHeight=0,fullWidth=0/);
+    assert.match(block,/const size=6;let page=1;let fullHeight=0,fullWidth=0/);
     assert.match(block,/this\.#dataTable\(content,keys,visible\)/);
     assert.match(block,/visible.length===size\)\{fullHeight=wrap.getBoundingClientRect\(\).height;fullWidth=width;/);
     assert.match(block,/Math.abs\(width-fullWidth\)<=1\)\{wrap.style.minBlockSize=fullHeight\+'px'/);

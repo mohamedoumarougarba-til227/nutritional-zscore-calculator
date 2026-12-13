@@ -3760,7 +3760,7 @@ class CollaborationAccountPanel{
     }
     #localActivityTable(parent,keys,rows){
         const content=this.#el('div','','collab-local-table-page');parent.append(content);
-        const size=6;let page=1,fullHeight=0,fullWidth=0;
+        const size=6;let page=1;let fullHeight=0,fullWidth=0;
         const paint=()=>{
             content.replaceChildren();const start=(page-1)*size,visible=rows.slice(start,start+size);this.#dataTable(content,keys,visible);
             const headers=content.querySelectorAll('thead th');for(const [index,key] of [[1,'orgActivityShortFirst'],[5,'orgActivityShortCorrection']]){const th=headers[index];if(th&&keys[index]===key){const words=th.textContent.split(' ');if(words.length>1){th.replaceChildren(this.#el('span',words.slice(0,-1).join(' ')),this.#el('span',words.at(-1)));}}}
