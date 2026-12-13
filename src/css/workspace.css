@@ -3406,3 +3406,10 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 .collab-assignment-loading{display:grid;gap:12px;padding:12px 4px;min-height:100px;color:var(--muted)}
 .collab-assignment-loading .zs-skeleton-table-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:480px){:is(#collaboration-dialog,#collaboration-action-dialog) .collab-contribution-actions>.btn{flex:1 1 135px}}
+
+/* R0.148: stable numbered slots in LTR and RTL; no fake table rows or horizontal overflow. */
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-numbered-nav > :is(.btn,.collab-page-gap){
+    box-sizing:border-box;flex:0 0 auto;inline-size:max(32px,calc(var(--collab-page-digits,1)*1ch + 16px));min-inline-size:0;
+    font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;justify-content:center;padding-inline:4px;
+}
+:is(#collaboration-dialog,#collaboration-action-dialog) .collab-numbered-nav > .collab-page-gap{min-block-size:34px;margin:0}
