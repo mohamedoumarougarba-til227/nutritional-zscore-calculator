@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 13574117,
-  "sha256": "b8fd0c91c307cfc4a95cd0e20663fb59ffbee81e7f1eb36233bcaf50e86c1b52",
+  "bytes": 13580041,
+  "sha256": "41850b3bc367fb2e15dc8a0805bd603f2b5e4cae9501ddffc85368498b1e27c1",
   "files": [
     {
       "file": ".gitattributes",
@@ -363,8 +363,8 @@
     },
     {
       "file": "src/css/workspace.css",
-      "bytes": 396653,
-      "sha256": "9e83815804ddf25105c63c9f8f481e3c5f2bb4bbed22629b508fdba2526e4024"
+      "bytes": 396933,
+      "sha256": "dc5a1644a460019f341b1d088105f8222b648766a403d5f54387e46cff5d61be"
     },
     {
       "file": "src/data/LICENSE-TIL.txt",
@@ -433,8 +433,8 @@
     },
     {
       "file": "src/js/components/collaboration-account.js",
-      "bytes": 591134,
-      "sha256": "324cea9caab400d3250b6b414cec6c5b652b2a76a9098ffea37016bd718c72d9"
+      "bytes": 594841,
+      "sha256": "23873034572a8b10e20b1ef80e80661d44a36d65ed93fa0a7fa8910fb4184877"
     },
     {
       "file": "src/js/components/growth-chart.js",
@@ -1148,8 +1148,8 @@
     },
     {
       "file": "tools/public-tests/collaboration-account.test.cjs",
-      "bytes": 156112,
-      "sha256": "5e06abc8ae8b7ec18e9f3aab8c4adc9d17b707a26b44a86946758db40d6aae38"
+      "bytes": 158049,
+      "sha256": "e2056cdabbfe5908341531e52baac32fa073d8fe605d12d2aad93354013f8bbc"
     },
     {
       "file": "tools/public-tests/collaboration-client.test.cjs",
