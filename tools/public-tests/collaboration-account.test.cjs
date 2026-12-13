@@ -884,3 +884,28 @@ test('R0.139 table loading keeps original headers and restores original rows in 
 test('R0.140 foreground loading replaces a known pane or uses a geometry-neutral cue, with no visible duplicate status',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),css=read('src/css/workspace.css');assert.ok(s.includes('replacePane:!inLot'));assert.ok(s.includes("target.classList.add('zs-pane-loading');target.append(indicator)"));assert.ok(s.includes("target.classList.add('zs-inline-pending')"));assert.ok(!s.includes('target.prepend(indicator)'));assert.ok(s.includes("status.classList.toggle('zs-progress-sr',quiet||!!loadingHost)"));assert.match(css,/\.zs-pane-loading>\.zs-pane-skeleton\{position:absolute;inset:0/);assert.match(css,/\.collab-operation-progress\.zs-progress-sr\{position:absolute;width:1px;height:1px/);});
 
 test('R0.141 service navigation retains only scoped presentation preferences, fresh authorization and compact ordinary actions',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('this.#servicePresentation={activity:null,notifications:null};this.#invalidateNavigationAhead()'));assert.ok(s.includes('this.#rememberServicePresentation()'));assert.ok(s.includes('await this.#loadActivity(a?.period'));assert.ok(s.includes('await this.#loadNotifications(this.#servicePresentation.notifications?.days??7)'));assert.ok(s.includes('if(last<=1)return'));assert.ok(s.includes('assignmentLoading'));assert.ok(s.includes('collab-contribution-actions'));assert.ok(s.includes('await Promise.all([this.#readDurableStatus'));});
+
+
+test('landing metadata groups the three authorized reads without changing response validation',async()=>{
+    const {readAccountLandingMetadata:read}=require('../../src/js/components/collaboration-account.js');
+    const calls=[],client={state:{phase:'ready',accountId:id},rpcReadGroup:async reads=>{calls.push(reads.map(r=>r[0]));return [0,[],null];},rpc:async()=>assert.fail('unexpected separate read')};
+    assert.deepEqual(await read(client,id),{inbox:{account:id,count:0,rows:[],cursor:null},profile:{account:id,name:''}});
+    assert.deepEqual(calls,[['collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_my_display_name']]);
+    client.rpcReadGroup=async()=>[-1,[],'Synthetic name'];
+    assert.deepEqual(await read(client,id),{inbox:null,profile:{account:id,name:'Synthetic name'}});
+    client.rpcReadGroup=async()=>[0,[],{}];
+    assert.deepEqual(await read(client,id),{inbox:{account:id,count:0,rows:[],cursor:null},profile:null});
+});
+test('landing metadata optional endpoint errors preserve independent authorized reads and reject identity changes',async()=>{
+    const {readAccountLandingMetadata:read}=require('../../src/js/components/collaboration-account.js');
+    const calls=[],error=code=>Object.assign(Error(code),{code});
+    const client={state:{phase:'ready',accountId:id},rpcReadGroup:async reads=>{calls.push(reads.length);if(reads.length===3)throw error('forbidden');return [0,[]];},rpc:async()=>{calls.push('profile');throw error('forbidden');}};
+    assert.deepEqual(await read(client,id),{inbox:{account:id,count:0,rows:[],cursor:null},profile:null});
+    assert.deepEqual(calls,[3,2,'profile']);
+    calls.length=0;client.rpcReadGroup=async()=>{calls.push('group');client.state={phase:'ready',accountId:'81000000-0000-4000-8000-000000000002'};return [0,[],'wrong account'];};
+    await assert.rejects(read(client,id),{code:'forbidden'});assert.deepEqual(calls,['group']);
+    client.state={phase:'ready',accountId:id};calls.length=0;client.rpcReadGroup=async()=>{calls.push('group');client.state={phase:'mfa_required',accountId:id};throw error('mfa_required');};
+    await assert.rejects(read(client,id),{code:'forbidden'});assert.deepEqual(calls,['group']);
+    client.state={phase:'ready',accountId:id};calls.length=0;client.rpcReadGroup=async()=>{calls.push('group');throw error('network_unavailable');};
+    await assert.rejects(read(client,id),{code:'network_unavailable'});assert.deepEqual(calls,['group']);
+});

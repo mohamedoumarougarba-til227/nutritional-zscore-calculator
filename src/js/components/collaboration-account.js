@@ -204,6 +204,37 @@ function safeInboxRows(rows,after=null){
         previous=r.id.toLowerCase();return {id:previous,orgId:r.organization_id.toLowerCase(),orgName:r.organization_name,serviceId:r.service_id,serviceName:r.service_name,inviter:r.inviter_name,orgRole:r.org_role,serviceRole:r.service_role,expiresAt:r.expires_at};
     });
 }
+// Account landing metadata is read-only. Group optional reads under one fresh
+// identity/MFA inspection, but retain independent failure handling on RPC error.
+async function readAccountLandingMetadata(client,account){
+    const requireCurrent=()=>{if(!account||client.state.phase!=='ready'||client.state.accountId!==account)throw coded('forbidden');};
+    const reads=[['collab_my_pending_invitation_count',{}],['collab_my_pending_invitation_details',{after_id:null,page_size:PAGE}]];
+    const inbox=([count,data])=>{
+        const rows=safeInboxRows(data,null);
+        if(!Number.isSafeInteger(count)||count<0)throw coded('invalid_response');
+        return {account,count,rows,cursor:null};
+    };
+    const profile=name=>name===null||typeof name==='string'&&Array.from(name).length<=100?{account,name:name??''}:null;
+    requireCurrent();
+    let grouped=null;
+    try{grouped=await client.rpcReadGroup([...reads,['collab_my_display_name',{}]]);}catch(e){
+        requireCurrent();
+        if(['mfa_required','unverified_session','authentication_failed','network_unavailable','rate_limited'].includes(e?.code))throw e;
+    }
+    requireCurrent();
+    if(grouped!==null){
+        let pending=null;try{pending=inbox(grouped);}catch{}
+        return {inbox:pending,profile:profile(grouped[2])};
+    }
+    // Optional endpoint failure must not suppress the other authorized metadata.
+    // No mutation, retry of a write or bypass of client/server authorization.
+    let pending=null,name=null;
+    try{pending=inbox(await client.rpcReadGroup(reads));}catch{}
+    requireCurrent();
+    try{name=profile(await client.rpc('collab_my_display_name',{}));}catch{}
+    requireCurrent();
+    return {inbox:pending,profile:name};
+}
 function memberEditOptions(actorRole,actorId,member){
     if(!isUuid(actorId)||!member||!isUuid(member.id)||actorId.toLowerCase()===member.id.toLowerCase()||
         !['owner','admin'].includes(actorRole)||!['admin','member'].includes(member.role)||
@@ -1287,17 +1318,26 @@ class CollaborationAccountPanel{
         else{this.#view='mfa';this.#factors=await this.#client.listFactors();this.#factorsLoaded=true;}
     }
     async #loadOrgs(after){
+        const account=this.#client.state.accountId;
         const [rows,quota,platform]=await this.#client.rpcReadGroup([['collab_list_my_organizations',{after_id:after,page_size:PAGE}],['collab_my_quota_summary',{target_org:null}],['collab_platform_is_admin',{}]]);
         const organizations=safeRows(rows,'org');
+        if(!account||this.#client.state.phase!=='ready'||this.#client.state.accountId!==account)throw coded('forbidden');
         if(['workspace','contributions'].includes(this.#view))this.#view='spaces';
         this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#clearMembers();this.#orgs=organizations;
         this.#pendingInvites=null;this.#joinTarget=null;this.#orgCursor=after;this.#org=null;this.#services=[];this.#quota=null;
-        this.#accountQuota=quota;this.#platform=platform===true;this.#loaded=true;try{await this.#checkMyInvitations();if(this.#pendingInvites?.rows.length)this.#myInvitationsOpen=true;}catch{this.#pendingInvites=null;}
-        const account=this.#client.state.accountId;
-        if(this.#client.state.phase==='ready'&&account&&this.#profileSnapshot?.account!==account){
-            try{const name=await this.#client.rpc('collab_my_display_name',{});if(this.#client.state.phase==='ready'&&this.#client.state.accountId===account&&(name===null||typeof name==='string'&&Array.from(name).length<=100))this.#profileSnapshot={account,name:name??''};}
-            catch(e){if(this.#client.state.phase!=='ready'||this.#client.state.accountId!==account)throw e;}
+        this.#accountQuota=quota;this.#platform=platform===true;this.#loaded=true;
+        if(this.#profileSnapshot?.account!==account){
+            const metadata=await readAccountLandingMetadata(this.#client,account);
+            if(this.#client.state.phase!=='ready'||this.#client.state.accountId!==account)throw coded('forbidden');
+            this.#pendingInvites=metadata.inbox;
+            if(metadata.profile)this.#profileSnapshot=metadata.profile;
+        }else{
+            try{await this.#checkMyInvitations();}catch(e){
+                this.#pendingInvites=null;
+                if(this.#client.state.phase!=='ready'||this.#client.state.accountId!==account)throw e;
+            }
         }
+        if(this.#pendingInvites?.rows.length)this.#myInvitationsOpen=true;
     }
     async #loadServices(org,after){
         if(this.#org?.id!==org.id){this.#orgPane='services';this.#historyKind='invitations';this.#directoryKind='members';this.#memberFilters=null;}
@@ -4005,6 +4045,6 @@ class CollaborationAccountPanel{
         globalThis.ZScoreNotices?.refresh();
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={NavigationReadAhead,CollaborationAccountPanel,accountPasswordStrength,RequestKeys,safeRows,safeMemberRows,safeMemberDirectory,safeInboxRows,safeServiceCatalogPageRows,safeAssignmentMatrixRows,servicePickerOptions,partitionInvitations,safeNumberedPage,numberedPageLinks,memberDraftChange,memberDraftCount,safeIntegratedAssignmentRows,memberClinicalProjection,memberClinicalEntries,memberClinicalDraftValid,projectedClinicalCeilings,serviceRoleDefaults,applyServiceRoleDefaults,editClinicalPermission,clinicalDraftAgainstBaseline,reconcileClinicalDrafts,safeMembershipHistory,memberEditOptions,canManageServiceAssignments,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,safeRecentInvitationHistory,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,notificationFromDate,safeActivity,organizationPanes,accountCanCreateOrganization,collaborationDateFormat,collaborationDateDisplay,collaborationDateParse,collaborationTimestamp,collaborationStatusSegments,organizationActivitySummary,safeOrganizationOverview,safePlatformOverview,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
+if(typeof module!=='undefined'&&module.exports)module.exports={readAccountLandingMetadata,NavigationReadAhead,CollaborationAccountPanel,accountPasswordStrength,RequestKeys,safeRows,safeMemberRows,safeMemberDirectory,safeInboxRows,safeServiceCatalogPageRows,safeAssignmentMatrixRows,servicePickerOptions,partitionInvitations,safeNumberedPage,numberedPageLinks,memberDraftChange,memberDraftCount,safeIntegratedAssignmentRows,memberClinicalProjection,memberClinicalEntries,memberClinicalDraftValid,projectedClinicalCeilings,serviceRoleDefaults,applyServiceRoleDefaults,editClinicalPermission,clinicalDraftAgainstBaseline,reconcileClinicalDrafts,safeMembershipHistory,memberEditOptions,canManageServiceAssignments,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,safeRecentInvitationHistory,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,notificationFromDate,safeActivity,organizationPanes,accountCanCreateOrganization,collaborationDateFormat,collaborationDateDisplay,collaborationDateParse,collaborationTimestamp,collaborationStatusSegments,organizationActivitySummary,safeOrganizationOverview,safePlatformOverview,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
 else window.CollaborationAccountPanel=CollaborationAccountPanel;
 })();
