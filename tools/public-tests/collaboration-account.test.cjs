@@ -949,7 +949,7 @@ test('R0.148 single-page pagination is omitted before creating any footer; fixed
     const numbered=s.slice(s.indexOf('    #numberedPage(parent'),s.indexOf('    async #loadMembers(')),cursor=s.slice(s.indexOf('    #page(parent'),s.indexOf('    #quotaLine('));
     assert.ok(numbered.indexOf('if(last<=1)return')<numbered.indexOf("this.#el('div'"));
     assert.ok(cursor.indexOf('if(!cursor&&rows.length<PAGE)return')<cursor.indexOf("this.#el('div'"));
-    assert.match(numbered,/local\)\{const focused=document.activeElement===origin;load\(n\);if\(focused&&!bar.isConnected&&parent.isConnected\)/);
+    assert.match(numbered,/const focused=document.activeElement===origin,[\s\S]*?if\(local\)\{\s*const done=load\(n\);[\s\S]*?else if\(focused&&!bar.isConnected&&parent.isConnected\)/);
     assert.match(css,/--collab-page-digits,1/);
 });
 
