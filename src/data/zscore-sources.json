@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 13550772,
-  "sha256": "548b1a2d46bb6715513b7e2e1bc7196cc81c8297a1b2fc211b5d59155f33b7f6",
+  "bytes": 13555443,
+  "sha256": "b72e6344d61790d58f7fe1c82cde8ef51d606325a472a7a480f3e1faa91a6402",
   "files": [
     {
       "file": ".gitattributes",
@@ -433,8 +433,8 @@
     },
     {
       "file": "src/js/components/collaboration-account.js",
-      "bytes": 580921,
-      "sha256": "ce41125a737dd09b8be42215a5c442707fe55928ae250abe8161e54b8ab0c6b0"
+      "bytes": 583174,
+      "sha256": "d889af06c4f39d561424daaf81754321d341341ec6f18c74c6a03a31d2361e4f"
     },
     {
       "file": "src/js/components/growth-chart.js",
@@ -563,8 +563,8 @@
     },
     {
       "file": "src/js/workspace-app.js",
-      "bytes": 314052,
-      "sha256": "9c108d0b3ef87f5512476b381f7622dc5133d584aa8a7db360435d691e794f37"
+      "bytes": 313926,
+      "sha256": "98248bd561fdb6ab539e4e26653a3c39562323cfc115ce10998536ac8f2e5bf4"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
@@ -1148,8 +1148,8 @@
     },
     {
       "file": "tools/public-tests/collaboration-account.test.cjs",
-      "bytes": 145332,
-      "sha256": "bfe248c917684ab78f79799726b07ce56ed3553bbdedcf86ef50f4954aa4558a"
+      "bytes": 147876,
+      "sha256": "4527205af7f5dc100e3956565c166a014e01c75ff461ca08bc848e942d80ade5"
     },
     {
       "file": "tools/public-tests/collaboration-client.test.cjs",

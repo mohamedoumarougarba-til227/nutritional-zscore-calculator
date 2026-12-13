@@ -1,11 +1,11 @@
 {
   "format": 1,
   "version": "5.15.0",
-  "revision": "8cb59581c587e5e902f655bbbeeeeb4ab22c5979f35884f989776b3a10332a11",
+  "revision": "b7dcf14c4134cf690ed4ed64cb7aeb32be0e70694af71911e11b9af96db91563",
   "updateSeverity": "normal",
   "assets": {
-    "./": "00ec34961e712fabab562000ff033213f4a2a40f3bf01c66d838460376a05a7f",
-    "index.html": "00ec34961e712fabab562000ff033213f4a2a40f3bf01c66d838460376a05a7f",
+    "./": "7329a48007946339b8004bc52ba4b6f023f2b1d1d44d134fc0c6a26220157170",
+    "index.html": "7329a48007946339b8004bc52ba4b6f023f2b1d1d44d134fc0c6a26220157170",
     "robots.txt": "dee3e612d442359183376a1dfe9f04c9334786bf0ffe5f87c170ea1e77f9d459",
     "sitemap.xml": "09e69596fdf0dd9a13750e66074b62836b2276800a2bbf80be611e848b6d5036",
     "manifest.json": "6d6f5493c56069d6d4f94760656330e45b9b86384c031db4114b94b1e463c5e2",
@@ -15,7 +15,7 @@
     "data/interface-translations.json": "04cd749f5a9bf456999c8018cae7c4ffbfbf16db3a8e1fc169e9ce574f42d7af",
     "data/LICENSE-anthro.txt": "589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2",
     "js/workspace-bootstrap.js": "3b0e7700ea7619f0cf07f337a75e65326f0440f9af0b68afe6d53c7779187394",
-    "js/workspace-app.js": "9c108d0b3ef87f5512476b381f7622dc5133d584aa8a7db360435d691e794f37",
+    "js/workspace-app.js": "98248bd561fdb6ab539e4e26653a3c39562323cfc115ce10998536ac8f2e5bf4",
     "js/services/clinical-engine.js": "f4e866ca41e568f9a31a072768a81abad31fad3a07bc6a191f0ea3be13768387",
     "js/services/history-manager.js": "114bec81bbfd16dbba60567cc6b5a3684de9d0c75896c70b5f703b2e5b5d3a80",
     "js/services/transfer-manager.js": "66026a316be5d818fa7dd7d8217ef5416f255782f917779a12cb4c9a6dfc4eeb",
@@ -54,8 +54,8 @@
     "data/LICENSE-TIL.txt": "60ab90104a6fce406ad678d3b5dc8492dc7f0165912152d013723d4e37cb9b3b",
     "data/who-data-sources.zip": "b1af0334e74603f1825193f2a8d0bd1cffcce285fe0ad422e14541150a760b37",
     "data/who-data-sources.json": "641eb776f3dee5894bb19649c55c79ed38060d1346c61e8e917a65c5bafbd8cc",
-    "data/zscore-sources.zip": "548b1a2d46bb6715513b7e2e1bc7196cc81c8297a1b2fc211b5d59155f33b7f6",
-    "data/zscore-sources.json": "55c96ecee8b039d063e94ebfd92ed1fd820c6dce69b254bd0cfeb63524ec20e9",
+    "data/zscore-sources.zip": "b72e6344d61790d58f7fe1c82cde8ef51d606325a472a7a480f3e1faa91a6402",
+    "data/zscore-sources.json": "7505aac89fe39ec4c829c9c635b4503f1584f9fecdda5dcd849ebec33b00803b",
     "vendor/pdf/NOTICE-report.txt": "62737eead55cce21047c84826116418612d79ee09ee686d25ae4279ba528b4e0",
     "vendor/pdf/report-provenance.json": "3772c55fc0cea5d50363d27dcad524f3aa0481c7831a514ff43cbed5e67c8652",
     "js/services/pcima-niger-2025.js": "7b6d69fb8027cd7ca5c0b387de07c34e822ce47a85e4900ad489dc980501a602",
@@ -80,8 +80,8 @@
     "vendor/supabase/supabase-2.120.0.umd.js.LICENSE.txt": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936",
     "vendor/supabase/NOTICE-supabase.txt": "c4df6ea388d2dbb3263500b9516fd95dccc1e790fdfac504518436483a7f3d26",
     "vendor/supabase/provenance.json": "7589f9a7adec2b0e5e89c9d32013d7db828224ad61e8fbe14bc2f07032fa5f01",
-    "js/components/collaboration-account.js": "ce41125a737dd09b8be42215a5c442707fe55928ae250abe8161e54b8ab0c6b0"
+    "js/components/collaboration-account.js": "d889af06c4f39d561424daaf81754321d341341ec6f18c74c6a03a31d2361e4f"
   },
   "workerTemplateSHA256": "8b6262842f9adbfc4b419f983e8c079bf66f643ac084638e8978a02fe0f2f118",
-  "id": "eb2b10fe10715314183d08a4d8c5fd0b9cd1178220227bbfb22f9d92dc1550a1"
+  "id": "407fd46230a16997f8bf358ded0dbfb5ad0f80727afbd0440ceea65d38ad1413"
 }
