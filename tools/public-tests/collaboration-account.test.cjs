@@ -853,7 +853,7 @@ test('R0.127 compact organization dashboard keeps status data and hides secondar
 
 test('R0.128 status details use a floating dialog outside the table and information glyphs share a borderless style',()=>{const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css'),v=s.slice(s.indexOf('        const statusDetail=(m,name,id)=>{'),s.indexOf('        const byService='));assert.ok(v.includes("tableHost.append(panel)"));assert.ok(v.includes("panel.setAttribute('role','dialog')"));assert.ok(v.includes("trigger.setAttribute('aria-expanded','true')"));assert.ok(v.includes("this.#historyMenu={menu:panel,trigger,layered}"));assert.ok(v.includes("e.key==='Escape'"));assert.ok(!v.includes("this.#t('activityStatusDetail')"));assert.ok(!v.includes('this.#client.rpc'));assert.ok(s.includes("collab-icon-button collab-info-button"));assert.match(c,/collab-info>button\.collab-icon-button\.collab-info-button\{[^}]*border:0;[^}]*background:transparent/);assert.match(c,/collab-info>button\.collab-icon-button\.collab-info-button svg\{width:15px;height:15px\}/);});
 
-test('R0.129 native service disclosure, three-row local numbered paging and compact status header',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(p.join(__dirname,'../../src/css/workspace.css'),'utf8'),v=s.slice(s.indexOf('        const statusDetail=(m,name,id)=>{'),s.indexOf('    async #checkMyInvitations(')),{numberedPageLinks:L}=require('../../src/js/components/collaboration-account.js');assert.deepEqual(L(1,20,3),[1,2,3,4,5,6,7]);assert.deepEqual(L(7,20,3),[1,2,3,4,5,6,7]);assert.deepEqual(L(4,25,3),[1,null,3,4,5,null,9]);assert.ok(v.includes("this.#el('details','','collab-org-activity-services')"));assert.ok(v.includes("this.#el('summary',this.#t('activityTableTitle')"));assert.ok(v.includes('a.detailsOpen=byService.open'));assert.ok(v.includes('const size=3;'));assert.ok(v.includes('},size,true)'));assert.ok(v.includes('panel.focus({preventScroll:true})'));assert.ok(v.includes("this.#el('span',name,'collab-service-status-name')"));assert.ok(!v.includes("this.#button(top,'close'"));assert.ok(c.includes('display:list-item;list-style:revert'));});
+test('R0.129 native service disclosure, three-row local numbered paging and compact status header',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(p.join(__dirname,'../../src/css/workspace.css'),'utf8'),v=s.slice(s.indexOf('        const statusDetail=(m,name,id)=>{'),s.indexOf('    async #checkMyInvitations(')),{numberedPageLinks:L}=require('../../src/js/components/collaboration-account.js');assert.deepEqual(L(1,20,3),[1,2,3,4,5,6,7]);assert.deepEqual(L(7,20,3),[1,2,3,4,5,6,7]);assert.deepEqual(L(4,25,3),[1,null,3,4,5,null,9]);assert.ok(v.includes("this.#el('details','','collab-org-activity-services')"));assert.ok(v.includes("this.#el('summary',this.#t('activityTableTitle')"));assert.ok(v.includes('a.detailsOpen=byService.open'));assert.ok(v.includes('const size=3;'));assert.ok(v.includes("},size,true,null,'org-activity-services')"));assert.ok(v.includes('panel.focus({preventScroll:true})'));assert.ok(v.includes("this.#el('span',name,'collab-service-status-name')"));assert.ok(!v.includes("this.#button(top,'close'"));assert.ok(c.includes('display:list-item;list-style:revert'));});
 
 test('R0.130 service activity moves refresh and safety help into its dashboard and removes only duplicated desktop context',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(p.join(__dirname,'../../src/css/workspace.css'),'utf8'),v=s.slice(s.indexOf('    #workspaceView(body,nav){'),s.indexOf('    #params(){')),a=s.slice(s.indexOf('    #activityView(body){'),s.indexOf('    async #loadNotifications('));assert.ok(v.includes("head.classList.add('collab-activity-context-heading')"));assert.ok(v.includes("document.getElementById('collaboration-header-context')"));assert.ok(v.includes("if(!activityOnly&&!lotsOnly&&!contextInDestination)roles.append(this.#info('workspaceSafetyInfo'))"));assert.ok(a.includes("this.#sectionTitle(stats,'activity','serviceActivityIntro')"));assert.ok(a.includes('this.#loadActivity(a.period,a.offset,a.detail?.filters??null,a.rankPage)'));assert.ok(s.includes("labels[lang].activityIntro+' '+labels[lang].workspaceSafetyInfo"));assert.ok(c.includes('#collaboration-dialog.collab-page-mode .collab-activity-context-heading{display:none}'));});
 
@@ -949,7 +949,7 @@ test('R0.148 single-page pagination is omitted before creating any footer; fixed
     const numbered=s.slice(s.indexOf('    #numberedPage(parent'),s.indexOf('    async #loadMembers(')),cursor=s.slice(s.indexOf('    #page(parent'),s.indexOf('    #quotaLine('));
     assert.ok(numbered.indexOf('if(last<=1)return')<numbered.indexOf("this.#el('div'"));
     assert.ok(cursor.indexOf('if(!cursor&&rows.length<PAGE)return')<cursor.indexOf("this.#el('div'"));
-    assert.match(numbered,/local\)\{const focused=document.activeElement===origin;load\(n\);if\(focused&&!bar.isConnected&&parent.isConnected\)/);
+    assert.match(numbered,/const focused=document.activeElement===origin,[\s\S]*?if\(local\)\{\s*const done=load\(n\);[\s\S]*?else if\(focused&&!bar.isConnected&&parent.isConnected\)/);
     assert.match(css,/--collab-page-digits,1/);
 });
 
@@ -1020,4 +1020,33 @@ test('R0.152 safety help follows every compact professional destination and assi
  assert.ok(s.includes("title.append(this.#info('workspaceSafetyInfo','info','contributions'))"));
  assert.ok(s.includes('(activityOnly||lotsOnly||contextInDestination)&&this.#pageHost?.isConnected'));
  assert.ok(s.includes("loading.setAttribute('aria-busy','true')"));assert.ok(s.includes('Math.min(ADMIN_PAGE_SIZE,this.#servicePageData?.total??ADMIN_PAGE_SIZE)'));
+});
+
+test('R0.153 numbered geometry is scoped, only reserves a short final page and releases on resize',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const block=s.slice(s.indexOf('    #restoreNumberedLayout('),s.indexOf('    async #loadInitialDirectory('));
+ assert.match(block,/this.#client.state.accountId!==account\|\|this.#org!==org\|\|this.#workspace!==workspace/);
+ assert.ok(block.includes("page*size<=total&&last*size>total&&n===last"));
+ assert.ok(block.includes("dataset.pageControl!==String(requested)"));
+ assert.ok(block.includes("wrap.style.minBlockSize=height+'px'"));
+ assert.ok(block.includes("Math.abs(host.clientWidth-width)>1"));assert.ok(block.includes("observer.disconnect()"));
+ assert.ok(block.includes("focus({preventScroll:true})"));
+ for(const k of ["'members'","'invitations'","'history-'+kind","'service-ranking'","'org-activity-services'"])assert.ok(s.includes(k));
+});
+test('R0.153 retains the daily page only as scoped presentation and clamps it to verified data',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const b=s.slice(s.indexOf('    #localActivityTable('),s.indexOf('    #sectionTitle('));
+ assert.ok(b.includes('presentation.dailyPage??1'));assert.ok(b.includes('Math.ceil(rows.length/size)'));assert.ok(b.includes('presentation.dailyPage=page'));
+ assert.ok(s.includes('dailyPage:a.dailyPage'));assert.ok(s.includes("['trendOpen','dailyOpen','dailyPage','rankingOpen']"));assert.ok(s.includes("prior.period.from===period.from&&prior.period.to===period.to"));
+ assert.ok(s.includes("a.dailyPage=1;"));assert.ok(s.includes("panel.backup-ready"));assert.ok(s.includes("panel.notifications-ready"));
+});
+
+test('R0.153 short cursor pages omit empty bars, and administrative table loading keeps the real header',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ assert.ok(s.includes("if(after||rows.length===PAGE)section.append(pager)"));
+ assert.ok(s.includes("if(this.#lotCursor||this.#lots.length===PAGE)area.append(pager)"));
+ assert.ok(s.includes("table?.closest('.collab-workspace-table-wrap,.collab-member-table-wrap,.collab-history-wrap')"));
+ assert.ok(s.includes("Math.abs(content.clientWidth-width)>1"));
+ assert.ok(c.includes(" .collab-detail-host{scrollbar-gutter:stable}"));
+ assert.ok(c.includes("[data-numbered-layout] > [data-numbered-rows]{box-sizing:border-box}"));
 });

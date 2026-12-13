@@ -2,15 +2,15 @@
 const RELEASE = {
   "format": 1,
   "version": "5.15.0",
-  "revision": "a95425a6f3ef7be091f6543c038c94195e43629ec9da1869b4e6fe337b9ab457",
+  "revision": "3574a08c30bf3d73e62ac45f3e96a3438623466d5fcccab005cc9e6146e99fcd",
   "updateSeverity": "normal",
   "assets": {
-    "./": "700aa838ba2a4ecb51f82f632b62a9636f06fde60711eb77f4245dbc5d558e41",
-    "index.html": "700aa838ba2a4ecb51f82f632b62a9636f06fde60711eb77f4245dbc5d558e41",
+    "./": "50aa6b9b4831e62eeb7bea8b462743e4dcea17f3d2ffe1376824dc5eeeeb4a03",
+    "index.html": "50aa6b9b4831e62eeb7bea8b462743e4dcea17f3d2ffe1376824dc5eeeeb4a03",
     "robots.txt": "dee3e612d442359183376a1dfe9f04c9334786bf0ffe5f87c170ea1e77f9d459",
     "sitemap.xml": "09e69596fdf0dd9a13750e66074b62836b2276800a2bbf80be611e848b6d5036",
     "manifest.json": "6d6f5493c56069d6d4f94760656330e45b9b86384c031db4114b94b1e463c5e2",
-    "css/workspace.css": "9e83815804ddf25105c63c9f8f481e3c5f2bb4bbed22629b508fdba2526e4024",
+    "css/workspace.css": "7485643aab089f4a3f4dbfea22a126756b81a24575ede4ddfdf473a9b769f543",
     "data/who-official.json": "3f563c1dc59b6a5d7f7521f70536b101687af301d391b8181a54440baf008d40",
     "data/who-manifest.json": "9667ed4dca4e8d71d1b9ee52e463bad52192e0ebb881779277638e7288872fc7",
     "data/interface-translations.json": "04cd749f5a9bf456999c8018cae7c4ffbfbf16db3a8e1fc169e9ce574f42d7af",
@@ -49,14 +49,14 @@ const RELEASE = {
     "js/services/reference-2007.js": "a82fbeac33911ac6d85c86896aebe7127fa4bb1028aaf41e89e13f311f578fe8",
     "js/services/growth-engine.js": "7d595106e89d86cb26e998bedd081a59d31ba21b3376e9ae0a39c5c924553df1",
     "css/legal.css": "327242333fad456650c8ebdc92498f0f5a036fc8da7dee1fd28e8645113e223b",
-    "legal.html": "64cf6ceaf5ce728005133f874aaf15fb4111a29da67545c3f528f5e5fef8d47a",
-    "legal-en.html": "7cfa0e55536d61fdb96ceb62dff0b0291d7d02b181b9cdf382b23f5313371e28",
-    "legal-ar.html": "c4b3b82674e07f4cc27e1fedb1ecab363da0d0874bf1d1be7126426aaa681adc",
+    "legal.html": "3e9f94910512f29af928d2ae23ea98895a1ead74479fcc43f4ed4fd6b002237f",
+    "legal-en.html": "7ccdb4118514f4f29a6449338c11681326da077005f74d711eed56090cddb0d7",
+    "legal-ar.html": "42d3b814aa571262c480c2a6a3681629f648e2f8c83ff609e65a89d71ce674a1",
     "data/LICENSE-TIL.txt": "60ab90104a6fce406ad678d3b5dc8492dc7f0165912152d013723d4e37cb9b3b",
     "data/who-data-sources.zip": "b1af0334e74603f1825193f2a8d0bd1cffcce285fe0ad422e14541150a760b37",
     "data/who-data-sources.json": "641eb776f3dee5894bb19649c55c79ed38060d1346c61e8e917a65c5bafbd8cc",
-    "data/zscore-sources.zip": "b8fd0c91c307cfc4a95cd0e20663fb59ffbee81e7f1eb36233bcaf50e86c1b52",
-    "data/zscore-sources.json": "937e39f912b8276b39c3844377cd77d6e928afde002a3eea85cdddd5710242f2",
+    "data/zscore-sources.zip": "f55619bffb3f5874baef8408f548d13ddda672b31a12b211ded70b13fd8a0efe",
+    "data/zscore-sources.json": "0c3773bee64313bdc83dfcd84a85888e5de25935737c932916837e2df38c1cde",
     "vendor/pdf/NOTICE-report.txt": "62737eead55cce21047c84826116418612d79ee09ee686d25ae4279ba528b4e0",
     "vendor/pdf/report-provenance.json": "3772c55fc0cea5d50363d27dcad524f3aa0481c7831a514ff43cbed5e67c8652",
     "js/services/pcima-niger-2025.js": "7b6d69fb8027cd7ca5c0b387de07c34e822ce47a85e4900ad489dc980501a602",
@@ -81,10 +81,10 @@ const RELEASE = {
     "vendor/supabase/supabase-2.120.0.umd.js.LICENSE.txt": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936",
     "vendor/supabase/NOTICE-supabase.txt": "c4df6ea388d2dbb3263500b9516fd95dccc1e790fdfac504518436483a7f3d26",
     "vendor/supabase/provenance.json": "7589f9a7adec2b0e5e89c9d32013d7db828224ad61e8fbe14bc2f07032fa5f01",
-    "js/components/collaboration-account.js": "324cea9caab400d3250b6b414cec6c5b652b2a76a9098ffea37016bd718c72d9"
+    "js/components/collaboration-account.js": "ecc504c71db9b08c72e8fd884587dc775970755e084f33f3345481c8df43938f"
   },
   "workerTemplateSHA256": "8b6262842f9adbfc4b419f983e8c079bf66f643ac084638e8978a02fe0f2f118",
-  "id": "212605c414eeb2db7b21a23ed0f472dbfad80109948f1db01a893fb43b576067"
+  "id": "665eb035f51f4063b0389255622c0fab2713e409bb1f3cc4548b997d5ab2ab4f"
 };
 /** Verified release cache. Earlier caches, journals and patient archives are never deleted. */
 const STATIC_CACHE_NAME = 'zscore-release-' + RELEASE.id + '-' + self.registration.scope;
