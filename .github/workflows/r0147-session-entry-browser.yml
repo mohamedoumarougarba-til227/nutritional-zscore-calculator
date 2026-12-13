@@ -1,0 +1,102 @@
+name: Session entry candidate isolated browser qualification
+on:
+  push:
+    branches: ['qualification/r0147-session-entry-20261213']
+    paths:
+      - '.github/workflows/r0147-session-entry-browser.yml'
+permissions:
+  contents: read
+concurrency:
+  group: r0147-session-entry-browser
+  cancel-in-progress: true
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify and reconstruct exact candidate tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git checkout --detach 055c0eb71ba9d52ed6f873ed195aa685b286f33d
+          git checkout "$GITHUB_SHA" -- src/js/components/collaboration-account.js src/js/workspace-app.js tools/public-tests/collaboration-account.test.cjs src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js
+          test "$(git write-tree)" = "d0115967cee69c55f79180f863a9257e4b77de6c"
+          git diff --exit-code
+          echo "Exact candidate tree d0115967cee69c55f79180f863a9257e4b77de6c"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Isolated Supabase stack and candidate migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/zscore-member-r0101"
+          mkdir -p "$root"
+          npx --yes supabase@2.122.1 init --workdir "$root"
+          python - "$root/supabase/config.toml" <<'PY'
+          import sys,re,tomllib
+          from pathlib import Path
+          p=Path(sys.argv[1]);s=p.read_text()
+          section=r"(?ms)^\[auth\.mfa\.totp\]\s*\n(.*?)(?=^\[|\Z)"
+          def enabled(m):
+              block=m.group(0)
+              for key in ("enroll_enabled","verify_enabled"):
+                  block,count=re.subn(r"(?m)^\s*"+key+r"\s*=\s*(?:true|false)\s*$",key+" = true",block)
+                  if count!=1: raise RuntimeError("missing local MFA config "+key)
+              return block+"\n"
+          s,n=re.subn(section,enabled,s)
+          assert n==1 and all(tomllib.loads(s)["auth"]["mfa"]["totp"][k] for k in ("enroll_enabled","verify_enabled"))
+          s += '\n[auth.email.notification.mfa_factor_unenrolled]\nenabled = true\nsubject = "R0112 synthetic MFA removal"\n' if "[auth.email.notification.mfa_factor_unenrolled]" not in s else ""
+          s += '\n[auth.email.notification.mfa_factor_enrolled]\nenabled = true\nsubject = "R0112 synthetic MFA activation"\n' if "[auth.email.notification.mfa_factor_enrolled]" not in s else ""
+          assert tomllib.loads(s)["auth"]["email"]["notification"]["mfa_factor_enrolled"]["enabled"]
+          assert tomllib.loads(s)["auth"]["email"]["notification"]["mfa_factor_unenrolled"]["enabled"]
+          p.write_text(s)
+          PY
+          mkdir -p "$root/supabase/migrations"
+          cp -a supabase/migrations/. "$root/supabase/migrations/"
+          npx --yes supabase@2.122.1 start --workdir "$root"
+          npx --yes supabase@2.122.1 migration list --local --workdir "$root"
+      - name: Synthetic member, clinical, security, activity and workspace fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          db=supabase_db_zscore-member-r0101
+          docker inspect "$db" --format '{{.Name}}'
+          for fixture in membership_control clinical_authorization service_roster workspace_discovery service_activity_closed management_overview_local service_notification_state_local security_baseline invitation_boundary; do
+            echo "=== $fixture ==="
+            docker exec -i "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v zscore_local_fixture=true < "supabase/tests/$fixture.sql"
+          done
+          docker exec "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT synthetic_enabled FROM zscore_private.clinical_gate WHERE singleton) IS DISTINCT FROM false THEN RAISE EXCEPTION 'gate not closed'; END IF; END \$\$;"
+      - name: Real Chrome collaboration panel on isolated Auth and PostgREST
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          npx --yes supabase@2.122.1 status -o json --workdir "$RUNNER_TEMP/zscore-member-r0101" > "$RUNNER_TEMP/zscore-r0101-status.json"
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('.github/qualification/collaboration-r0101-browser.mjs')
+          s=p.read_text()
+          changes=[
+          ("<script src=\"/harness.js\"></script>", "<script src=\"/entry-workspace.js\"></script><script src=\"/harness.js\"></script>"),
+          (" const files=new Map(", " const workspaceSource=readFileSync('src/js/workspace-app.js','utf8');\n const workspaceMarker=\"if (typeof module !== 'undefined' && module.exports) module.exports = { WorkspaceApp };\";\n assert.equal(workspaceSource.split(workspaceMarker).length,2,'exact browser extraction marker');\n const entryWorkspace=workspaceSource.split(workspaceMarker)[0]+'\\nglobalThis.EntryWorkspace=WorkspaceApp;\\n';\n const files=new Map("),
+          ("['/panel.js',p],['/harness.js',", "['/panel.js',p],['/entry-workspace.js',entryWorkspace],['/harness.js',"),
+          ("window.panel=new CollaborationAccountPanel(document.querySelector('#collaboration-dialog'),{});window.panel.open('en',document.querySelector('#open'),document.querySelector('#collaboration-page'));", "window.panel=new CollaborationAccountPanel(document.querySelector('#collaboration-dialog'),{});window.renderEntry=lang=>{window.panel.parkPage();const host=document.querySelector('#collaboration-page');host.outerHTML=EntryWorkspace.prototype.collaborationHTML.call({prefs:{language:lang},accountPanel:window.panel,t:()=> 'Collaboration',esc:String});return document.querySelector('#collaboration-page');};window.panel.open('en',document.querySelector('#open'),window.renderEntry('en'));"),
+          (" if(m.method==='Fetch.requestPaused')heldActivityRequest=m.params.requestId;", " if(m.method==='Fetch.requestPaused'){if(m.params.request.method==='OPTIONS')void send('Fetch.continueRequest',{requestId:m.params.requestId});else heldActivityRequest=m.params.requestId;}"),
+          (" await click('.collab-org-card');\n await wait('!!document.querySelector(\".collab-service-card\")','organization service');", " stage='R0.147 persisted session entry and replaced host';\n const landingNames=['collab_list_my_organizations','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_my_display_name'];\n await until(()=>landingNames.every(n=>countName(n)===1));\n const beforeRestore=Object.fromEntries(landingNames.map(n=>[n,countName(n)]));\n heldActivityRequest=null;\n await send('Fetch.enable',{patterns:[{urlPattern:api.origin+'/auth/v1/token?grant_type=refresh_token*',requestStage:'Request'}]});\n await send('Page.reload');\n await until(()=>!!heldActivityRequest);\n await wait('!!document.querySelector(\"#collaboration-page[aria-busy=true] .collab-page-entry.collab-session-loading\")','restoring card before authentication');\n assert.ok(await ev('(()=>{const b=document.querySelector(\"#collaboration-entry-button\");return b?.hidden&&b.disabled&&!document.querySelector(\"input[name=password]\")})()'));\n for(const language of ['fr','ar','en']){\n   assert.ok(await invoke(lang=>{const old=document.querySelector('#collaboration-page'),host=window.renderEntry(lang);window.panel.attachPage(host,lang);const b=host.querySelector('button'),p=host.querySelector('p'),copy=CollaborationAccountPanel.entryCopy(lang,'restoring');return old!==host&&!old.isConnected&&host.getAttribute('aria-busy')==='true'&&b.hidden&&b.disabled&&p.textContent===copy.message&&!document.querySelector('input[name=password]');},language));\n }\n await send('Fetch.continueRequest',{requestId:heldActivityRequest});await send('Fetch.disable');heldActivityRequest=null;\n await wait('!!document.querySelector(\"#collaboration-page .collab-org-card\")&&!document.querySelector(\"#collaboration-page[aria-busy=true]\")','current replacement host receives verified session');\n await until(()=>landingNames.every(n=>countName(n)===beforeRestore[n]+1));\n assert.ok(await ev('!document.querySelector(\"input[name=password]\")&&document.querySelector(\"#collaboration-page\").classList.contains(\"has-live-panel\")'));\n console.log('PASS R0147 real persisted-session restore: no premature login, three localized replacement hosts, verified dashboard on latest host, six metadata RPCs exactly once');\n stage='R0.147 leave and reopen during session restoration';\n const beforeLeave=Object.fromEntries(landingNames.map(n=>[n,countName(n)]));\n heldActivityRequest=null;\n await send('Fetch.enable',{patterns:[{urlPattern:api.origin+'/auth/v1/token?grant_type=refresh_token*',requestStage:'Request'}]});\n await send('Page.reload');\n await until(()=>!!heldActivityRequest);\n await wait('!!document.querySelector(\"#collaboration-page[aria-busy=true]\")','second restore pending');\n assert.ok(await invoke(async()=>{if(!await window.panel.leavePage())return false;document.querySelector('#collaboration-page').outerHTML='<section id=\"other-view\">Personal workspace</section>';return true;},null));\n await send('Fetch.continueRequest',{requestId:heldActivityRequest});await send('Fetch.disable');heldActivityRequest=null;\n await until(()=>landingNames.every(n=>countName(n)===beforeLeave[n]+1));\n await wait('window.panel.sessionStatus===\"ready\"&&!document.querySelector(\"#collaboration-dialog[open]\")&&!!document.querySelector(\"#other-view\")','obsolete opening cannot reopen dialog');\n assert.ok(await invoke(async()=>{document.querySelector('#other-view').outerHTML='<section id=\"collaboration-page\"></section>';await window.panel.open('en',document.querySelector('#open'),window.renderEntry('en'));return true;},null));\n await wait('!!document.querySelector(\"#collaboration-page .collab-org-card\")','verified workspace reopened');\n assert.ok(landingNames.every(n=>countName(n)===beforeLeave[n]+1),'reopening verified entry must not repeat landing metadata');\n console.log('PASS R0147 leave during restore: no obsolete dialog, verified session reopens without duplicate metadata RPCs');\n await click('.collab-org-card');\n await wait('!!document.querySelector(\".collab-service-card\")','organization service');"),
+          ]
+          for old,new in changes:
+              assert s.count(old)==1, 'R0147 browser fixture anchor changed'
+              s=s.replace(old,new,1)
+          p.write_text(s)
+          PY
+          node --check .github/qualification/collaboration-r0101-browser.mjs
+          node .github/qualification/collaboration-r0101-browser.mjs
+      - name: Stop isolated stack
+        if: always()
+        run: npx --yes supabase@2.122.1 stop --workdir "$RUNNER_TEMP/zscore-member-r0101" || true
