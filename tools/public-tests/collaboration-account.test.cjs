@@ -1043,7 +1043,11 @@ test('R0.153 retains the daily page only as scoped presentation and clamps it to
 
 test('R0.153 short cursor pages omit empty bars, and administrative table loading keeps the real header',()=>{
  const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
- assert.ok(s.includes("if(after||rows.length===PAGE)section.append(pager)"));
+ const receipts=s.slice(s.indexOf('    #backupReceiptsView(parent,b){'),s.indexOf('    #backupView(body){'));
+ assert.ok(receipts.includes("if(!rows.length&&page===1)"));
+ assert.ok(receipts.includes("host.append(empty);return;"));
+ assert.ok(receipts.includes("if(page===1&&!hasNext)return;"));
+ assert.ok(receipts.indexOf("if(page===1&&!hasNext)return;")<receipts.indexOf("const nav=this.#el('nav'"));
  assert.ok(s.includes("if(this.#lotCursor||this.#lots.length===PAGE)area.append(pager)"));
  assert.ok(s.includes("table?.closest('.collab-workspace-table-wrap,.collab-member-table-wrap,.collab-history-wrap')"));
  assert.ok(s.includes("Math.abs(content.clientWidth-width)>1"));

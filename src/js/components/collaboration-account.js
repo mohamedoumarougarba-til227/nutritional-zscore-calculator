@@ -2718,6 +2718,7 @@ class CollaborationAccountPanel{
         const bar=this.#el('div','','collab-numbered-page'),fmt=n=>n.toLocaleString(this.#lang),from=rows.length?(page-1)*PAGE+1:0,to=(page-1)*PAGE+rows.length;
         const range=rows.length?this.#t(total===null?'receiptRangePartial':'numberedRange').replace('{from}',fmt(from)).replace('{to}',fmt(to)).replace('{total}',total===null?'':fmt(total)):'';
         bar.append(this.#el('span',range,'hint'));host.append(bar);
+        if(page===1&&!hasNext)return;
         const nav=this.#el('nav','','collab-numbered-nav');nav.setAttribute('aria-label',this.#t('numberedNavigation'));bar.append(nav);
         const go=(cursor,n)=>void this.#run(()=>this.#readRestoreReceipts(cursor,false,n),{quiet:true,workspaceOnly:true,serviceTab:true});
         const rtl=this.#lang==='ar',previous=this.#button(nav,'numberedPrevious',()=>go(cursors[page-2]??null,page-1));previous.textContent=rtl?'›':'‹';previous.title=this.#t('numberedPrevious');previous.setAttribute('aria-label',previous.title);previous.disabled=this.#busy||page<=1;
