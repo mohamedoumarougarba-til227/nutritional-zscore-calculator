@@ -405,6 +405,14 @@ async function readServiceOpening(client,params,after,withLots){
     }
     return {context:await client.rpc(...contextRead),lots:null,hasLots:false};
 }
+// A selected service's aggregate can be fetched alongside its independently authorized context.
+// Preserve the limited-rights presentation when only the context is permitted.
+async function readMemberActivityOpening(client,params,args){
+    const contextRead=['collab_service_workspace_context',params];
+    try{const [context,activity]=await client.rpcReadGroup([contextRead,['collab_service_activity',args]]);return {context,activity,hasActivity:true};}
+    catch(e){if(e?.code!=='forbidden')throw e;}
+    return {context:await client.rpc(...contextRead),activity:null,hasActivity:false};
+}
 const contributionStates=['draft','submitted','correction','validated','refused','archived'];
 const contributionActions=['create','edit','submit','request_correction','validate','refuse','archive'];
 const validTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
@@ -3035,11 +3043,13 @@ class CollaborationAccountPanel{
         const a=this.#activity,scope=this.#workspace?.scope;
         if(!a||a.scope!==scope||this.#lot)throw coded('forbidden');
         const old=a.detail;a.detail=null;
-        const ctx=await this.#freshContext();
+        const base=this.#params(),params={...base,...activityBounds(a.period.from,a.period.to),...filters};
+        const [context,raw]=await this.#client.rpcReadGroup([['collab_service_workspace_context',base],['collab_service_activity_detail',params]]);
+        if(this.#activity!==a||this.#workspace?.scope!==scope)throw coded('forbidden');
+        const ctx=await this.#freshContext(context);
         const group=ctx.permissions.read_all&&(['owner','admin'].includes(ctx.orgRole)||ctx.serviceRole==='manager');
         if(a.report.scope!==(group?'service':'self'))throw coded('forbidden');
-        const params={...this.#params(),...activityBounds(a.period.from,a.period.to),...filters};
-        const data=safeActivityDetail(await this.#client.rpc('collab_service_activity_detail',params),params,scope.accountId,group);
+        const data=safeActivityDetail(raw,params,scope.accountId,group);
         const latest=await this.#freshContext();
         const sameGroup=latest.permissions.read_all&&(['owner','admin'].includes(latest.orgRole)||latest.serviceRole==='manager');
         if(this.#activity!==a||this.#workspace?.scope!==scope||this.#client.state.phase!=='ready'||group!==sameGroup)throw coded('forbidden');
@@ -3316,8 +3326,8 @@ class CollaborationAccountPanel{
         const w=this.#workspace;if(!w||this.#client.state.phase!=='ready'||this.#client.state.accountId!==w.scope.accountId)throw coded('forbidden');
         return {target_org:w.scope.organizationId,target_service:w.scope.serviceId};
     }
-    async #freshContext(){
-        const scope=this.#workspace?.scope,params=this.#params(),ctx=safeWorkspaceContext(await this.#client.rpc('collab_service_workspace_context',params),scope);
+    async #freshContext(...verified){
+        const scope=this.#workspace?.scope,params=this.#params(),ctx=safeWorkspaceContext(verified.length?verified[0]:await this.#client.rpc('collab_service_workspace_context',params),scope);
         if(this.#workspace?.scope!==scope||this.#client.state.accountId!==scope.accountId||!ctx.synthetic||!(ctx.permissions.read_own||ctx.permissions.read_all))throw coded('forbidden');
         if(JSON.stringify(this.#workspaceContext)!==JSON.stringify(ctx))this.#servicePaneMemory.clear();
         this.#workspaceContext=ctx;return ctx;
@@ -4210,9 +4220,10 @@ class CollaborationAccountPanel{
         const state={org,account,period:{...period},member:true,serviceId:service?.id??null,report:null};this.#orgActivity=null;
         if(!service){this.#orgActivity=state;return;}
         const scope=window.WorkspaceScope.organization(account,org.id,service.id),params={target_org:org.id,target_service:service.id};
-        const ctx=safeWorkspaceContext(await this.#client.rpc('collab_service_workspace_context',params),scope);
+        const args={...params,...activityBounds(period.from,period.to),page_offset:0,page_size:PAGE},opening=await readMemberActivityOpening(this.#client,params,args);
+        const ctx=safeWorkspaceContext(opening.context,scope);
         if(!current()||ctx.orgRole!=='member')throw coded('forbidden');
-        if(ctx.synthetic&&(ctx.permissions.read_own||ctx.permissions.read_all)){const group=ctx.permissions.read_all&&ctx.serviceRole==='manager',args={...params,...activityBounds(period.from,period.to),page_offset:0,page_size:PAGE};state.report=safeActivity(await this.#client.rpc('collab_service_activity',args),args,account,group);}
+        if(ctx.synthetic&&(ctx.permissions.read_own||ctx.permissions.read_all)){const group=ctx.permissions.read_all&&ctx.serviceRole==='manager';state.report=safeActivity(opening.hasActivity?opening.activity:await this.#client.rpc('collab_service_activity',args),args,account,group);}
         if(!current())throw coded('forbidden');this.#orgActivity=state;
     }
     #memberActivityView(body,org){
@@ -4603,6 +4614,6 @@ class CollaborationAccountPanel{
         globalThis.ZScoreNotices?.refresh();
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={readServiceOpening,paginationWarmOrder,nextLandingCatalog,adminDisplaySize,readAdminDisplayPage,notificationWindow,readAccountLandingMetadata,NavigationReadAhead,ServicePaneMemory,CollaborationAccountPanel,accountPasswordStrength,RequestKeys,safeRows,safeMemberRows,safeMemberDirectory,safeInboxRows,safeServiceCatalogPageRows,safeAssignmentMatrixRows,servicePickerOptions,partitionInvitations,safeNumberedPage,numberedPageLinks,memberDraftChange,memberDraftCount,safeIntegratedAssignmentRows,memberClinicalProjection,memberClinicalEntries,memberClinicalDraftValid,projectedClinicalCeilings,serviceRoleDefaults,applyServiceRoleDefaults,editClinicalPermission,clinicalDraftAgainstBaseline,reconcileClinicalDrafts,safeMembershipHistory,memberEditOptions,canManageServiceAssignments,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,safeRecentInvitationHistory,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,notificationFromDate,safeActivity,organizationPanes,accountCanCreateOrganization,collaborationDateFormat,collaborationDateDisplay,collaborationDateParse,collaborationTimestamp,collaborationStatusSegments,organizationActivitySummary,safeOrganizationOverview,safePlatformOverview,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
+if(typeof module!=='undefined'&&module.exports)module.exports={readMemberActivityOpening,readServiceOpening,paginationWarmOrder,nextLandingCatalog,adminDisplaySize,readAdminDisplayPage,notificationWindow,readAccountLandingMetadata,NavigationReadAhead,ServicePaneMemory,CollaborationAccountPanel,accountPasswordStrength,RequestKeys,safeRows,safeMemberRows,safeMemberDirectory,safeInboxRows,safeServiceCatalogPageRows,safeAssignmentMatrixRows,servicePickerOptions,partitionInvitations,safeNumberedPage,numberedPageLinks,memberDraftChange,memberDraftCount,safeIntegratedAssignmentRows,memberClinicalProjection,memberClinicalEntries,memberClinicalDraftValid,projectedClinicalCeilings,serviceRoleDefaults,applyServiceRoleDefaults,editClinicalPermission,clinicalDraftAgainstBaseline,reconcileClinicalDrafts,safeMembershipHistory,memberEditOptions,canManageServiceAssignments,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,safeRecentInvitationHistory,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,notificationFromDate,safeActivity,organizationPanes,accountCanCreateOrganization,collaborationDateFormat,collaborationDateDisplay,collaborationDateParse,collaborationTimestamp,collaborationStatusSegments,organizationActivitySummary,safeOrganizationOverview,safePlatformOverview,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
 else window.CollaborationAccountPanel=CollaborationAccountPanel;
 })();

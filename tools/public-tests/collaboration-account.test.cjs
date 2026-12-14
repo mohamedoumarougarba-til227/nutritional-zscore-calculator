@@ -1075,7 +1075,7 @@ test('R0.155 warm professional tab rendering avoids remote navigation and preser
  assert.ok(b.includes("const cached=!inLot?this.#servicePane(key):null"));
  assert.ok(b.includes("if(cached&&key!=='backup')"));
  assert.ok(b.indexOf('this.#updateProfessionalPane()')<b.indexOf('void this.#run('));
- assert.ok(b.includes("serviceTab:!inLot,silentPane:key==='backup'&&!inLot"));
+ assert.ok(b.includes("serviceTab:true,silentPane:key==='backup'&&!inLot"));
  assert.ok(s.includes("if(!serviceTab)this.#servicePaneMemory.clear()"));
  assert.ok(s.includes("if(this.#servicePane(key))return null"));
  assert.ok(s.includes("this.#servicePaneMemory.clear();this.#servicePresentation="));
@@ -1314,3 +1314,13 @@ test('selected service initial context and lots share a bounded read, limited ac
  calls.length=0;client.rpcReadGroup=async()=>{throw Object.assign(Error('offline'),{code:'network_unavailable'});};await assert.rejects(O(client,params,null,true),{code:'network_unavailable'});assert.equal(calls.length,0);assert.deepEqual(await O(client,params,null,false),{context:ctx,lots:null,hasLots:false});assert.equal(calls.length,1);
 });
 test('return from a read-only lot rechecks authorization before reusing the exact service presentation',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),b=s.slice(s.indexOf('const cached=!inLot?this.#servicePane(key)'),s.indexOf('// Each professional destination'));assert.ok(b.includes("if(inLot&&key!=='backup')"));assert.ok(b.indexOf('await this.#freshContext()')<b.indexOf('const prepared=this.#servicePane(key)'));assert.ok(b.includes('serviceTab:true'));assert.ok(b.includes("if(key==='backup')await this.#openBackup"));});
+
+
+test('member activity initial aggregate and context use one group with context-only denial fallback',async()=>{
+ const {readMemberActivityOpening:O}=require('../../src/js/components/collaboration-account.js'),params={target_org:'o',target_service:'s'},args={...params,page_offset:0,page_size:25},ctx={permissions:{read_own:true}},activity={eligible:1},calls=[];
+ const client={rpcReadGroup:async reads=>{calls.push(reads);return [ctx,activity];},rpc:async(...read)=>{calls.push(read);return ctx;}};
+ assert.deepEqual(await O(client,params,args),{context:ctx,activity,hasActivity:true});assert.deepEqual(calls,[[['collab_service_workspace_context',params],['collab_service_activity',args]]]);
+ calls.length=0;client.rpcReadGroup=async()=>{calls.push('denied');throw Object.assign(Error('denied'),{code:'forbidden'});};assert.deepEqual(await O(client,params,args),{context:ctx,activity:null,hasActivity:false});assert.deepEqual(calls,['denied',['collab_service_workspace_context',params]]);
+ calls.length=0;client.rpcReadGroup=async()=>{throw Object.assign(Error('offline'),{code:'network_unavailable'});};await assert.rejects(O(client,params,args),{code:'network_unavailable'});assert.equal(calls.length,0);
+});
+test('activity filter aggregate is grouped with its exact service context and rechecked before display',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),b=s.slice(s.indexOf('    async #loadActivityDetail('),s.indexOf('    async #loadActivityRank('));assert.ok(b.includes("rpcReadGroup([['collab_service_workspace_context',base],['collab_service_activity_detail',params]])"));assert.ok(b.indexOf('await this.#freshContext(context)')<b.indexOf('safeActivityDetail(raw'));assert.ok(b.indexOf('await this.#freshContext()')<b.indexOf('this.#assignActivityDetail'));assert.ok(b.includes('group!==sameGroup'));});
