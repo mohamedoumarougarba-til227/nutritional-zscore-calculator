@@ -1,0 +1,48 @@
+name: R0157 historical notification fixture
+on:
+  push:
+    branches: ['qualification/r0157-service-refinement-20261214']
+    paths:
+      - '.github/workflows/r0157-historical-notification-fixture.yml'
+permissions:
+  contents: read
+concurrency:
+  group: r0157-historical-notification-fixture
+  cancel-in-progress: false
+jobs:
+  historical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Isolated historical fixture on separate ports
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/zscore-r0157-history"
+          mkdir -p "$root"
+          npx --yes supabase@2.122.1 init --workdir "$root"
+          python - "$root/supabase/config.toml" <<'PY'
+          import sys,re,tomllib
+          from pathlib import Path
+          p=Path(sys.argv[1]);s=p.read_text()
+          s=re.sub(r'(?<!\d)543(2\d)(?!\d)',r'553\1',s)
+          config=tomllib.loads(s)
+          assert config['db']['port']==55322
+          p.write_text(s)
+          PY
+          mkdir -p "$root/supabase/migrations"
+          cp -a supabase/migrations/. "$root/supabase/migrations/"
+          npx --yes supabase@2.122.1 start --workdir "$root"
+          docker exec -i supabase_db_zscore-r0157-history psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v zscore_local_fixture=true < supabase/tests/service_notification_state_local.sql
+          docker exec supabase_db_zscore-r0157-history psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT synthetic_enabled FROM zscore_private.clinical_gate WHERE singleton) IS DISTINCT FROM false THEN RAISE EXCEPTION 'gate not closed after rollback'; END IF; END \$\$;"
+      - name: Stop only this isolated stack
+        if: always()
+        run: |
+          root="$RUNNER_TEMP/zscore-r0157-history"
+          if test -d "$root/supabase"; then npx --yes supabase@2.122.1 stop --workdir "$root"; fi
