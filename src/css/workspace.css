@@ -3567,3 +3567,40 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 #collaboration-dialog .collab-notification-filters .collab-field select{width:100%;min-width:0}
 #collaboration-dialog .collab-notification-table{min-width:0;max-width:100%}
 @media(max-width:340px){#collaboration-dialog .collab-notification-filters .collab-workspace-period{grid-template-columns:minmax(0,1fr)}}
+
+/* One tree for organization and service navigation; content stays in the detail host. */
+#collaboration-dialog .collab-org-tree{display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0;width:100%;margin:0;padding:2px 0 6px 6px;border:0;overflow:visible}
+#collaboration-dialog .collab-org-tree .collab-tree-group{display:grid;gap:2px;min-width:0}
+#collaboration-dialog .collab-org-tree .collab-tree-children{display:flex;flex-direction:column;gap:2px;min-width:0;margin-inline-start:8px;padding-inline-start:6px;border-inline-start:1px solid var(--line)}
+#collaboration-dialog .collab-org-tree .collab-tree-children[hidden]{display:none!important}
+#collaboration-dialog .collab-org-tree .collab-tree-service-heading{display:flex;align-items:center;gap:2px;min-width:0}
+#collaboration-dialog .collab-org-tree .collab-tree-service-heading>[data-org-pane]{flex:1;min-width:0}
+#collaboration-dialog .collab-org-tree .btn,#collaboration-dialog .collab-tree-inbox{display:flex;align-items:center;justify-content:flex-start;flex-direction:row;gap:5px;text-align:start;min-height:34px;max-width:100%;min-width:0;margin:0;padding:6px;border:0;border-radius:6px;background:transparent;font-size:12px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;color:var(--ink);box-shadow:none}
+#collaboration-dialog .collab-org-tree .btn svg,#collaboration-dialog .collab-tree-inbox svg{width:15px;height:15px;flex:none}
+#collaboration-dialog .collab-org-tree .btn:hover,#collaboration-dialog .collab-tree-inbox:hover{background:var(--accent-soft)}
+#collaboration-dialog .collab-org-tree .btn[aria-pressed=true],#collaboration-dialog .collab-org-tree .btn[aria-checked=true],#collaboration-dialog .collab-org-tree .is-active-service,#collaboration-dialog .collab-tree-inbox[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);font-weight:650}
+#collaboration-dialog .collab-org-tree .collab-tree-disclose{width:22px;min-width:22px;justify-content:center;padding:2px;flex:none}
+#collaboration-dialog .collab-org-tree .collab-tree-disclose[aria-expanded=false] svg{transform:rotate(-90deg)}
+#collaboration-dialog[dir=rtl] .collab-org-tree .collab-tree-disclose[aria-expanded=false] svg{transform:rotate(90deg)}
+#collaboration-dialog .collab-org-tree .collab-tree-group>[data-org-pane]{justify-content:flex-start;width:100%}
+#collaboration-dialog .collab-org-tree .collab-history-chevron{margin-inline-start:auto;flex:none}
+#collaboration-dialog .collab-org-tree [data-org-pane][aria-expanded=false] .collab-history-chevron{transform:rotate(-90deg)}
+#collaboration-dialog[dir=rtl] .collab-org-tree [data-org-pane][aria-expanded=false] .collab-history-chevron{transform:rotate(90deg)}
+#collaboration-dialog .collab-org-tree .collab-tree-inline-menu{position:static;inset:auto;width:auto;max-width:none;max-height:none;overflow:visible;box-shadow:none;background:transparent;border-block:0;border-inline-end:0;border-radius:0;z-index:auto;margin-block:0;padding-block:0}
+#collaboration-dialog .collab-org-tree .collab-tree-inline-menu .collab-history-option{display:flex;align-items:center;gap:5px;width:100%;justify-content:flex-start}
+#collaboration-dialog .collab-org-tree .collab-history-option-text{flex:1;min-width:0;white-space:normal}
+#collaboration-dialog .collab-org-tree .collab-tree-service-nav{border:0;border-inline-start:1px solid var(--line);border-radius:0;overflow:visible;background:transparent;padding-block:0;margin-block:0}
+#collaboration-dialog .collab-org-tree .collab-tree-service-nav>.btn{min-width:0;max-width:100%;width:100%;white-space:normal;flex-direction:row;justify-content:flex-start;padding:6px}
+#collaboration-dialog .collab-tree-catalog-pages{display:flex;justify-content:flex-end;gap:4px}
+#collaboration-dialog .collab-tree-inbox{width:100%;border-top:1px solid var(--line);padding-block:9px;font-weight:650}
+#collaboration-dialog .collab-inbox-pane{display:grid;gap:10px;min-width:0}
+#collaboration-dialog .collab-inbox-pane .collab-invitation-content{position:relative;min-width:0;padding-block-start:38px}
+#collaboration-dialog .collab-service-name-link{display:block;max-width:100%;width:max-content;text-align:start;padding:0;margin:0;border:0;background:transparent;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;overflow-wrap:anywhere}
+#collaboration-dialog .collab-service-name-link:hover{text-decoration:underline}
+.collab-header-context .collab-header-path-segment{border:0;background:transparent;color:inherit;min-width:0;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:inherit;font-weight:650;padding:2px}
+.collab-header-context button.collab-header-path-segment{cursor:pointer}.collab-header-context button.collab-header-path-segment:hover{text-decoration:underline}
+#main-nav .collab-global-subnav{display:grid;gap:2px;margin-inline-start:20px;padding-inline-start:8px;border-inline-start:1px solid var(--line)}
+#main-nav .collab-global-subnav>button{font-size:12px;min-height:32px;text-align:start;white-space:normal;padding:5px 6px}
+#main-nav .collab-global-subnav>button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+@media(min-width:1100px){#collaboration-dialog .collab-split-layout:not(.is-list-collapsed){grid-template-columns:minmax(285px,340px) minmax(0,1fr)}}
+@media(max-width:760px){#collaboration-dialog .collab-org-tree .btn,#collaboration-dialog .collab-tree-inbox{min-height:42px}#collaboration-dialog .collab-org-tree .collab-tree-disclose{min-height:42px}#main-nav .collab-global-subnav{display:none}}
