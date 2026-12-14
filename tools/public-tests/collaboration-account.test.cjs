@@ -504,8 +504,9 @@ test('notification state actions bind current page, account and scope, invite co
     assert.match(block,/n.feed.items.includes\(item\)/);
     assert.match(block,/this.#notifications!==n\|\|this.#workspace\?\.scope!==scope/);
     assert.match(block,/collab_set_service_notification_read/);assert.match(block,/collab_set_service_notification_preference/);
-    assert.match(block,/page\('notificationOlder',f.items.at\(-1\)\)/);
-    assert.match(block,/#loadNotifications\(n.days,after,after\?f.only_unread:null\)/);
+    assert.ok(block.includes("load([...n.trail,f.items.at(-1)],1)"));
+    assert.ok(block.includes("load(n.trail.slice(0,-1),NOTIFICATION_BATCH_SIZE/NOTIFICATION_PAGE_SIZE)"));
+    assert.ok(block.includes("#loadNotifications(n.days,after,after?f.only_unread:null,trail,page)"));
     const invite=s.slice(s.indexOf('async #checkMyInvitations('),s.indexOf('#spaces(body){'));
     assert.match(invite,/rpcReadGroup\(\[\['collab_my_pending_invitation_count',\{\}\],\['collab_my_pending_invitation_details'/);
     assert.doesNotMatch(invite,/email|token/);
@@ -1047,7 +1048,7 @@ test('R0.153 short cursor pages omit empty bars, and administrative table loadin
  assert.ok(receipts.includes("if(!rows.length&&page===1)"));
  assert.ok(receipts.includes("host.append(empty);return;"));
  assert.ok(receipts.includes("if(page===1&&!hasNext)return;"));
- assert.ok(receipts.indexOf("if(page===1&&!hasNext)return;")<receipts.indexOf("const nav=this.#el('nav'"));
+ assert.ok(receipts.indexOf("if(page===1&&!hasNext)return;")<receipts.indexOf("const bar=this.#el('div','','collab-numbered-page')"));
  assert.ok(s.includes("if(this.#lotCursor||this.#lots.length===PAGE)area.append(pager)"));
  assert.ok(s.includes("table?.closest('.collab-workspace-table-wrap,.collab-member-table-wrap,.collab-history-wrap')"));
  assert.ok(s.includes("Math.abs(content.clientWidth-width)>1"));
@@ -1102,7 +1103,7 @@ test('Backup receipt presentation is scoped, initially expanded and does not inv
  cache.put('backupReceipts',w,ctx,page);assert.equal(cache.get('backupReceipts',w,ctx),page);assert.equal(cache.get('backupReceipts',{},ctx),null);
  assert.ok(s.includes("section.open=b.receiptsOpen!==false"));
  assert.ok(s.includes("collab-service-activity-disclosure collab-service-ranking collab-backup-receipts"));
- assert.ok(s.includes("page_size:exact?PAGE:PAGE+1"));
+ assert.ok(s.includes("page_size:exact?PAGE:RECEIPT_PAGE_SIZE+1"));
  assert.ok(s.includes("total:hasNext?null:"));
  assert.ok(s.includes("submit.hidden=!selected"));
  assert.ok(s.includes("submit.hidden=true"));
@@ -1121,4 +1122,27 @@ test('Native file picker cancellation never runs collaboration dialog navigation
  assert.ok(bind.includes(guard));assert.ok(bind.indexOf(guard)<bind.indexOf("await this.#switch('spaces')"));
  assert.ok(c.includes('max-width:min(100%,580px);min-width:0'));assert.ok(c.includes('.collab-restore-filename{flex:1 1 0;'));
  assert.ok(s.includes("filename.title=selected?.name??''"));
+});
+
+test('Compact notification pages preserve all events across 49-row server batches',()=>{
+ const {notificationWindow}=require('../../src/js/components/collaboration-account.js');
+ for(const count of [0,1,7,8,14,48,49,50,98,99,105]){
+    const input=Array.from({length:count},(_,i)=>i+1),all=[];
+    for(let batch=0;batch<Math.max(1,Math.ceil(count/49));batch++){
+        const items=input.slice(batch*49,(batch+1)*49),more=(batch+1)*49<count;
+        for(let page=1;page<=Math.max(1,Math.ceil(items.length/7));page++){
+            const w=notificationWindow(items,more,batch,page);all.push(...w.rows);
+            assert.ok(w.rows.length<=7);assert.equal(w.previous,batch>0||page>1);
+            assert.equal(w.next,w.to<count);assert.equal(w.total,more?null:count);
+            if(w.rows.length){assert.equal(w.from,w.rows[0]);assert.equal(w.to,w.rows.at(-1));}
+            if(count<=7)assert.equal(w.previous||w.next,false);
+        }
+    }
+    assert.deepEqual(all,input);
+ }
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ assert.ok(s.includes('RECEIPT_PAGE_SIZE=4'));assert.ok(s.includes('rows.slice(0,RECEIPT_PAGE_SIZE)'));
+ assert.ok(s.includes('if(!view.previous&&!view.next)return;'));
+ assert.ok(c.includes('collab-service-period-filter.collab-notification-filters{width:min(410px'));
+ assert.ok(c.includes('collab-notification-mode{grid-column:1/-1'));
 });

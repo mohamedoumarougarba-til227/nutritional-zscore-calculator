@@ -3558,3 +3558,12 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 @media(max-width:1000px) and (min-width:681px){#collaboration-dialog .collab-backup-counts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:680px){#collaboration-dialog .collab-backup-export-head>.collab-backup-export-actions{margin-inline-start:0;flex-basis:100%;justify-content:flex-start}}
 @media(pointer:coarse){#collaboration-dialog .collab-compact-restore-form>.collab-restore-file-pick{width:44px;min-width:44px;height:44px}}
+
+/* Compact notification filters only; the activity dashboard retains its existing wider filters. */
+#collaboration-dialog .collab-service-period-filter.collab-notification-filters{width:min(410px,calc(100vw - 16px))}
+#collaboration-dialog .collab-notification-filters .collab-workspace-period{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#collaboration-dialog .collab-notification-filters .collab-notification-mode{grid-column:1/-1;min-width:0}
+#collaboration-dialog .collab-notification-filters .collab-field{min-width:0;margin:0}
+#collaboration-dialog .collab-notification-filters .collab-field select{width:100%;min-width:0}
+#collaboration-dialog .collab-notification-table{min-width:0;max-width:100%}
+@media(max-width:340px){#collaboration-dialog .collab-notification-filters .collab-workspace-period{grid-template-columns:minmax(0,1fr)}}

@@ -497,12 +497,22 @@ try{
  await invoke(()=>{window.__r133Shell=document.querySelector('.collab-list-panel');return true;},null);
  await click('[data-workspace-pane=notifications]');await wait('!!document.querySelector("[data-workspace-pane=notifications][aria-pressed=true]")&&!document.querySelector("[data-workspace-pane=notifications]:disabled")&&!!document.querySelector(".collab-professional-panel .collab-workspace-table-wrap")','notifications table');
  assert.ok(await ev('window.__r133Shell===document.querySelector(".collab-list-panel")'));
+ assert.ok(await ev('document.querySelectorAll(".collab-notification-table tbody tr").length<=7'));
+ await click('.collab-notification-heading .collab-activity-filter-trigger');
+ assert.ok(await ev('document.querySelector(".collab-notification-filters").getBoundingClientRect().width<=411'));
+ assert.ok(await invoke(()=>{
+    const p=document.querySelector('.collab-notification-filters'),mode=p.querySelector('.collab-notification-mode').getBoundingClientRect(),from=p.querySelector('#collab-service-notifications-activity-from').getBoundingClientRect(),to=p.querySelector('#collab-service-notifications-activity-to').getBoundingClientRect();
+    return mode.bottom<=from.top&&mode.bottom<=to.top&&(innerWidth<=340||Math.abs(from.top-to.top)<3);
+ },null));
+ await click('.collab-notification-filters .collab-filter-head button');
  await click('[data-workspace-pane=backup]');await wait('!!document.querySelector("[data-workspace-pane=backup][aria-pressed=true]")&&!document.querySelector("[data-workspace-pane=backup]:disabled")&&!!document.querySelector(".collab-backup-export")&&!!document.querySelector(".collab-backup-restore")','backup sections');
  await wait('!!document.querySelector(".collab-backup-receipts[open]")&&!!document.querySelector(".collab-backup-receipts .collab-history-table,.collab-backup-receipts .collab-backup-receipt-empty")&&!document.querySelector("[data-workspace-pane=backup]:disabled")','automatic receipt section');
  assert.equal(await ev('document.querySelectorAll(".collab-backup-receipt-action").length'),0);
  assert.ok(await ev('document.querySelector(".collab-backup-formats").firstElementChild.classList.contains("collab-backup-standard")'));
  assert.ok(await ev('Array.from(document.querySelectorAll(".collab-compact-restore-form button[type=submit]")).every(b=>b.hidden&&b.disabled)'));
  assert.ok(await ev('!document.querySelector(".collab-backup-receipt-empty")||!document.querySelector(".collab-backup-receipts table")'));
+ assert.ok(await ev('document.querySelectorAll(".collab-backup-receipts tbody tr").length<=4'));
+ assert.ok(await ev('!document.querySelector(".collab-backup-receipt-empty")||!document.querySelector(".collab-backup-receipts .collab-numbered-page")'));
  await click('.collab-backup-receipts>summary');assert.equal(await ev('document.querySelector(".collab-backup-receipts").open'),false);
  await click('.collab-backup-receipts>summary');assert.equal(await ev('document.querySelector(".collab-backup-receipts").open'),true);
  stage='restore file chooser cancellation preserves the active service';
