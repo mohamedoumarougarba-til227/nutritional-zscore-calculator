@@ -1209,3 +1209,24 @@ test('early verified startup overlaps local storage and backup options precede r
  const init=a.slice(a.indexOf('    async init()'),a.indexOf('    async init()')+4500);assert.ok(init.indexOf('await ReleaseGuard.verifyData')<init.indexOf('if(!ReleaseGuard.failed)void this.ensureCollaborationPanel()?.prepare'));assert.ok(init.indexOf('if(!ReleaseGuard.failed)void this.ensureCollaborationPanel()?.prepare')<init.indexOf('await this.storage.initialize()'));
  const backup=s.slice(s.indexOf('    async #openBackup('),s.indexOf('    #stopAutomaticBackup('));assert.ok(backup.indexOf('SegmentedPublicationJournal.run')<backup.indexOf('if(this.#busy&&!this.#updateProfessionalPane())'));assert.ok(backup.indexOf('if(this.#busy&&!this.#updateProfessionalPane())')<backup.indexOf('await this.#loadReceiptPresentation()'));assert.ok(backup.includes('!b.v2Journal&&!b.v2JournalUnavailable'));
 });
+
+test('history prepares every missing category before exposing a completed first navigation and batches physical tails under the RPC gate',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const select=s.slice(s.indexOf('    async #selectOrgPane('),s.indexOf('    async #mutate(')),history=s.slice(s.indexOf('    async #loadHistory('),s.indexOf('    #closeHistoryMenu('));
+ assert.ok(select.includes("if(key==='history'&&!this.#paneLoaded(key))await this.#loadHistory(org);"));
+ assert.ok(history.includes("needed.map(k=>['collab_organization_history_page',{target_org:org.id,history_kind:k,requested_page:2}])"));
+ assert.ok(history.includes('const value=tails.has(k)?await readAdminDisplayPage'));
+ assert.ok(history.includes('current();this.#historyPages.set(k,value)'));
+ assert.doesNotMatch(history,/Promise\.all/);
+ assert.ok(s.includes("key==='history'&&this.#historyKind!==requestedHistory"));
+});
+test('idle warmup resumes on reconnect or visibility with bounded retry and prioritizes service destinations',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const warm=s.slice(s.indexOf('    #scheduleWarm(){'),s.indexOf('    #paneLoaded(')),professional=s.slice(s.indexOf('    #scheduleProfessionalAhead(){'),s.indexOf('    #materializeProfessionalAhead('));
+ assert.ok(s.includes("window.addEventListener('online',resumeWarm)"));
+ assert.ok(s.includes("document.addEventListener('visibilitychange',resumeWarm)"));
+ assert.ok(warm.includes('!this.#warmFailures.has(step)'));
+ assert.ok(warm.includes('this.#warmFailures.add(step);this.#warmSteps.delete(step)'));
+ assert.ok(warm.includes('this.#warmFailures.size?750:100'));
+ assert.ok(professional.indexOf("for(const key of ['activity','notifications','lots'])")<professional.indexOf('for(const read of pages)'));
+});
