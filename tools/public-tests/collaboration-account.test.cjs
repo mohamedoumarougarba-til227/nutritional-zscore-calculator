@@ -1280,3 +1280,16 @@ test('service pagination retains a matching speculative request and existing row
  assert.ok(s.includes('if(!navigationRead||!navigationRequest||this.#aheadKey!==navigationRequest.key)this.#aheadAbort?.abort()'));
  for(const [from,to] of [['async #loadActivityRank(','#serviceActivityFilters('],['async #loadNotifications(','async #changeNotificationRead('],['async #reloadWorkspaceLots(','#workspaceView(']]){const body=s.slice(s.indexOf(from),s.indexOf(to,s.indexOf(from)));assert.ok(body.includes('await this.#freshContext()'));assert.ok(body.includes('prefetched'));}
 });
+
+
+test('selected member editor prepares only revision-scoped assignment pages and retains the matching read on navigation',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const b=s.slice(s.indexOf('    #assignmentReadRequest('),s.indexOf('    #updateMemberDraft('));assert.ok(b.includes('this.#memberEditorCurrent(target)'));assert.ok(b.includes('canManageServiceAssignments('));assert.ok(b.includes('target.member.id,target.member.revision,page'));assert.ok(b.includes('safeIntegratedAssignmentRows(rows,target.member.revision)'));assert.ok(b.includes('this.#client.rpcReadGroup([[name,args]],{signal})'));assert.ok(b.includes('target.batchPages.has(page)'));assert.ok(b.includes('body.isConnected'));assert.ok(b.includes('navigationRequest:this.#assignmentReadRequest(target,page)'));assert.ok(s.includes('if(canAssign)this.#scheduleAssignmentAhead(target,body)'));
+});
+test('unified MFA cancellation withdraws the secret immediately and restores setup on failed cleanup while the exclusive gate remains held',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');const b=s.slice(s.indexOf('    #cancelAccountEnrollment('),s.indexOf('    #paintAccountIdentity('));
+ assert.ok(b.includes('void this.#run(async()=>'));assert.ok(b.includes('await this.#client.cancelEnrollment();this.#enrollment=null'));assert.ok(b.includes("this.#view='mfaSetup';throw e"));assert.ok(b.includes('this.#dialog=this.#pageDialog;this.#actionDialog.close();this.#actionDialog.replaceChildren()'));assert.ok(b.includes('if(close){const target=this.#accountReturn;this.#accountReturn=null'));assert.ok(b.includes('this.#cancelAccountEnrollment(true)'));
+});
+test('read-only lot navigation preserves scoped service presentations and the contribution summary updates existing DOM',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("this.#readButton(actions,'openLot',()=>this.#loadLot(lot),{loadingHost:area,serviceTab:true,retainTable:true})"));assert.ok(s.includes("this.#readButton(nav,'transferInbox',()=>this.#loadTransferInbox(),{loadingHost:body,serviceTab:true,retainTable:true})"));assert.ok(s.includes('const summaryRows=[]'));assert.ok(s.includes('if(row.description.textContent!==shown)'));assert.ok(s.includes('while(summaryRows.length>index)summaryRows.pop().node.remove()'));assert.ok(!s.includes('const updateSummary=()=>{summaryList.replaceChildren()'));
+});
