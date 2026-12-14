@@ -1113,3 +1113,12 @@ test('Backup receipt presentation is scoped, initially expanded and does not inv
  assert.ok(view.indexOf("standard.append(form)")<view.lastIndexOf("this.#segmentedRestoreView(formats,b)"));
  assert.ok(!view.includes("collab-backup-receipt-action"));
 });
+
+test('Native file picker cancellation never runs collaboration dialog navigation; names use available space',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ const bind=s.slice(s.indexOf('    #bindSurface(dialog){'),s.indexOf('    get sessionStatus()'));
+ const guard="dialog.addEventListener('cancel',async e=>{if(e.target!==dialog)return;e.preventDefault();";
+ assert.ok(bind.includes(guard));assert.ok(bind.indexOf(guard)<bind.indexOf("await this.#switch('spaces')"));
+ assert.ok(c.includes('max-width:min(100%,580px);min-width:0'));assert.ok(c.includes('.collab-restore-filename{flex:1 1 0;'));
+ assert.ok(s.includes("filename.title=selected?.name??''"));
+});

@@ -505,6 +505,26 @@ try{
  assert.ok(await ev('!document.querySelector(".collab-backup-receipt-empty")||!document.querySelector(".collab-backup-receipts table")'));
  await click('.collab-backup-receipts>summary');assert.equal(await ev('document.querySelector(".collab-backup-receipts").open'),false);
  await click('.collab-backup-receipts>summary');assert.equal(await ev('document.querySelector(".collab-backup-receipts").open'),true);
+ stage='restore file chooser cancellation preserves the active service';
+ for(const id of ['collab-standard-restore-file','collab-segmented-restore-file']){
+   const result=await invoke(async id=>{
+     const file=document.getElementById(id),form=file.closest('form'),name=form.querySelector('.collab-restore-filename'),verify=form.querySelector('button[type=submit]'),pane=document.querySelector('.collab-service-tabs'),service=pane.dataset.serviceId;
+     const active=()=>document.querySelector('.collab-service-tabs')===pane&&pane.dataset.serviceId===service&&document.querySelector('[data-workspace-pane=backup]')?.getAttribute('aria-pressed')==='true'&&file.isConnected;
+     // Chromium's file input cancel event bubbles. This fixture exercises the real DOM handler, not an OS picker.
+     file.dispatchEvent(new Event('cancel',{bubbles:true}));await new Promise(resolve=>setTimeout(resolve,80));
+     const empty=active()&&verify.hidden&&verify.disabled&&name.hidden;
+     if(!empty)return {empty,selected:false,cleared:false};
+     const dt=new DataTransfer(),filename='zscore-'+('synthetic-long-archive-name-'.repeat(5))+'.enc';
+     dt.items.add(new File(['synthetic fixture'],filename));file.files=dt.files;file.dispatchEvent(new Event('change',{bubbles:true}));
+     file.dispatchEvent(new Event('cancel',{bubbles:true}));await new Promise(resolve=>setTimeout(resolve,80));
+     const selected=active()&&!verify.hidden&&!verify.disabled&&name.title===filename&&file.files[0]?.name===filename;
+     if(!selected)return {empty,selected,cleared:false};
+     file.files=new DataTransfer().files;file.dispatchEvent(new Event('change',{bubbles:true}));
+     return {empty,selected,cleared:active()&&verify.hidden&&verify.disabled&&name.hidden};
+   },id);
+   assert.deepEqual(result,{empty:true,selected:true,cleared:true},id);
+ }
+ console.log('PASS bubbling file input cancellation in both restore formats preserves the active service and selected filename');
  await click('[data-workspace-pane=lots]');await wait('!!document.querySelector(".collab-lot-modal")&&!!document.querySelector("[data-workspace-pane=lots][aria-pressed=true]")&&!document.querySelector("[data-workspace-pane=lots]:disabled")','lot creation dialog');
  await click('.collab-workspace-section-title button.primary');await wait('document.querySelector(".collab-lot-modal").open','lot modal opened');
  await textClick('.collab-lot-modal button',['Cancel']);assert.equal(await ev('document.querySelector(".collab-lot-modal").open'),false);
