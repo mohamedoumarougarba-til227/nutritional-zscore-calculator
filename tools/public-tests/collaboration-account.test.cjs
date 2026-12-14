@@ -986,7 +986,7 @@ test('R0.151 foreground directory uses one bounded fresh identity group and vali
  const b=s.slice(s.indexOf('    async #loadInitialDirectory('),s.indexOf('    async #loadMembers('));
  assert.match(b,/rpcReadGroup\(requests.map\(request=>request.rpc\)\)/);
  assert.match(b,/\[this.#invitationPageRequest\(org,1\),this.#memberPageRequest\(org,1\)\]/);
- assert.ok(b.indexOf('this.#memberDisplayRequest(org,1,size).read(undefined,rawMembers)')<b.indexOf('this.#clearMembers()'));assert.ok(!b.includes('Promise.all(['));
+ assert.ok(b.indexOf('await completeDirectoryPages(this.#client')<b.indexOf('this.#clearMembers()'));assert.ok(!b.includes('Promise.all(['));
  assert.match(b,/this.#client.state.accountId!==account\|\|this.#memberFilters!==filters/);
  assert.match(s,/if\(!this.#inviteOpen&&!this.#membersOpen\)await this.#loadInitialDirectory\(org\)/);
 });
@@ -1241,7 +1241,7 @@ test('lot redesign retains one clinical form and original evidence workflow with
 test('step navigation leaves the complete clinical form serializable, correction reason remains outside observation fields and transfers are partitioned from verified rows',()=>{
  const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),a=fs.readFileSync(path.join(__dirname,'../../src/js/workspace-app.js'),'utf8');
  const editor=s.slice(s.indexOf('    #contributionEditor(body){'),s.indexOf('    async #readQueueStatus(')),inbox=s.slice(s.indexOf('    #transferInboxView(body){'),s.indexOf('    async #openTransferPreview('));
- assert.ok(editor.includes("reason.removeAttribute('name')"));assert.ok(editor.includes('form.append(...panels)'));assert.ok(editor.includes('p.hidden=n!==e.step'));assert.ok(a.includes('Object.fromEntries(new FormData(form))'));assert.ok(editor.includes('e.raw={...e.raw,...ui.read(form)}'));assert.ok(editor.includes('go(5,true)'));assert.ok(editor.includes('e.computed=null;resultBox.replaceChildren();save.disabled=true'));
+ assert.ok(editor.includes("reason.removeAttribute('name')"));assert.ok(editor.includes('form.append(...panels)'));assert.ok(editor.includes('p.hidden=n!==e.step'));assert.ok(a.includes('Object.fromEntries(new FormData(form))'));assert.ok(editor.includes('e.raw={...e.raw,...ui.read(form)}'));assert.ok(editor.includes('go(5,true)'));assert.ok(editor.includes('e.computed=null;if(hadResult||resultBox.childNodes.length)resultBox.replaceChildren();save.disabled=true;queueSummary()'));
  assert.ok(inbox.includes('row.submitter===box.scope.accountId?sent:received'));assert.ok(inbox.includes('box.rows.filter'));assert.ok(inbox.includes('this.#readTransferInbox(row)'));assert.ok(inbox.includes('this.#loadTransferInbox(a)'));
 });
 
@@ -1324,3 +1324,12 @@ test('member activity initial aggregate and context use one group with context-o
  calls.length=0;client.rpcReadGroup=async()=>{throw Object.assign(Error('offline'),{code:'network_unavailable'});};await assert.rejects(O(client,params,args),{code:'network_unavailable'});assert.equal(calls.length,0);
 });
 test('activity filter aggregate is grouped with its exact service context and rechecked before display',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),b=s.slice(s.indexOf('    async #loadActivityDetail('),s.indexOf('    async #loadActivityRank('));assert.ok(b.includes("rpcReadGroup([['collab_service_workspace_context',base],['collab_service_activity_detail',params]])"));assert.ok(b.indexOf('await this.#freshContext(context)')<b.indexOf('safeActivityDetail(raw'));assert.ok(b.indexOf('await this.#freshContext()')<b.indexOf('this.#assignActivityDetail'));assert.ok(b.includes('group!==sameGroup'));});
+
+
+test('directory first pages batch independent tails, validate totals and avoid unnecessary requests',async()=>{
+ const {completeDirectoryPages:read}=require('../../src/js/components/collaboration-account.js');const req=[['invitations',{requested_page:1}],['members',{requested_page:1}]],calls=[],parse=rows=>rows;
+ for(const totals of [[0,1],[5,20],[12,20],[6,7]]){calls.length=0;const all=totals.map((n,i)=>Array.from({length:n},(_,j)=>({id:i*100+j}))),page=(i,p)=>({page:p,total:totals[i],rows:all[i].slice((p-1)*5,p*5)});const client={rpcReadGroup:async reads=>{calls.push(reads);return reads.map(([name,args])=>page(req.findIndex(r=>r[0]===name),args.requested_page));}};const pages=await read(client,req,[page(0,1),page(1,1)],9,[parse,parse]);assert.deepEqual(pages.map(p=>p.rows),all.map(rows=>rows.slice(0,9)));assert.equal(calls.length,totals.some(n=>n>5)?1:0);if(calls.length)assert.equal(calls[0].length,totals.filter(n=>n>5).length);}
+ const seed={page:1,total:6,rows:Array.from({length:5},(_,id)=>({id}))};await assert.rejects(read({rpcReadGroup:async()=>[{page:2,total:7,rows:[{id:5},{id:6}]}]},[req[0]],[seed],9,[parse]),{code:'invalid_response'});
+ const abort=new AbortController();abort.abort();await assert.rejects(read({rpcReadGroup:async()=>assert.fail('aborted read')},[req[0]],[seed],9,[parse],abort.signal),{name:'AbortError'});
+});
+test('visual summary frame coalesces bursts and ignores detached editor without delaying draft invalidation',()=>{const {frameCoalescer}=require('../../src/js/components/collaboration-account.js');const callbacks=[];let paints=0,active=true;const schedule=frameCoalescer(fn=>callbacks.push(fn),()=>paints++,()=>active);schedule();schedule();schedule();assert.equal(callbacks.length,1);assert.equal(paints,0);callbacks.shift()();assert.equal(paints,1);schedule();active=false;callbacks.shift()();assert.equal(paints,1);active=true;schedule();callbacks.shift()();assert.equal(paints,2);const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('capture();invalidate();'));assert.ok(s.includes('e.computed=null;if(hadResult||resultBox.childNodes.length)resultBox.replaceChildren();save.disabled=true;queueSummary()'));assert.ok(s.includes('capture();invalidate();error.hidden=true;'));});
