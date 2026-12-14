@@ -1539,15 +1539,24 @@ class WorkspaceApp {
             }).join('')}</tr>`;
         }).join('')}</tbody></table>`;
     }
-    static historyMatches(session,filter){
-        const w=session.metadata?.workspace,entries=w?[...(w.single?[w.single]:[]),...(w.batch||[])]:[];
-        const mode=session.summary?.mode||w?.mode,records=session.summary?.records??entries.length,calculated=session.summary?.calculated??entries.filter(e=>!!e.result).length;
-        return filter==='all'||filter===mode||filter==='imported'&&!!session.metadata?.importedAt||filter==='draft'&&!records||filter==='pending'&&records>0&&!calculated||filter==='complete'&&records>0&&calculated===records||filter==='mixed'&&calculated>0&&calculated<records;
+    static historyClassification(session){
+        const w=session.metadata?.workspace,summary=session.summary;
+        const mode=summary?.mode||w?.mode,records=summary?.records??((w?.single?1:0)+(w?.batch?.length||0)),calculated=summary?.calculated??((w?.single?.result?1:0)+(w?.batch||[]).reduce((n,e)=>n+Number(!!e.result),0));
+        return {mode,records,calculated,imported:!!session.metadata?.importedAt};
+    }
+    static historyClassMatches({mode,records,calculated,imported},filter){
+        return filter==='all'||filter===mode||filter==='imported'&&imported||filter==='draft'&&!records||filter==='pending'&&records>0&&!calculated||filter==='complete'&&records>0&&calculated===records||filter==='mixed'&&calculated>0&&calculated<records;
+    }
+    static historyMatches(session,filter){return WorkspaceApp.historyClassMatches(WorkspaceApp.historyClassification(session),filter);}
+    static historyCounts(sessions,keys){
+        const counts=Object.fromEntries(keys.map(key=>[key,0]));
+        for(const session of sessions){const classified=WorkspaceApp.historyClassification(session);for(const key of keys)if(WorkspaceApp.historyClassMatches(classified,key))counts[key]++;}
+        return counts;
     }
     historyKpisHTML(){
         const active=this.historyFilter||'all',labels={all:'historyAll',draft:'historyDrafts',imported:'imported',batch:'batch',single:'single',complete:'historyComplete',pending:'notCalculated',mixed:'historyMixed'};
-        const sessions=this.sessions||[];
-        return Object.entries(labels).map(([key,label])=>'<button type="button" class="history-kpi" data-action="history-kpi" data-value="'+key+'" aria-pressed="'+(active===key)+'"><span>'+this.esc(this.t(label))+'</span><strong>'+this.esc(this.number(sessions.filter(s=>WorkspaceApp.historyMatches(s,key)).length,0))+'</strong></button>').join('');
+        const sessions=this.sessions||[],counts=WorkspaceApp.historyCounts(sessions,Object.keys(labels));
+        return Object.entries(labels).map(([key,label])=>'<button type="button" class="history-kpi" data-action="history-kpi" data-value="'+key+'" aria-pressed="'+(active===key)+'"><span>'+this.esc(this.t(label))+'</span><strong>'+this.esc(this.number(counts[key],0))+'</strong></button>').join('');
     }
     historyHTML() {
         const active=this.historyPane==='versions'?'versions':'backup';
@@ -1586,8 +1595,11 @@ class WorkspaceApp {
             const people = [w?.draft, w?.batchDraft, w?.single?.child, ...(w?.batch || []).map(e => e.child)];
             this.historySearchIndex.set(session, `${session.name || ''} ${people.map(c => `${c?.name || ''} ${c?.caseId || ''}`).join(' ')} ${session.createdAt || ''}`.toLocaleLowerCase());
         }
-        const name=this.historyName(session),aliases=name===this.t('draft')?this.t('draftSearchAliases'):'';
-        return this.historySearchKey(`${session.summary?.searchText || this.historySearchIndex.get(session) || ''} ${name} ${aliases}`);
+        const name=this.historyName(session),aliases=name===this.t('draft')?this.t('draftSearchAliases'):'',language=this.prefs.language;
+        const raw=session.summary?.searchText||this.historySearchIndex.get(session)||'';
+        this.historyNormalizedSearch||=new WeakMap();const cached=this.historyNormalizedSearch.get(session);
+        if(cached?.language===language&&cached.name===name&&cached.aliases===aliases&&cached.raw===raw)return cached.value;
+        const value=this.historySearchKey(`${raw} ${name} ${aliases}`);this.historyNormalizedSearch.set(session,{language,name,aliases,raw,value});return value;
     }
     loadingSkeletonHTML(kind='list'){
         const shape=kind==='chart'?'<div class="zs-skeleton-chart" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>':kind==='table'?'<div class="zs-skeleton-table-grid zs-skeleton-table-local" aria-hidden="true">'+ '<span></span>'.repeat(18)+'</div>':'<div class="zs-skeleton-lines" aria-hidden="true"><span></span><span></span><span></span></div>';
@@ -1613,7 +1625,7 @@ class WorkspaceApp {
         if(this.historyCatalogError){const list=document.getElementById('history-list'),pages=document.getElementById('history-pages');if(list)list.innerHTML='<p class="notice warn">'+this.esc(this.t('historyReadFailed'))+'</p><button class="btn" data-action="history-retry">'+this.esc(this.t('updateRetry'))+'</button>';if(pages)pages.innerHTML='';return;}
         const query = this.historySearchKey(this.search);
         const filter=this.historyFilter||'all';
-        const filtered=this.sessions.filter(s=>(!query||this.historySearchText(s).includes(query))&&WorkspaceApp.historyMatches(s,filter));
+        const filtered=this.sessions.filter(s=>(filter==='all'||WorkspaceApp.historyMatches(s,filter))&&(!query||this.historySearchText(s).includes(query)));
         const kpis=document.getElementById('history-kpis');if(kpis)kpis.innerHTML=this.historyKpisHTML();
         const mobile=document.getElementById('history-filter');if(mobile)mobile.value=filter;
         const pages = Math.max(1, Math.ceil(filtered.length / 8)); this.historyPage = Math.max(0, Math.min(Number.isFinite(this.historyPage) ? this.historyPage : 0,pages-1));
@@ -2671,8 +2683,11 @@ class WorkspaceApp {
         return `${stage?`<div class="settings-update-state ${error||severity!=='normal'?'update-state-warning':''}" role="status"><strong>${this.t(title)}</strong>${stage==='downloading'?this.updateProgressHTML():''}<details><summary>${this.t('updateDetailsTitle')}</summary><p>${this.t(help)}</p>${severity!=='normal'?`<p>${this.t(severity==='critical'?'updateCriticalNotice':'updateImportantNotice')}</p>`:''}${error&&error!=='updateFailedHelp'?`<p>${this.esc(this.t(error))}</p>`:''}${error&&this.updateAssetError?`<p><bdi>${this.esc(this.updateAssetError)}</bdi></p>`:''}</details></div>`:''}<div class="toolbar settings-update-actions"><button class="btn" data-action="check-update" ${busy?'disabled':''}>${this.t(this.updateChecking?'settingsChecking':'updateCheck')}</button>${available?`<button class="btn primary" data-action="apply-update" ${busy?'disabled':''}>${this.t(this.updateApplying?'updateSaving':'updateApply')}</button>`:''}</div>`;
     }
     updateUpdateStatus(){
-        const el=document.getElementById('update-notice');if(el)el.innerHTML=this.updateHTML();
-        const settings=document.getElementById('settings-update-status');if(settings)settings.innerHTML=this.updateSettingsHTML();
+        // Retain the open update-details disclosure and avoid replacing identical controls.
+        this.updateSurfaceMarkup||=new WeakMap();
+        const paint=(el,html)=>{if(!el||this.updateSurfaceMarkup.get(el)===html)return;const open=el.querySelector('details')?.open;el.innerHTML=html;const details=el.querySelector('details');if(open&&details)details.open=true;this.updateSurfaceMarkup.set(el,html);};
+        paint(document.getElementById('update-notice'),this.updateHTML());
+        paint(document.getElementById('settings-update-status'),this.updateSettingsHTML());
     }
     startUpdateMonitoring(){
         if(this.updateMonitoring)return;this.updateMonitoring=true;
@@ -2728,7 +2743,13 @@ class WorkspaceApp {
         }catch(error){this.updateError=error.message;this.toast(error.message,true);}
         finally{root.inert=false;this.updateApplying=false;this.updateUpdateStatus();}
     }
-    async registerOffline(){
+    registerOffline(){
+        if(this.offlineRegistration)return Promise.resolve();
+        if(this.offlineRegisterFlight)return this.offlineRegisterFlight;
+        const flight=Promise.resolve().then(()=>this.setupOffline()).finally(()=>{if(this.offlineRegisterFlight===flight)this.offlineRegisterFlight=null;});
+        this.offlineRegisterFlight=flight;return flight;
+    }
+    async setupOffline(){
         if(!('serviceWorker' in navigator)){this.offlineState='offlineFailed';this.updateOfflineStatus();return;}
         try{
             const registration=await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
@@ -2749,8 +2770,9 @@ class WorkspaceApp {
                 if(registration.active){this.offlineState='offlineReady';this.updateOfflineStatus();}
                 this.updateUpdateStatus();
             };
+            const watchedWorkers=new WeakSet();
             const watch=worker=>{
-                if(!worker)return;
+                if(!worker||watchedWorkers.has(worker))return;watchedWorkers.add(worker);
                 const isUpdate=!!registration.active;
                 if(isUpdate){this.cancelUpdateRetry();this.updateProgress=null;this.rememberPendingUpdate();this.updateError=null;this.updateUpdateStatus();try{worker.postMessage({type:'RELEASE_PROGRESS_REQUEST'});}catch(_){}}
                 let installed=['installed','activating','activated'].includes(worker.state);
