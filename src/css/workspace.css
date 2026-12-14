@@ -3503,3 +3503,34 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
  #collaboration-dialog .collab-notification-filters select{width:100%;max-width:100%}
  #collaboration-dialog .collab-notification-filters .collab-notification-toggle{justify-self:start}
 }
+
+/* R0.157: same period/filter/refresh rhythm as the activity dashboard. */
+#collaboration-dialog .collab-notification-heading{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#collaboration-dialog .collab-notification-heading .collab-activity-head-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-inline-start:auto;min-width:0;max-width:100%}
+#collaboration-dialog .collab-notification-heading .collab-service-activity-refresh.collab-labeled-icon{display:inline-flex;align-items:center;gap:6px;width:auto;height:auto;min-height:38px;padding:6px 9px;white-space:nowrap}
+#collaboration-dialog .collab-notification-summary{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin:0;padding:10px 0;border-block:1px solid var(--line)}
+#collaboration-dialog .collab-notification-summary-item{display:flex;align-items:center;gap:8px;min-width:0}
+#collaboration-dialog .collab-notification-summary-item dt{display:flex;align-items:center;gap:6px;min-width:0;color:var(--ink);font-size:13px;font-weight:500}
+#collaboration-dialog .collab-notification-summary-item svg{width:16px;height:16px;flex:none;color:var(--accent)}
+#collaboration-dialog .collab-notification-summary-item dd{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;margin:0}
+#collaboration-dialog .collab-backup-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;min-width:0}
+#collaboration-dialog .collab-backup-columns>.card{min-width:0;grid-template-columns:minmax(0,1fr)}
+#collaboration-dialog .collab-backup-columns>.card:only-child{grid-column:1/-1}
+#collaboration-dialog .collab-backup-formats{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#collaboration-dialog .collab-restore-method{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:0;min-width:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+#collaboration-dialog .collab-restore-method+.collab-restore-method{padding-block-start:12px;border-block-start:1px solid var(--line)}
+#collaboration-dialog .collab-compact-restore-form{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;margin:0}
+#collaboration-dialog .collab-restore-native-file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+#collaboration-dialog .collab-restore-file-pick{display:inline-flex;align-items:center;justify-content:center;width:42px;min-width:42px;height:38px;padding:6px}
+#collaboration-dialog .collab-restore-file-pick svg{width:20px;height:20px}
+#collaboration-dialog .collab-restore-filename{max-width:min(100%,220px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+#collaboration-dialog .collab-restore-filename[hidden]{display:none}
+#collaboration-dialog .collab-compact-restore-form>.btn.primary{min-height:38px;width:auto;white-space:normal}
+#collaboration-dialog .collab-backup-counts{display:grid;gap:6px;margin:0;min-width:0}
+#collaboration-dialog .collab-backup-count-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px;font-size:12px}
+#collaboration-dialog .collab-backup-count-row dt{overflow-wrap:anywhere}
+#collaboration-dialog .collab-backup-count-row dd{margin:0;display:flex;align-items:center;gap:8px;min-width:0}
+#collaboration-dialog .collab-backup-count-row progress{width:100%;min-width:0;height:8px;accent-color:var(--accent)}
+#collaboration-dialog .collab-backup-count-row strong{min-width:2ch;text-align:end;font-variant-numeric:tabular-nums}
+@media(max-width:1000px){#collaboration-dialog .collab-backup-columns{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){#collaboration-dialog .collab-notification-heading{display:flex;align-items:center}#collaboration-dialog .collab-notification-heading .collab-activity-head-actions{margin-inline-start:0;flex-basis:100%}#collaboration-dialog .collab-notification-heading .collab-active-period{max-width:100%;white-space:normal}#collaboration-dialog .collab-notification-summary{gap:8px 12px}}

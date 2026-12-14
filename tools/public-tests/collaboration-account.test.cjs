@@ -446,7 +446,7 @@ test('service notifications clear on workspace change and render only strict val
     const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
     assert.match(s,/#clearWorkspace\(\)\{[^\n]*#notifications=null/);
     const block=s.slice(s.indexOf('async #loadNotifications('),s.indexOf('#workspaceView(body,nav){'));
-    assert.match(block,/const reads=\[\['collab_service_notification_page',params\]\],prefetched=this\.#cachedServiceNavigation\(scope,ctx,reads\)/);
+    assert.match(block,/const reads=\[this\.#notificationRequest\(scope,days,after\)\],prefetched=this\.#cachedServiceNavigation\(scope,ctx,reads\)/);
     assert.match(block,/prefetched\?\?this\.#readNavigation\(this\.#serviceReadRequest\(scope,ctx,reads\)\)/);
     assert.match(block,/const latest=prefetched\?ctx:await this\.#freshContext\(\)/);
     assert.ok(block.indexOf('const ctx=await this.#freshContext()')<block.indexOf('prefetched=this.#cachedServiceNavigation'));
@@ -1016,7 +1016,7 @@ test('R0.152 progressive restore publishes only verified core and prevents compe
 });
 test('R0.152 safety help follows every compact professional destination and assignment placeholders reflect bounded rows',()=>{
  const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
- assert.ok(s.includes("labels[lang].backupIntro+' '+labels[lang].servicePaneSafetyInfo"));assert.ok(s.includes("labels[lang].notificationsHelp+' '+labels[lang].servicePaneSafetyInfo"));
+ assert.ok(s.includes("labels[lang].backupIntro+' '+labels[lang].servicePaneSafetyInfo"));assert.ok(s.includes("labels[lang].notificationsSafetyHelp=labels[lang].notificationsHelp"));
  assert.ok(s.includes("title.append(this.#info('workspaceSafetyInfo','info','contributions'))"));
  assert.ok(s.includes('(activityOnly||lotsOnly||contextInDestination)&&this.#pageHost?.isConnected'));
  assert.ok(s.includes("loading.setAttribute('aria-busy','true')"));assert.ok(s.includes('Math.min(ADMIN_PAGE_SIZE,this.#servicePageData?.total??ADMIN_PAGE_SIZE)'));
@@ -1070,22 +1070,24 @@ test('R0.155 warm professional tab rendering avoids remote navigation and preser
  assert.ok(b.includes("const cached=!inLot?this.#servicePane(key):null"));
  assert.ok(b.includes("if(cached&&key!=='backup')"));
  assert.ok(b.indexOf('this.#updateProfessionalPane()')<b.indexOf('void this.#run('));
- assert.ok(b.includes("serviceTab:!inLot,silentPane:cached===true"));
+ assert.ok(b.includes("serviceTab:!inLot,silentPane:key==='backup'&&!inLot"));
  assert.ok(s.includes("if(!serviceTab)this.#servicePaneMemory.clear()"));
  assert.ok(s.includes("if(this.#servicePane(key))return null"));
  assert.ok(s.includes("this.#servicePaneMemory.clear();this.#servicePresentation="));
- assert.ok(s.includes("document.addEventListener('visibilitychange',()=>{if(document.hidden)this.#servicePaneMemory.clear();})"));
+ assert.ok(!s.includes("document.addEventListener('visibilitychange',()=>{if(document.hidden)this.#servicePaneMemory.clear();})"));
  assert.ok(s.includes("const ctx=reused?this.#workspaceContext:await this.#freshContext();"));
  assert.ok(s.includes("SegmentedPublicationJournal.run(scope"));
  const memory=s.slice(s.indexOf('class ServicePaneMemory'),s.indexOf('class CollaborationAccountPanel'));assert.doesNotMatch(memory,/Date\.now|30000|setTimeout|expires/);
- assert.ok(s.includes("workspaceOnly:kind==='service-detail',serviceTab:kind==='service-detail'"));
+ assert.ok(s.includes("workspaceOnly:kind==='service-detail'||kind==='service-notifications',serviceTab:kind==='service-detail'||kind==='service-notifications'"));
 });
 test('R0.155 notification and backup presentation retains meaningful help and separates restore formats',()=>{
  const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
  const n=s.slice(s.indexOf('    #notificationsView(body){'),s.indexOf('    #updateProfessionalPane(){'));
  const b=s.slice(s.indexOf('    #backupView(body){'),s.indexOf('    #serviceReadRequest('));
- assert.ok(n.includes("collab-notification-filters"));assert.ok(n.includes("this.#iconButton(heading,'refresh','refresh'"));assert.ok(!n.includes("this.#info('notificationPaging')"));
+ assert.ok(n.includes("'service-notifications'"));assert.ok(n.includes("this.#iconButton(heading.querySelector('.collab-activity-head-actions'),'refresh','refresh'"));assert.ok(!n.includes("this.#info('notificationPaging')"));
  assert.ok(b.includes("collab-backup-formats"));assert.ok(b.includes("backupStandardHelp"));assert.ok(!b.includes("this.#info('backupV2Unsupported')"));
  assert.ok(b.includes("this.#segmentedRestoreView(formats,b)"));assert.ok(s.includes('Pour les présentations, utilisez uniquement des dossiers fictifs.'));assert.ok(s.includes("servicePaneSafetyInfo:'Connexion requise. Les dossiers personnels restent séparés.'"));
  assert.ok(c.includes("grid-template-columns:repeat(2,minmax(0,1fr))"));
 });
+
+test('R0.157 notification period uses shared popover and backup retains local safety checks',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('collab_service_notification_range'));assert.ok(s.includes('notificationUnknownRead'));assert.ok(s.includes("typeof item.read==='boolean'"));assert.ok(s.includes("collab-backup-columns"));assert.ok(s.includes("this.#compactRestoreFile(form,'collab-standard-restore-file','backupInspect')"));assert.ok(s.includes("SegmentedPublicationJournal.run(scope"));assert.ok(s.includes("this.#backupCountsView(exportArea,b.exportFile.counts)"));});
