@@ -3718,3 +3718,10 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 @media(max-width:1200px){#collaboration-dialog .collab-lot-editor-grid{grid-template-columns:minmax(0,1fr)}#collaboration-dialog .collab-lot-visit-summary{position:static}#collaboration-dialog .collab-lot-visit-summary dl{grid-template-columns:repeat(auto-fit,minmax(175px,1fr))}}
 @media(max-width:760px){#collaboration-dialog :is(.collab-lot-recovery-grid,.collab-lot-transfer-grid,.collab-lot-queue-form){grid-template-columns:1fr}#collaboration-dialog .collab-lot-editor-footer{position:static}#collaboration-dialog .collab-lot-editor-footer .btn{flex:1 1 auto}}
 @media(pointer:coarse){#collaboration-dialog :is(.collab-lot-inline-actions,.collab-lot-nav,.collab-lot-steps)>.btn{min-height:44px}}
+
+#collaboration-dialog .collab-lot-active{display:inline-flex;align-items:center;padding:7px 12px;border-radius:7px;background:var(--accent-soft,#e4f1ea);color:var(--accent,#13573e);font-weight:650;font-size:13px}
+#collaboration-dialog .collab-lot-recovery-card summary .collab-info{margin-inline-start:6px;vertical-align:middle}
+#collaboration-dialog .collab-lot-record-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));align-items:start;gap:8px;font-size:12px}
+#collaboration-dialog .collab-lot-record-meta>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+#collaboration-dialog .collab-lot-record-meta small{font-weight:650;color:var(--muted)}
+#collaboration-dialog .collab-lot-step-panel .form-grid>.field input,#collaboration-dialog .collab-lot-step-panel .form-grid>.field select{font-size:14px}

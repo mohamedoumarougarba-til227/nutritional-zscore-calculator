@@ -3362,11 +3362,11 @@ class CollaborationAccountPanel{
                 const detail=this.#el('details'),summary=this.#el('summary',b.getAttribute('aria-label')||ui.label(b.dataset.info));detail.open=true;detail.append(summary,this.#el('p',ui.label(b.dataset.info)));b.replaceWith(detail);
             }else if(b.dataset.action==='clear-unsupported-skinfolds'){capture();e.raw.tricepsSkinfold='';e.raw.subscapularSkinfold='';e.computed=null;this.#render();}
         });
-        if(e.row){const reason=this.#field(panels[5],'reason','text',e.reason,true,500);reason.addEventListener('input',()=>{e.reason=reason.value;});}
+        if(e.row){const reason=this.#field(panels[5],'reason','text',e.reason,true,500);reason.removeAttribute('name');reason.addEventListener('input',event=>{event.stopPropagation();e.reason=reason.value;});reason.addEventListener('change',event=>event.stopPropagation());}
         const error=this.#p(main,'','notice error');error.setAttribute('role','alert');error.hidden=true;
         const resultBox=this.#el('div');panels[5].append(resultBox);this.#p(panels[5],this.#t('lotReviewFirst'),'hint');
         const summaryTitle=this.#el('h3',this.#t('lotSummary')),summaryList=this.#el('dl'),summaryState=this.#el('p','','collab-lot-summary-state');side.append(summaryTitle,summaryList,summaryState);
-        const updateSummary=()=>{summaryList.replaceChildren();const field=k=>{const f=form.elements.namedItem(k);return f?.tagName==='SELECT'?f.selectedOptions[0]?.textContent:f?.value;};const pair=(label,value)=>{const row=this.#el('div');row.append(this.#el('dt',label),this.#el('dd',value||'—'));summaryList.append(row);};pair(this.#t('lot'),lot.name);pair(this.#t('subject'),e.newSubject?this.#t('newSubject'):e.subject);pair(this.#t('visit'),e.visit);for(const k of ['measurementDate','gender','weight','height','muac','position','oedema','growthProfile','careProtocol']){const value=field(k);pair(ui.label(k),value&&['weight','height'].includes(k)?value+' '+field(k+'Unit'):value);}summaryState.textContent=this.#t(e.computed?'lotComputed':'lotDraftLocal');};
+        const updateSummary=()=>{summaryList.replaceChildren();const field=k=>{const f=form.elements.namedItem(k);return f?.tagName==='SELECT'?f.selectedOptions[0]?.textContent:f?.value;};const pair=(label,value)=>{const row=this.#el('div');row.append(this.#el('dt',label),this.#el('dd',value||'—'));summaryList.append(row);};pair(this.#t('lot'),lot.name);pair(this.#t('services'),this.#workspace.service.name);pair(this.#t('subject'),e.newSubject?this.#t('newSubject'):e.subject);pair(this.#t('visit'),e.visit);const mode=form.elements.namedItem('ageMode')?.value;for(const k of ['ageMode',...(mode==='months'?['ageYears','ageMonths']:mode==='dates'?['birthDate']:mode==='totalMonths'?['ageTotalMonths']:mode==='pma'?['postmenstrualDays']:['ageDays']), 'measurementDate','gender','weight','height','muac','position','oedema','growthProfile','careProtocol']){const value=field(k);pair(ui.label(k),value&&['weight','height'].includes(k)?value+' '+field(k+'Unit'):value);}summaryState.textContent=this.#t(e.computed?'lotComputed':'lotDraftLocal');};
         const footer=this.#el('div','','collab-lot-editor-footer'),movement=this.#el('div','','collab-lot-inline-actions'),actions=this.#el('div','','collab-lot-inline-actions');editor.append(footer);footer.append(movement,actions);
         const previous=this.#button(movement,'lotPrevious',()=>go(e.step-1)),next=this.#button(movement,'lotNext',()=>go(e.step+1));
         const tabs=steps.map((key,i)=>{const b=this.#button(stepNav,key,()=>go(i));b.textContent=(i+1)+' · '+this.#t(key);b.setAttribute('aria-controls',panels[i].id);return b;});
@@ -3495,7 +3495,7 @@ class CollaborationAccountPanel{
     #queueView(body){
         if(!this.#queueAvailable){this.#p(body,this.#t('queueUnavailable'),'hint');return;}
         const area=this.#el('details','','collab-lot-recovery-card');area.open=this.#queuePending;
-        const summary=this.#el('summary',this.#t('queueTitle'));area.append(summary);const help=this.#el('div','','collab-lot-recovery-help');help.append(this.#info('lotQueueInfo','info','queue'));area.append(help);
+        const summary=this.#el('summary',this.#t('queueTitle')),info=this.#info('lotQueueInfo','info','queue');info.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();});summary.append(info);area.append(summary);
         if(this.#queuePending)this.#p(area,this.#t('queuePending'),'notice');
         if(this.#queuePassword&&!this.#queuePending){
             this.#p(area,this.#t('queueReady'),'hint');
@@ -3770,7 +3770,6 @@ class CollaborationAccountPanel{
     #transferInboxView(body){
         const box=this.#transferInbox,ctx=this.#workspaceContext;
         if(!box||box.scope!==this.#workspace?.scope||box.lot!==this.#lot||!ctx?.synthetic){this.#transferInbox=null;return;}
-        this.#heading(body,'lotTransfers');
         const actions=this.#el('div','','collab-workspace-toolbar collab-transfer-inbox-actions');body.append(actions);
         this.#button(actions,'transferReturn',()=>{this.#transferInbox=null;this.#render();});
         this.#readButton(actions,'refresh',()=>this.#loadTransferInbox(box.after),{loadingHost:body});
@@ -3878,7 +3877,7 @@ class CollaborationAccountPanel{
     }
     #recoveryForm(parent,opening){
         const form=this.#el('form','','collab-form');
-        const guidance=this.#el('div','','collab-lot-recovery-help');guidance.append(this.#info('recoveryNote','info',opening?'open':'seal'));form.append(guidance);this.#p(form,this.#t('lotScopeNotice'),'notice collab-lot-scope-notice');form.classList.add('collab-lot-file-form');
+        this.#p(form,this.#t('lotScopeNotice'),'notice collab-lot-scope-notice');form.classList.add('collab-lot-file-form');
         let file=null,confirm=null;
         if(opening){
             const label=this.#el('label',this.#t('recoveryFile')),input=this.#el('input');
@@ -3894,7 +3893,7 @@ class CollaborationAccountPanel{
             const secret=password.value,selected=file?.files?.[0];password.value='';if(confirm)confirm.value='';if(file)file.value='';
             void this.#run(()=>opening?this.#restoreClinicalRecovery(selected,secret):this.#saveClinicalRecovery(secret));
         });
-        const details=this.#el('details','','collab-lot-recovery-card'),summary=this.#el('summary',this.#t(opening?'recoveryOpen':'recoverySeal'));details.append(summary,form);parent.append(details);
+        const details=this.#el('details','','collab-lot-recovery-card'),summary=this.#el('summary',this.#t(opening?'recoveryOpen':'recoverySeal')),info=this.#info('recoveryNote','info',opening?'open':'seal');info.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();});summary.append(info);details.append(summary,form);parent.append(details);
     }
     async #saveClinicalRecovery(password){
         const scope=this.#workspace?.scope,lot=this.#lot;
@@ -3928,7 +3927,7 @@ class CollaborationAccountPanel{
         if(!lot||!ctx?.synthetic||this.#workspace?.scope.accountId!==this.#client.state.accountId){this.#clearWorkspace();this.#view='spaces';this.#render();return;}
         body.classList.add('collab-lot-view');
         const head=this.#el('div','','collab-lot-heading');body.append(head);
-        const title=this.#heading(head,this.#editor?(this.#editor.row?'edit':'newContribution'):'contributions');title.classList.add('collab-contribution-heading');title.append(this.#info('lotSafety','info','contributions'));
+        const title=this.#heading(head,this.#editor?(this.#editor.row?'edit':'newContribution'):this.#transferInbox?'lotTransfers':'contributions');title.classList.add('collab-contribution-heading');title.append(this.#info('lotSafety','info','contributions'));
         const lotContext=this.#p(body,lot.name,'hint collab-contribution-context');lotContext.dir='auto';
         if(this.#pageHost?.isConnected&&document.getElementById('collaboration-header-account')&&document.getElementById('collaboration-header-context'))lotContext.classList.add('collab-context-in-desktop-header');
         const canRecover=ctx.permissions.contribute&&ctx.permissions.read_own||ctx.permissions.review&&ctx.permissions.read_all;
@@ -3983,8 +3982,8 @@ class CollaborationAccountPanel{
         if(this.#lotRefreshPending){this.#p(body,this.#t('writeRefresh'),'notice');return;}
         if(ctx.permissions.contribute&&ctx.permissions.read_own)this.#button(toolbar,'newContribution',()=>this.#newEditor(),true);
         const nav=this.#el('nav','','collab-lot-nav');nav.setAttribute('aria-label',this.#t('contributions'));body.append(nav);
-        const overview=this.#button(nav,'lotOverview',()=>{});overview.setAttribute('aria-current','page');overview.disabled=true;
-        this.#readButton(nav,'lotTransfers',()=>this.#loadTransferInbox(),{loadingHost:body});
+        const overview=this.#el('span',this.#t('lotOverview'),'collab-lot-active');overview.setAttribute('aria-current','page');nav.append(overview);
+        this.#readButton(nav,'transferInbox',()=>this.#loadTransferInbox(),{loadingHost:body});
         if(ctx.permissions.contribute&&ctx.permissions.read_own&&this.#clinicalUI?.personalSelection)this.#readButton(nav,'transferPrepare',()=>this.#openTransferPreview(),{loadingHost:body});
         const ribbon=this.#el('div','','collab-lot-ribbon');body.append(ribbon);
         const stat=(label,value)=>{const block=this.#el('div');block.append(this.#el('small',label),this.#el('strong',String(value)));ribbon.append(block);};
@@ -3992,9 +3991,9 @@ class CollaborationAccountPanel{
         if(canRecover){stat(this.#t('queueTitle'),this.#t(!this.#queueAvailable?'lotQueueUnavailable':this.#queuePending?'lotQueuePending':this.#queuePassword?'lotQueueReady':'lotQueueLocked'));const recovery=this.#el('div','','collab-lot-recovery-grid');body.append(recovery);this.#queueView(recovery);this.#recoveryForm(recovery,true);}
         const list=this.#el('section','','collab-lot-records');list.append(this.#el('h3',this.#t('contributions')));body.append(list);
         for(const row of this.#contributions){
-            const section=this.#el('section','','card');section.append(this.#el('strong',this.#t(row.status)+' · '+this.#t('revision')+' '+row.revision));
-            for(const [k,v] of [['subject',row.subject],['visit',row.visit],['transferCustodian',row.author]])this.#p(section,this.#t(k)+' : '+v,'hint');
-            this.#p(section,this.#timestamp(row.updatedAt),'hint');
+            const section=this.#el('section','','card'),record=this.#el('div','','collab-lot-record-meta');record.append(this.#el('strong',this.#t(row.status)+' · '+this.#t('revision')+' '+row.revision));
+            for(const [k,v] of [['subject',row.subject],['visit',row.visit],['transferCustodian',row.author]]){const cell=this.#el('div');cell.append(this.#el('small',this.#t(k)),this.#el('span',v));record.append(cell);}
+            record.append(this.#el('span',this.#timestamp(row.updatedAt)));section.append(record);
             const rowActions=this.#el('div','','collab-workspace-toolbar collab-contribution-row-actions');section.append(rowActions);
             this.#button(rowActions,'showObservation',()=>void this.#run(async()=>{
                 this.#preview=null;this.#contributionHistory=null;await this.#freshContext();

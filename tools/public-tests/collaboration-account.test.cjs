@@ -1018,7 +1018,7 @@ test('R0.152 progressive restore publishes only verified core and prevents compe
 test('R0.152 safety help follows every compact professional destination and assignment placeholders reflect bounded rows',()=>{
  const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
  assert.ok(s.includes("labels[lang].backupIntro+' '+labels[lang].servicePaneSafetyInfo"));assert.ok(s.includes("labels[lang].notificationsSafetyHelp=labels[lang].notificationsHelp"));
- assert.ok(s.includes("title.append(this.#info('workspaceSafetyInfo','info','contributions'))"));
+ assert.ok(s.includes("title.append(this.#info('lotSafety','info','contributions'))"));assert.ok(s.includes('Aucun transfert automatique ni copie locale professionnelle.'));
  assert.ok(s.includes('(activityOnly||lotsOnly||contextInDestination)&&this.#pageHost?.isConnected'));
  assert.ok(s.includes("loading.setAttribute('aria-busy','true')"));assert.ok(s.includes('Math.min(ADMIN_PAGE_SIZE,this.#servicePageData?.total??ADMIN_PAGE_SIZE)'));
 });
@@ -1236,4 +1236,11 @@ test('lot redesign retains one clinical form and original evidence workflow with
  const editor=s.slice(s.indexOf('    #contributionEditor(body){'),s.indexOf('    async #readQueueStatus(')),lot=s.slice(s.indexOf('    #contributionView(body){'),s.indexOf('    #dateFormat(){'));
  assert.equal((editor.match(/ui\.form\(e\.raw\)/g)||[]).length,1);assert.ok(editor.includes('form.append(...panels)'));assert.ok(editor.includes('p.hidden=n!==e.step'));assert.ok(editor.includes('ui.project(ui.read(form))'));assert.ok(editor.includes('await ui.proof(payload,computed.entry)'));assert.ok(editor.includes("await this.#clinicalMutation('collab_write_evidenced_observation'"));assert.ok(editor.includes('save.disabled=!e.computed'));assert.ok(editor.includes("await this.#confirm('draftUnsaved')"));assert.ok(editor.includes('updateSummary()'));
  assert.ok(lot.includes('this.#contributions.length.toLocaleString(this.#lang)'));assert.ok(lot.includes('collab-lot-recovery-grid'));assert.ok(lot.includes("if(canRecover&&this.#queuePending"));assert.ok(lot.includes('this.#clinicalRequests.active'));assert.ok(lot.includes('this.#transferWrite.active'));assert.ok(lot.includes('this.#sessionRecovery.forAccount'));assert.ok(!lot.includes("this.#p(body,this.#t('empty')"));assert.ok(c.includes('.collab-lot-step-panel[hidden]{display:none!important}'));
+});
+
+test('step navigation leaves the complete clinical form serializable, correction reason remains outside observation fields and transfers are partitioned from verified rows',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),a=fs.readFileSync(path.join(__dirname,'../../src/js/workspace-app.js'),'utf8');
+ const editor=s.slice(s.indexOf('    #contributionEditor(body){'),s.indexOf('    async #readQueueStatus(')),inbox=s.slice(s.indexOf('    #transferInboxView(body){'),s.indexOf('    async #openTransferPreview('));
+ assert.ok(editor.includes("reason.removeAttribute('name')"));assert.ok(editor.includes('form.append(...panels)'));assert.ok(editor.includes('p.hidden=n!==e.step'));assert.ok(a.includes('Object.fromEntries(new FormData(form))'));assert.ok(editor.includes('e.raw={...e.raw,...ui.read(form)}'));assert.ok(editor.includes('go(5,true)'));assert.ok(editor.includes('e.computed=null;resultBox.replaceChildren();save.disabled=true'));
+ assert.ok(inbox.includes('row.submitter===box.scope.accountId?sent:received'));assert.ok(inbox.includes('box.rows.filter'));assert.ok(inbox.includes('this.#readTransferInbox(row)'));assert.ok(inbox.includes('this.#loadTransferInbox(a)'));
 });
