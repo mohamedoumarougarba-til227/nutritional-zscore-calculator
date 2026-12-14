@@ -115,6 +115,7 @@ const rpcFields=Object.freeze({
     collab_service_activity:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_offset:'activityOffset',page_size:'page50'},
     collab_service_notification_feed:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',page_size:'page50'},
     collab_service_notification_page:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',page_size:'page50',after_kind:'notificationKind?',after_object:'uuid?',after_revision:'positiveRevision?'},
+    collab_service_notification_range:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_size:'page50',after_kind:'notificationKind?',after_object:'uuid?',after_revision:'positiveRevision?'},
     collab_set_service_notification_read:{target_org:'uuid',target_service:'uuid',event_kind:'notificationKind',event_object:'uuid',event_revision:'positiveRevision',mark_read:'boolean'},
     collab_set_service_notification_preference:{target_org:'uuid',target_service:'uuid',only_unread:'boolean'},
     collab_my_pending_invitation_count:{},
@@ -792,6 +793,22 @@ function safeServiceNotificationPage(value,scope,params,reviewAllowed){
     assert(unread_count>=value.items.filter(item=>!item.read).length,'invalid_response');
     return Object.freeze({...checked,only_unread,unread_count,items:Object.freeze(checked.items.map((item,i)=>Object.freeze({...item,read:value.items[i].read})))});
 }
+function safeServiceNotificationRange(value,scope,params,reviewAllowed){
+    const fields=['organization_id','service_id','account_id','from_date','to_date','read_state_from','truncated','items','pending_transfers','pending_contributions','only_unread','unread_count'];
+    assert(backupExact(value,fields)&&validISODate(params.to_date)&&value.to_date===params.to_date&&validISODate(value.read_state_from)&&typeof value.only_unread==='boolean'&&nonnegative(value.unread_count)&&Array.isArray(value.items),'invalid_response');
+    const {to_date,read_state_from,only_unread,unread_count,...old}=value;
+    const cutoff=Date.parse(read_state_from+'T00:00:00Z'),end=Date.parse(to_date+'T00:00:00Z')+86400000;
+    const items=value.items.map(item=>{
+        assert(backupExact(item,['kind','object_id','revision','created_at','read'])&&backupDate(item.created_at),'invalid_response');
+        const time=Date.parse(item.created_at);
+        assert(time<end&&(time<cutoff?item.read===null:typeof item.read==='boolean')&&(!only_unread||item.read===false),'invalid_response');
+        assert(!(item.kind===params.after_kind&&item.object_id===params.after_object&&item.revision===params.after_revision),'invalid_response');
+        const {read,...rest}=item;return rest;
+    });
+    const checked=safeServiceNotifications({...old,items},scope,params,reviewAllowed);
+    assert(unread_count>=value.items.filter(item=>item.read===false).length,'invalid_response');
+    return Object.freeze({...checked,to_date,read_state_from,only_unread,unread_count,items:Object.freeze(checked.items.map((item,i)=>Object.freeze({...item,read:value.items[i].read})))});
+}
 function safeRestoreReceiptRows(rows,scope,{target_request=null,after_request=null,page_size=20}={}){
     assert(Array.isArray(rows)&&Number.isSafeInteger(page_size)&&page_size>=1&&page_size<=50&&rows.length<=page_size&&(!target_request||rows.length<=1),'invalid_response');
     const seen=new Set();
@@ -888,7 +905,8 @@ function validatedRpc(name,args){
     assert(args!==null&&typeof args==='object'&&!Array.isArray(args));
     const spec=rpcFields[name],keys=Object.keys(spec);
     assert(Object.keys(args).length===keys.length&&keys.every(k=>Object.hasOwn(args,k)&&validateField(spec[k],args[k])));
-    if(name==='collab_service_notification_page')assert([args.after_kind,args.after_object,args.after_revision].every(v=>v===null)||[args.after_kind,args.after_object,args.after_revision].every(v=>v!==null));
+    if(name==='collab_service_notification_page'||name==='collab_service_notification_range')assert([args.after_kind,args.after_object,args.after_revision].every(v=>v===null)||[args.after_kind,args.after_object,args.after_revision].every(v=>v!==null));
+    if(name==='collab_service_notification_range'){const days=(Date.parse(args.to_date)-Date.parse(args.from_date))/86400000;assert(days>=0&&days<366);}
     if(name==='collab_service_restore_receipts')assert(args.target_request===null||args.after_request===null);
     if(name==='collab_service_activity'||name==='collab_service_activity_detail'||name==='collab_organization_management_overview'){const days=(Date.parse(args.to_date)-Date.parse(args.from_date))/86400000;assert(days>0&&days<=366);}
     if(name==='collab_change_shared_contribution'||name==='collab_change_shared_contribution_in_lot'){
@@ -1514,7 +1532,7 @@ class CollaborationClient {
     async rpcReadGroup(reads,{signal}={}){
         // Only dashboard metadata and scoped event aggregates, never patient records, backup or writes. One fresh provider identity check for this bounded group.
         // Each RPC still independently enforces session, role and organization authorization in PostgreSQL.
-        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page','collab_member_management_page','collab_list_ownership_offers','collab_organization_management_overview','collab_my_display_name','collab_service_activity','collab_service_activity_detail','collab_service_notification_page','collab_list_shared_lots']);
+        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page','collab_member_management_page','collab_list_ownership_offers','collab_organization_management_overview','collab_my_display_name','collab_service_activity','collab_service_activity_detail','collab_service_notification_page','collab_service_notification_range','collab_list_shared_lots']);
         assert(Array.isArray(reads)&&reads.length>0&&reads.length<=3&&reads.every(r=>Array.isArray(r)&&r.length===2&&allowed.has(r[0])),'unsupported_operation');
         const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]);
         return this.#exclusive(async()=>{
@@ -1596,7 +1614,7 @@ class CollaborationClient {
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage,safeServiceNotificationRange};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage,safeServiceNotificationRange});}
 
 })();

@@ -202,6 +202,7 @@
     "supabase/migrations/20261210004957_collaboration_integrated_clinical_editor.sql",
     "supabase/migrations/20261210020029_collaboration_transfer_role_boundary.sql",
     "supabase/migrations/20261210024237_collaboration_invitation_role_defaults.sql",
+    "supabase/migrations/20261214012747_service_notification_range.sql",
     "supabase/tests/clinical_authorization.sql",
     "supabase/tests/collaboration_inbox_member_directory.sql",
     "supabase/tests/collaboration_operational_maintenance_local.sql",
