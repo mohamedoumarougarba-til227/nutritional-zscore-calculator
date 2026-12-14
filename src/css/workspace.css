@@ -3471,3 +3471,35 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 #collaboration-dialog .collab-backup-formats .collab-workspace-file-form>.btn{justify-self:start;width:auto;max-width:100%;white-space:normal;margin:0}
 @media(max-width:1000px){#collaboration-dialog .collab-backup-formats{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:680px){#collaboration-dialog .collab-service-notifications,#collaboration-dialog .collab-service-backup>.collab-workspace-card{padding:10px;gap:10px}#collaboration-dialog .collab-notification-filters>.collab-field{flex-wrap:wrap}#collaboration-dialog .collab-notification-from{margin-inline-start:0;flex-basis:100%}#collaboration-dialog .collab-notification-metrics{grid-template-columns:minmax(0,1fr)}#collaboration-dialog .collab-backup-receipt-action{margin-inline-start:0}}
+
+/* R0.155 scoped professional view layout: shrink tracks instead of overflowing narrow hosts. */
+#collaboration-dialog .collab-professional-body,
+#collaboration-dialog .collab-professional-panel,
+#collaboration-dialog .collab-service-notifications,
+#collaboration-dialog .collab-service-backup>.collab-workspace-card{grid-template-columns:minmax(0,1fr)}
+#collaboration-dialog .collab-service-notifications,
+#collaboration-dialog .collab-service-backup,
+#collaboration-dialog .collab-service-notifications>*,
+#collaboration-dialog .collab-service-backup>*{min-width:0;max-width:100%;box-sizing:border-box}
+#collaboration-dialog .collab-service-panel-heading>h3{min-width:0;overflow-wrap:anywhere}
+#collaboration-dialog .collab-service-panel-heading>.collab-service-activity-refresh.collab-labeled-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:auto;max-width:100%;min-width:0;min-height:36px;height:auto;white-space:normal;padding:6px 9px;gap:5px;box-sizing:border-box}
+#collaboration-dialog .collab-service-panel-heading>.collab-service-activity-refresh svg{width:16px;height:16px;flex:none}
+#collaboration-dialog .collab-notification-filters>.collab-field,
+#collaboration-dialog .collab-notification-toggle,
+#collaboration-dialog .collab-backup-export-actions>.btn{min-width:0;max-width:100%;box-sizing:border-box;white-space:normal}
+#collaboration-dialog .collab-notification-filters select{min-width:0;box-sizing:border-box}
+#collaboration-dialog .collab-notification-metrics .collab-metric{min-width:0}
+#collaboration-dialog .collab-notification-metrics .collab-metric dt{min-width:0;overflow-wrap:anywhere}
+#collaboration-dialog .collab-service-notifications .collab-workspace-table-wrap{width:100%;max-width:100%;min-width:0;overflow-x:auto}
+#collaboration-dialog .collab-backup-formats>.card>*{min-width:0;max-width:100%;box-sizing:border-box}
+#collaboration-dialog .collab-backup-formats label{overflow-wrap:anywhere}
+#collaboration-dialog .collab-backup-receipt-action{max-width:100%;min-width:0;white-space:normal}
+@media(max-width:480px){
+ #collaboration-dialog .collab-service-panel-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-items:start}
+ #collaboration-dialog .collab-service-panel-heading>.collab-service-activity-refresh,
+ #collaboration-dialog .collab-service-panel-heading>.collab-backup-receipt-action{grid-column:1/-1;margin-inline-start:0}
+ #collaboration-dialog .collab-notification-filters{display:grid;grid-template-columns:minmax(0,1fr)}
+ #collaboration-dialog .collab-notification-filters>.collab-field{display:grid;grid-template-columns:minmax(0,1fr)}
+ #collaboration-dialog .collab-notification-filters select{width:100%;max-width:100%}
+ #collaboration-dialog .collab-notification-filters .collab-notification-toggle{justify-self:start}
+}

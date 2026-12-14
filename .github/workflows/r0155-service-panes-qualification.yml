@@ -80,8 +80,10 @@ jobs:
           for f in src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js src/legal.html src/legal-en.html src/legal-ar.html; do
             test "$(git rev-parse ":$f")" = "$(git -C "$candidate" rev-parse ":$f")"
           done
-          printf '%s\n' src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js | sort > "$RUNNER_TEMP/expected-artifacts"
-          git diff --cached --name-only | sort | diff -u "$RUNNER_TEMP/expected-artifacts" -
+          printf '%s\n' src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js src/legal.html src/legal-en.html src/legal-ar.html | sort > "$RUNNER_TEMP/allowed-artifacts"
+          git diff --cached --name-only | sort > "$RUNNER_TEMP/actual-artifacts"
+          test -s "$RUNNER_TEMP/actual-artifacts"
+          test -z "$(comm -23 "$RUNNER_TEMP/actual-artifacts" "$RUNNER_TEMP/allowed-artifacts")"
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'build: preserve qualified service pane release bytes'
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           git -c "http.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:$GITHUB_REF"

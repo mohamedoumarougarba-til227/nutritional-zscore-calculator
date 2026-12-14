@@ -868,7 +868,7 @@ test('R0.134 compact tooltip copy, intrinsic legend counters and asymmetric dail
 test('R0.135 volatile read-ahead deduplicates, expires, rejects scope changes and discards invalidated in-flight results',async()=>{const {NavigationReadAhead}=require('../../src/js/components/collaboration-account.js');let now=1000,allowed=true,calls=0;const a=new NavigationReadAhead(()=>now),current=()=>allowed,read=async()=>{calls++;return ['page'];};const x=a.start('org/member/2',current,read);assert.equal(a.find('org/member/2',current),x);assert.equal(a.start('org/member/2',current,read),x);assert.deepEqual(await x,['page']);assert.equal(calls,1);now+=12001;assert.equal(a.find('org/member/2',current),null);const y=a.start('org/member/2',current,read);await y;allowed=false;assert.equal(a.find('org/member/2',current),null);allowed=true;let release;const z=a.start('org/history/2',current,()=>new Promise(r=>{release=r;}));await Promise.resolve();a.clear();release([]);await assert.rejects(z,{code:'forbidden'});assert.equal(a.find('org/history/2',current),null);});
 test('R0.135 grouped professional activity and daily six-row pagination preserve scoped checks',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('const size=6;let page=1;'));assert.ok(s.includes('if(rows.length>size)this.#numberedPage'));assert.ok(s.includes('this.#readNavigation(this.#serviceReadRequest(scope,ctx,reads))'));assert.ok(s.includes('JSON.stringify(latest)!==JSON.stringify(ctx)'));assert.ok(s.includes('this.#loadActivityRank(a,offset,n)'));assert.ok(s.includes('if(!navigationRead)this.#invalidateNavigationAhead()'));assert.ok(s.includes('p=>this.#historyPageRequest(org,kind,p)'));assert.ok(s.includes('p=>this.#memberPageRequest(org,p)'));assert.ok(s.includes('p=>this.#invitationPageRequest(org,p)'));});
 
-test('R0.135 professional cursor navigation keeps the service shell and avoids rebuilding the initial context',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('()=>this.#reloadWorkspaceLots(after),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:area}'));assert.ok(s.includes('this.#loadNotifications(n.days,after,after?f.only_unread:null)'));assert.ok(s.includes('this.#aheadFlight||!request.current()'));assert.ok(s.includes("await this.#openWorkspace(org,service,null,a.period)"));});
+test('R0.135 professional cursor navigation keeps the service shell and avoids rebuilding the initial context',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('()=>this.#reloadWorkspaceLots(after),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:area,serviceTab:true}'));assert.ok(s.includes('this.#loadNotifications(n.days,after,after?f.only_unread:null)'));assert.ok(s.includes('this.#aheadFlight||!request.current()'));assert.ok(s.includes("await this.#openWorkspace(org,service,null,a.period)"));});
 
 test('R0.136 foreground drains speculative client reads before invoking the action and warm paths exclude each other',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');const run=s.slice(s.indexOf('    async #run(fn,'),s.indexOf('    async #afterAuth(){'));assert.ok(run.indexOf('this.#busy=true')<run.indexOf('if(this.#aheadFlight)await this.#aheadFlight;this.#perf('));assert.ok(run.includes('if(this.#warmFlight)await this.#warmFlight;if(this.#aheadFlight)await this.#aheadFlight;this.#perf('));assert.ok(s.includes("if(this.#busy||this.#warmFlight||this.#aheadFlight||document.hidden"));assert.ok(s.includes("this.#view!=='workspace'||this.#lot||this.#backup)return null;"));assert.ok(s.includes("navigationRead:!inLot&&key!=='backup'"));});
 
@@ -1052,12 +1052,12 @@ test('R0.153 short cursor pages omit empty bars, and administrative table loadin
 });
 
 
-test('R0.155 service pane memory is scope-bound, fixed-expiry and excludes clinical and backup payloads',()=>{
+test('R0.155 service pane memory follows workspace lifetime without expiry and excludes clinical and backup payloads',()=>{
  const {ServicePaneMemory}=require('../../src/js/components/collaboration-account.js');
- let now=1000;const cache=new ServicePaneMemory(()=>now),workspace={},other={},ctx={synthetic:true,permissions:{read_own:true}},value={rows:[]};
+ const cache=new ServicePaneMemory(),workspace={},other={},ctx={synthetic:true,permissions:{read_own:true}},value={rows:[]};
  cache.put('lots',workspace,ctx,value);assert.equal(cache.get('lots',workspace,ctx),value);
- now+=1000;assert.equal(cache.get('lots',workspace,ctx),value);
- now+=29000;assert.equal(cache.get('lots',workspace,ctx),null);
+ const realNow=Date.now;try{const start=realNow();Date.now=()=>start+86400000;assert.equal(cache.get('lots',workspace,ctx),value);}finally{Date.now=realNow;}
+ cache.drop('lots');assert.equal(cache.get('lots',workspace,ctx),null);
  cache.put('activity',workspace,ctx,value);assert.equal(cache.get('activity',other,ctx),null);
  cache.put('notifications',workspace,ctx,value);assert.equal(cache.get('notifications',workspace,{...ctx,permissions:{read_own:false}}),null);
  cache.put('contributions',workspace,ctx,value);assert.equal(cache.get('contributions',workspace,ctx),null);
@@ -1077,6 +1077,8 @@ test('R0.155 warm professional tab rendering avoids remote navigation and preser
  assert.ok(s.includes("document.addEventListener('visibilitychange',()=>{if(document.hidden)this.#servicePaneMemory.clear();})"));
  assert.ok(s.includes("const ctx=reused?this.#workspaceContext:await this.#freshContext();"));
  assert.ok(s.includes("SegmentedPublicationJournal.run(scope"));
+ const memory=s.slice(s.indexOf('class ServicePaneMemory'),s.indexOf('class CollaborationAccountPanel'));assert.doesNotMatch(memory,/Date\.now|30000|setTimeout|expires/);
+ assert.ok(s.includes("workspaceOnly:kind==='service-detail',serviceTab:kind==='service-detail'"));
 });
 test('R0.155 notification and backup presentation retains meaningful help and separates restore formats',()=>{
  const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
