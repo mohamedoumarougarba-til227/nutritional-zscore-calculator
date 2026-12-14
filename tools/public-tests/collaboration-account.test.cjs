@@ -1203,3 +1203,9 @@ test('history and directory never overlap exclusive client calls; startup and se
  assert.ok(s.includes('this.#historyPages.has(this.#historyKind)'));assert.ok(s.includes('this.#scheduleLandingCatalog()'));assert.ok(s.includes('cached?.account===account&&cached.org===org'));assert.ok(s.includes('performance.now()-cached.at<=12000'));
  assert.ok(s.includes('this.#materializeProfessionalAhead(key,w,ctx,values)'));assert.ok(s.includes('this.#workspace!==w||!this.#servicePaneCurrent()'));assert.ok(s.includes("this.#rememberServicePane(key,{scope,days,feed"));
 });
+
+test('early verified startup overlaps local storage and backup options precede remote receipt read only after journal checks',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),a=read('src/js/workspace-app.js'),s=read('src/js/components/collaboration-account.js');
+ const init=a.slice(a.indexOf('    async init()'),a.indexOf('    async init()')+4500);assert.ok(init.indexOf('await ReleaseGuard.verifyData')<init.indexOf('if(!ReleaseGuard.failed)void this.ensureCollaborationPanel()?.prepare'));assert.ok(init.indexOf('if(!ReleaseGuard.failed)void this.ensureCollaborationPanel()?.prepare')<init.indexOf('await this.storage.initialize()'));
+ const backup=s.slice(s.indexOf('    async #openBackup('),s.indexOf('    #stopAutomaticBackup('));assert.ok(backup.indexOf('SegmentedPublicationJournal.run')<backup.indexOf('if(this.#busy&&!this.#updateProfessionalPane())'));assert.ok(backup.indexOf('if(this.#busy&&!this.#updateProfessionalPane())')<backup.indexOf('await this.#loadReceiptPresentation()'));assert.ok(backup.includes('!b.v2Journal&&!b.v2JournalUnavailable'));
+});

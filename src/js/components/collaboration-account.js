@@ -2370,7 +2370,7 @@ class CollaborationAccountPanel{
     async #openWorkspace(org,service,after=null,period=null){
         const activityServices=this.#orgActivity?.org===org&&this.#orgActivity?.account===this.#client.state.accountId?this.#orgActivity.page??[]:[],currentService=this.#workspace?.org===org&&this.#workspace?.scope.accountId===this.#client.state.accountId?[this.#workspace.service]:[];
         if(this.#org?.id!==org.id||service.archived||![...this.#services,...(this.#servicePageData?.rows??[]),...activityServices,...currentService].some(s=>s.id===service.id&&s.role&&!s.archived)||!this.#client.state.accountId)throw coded('forbidden');
-        this.#treeInbox=false;this.#treeServicesOpen=true;/* Keep already verified organization activity for navigation back; writes still invalidate it. */this.#orgPane='services';this.#clearWorkspace();this.#view='spaces';
+        this.#treeInbox=false;this.#treeServicesOpen=true;this.#orgPane='services';this.#orgActivity=null;this.#warmSteps.delete('activity');this.#clearWorkspace();this.#view='spaces';
         // Immutable account/organization/service scope. Do not instantiate StorageManager or copy personal records.
         const scope=window.WorkspaceScope.organization(this.#client.state.accountId,org.id,service.id);
         const params={target_org:scope.organizationId,target_service:scope.serviceId};
@@ -2417,7 +2417,7 @@ class CollaborationAccountPanel{
         if(this.#backupCurrent(b)&&!b.v2Journal&&!b.v2JournalUnavailable){
             if(this.#backupAllowed(ctx,'restore')&&this.#backupAllowed(ctx,'export')){
                 b.receiptPage=this.#servicePane('backupReceipts');
-                if(!b.receiptPage)await this.#loadReceiptPresentation();
+                if(!b.receiptPage){if(this.#busy&&!this.#updateProfessionalPane())this.#render();await this.#loadReceiptPresentation();}
             }
             if(this.#backupCurrent(b))this.#rememberServicePane('backup',true);
         }else this.#servicePaneMemory.drop('backup');
