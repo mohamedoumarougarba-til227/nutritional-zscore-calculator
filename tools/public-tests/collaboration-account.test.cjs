@@ -874,7 +874,7 @@ test('R0.136 foreground drains speculative client reads before invoking the acti
 
 test('R0.137 both adjacent pages and safe professional tabs are scheduled in sequence with a foreground epoch fence',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('adjacent=[page+1,page-1].filter'));assert.ok(s.includes('epoch===this.#aheadEpoch&&!this.#busy'));assert.ok(s.includes("for(const key of ['activity','notifications','lots'])"));assert.ok(s.includes('await this.#warmScheduledNavigation(request,current)'));assert.ok(s.includes('while(current()&&(this.#warmFlight||this.#aheadFlight))'));assert.ok(s.includes('const latest=prefetched?ctx:await this.#freshContext()'));assert.ok(s.includes('this.#navigationAhead.start(request.key,request.current,()=>value)'));assert.ok(s.includes('canApplyReleaseUpdate(){return !this.#busy&&!this.#leaveRisk()'));});
 
-test('R0.138 foreground read feedback preserves controls and all visible paginators have independent guarded schedules',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('const finishPending=quiet||loadingHost?this.#pendingSurface(loadingHost,replacePane)'));assert.ok(s.includes('finally{finishPending();'));assert.ok(!s.includes('target.prepend(indicator)'));assert.ok(s.includes('target.append(indicator)'));assert.ok(s.includes('loadingHost:parent'));assert.ok(s.includes('this.#paginationTimers.add(timer)'));assert.ok(s.includes('this.#clearPaginationTimers();this.#aheadEpoch++'));assert.ok(s.includes("!connection?.saveData&&!['slow-2g','2g']"));assert.ok(s.includes('()=>[lotRaw]'));});
+test('R0.138 foreground read feedback preserves controls and all visible paginators have independent guarded schedules',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('const finishPending=silentPane?()=>{}:quiet||loadingHost?this.#pendingSurface(loadingHost,replacePane)'));assert.ok(s.includes('finally{finishPending();'));assert.ok(!s.includes('target.prepend(indicator)'));assert.ok(s.includes('target.append(indicator)'));assert.ok(s.includes('loadingHost:parent'));assert.ok(s.includes('this.#paginationTimers.add(timer)'));assert.ok(s.includes('this.#clearPaginationTimers();this.#aheadEpoch++'));assert.ok(s.includes("!connection?.saveData&&!['slow-2g','2g']"));assert.ok(s.includes('()=>[lotRaw]'));});
 
 test('R0.138 missing data is not advertised as an endless load and invalid lot responses are still rejected',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("this.#t('notLoadedYet'),'hint'"));assert.ok(s.includes('this.#lots=safeSharedLots(lotRaw,after)'));assert.ok(s.includes('if(this.#workspaceOpening)'));assert.ok(s.includes('if(!this.#canSpeculate()||this.#warmTimer'));});
 
@@ -1049,4 +1049,41 @@ test('R0.153 short cursor pages omit empty bars, and administrative table loadin
  assert.ok(s.includes("Math.abs(content.clientWidth-width)>1"));
  assert.ok(c.includes(" .collab-detail-host{scrollbar-gutter:stable}"));
  assert.ok(c.includes("[data-numbered-layout] > [data-numbered-rows]{box-sizing:border-box}"));
+});
+
+
+test('R0.155 service pane memory is scope-bound, fixed-expiry and excludes clinical and backup payloads',()=>{
+ const {ServicePaneMemory}=require('../../src/js/components/collaboration-account.js');
+ let now=1000;const cache=new ServicePaneMemory(()=>now),workspace={},other={},ctx={synthetic:true,permissions:{read_own:true}},value={rows:[]};
+ cache.put('lots',workspace,ctx,value);assert.equal(cache.get('lots',workspace,ctx),value);
+ now+=1000;assert.equal(cache.get('lots',workspace,ctx),value);
+ now+=29000;assert.equal(cache.get('lots',workspace,ctx),null);
+ cache.put('activity',workspace,ctx,value);assert.equal(cache.get('activity',other,ctx),null);
+ cache.put('notifications',workspace,ctx,value);assert.equal(cache.get('notifications',workspace,{...ctx,permissions:{read_own:false}}),null);
+ cache.put('contributions',workspace,ctx,value);assert.equal(cache.get('contributions',workspace,ctx),null);
+ cache.put('backup',workspace,ctx,{archive:'not allowed'});assert.equal(cache.get('backup',workspace,ctx),null);
+ cache.put('backup',workspace,ctx,true);assert.equal(cache.get('backup',workspace,ctx),true);cache.clear();assert.equal(cache.get('backup',workspace,ctx),null);
+});
+test('R0.155 warm professional tab rendering avoids remote navigation and preserves cold action checks',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const start=s.indexOf('const open=async (key,trigger)=>{'),end=s.indexOf('// Each professional destination',start),b=s.slice(start,end);
+ assert.ok(b.includes("const cached=!inLot?this.#servicePane(key):null"));
+ assert.ok(b.includes("if(cached&&key!=='backup')"));
+ assert.ok(b.indexOf('this.#updateProfessionalPane()')<b.indexOf('void this.#run('));
+ assert.ok(b.includes("serviceTab:!inLot,silentPane:cached===true"));
+ assert.ok(s.includes("if(!serviceTab)this.#servicePaneMemory.clear()"));
+ assert.ok(s.includes("if(this.#servicePane(key))return null"));
+ assert.ok(s.includes("this.#servicePaneMemory.clear();this.#servicePresentation="));
+ assert.ok(s.includes("document.addEventListener('visibilitychange',()=>{if(document.hidden)this.#servicePaneMemory.clear();})"));
+ assert.ok(s.includes("const ctx=reused?this.#workspaceContext:await this.#freshContext();"));
+ assert.ok(s.includes("SegmentedPublicationJournal.run(scope"));
+});
+test('R0.155 notification and backup presentation retains meaningful help and separates restore formats',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ const n=s.slice(s.indexOf('    #notificationsView(body){'),s.indexOf('    #updateProfessionalPane(){'));
+ const b=s.slice(s.indexOf('    #backupView(body){'),s.indexOf('    #serviceReadRequest('));
+ assert.ok(n.includes("collab-notification-filters"));assert.ok(n.includes("this.#iconButton(heading,'refresh','refresh'"));assert.ok(!n.includes("this.#info('notificationPaging')"));
+ assert.ok(b.includes("collab-backup-formats"));assert.ok(b.includes("backupStandardHelp"));assert.ok(!b.includes("this.#info('backupV2Unsupported')"));
+ assert.ok(b.includes("this.#prepareSegmentedRestore")===false);assert.ok(b.includes("this.#segmentedRestoreView(formats,b)"));
+ assert.ok(c.includes("grid-template-columns:repeat(2,minmax(0,1fr))"));
 });
