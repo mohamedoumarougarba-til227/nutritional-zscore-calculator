@@ -1,0 +1,79 @@
+name: Isolated collaboration qualification
+on:
+  push:
+    branches: ['feat/collab-clinical-editor-r0101', 'feat/collab-ui-ux-preview']
+    paths:
+      - '.github/workflows/collab-clinical-qualification.yml'
+      - '.github/qualification/collaboration-r0101-browser.mjs'
+      - 'src/js/components/collaboration-account.js'
+      - 'src/js/services/collaboration-client.js'
+      - 'src/css/workspace.css'
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+permissions:
+  contents: read
+concurrency:
+  group: collab-clinical-qualification
+  cancel-in-progress: true
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Isolated Supabase stack and candidate migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/zscore-member-r0101"
+          mkdir -p "$root"
+          npx --yes supabase@2.122.1 init --workdir "$root"
+          python - "$root/supabase/config.toml" <<'PY'
+          import sys,re,tomllib
+          from pathlib import Path
+          p=Path(sys.argv[1]);s=p.read_text()
+          section=r"(?ms)^\[auth\.mfa\.totp\]\s*\n(.*?)(?=^\[|\Z)"
+          def enabled(m):
+              block=m.group(0)
+              for key in ("enroll_enabled","verify_enabled"):
+                  block,count=re.subn(r"(?m)^\s*"+key+r"\s*=\s*(?:true|false)\s*$",key+" = true",block)
+                  if count!=1: raise RuntimeError("missing local MFA config "+key)
+              return block+"\n"
+          s,n=re.subn(section,enabled,s)
+          assert n==1 and all(tomllib.loads(s)["auth"]["mfa"]["totp"][k] for k in ("enroll_enabled","verify_enabled"))
+          s += '\n[auth.email.notification.mfa_factor_unenrolled]\nenabled = true\nsubject = "R0112 synthetic MFA removal"\n' if "[auth.email.notification.mfa_factor_unenrolled]" not in s else ""
+          s += '\n[auth.email.notification.mfa_factor_enrolled]\nenabled = true\nsubject = "R0112 synthetic MFA activation"\n' if "[auth.email.notification.mfa_factor_enrolled]" not in s else ""
+          assert tomllib.loads(s)["auth"]["email"]["notification"]["mfa_factor_enrolled"]["enabled"]
+          assert tomllib.loads(s)["auth"]["email"]["notification"]["mfa_factor_unenrolled"]["enabled"]
+          p.write_text(s)
+          PY
+          mkdir -p "$root/supabase/migrations"
+          cp -a supabase/migrations/. "$root/supabase/migrations/"
+          npx --yes supabase@2.122.1 start --workdir "$root"
+          npx --yes supabase@2.122.1 migration list --local --workdir "$root"
+      - name: Synthetic member, clinical, security, activity and workspace fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          db=supabase_db_zscore-member-r0101
+          docker inspect "$db" --format '{{.Name}}'
+          for fixture in membership_control clinical_authorization service_roster workspace_discovery service_activity_closed management_overview_local service_notification_state_local security_baseline invitation_boundary; do
+            echo "=== $fixture ==="
+            docker exec -i "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v zscore_local_fixture=true < "supabase/tests/$fixture.sql"
+          done
+          docker exec "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT synthetic_enabled FROM zscore_private.clinical_gate WHERE singleton) IS DISTINCT FROM false THEN RAISE EXCEPTION 'gate not closed'; END IF; END \$\$;"
+      - name: Real Chrome collaboration panel on isolated Auth and PostgREST
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          npx --yes supabase@2.122.1 status -o json --workdir "$RUNNER_TEMP/zscore-member-r0101" > "$RUNNER_TEMP/zscore-r0101-status.json"
+          node .github/qualification/collaboration-r0101-browser.mjs
+      - name: Stop isolated stack
+        if: always()
+        run: npx --yes supabase@2.122.1 stop --workdir "$RUNNER_TEMP/zscore-member-r0101" || true

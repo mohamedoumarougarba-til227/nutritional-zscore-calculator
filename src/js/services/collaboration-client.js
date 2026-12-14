@@ -2,19 +2,30 @@
 (()=>{
 // Transport adapter for the official Supabase JS SDK. Not loaded by the public UI until
 // the SDK bundle, its provenance, Auth configuration and browser tests are qualified.
-// No tokens/passwords in persistent storage, no service-role key, no auto sign-in.
+// Normal browser sessions may use dedicated SDK token storage. Recovery sessions remain ephemeral.
+// No password, OTP, clinical data or service-role key is written to that storage.
 const ZSCORE_COLLAB_URL='https://gvzblriartwetmjbrmid.supabase.co';
+const COLLAB_AUTH_STORAGE_KEY='zscore-collab-auth-v1';
+const COLLAB_AUTH_KEYS=Object.freeze([COLLAB_AUTH_STORAGE_KEY,COLLAB_AUTH_STORAGE_KEY+'-code-verifier',COLLAB_AUTH_STORAGE_KEY+'-user']);
+function scopedAuthStorage(backing){
+    let active=true,failed=false;const memory=new Map();
+    const allowed=key=>COLLAB_AUTH_KEYS.includes(key);
+    const read=key=>{if(!active||!allowed(key))return null;if(!failed)try{return backing.getItem(key);}catch{failed=true;}return memory.get(key)??null;};
+    const write=(key,value)=>{if(!active||!allowed(key))return;memory.set(key,value);if(!failed)try{backing.setItem(key,value);}catch{failed=true;}};
+    const remove=key=>{if(!active||!allowed(key))return;memory.delete(key);try{backing.removeItem(key);}catch{failed=true;}};
+    return {adapter:{getItem:read,setItem:write,removeItem:remove},close(preserve=false){if(!preserve)for(const key of COLLAB_AUTH_KEYS)remove(key);active=false;memory.clear();},resume(){active=true;failed=false;}};
+}
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const safeText=(v,max)=>typeof v==='string'&&v.length<=max&&v.trim().length>0;
 const emailValue=v=>typeof v==='string'&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
-const passwordValue=(v,min=12)=>typeof v==='string'&&v.length>=min&&v.length<=128;
+const passwordValue=(v,min=8)=>typeof v==='string'&&v.length>=min&&v.length<=128;
 const otpValue=v=>typeof v==='string'&&/^\d{6}$/.test(v);
 const emailOtpValue=v=>typeof v==='string'&&/^[0-9]{6,10}$/.test(v);
 const fail=code=>Object.assign(new Error(code),{code});
 const authError=e=>{
     const code=e?.code;
     if(['over_email_send_rate_limit','over_request_rate_limit','too_many_requests'].includes(code)||e?.status===429)return fail('rate_limited');
-    if(['invalid_credentials','email_not_confirmed','otp_expired','mfa_verification_failed','weak_password','reauthentication_needed'].includes(code))return fail(code);
+    if(['invalid_credentials','email_not_confirmed','otp_expired','mfa_verification_failed','weak_password','reauthentication_needed','reauthentication_not_valid'].includes(code))return fail(code);
     if(e?.name==='AuthRetryableFetchError'||e?.status===0)return fail('network_unavailable');
     return fail('authentication_failed');
 };
@@ -32,11 +43,31 @@ const rpcFields=Object.freeze({
     collab_list_my_services:{target_org:'uuid',after_id:'uuid?',page_size:'page100'},
     collab_create_organization:{org_name:'text150',profile_name:'text100',request_key:'uuid'},
     collab_create_service:{target_org:'uuid',service_name:'text150',request_key:'uuid'},
+    collab_create_service_described:{target_org:'uuid',service_name:'text150',description_text:'optionalText500',request_key:'uuid'},
+    collab_edit_service_metadata:{target_org:'uuid',target_service:'uuid',new_name:'text150',description_text:'optionalText500',expected_name:'text150',expected_description:'optionalText500'},
+    collab_rename_organization:{target_org:'uuid',new_name:'text150',expected_name:'text150'},
+    collab_service_catalog:{target_org:'uuid',after_id:'uuid?',page_size:'page100'},
+    collab_service_catalog_page:{target_org:'uuid',requested_page:'page2147483647'},
+    collab_set_service_archive:{target_org:'uuid',target_service:'uuid',archived:'boolean',expected_archived:'boolean'},
+    collab_member_assignment_page:{target_org:'uuid',target_user:'uuid',requested_page:'page2147483647'},
+    collab_member_edit_assignment_page_v2:{target_org:'uuid',target_user:'uuid',requested_page:'page2147483647'},
+    collab_member_edit_assignment_page:{target_org:'uuid',target_user:'uuid',requested_page:'page2147483647'},
+    collab_organization_history_page:{target_org:'uuid',history_kind:'historyKind',requested_page:'page2147483647'},
+    collab_apply_member_edit_v2:{target_org:'uuid',target_user:'uuid',expected_org_revision:'positiveRevision',org_change:'orgDraft?',changes:'draftAssignments',clinical_changes:'clinicalDraftChanges',assignment_reason:'text500?',request_key:'uuid'},
+    collab_apply_member_edit:{target_org:'uuid',target_user:'uuid',expected_org_revision:'positiveRevision',org_change:'orgDraft?',changes:'draftAssignments',assignment_reason:'text500?',request_key:'uuid'},
+    collab_change_service_members_batch:{target_org:'uuid',target_user:'uuid',changes:'assignmentChanges',reason:'text500',request_key:'uuid'},
+    collab_change_service_members_management_batch:{target_org:'uuid',target_user:'uuid',changes:'managementAssignmentChanges',reason:'text500',request_key:'uuid'},
+    collab_my_display_name:{},
+    collab_update_my_display_name:{new_name:'text100'},
+    collab_decline_invitation:{invitation_id:'uuid'},
+    collab_filtered_member_page:{target_org:'uuid',requested_page:'page2147483647',search_text:'optionalText254',filter_role:'directoryRole?',filter_status:'status?',filter_service:'uuid?'},
+    collab_member_management_page:{target_org:'uuid',requested_page:'page2147483647',search_text:'optionalText254',filter_role:'directoryRole?',filter_status:'status?',filter_service:'uuid?'},
     collab_create_invitation:{target_org:'uuid',target_service:'uuid?',recipient:'email',requested_org_role:'orgRole',requested_service_role:'serviceRole?',digest_hex:'hex',request_key:'uuid'},
     collab_accept_invitation:{invitation_id:'uuid',token_hex:'hex',profile_name:'text100'},
     collab_revoke_invitation:{target_org:'uuid',invitation_id:'uuid'},
     collab_list_invitations:{target_org:'uuid',after_id:'uuid?',page_size:'page100'},
     collab_change_org_member:{target_org:'uuid',target_user:'uuid',new_role:'orgRole',new_status:'status',expected_revision:'revision',reason:'text500',request_key:'uuid'},
+    collab_restore_org_member:{target_org:'uuid',target_user:'uuid',new_role:'orgRole',new_status:'restoreStatus',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_change_service_member:{target_org:'uuid',target_service:'uuid',target_user:'uuid',new_role:'serviceRole',new_status:'status',expected_revision:'revision',reason:'text500',request_key:'uuid'},
     collab_list_members:{target_org:'uuid',target_service:'uuid?',after_user:'uuid?',page_size:'page100'},
     collab_list_service_roster:{target_org:'uuid',target_service:'uuid',after_user:'uuid?',page_size:'page100'},
@@ -84,9 +115,16 @@ const rpcFields=Object.freeze({
     collab_service_activity:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_offset:'activityOffset',page_size:'page50'},
     collab_service_notification_feed:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',page_size:'page50'},
     collab_service_notification_page:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',page_size:'page50',after_kind:'notificationKind?',after_object:'uuid?',after_revision:'positiveRevision?'},
+    collab_service_notification_range:{target_org:'uuid',target_service:'uuid',from_date:'isoDate',to_date:'isoDate',page_size:'page50',after_kind:'notificationKind?',after_object:'uuid?',after_revision:'positiveRevision?'},
     collab_set_service_notification_read:{target_org:'uuid',target_service:'uuid',event_kind:'notificationKind',event_object:'uuid',event_revision:'positiveRevision',mark_read:'boolean'},
     collab_set_service_notification_preference:{target_org:'uuid',target_service:'uuid',only_unread:'boolean'},
     collab_my_pending_invitation_count:{},
+    collab_my_pending_invitation_details:{after_id:'uuid?',page_size:'page25'},
+    collab_member_directory:{target_org:'uuid',after_user:'uuid?',page_size:'page25'},
+    collab_member_directory_page:{target_org:'uuid',requested_page:'page2147483647'},
+    collab_invitation_numbered_page:{target_org:'uuid',requested_page:'page2147483647',history:'boolean'},
+    collab_invitation_recent_history_page:{target_org:'uuid',requested_page:'page2147483647'},
+    collab_find_ownership_candidate:{target_org:'uuid',recipient:'email'},
     collab_platform_is_admin:{},
     collab_organization_management_overview:{target_org:'uuid',from_date:'isoDate',to_date:'isoDate',after_id:'uuid?',page_size:'page50'},
     collab_platform_management_overview:{},
@@ -755,6 +793,22 @@ function safeServiceNotificationPage(value,scope,params,reviewAllowed){
     assert(unread_count>=value.items.filter(item=>!item.read).length,'invalid_response');
     return Object.freeze({...checked,only_unread,unread_count,items:Object.freeze(checked.items.map((item,i)=>Object.freeze({...item,read:value.items[i].read})))});
 }
+function safeServiceNotificationRange(value,scope,params,reviewAllowed){
+    const fields=['organization_id','service_id','account_id','from_date','to_date','read_state_from','truncated','items','pending_transfers','pending_contributions','only_unread','unread_count'];
+    assert(backupExact(value,fields)&&validISODate(params.to_date)&&value.to_date===params.to_date&&validISODate(value.read_state_from)&&typeof value.only_unread==='boolean'&&nonnegative(value.unread_count)&&Array.isArray(value.items),'invalid_response');
+    const {to_date,read_state_from,only_unread,unread_count,...old}=value;
+    const cutoff=Date.parse(read_state_from+'T00:00:00Z'),end=Date.parse(to_date+'T00:00:00Z')+86400000;
+    const items=value.items.map(item=>{
+        assert(backupExact(item,['kind','object_id','revision','created_at','read'])&&backupDate(item.created_at),'invalid_response');
+        const time=Date.parse(item.created_at);
+        assert(time<end&&(time<cutoff?item.read===null:typeof item.read==='boolean')&&(!only_unread||item.read===false),'invalid_response');
+        assert(!(item.kind===params.after_kind&&item.object_id===params.after_object&&item.revision===params.after_revision),'invalid_response');
+        const {read,...rest}=item;return rest;
+    });
+    const checked=safeServiceNotifications({...old,items},scope,params,reviewAllowed);
+    assert(unread_count>=value.items.filter(item=>item.read===false).length,'invalid_response');
+    return Object.freeze({...checked,to_date,read_state_from,only_unread,unread_count,items:Object.freeze(checked.items.map((item,i)=>Object.freeze({...item,read:value.items[i].read})))});
+}
 function safeRestoreReceiptRows(rows,scope,{target_request=null,after_request=null,page_size=20}={}){
     assert(Array.isArray(rows)&&Number.isSafeInteger(page_size)&&page_size>=1&&page_size<=50&&rows.length<=page_size&&(!target_request||rows.length<=1),'invalid_response');
     const seen=new Set();
@@ -807,6 +861,7 @@ async function transferSubmission(scope,lot,plan,requestKey){
 }
 function validateField(type,value){
     if(type.endsWith('?'))return value===null||validateField(type.slice(0,-1),value);
+    if(type.startsWith('optionalText'))return value===''||safeText(value,Number(type.slice(12)));
     if(type.startsWith('text'))return safeText(value,Number(type.slice(4)));
     if(type.startsWith('page'))return Number.isInteger(value)&&value>=1&&value<=Number(type.slice(4));
     switch(type){
@@ -829,6 +884,14 @@ function validateField(type,value){
     case 'transferOrdinals':return Array.isArray(value)&&value.length<=25&&value.every(v=>Number.isInteger(v)&&v>=1&&v<=25)&&new Set(value).size===value.length;
     case 'evidenceText':return evidenceTextShape(value);
     case 'quota':return Number.isInteger(value)&&value>=1&&value<=10000;
+    case 'restoreStatus':return ['active','suspended'].includes(value);
+    case 'historyKind':return ['invitations','members','assignments'].includes(value);
+    case 'orgDraft':return value&&Object.keys(value).length===3&&validateField('orgRole',value.role)&&validateField('status',value.status)&&validateField('text500',value.reason);
+    case 'clinicalDraftChanges':return Array.isArray(value)&&value.length<=25&&new Set(value.map(v=>v?.service_id?.toLowerCase?.())).size===value.length&&value.every(v=>v&&Object.keys(v).length===4&&uuid(v.service_id)&&validateField('revision',v.expected_service_revision)&&validateField('revision',v.expected_revision)&&validateField('permissions',v.permissions)&&(!(v.permissions.review||v.permissions.export||v.permissions.restore)||v.permissions.read_all));
+    case 'draftAssignments':return Array.isArray(value)&&(value.length===0||validateField('managementAssignmentChanges',value));
+    case 'managementAssignmentChanges':return Array.isArray(value)&&value.length>=1&&value.length<=25&&new Set(value.map(v=>v?.service_id?.toLowerCase?.())).size===value.length&&value.every(v=>v&&Object.keys(v).length===4&&uuid(v.service_id)&&['reader','contributor','manager'].includes(v.role)&&['active','suspended','revoked'].includes(v.status)&&Number.isSafeInteger(v.expected_revision)&&v.expected_revision>=0&&(v.expected_revision>0||v.status==='active'));
+    case 'assignmentChanges':return Array.isArray(value)&&value.length>=1&&value.length<=25&&new Set(value.map(v=>v?.service_id)).size===value.length&&value.every(v=>v&&Object.keys(v).length===4&&uuid(v.service_id)&&['reader','contributor','manager'].includes(v.role)&&['active','suspended'].includes(v.status)&&Number.isSafeInteger(v.expected_revision)&&v.expected_revision>=0);
+    case 'directoryRole':return ['owner','admin','member'].includes(value);
     case 'orgRole':return ['admin','member'].includes(value);
     case 'serviceRole':return ['manager','contributor','reader'].includes(value);
     case 'status':return ['active','suspended','revoked'].includes(value);
@@ -842,7 +905,8 @@ function validatedRpc(name,args){
     assert(args!==null&&typeof args==='object'&&!Array.isArray(args));
     const spec=rpcFields[name],keys=Object.keys(spec);
     assert(Object.keys(args).length===keys.length&&keys.every(k=>Object.hasOwn(args,k)&&validateField(spec[k],args[k])));
-    if(name==='collab_service_notification_page')assert([args.after_kind,args.after_object,args.after_revision].every(v=>v===null)||[args.after_kind,args.after_object,args.after_revision].every(v=>v!==null));
+    if(name==='collab_service_notification_page'||name==='collab_service_notification_range')assert([args.after_kind,args.after_object,args.after_revision].every(v=>v===null)||[args.after_kind,args.after_object,args.after_revision].every(v=>v!==null));
+    if(name==='collab_service_notification_range'){const days=(Date.parse(args.to_date)-Date.parse(args.from_date))/86400000;assert(days>=0&&days<366);}
     if(name==='collab_service_restore_receipts')assert(args.target_request===null||args.after_request===null);
     if(name==='collab_service_activity'||name==='collab_service_activity_detail'||name==='collab_organization_management_overview'){const days=(Date.parse(args.to_date)-Date.parse(args.from_date))/86400000;assert(days>0&&days<=366);}
     if(name==='collab_change_shared_contribution'||name==='collab_change_shared_contribution_in_lot'){
@@ -854,8 +918,10 @@ function validatedRpc(name,args){
         assert(create?args.expected_revision===0&&args.subject_key!==null&&args.visit_key!==null&&args.reason===null:args.expected_revision>=1&&args.subject_key===null&&args.visit_key===null&&args.reason!==null);
         exactEvidence(args.observation,args.evidence_text);
     }
+    if(name==='collab_apply_member_edit'){assert(args.org_change!==null||args.changes.length>0);assert(args.changes.length>0?args.assignment_reason!==null:args.assignment_reason===null);if(args.org_change&&args.changes.length&&args.org_change.status!=='active')assert(args.changes.every(v=>v.status==='suspended'||v.status==='revoked'));}
+    if(name==='collab_apply_member_edit_v2'){assert(args.org_change!==null||args.changes.length>0||args.clinical_changes.length>0);assert(args.changes.length||args.clinical_changes.length?args.assignment_reason!==null:args.assignment_reason===null);if(args.org_change&&args.org_change.status!=='active'){assert(args.clinical_changes.length===0&&args.changes.every(v=>v.status==='suspended'||v.status==='revoked'));}for(const item of args.clinical_changes){const change=args.changes.find(v=>v.service_id.toLowerCase()===item.service_id.toLowerCase());if(change)assert(change.status==='active'&&change.expected_revision===item.expected_service_revision);else assert(item.expected_service_revision>0);}}
     // Snapshot caller-owned observations, transfer items and permissions before any await.
-    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):spec[k]==='transferItems'?args[k].map(item=>({subject_key:item.subject_key,visit_key:item.visit_key,observation:{...item.observation}})):spec[k]==='transferOrdinals'?[...args[k]].sort((a,b)=>a-b):spec[k]==='serviceSegment'?{...args[k],counts:args[k].counts===null?null:{...args[k].counts}}:args[k]]));
+    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):spec[k]==='transferItems'?args[k].map(item=>({subject_key:item.subject_key,visit_key:item.visit_key,observation:{...item.observation}})):spec[k]==='clinicalDraftChanges'?args[k].map(v=>({...v,permissions:{...v.permissions}})):spec[k]==='draftAssignments'?args[k].map(v=>({...v})):spec[k]==='orgDraft?'&&args[k]!==null?{...args[k]}:spec[k]==='transferOrdinals'?[...args[k]].sort((a,b)=>a-b):spec[k]==='serviceSegment'?{...args[k],counts:args[k].counts===null?null:{...args[k].counts}}:args[k]]));
 }
 // A recovery capsule is NOT a service backup or a personal archive.
 // Initially only create operations are supported: the create RPC binds the lot
@@ -1155,21 +1221,50 @@ class DurableClinicalQueue {
 }
 
 class CollaborationClient {
-    #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;
-    constructor({createClient,publishableKey}={}){
+    #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;#accountEmail=null;#emailSnapshot=null;#storage=null;#authStore=null;#idleSdk=null;#idleStore=null;
+    constructor({createClient,publishableKey,authStorage=null}={}){
         assert(typeof createClient==='function','sdk_unavailable');
         assert(typeof publishableKey==='string'&&/^sb_publishable_[A-Za-z0-9_-]{16,256}$/.test(publishableKey),'invalid_public_key');
         this.#factory=createClient;this.#key=publishableKey;
+        this.#storage=authStorage&&['getItem','setItem','removeItem'].every(k=>typeof authStorage[k]==='function')?authStorage:null;
     }
     get state(){return this.#state;}
+    get accountEmail(){return this.#state.accountId?this.#accountEmail:null;}
+    get emailContextSnapshot(){return this.#state.phase==='ready'&&this.#emailSnapshot?.accountId===this.#state.accountId?this.#emailSnapshot:null;}
     #set(phase,accountId=null,aal=null){this.#state=Object.freeze({phase,accountId,aal});return this.#state;}
-    #client(){
-        if(!this.#sdk)this.#sdk=this.#factory(ZSCORE_COLLAB_URL,this.#key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,flowType:'pkce'}});
+    get hasStoredSession(){try{return !!this.#storage?.getItem(COLLAB_AUTH_STORAGE_KEY);}catch{return false;}}
+    #client(persistent=false){
+        if(!this.#sdk){
+            const persist=Boolean(persistent&&this.#storage);
+            if(persist&&this.#idleSdk){this.#sdk=this.#idleSdk;this.#authStore=this.#idleStore;this.#idleSdk=null;this.#idleStore=null;this.#authStore.resume();return this.#sdk;}
+            this.#authStore=persist?scopedAuthStorage(this.#storage):null;
+            const auth={persistSession:persist,autoRefreshToken:persist,detectSessionInUrl:false,flowType:'pkce'};
+            if(persist){auth.storageKey=COLLAB_AUTH_STORAGE_KEY;auth.storage=this.#authStore.adapter;}
+            this.#sdk=this.#factory(ZSCORE_COLLAB_URL,this.#key,{auth});
+        }
         return this.#sdk;
     }
-    #discard(){
-        const sdk=this.#sdk;this.#sdk=null;this.#recovery=false;this.#enrollment=null;this.#set('signed_out');
-        try{sdk?.auth?.stopAutoRefresh?.();}catch(_){/* No persisted session to clear. */}
+    #clearSavedSession(){if(this.#storage)for(const key of COLLAB_AUTH_KEYS)try{this.#storage.removeItem(key);}catch{}}
+    #discard({preserveStored=false,reuseConfirmed=false}={}){
+        const sdk=this.#sdk,store=this.#authStore;this.#sdk=null;this.#authStore=null;this.#recovery=false;this.#enrollment=null;this.#accountEmail=null;this.#emailSnapshot=null;this.#set('signed_out');
+        store?.close(preserveStored);
+        if(reuseConfirmed&&sdk&&store&&!this.#idleSdk){this.#idleSdk=sdk;this.#idleStore=store;return;}
+        try{const cleanup=typeof sdk?.auth?.dispose==='function'?sdk.auth.dispose():sdk?.auth?.stopAutoRefresh?.();Promise.resolve(cleanup).catch(()=>{});}catch{}
+    }
+    async restoreSession(){
+        return this.#exclusive(async()=>{
+            this.#signedOut();
+            if(!this.hasStoredSession)return this.#state;
+            const sdk=this.#client(true);
+            try{
+                const stored=await this.#timed('auth.restore.getSession',()=>this.#authResult(sdk.auth.getSession()));
+                if(!stored?.session){this.#discard();return this.#state;}
+                // The local record is never proof of identity. Refresh also checks revocation.
+                const refreshed=await this.#timed('auth.restore.refreshSession',()=>this.#authResult(sdk.auth.refreshSession()));
+                assert(refreshed?.session,'unverified_session');
+                return await this.#inspect();
+            }catch(e){this.#discard({preserveStored:e?.code==='network_unavailable'||e?.code==='rate_limited'});throw e;}
+        });
     }
     async #exclusive(fn){
         assert(!this.#busy,'operation_in_progress');
@@ -1181,15 +1276,27 @@ class CollaborationClient {
         if(result?.error)throw authError(result.error);
         assert(result&&Object.hasOwn(result,'data'),'authentication_failed');return result.data;
     }
+    async #hasVerifiedFactor(sdk){
+        const factors=await this.#authResult(sdk.auth.mfa.listFactors());
+        const all=factors?.all??factors?.totp;
+        assert(Array.isArray(all),'invalid_response');
+        return all.some(f=>f?.status==='verified');
+    }
+    async #timed(label,fn){const start=globalThis.ZScorePerformanceAudit===true?performance.now():null;try{return await fn();}finally{if(start!==null)try{console.debug('[ZScore perf]',label,Math.round(performance.now()-start));}catch(_){}}}
     async #inspect(){
         const sdk=this.#client();
         try{
-            const {user}=await this.#authResult(sdk.auth.getUser());
+            const {user}=await this.#timed('auth.getUser',()=>this.#authResult(sdk.auth.getUser()));
             assert(uuid(user?.id)&&user.email_confirmed_at&&!user.is_anonymous,'unverified_session');
-            const aal=await this.#authResult(sdk.auth.mfa.getAuthenticatorAssuranceLevel());
+            assert(!this.#state.accountId||this.#state.accountId===user.id,'unverified_session');
+            const aal=await this.#timed('auth.assurance',()=>this.#authResult(sdk.auth.mfa.getAuthenticatorAssuranceLevel()));
             assert(['aal1','aal2'].includes(aal?.currentLevel),'unverified_session');
-            return this.#set(this.#recovery?'recovery':aal.currentLevel==='aal2'?'ready':'mfa_required',user.id,aal.currentLevel);
-        }catch(e){this.#discard();throw e;}
+            const needsFactor=aal.currentLevel==='aal1'&&await this.#timed('auth.factors',()=>this.#hasVerifiedFactor(sdk));
+            this.#accountEmail=emailValue(user.email)?user.email:null;
+            const pending=typeof user.new_email==='string'&&user.new_email!==''?user.new_email:null;
+            this.#emailSnapshot=this.#accountEmail&&(pending===null||emailValue(pending))?Object.freeze({accountId:user.id,current:this.#accountEmail,pending}):null;
+            return this.#set(this.#recovery?'recovery':needsFactor?'mfa_required':'ready',user.id,aal.currentLevel);
+        }catch(e){this.#discard({preserveStored:e?.code==='network_unavailable'||e?.code==='rate_limited'});throw e;}
     }
     #signedOut(){assert(this.#state.phase==='signed_out','sign_out_first');}
     async signUp(email,password,language='fr'){
@@ -1209,7 +1316,7 @@ class CollaborationClient {
         assert(emailValue(email)&&passwordValue(password,1));
         return this.#exclusive(async()=>{
             this.#signedOut();
-            try{await this.#authResult(this.#client().auth.signInWithPassword({email:email.trim(),password}));return await this.#inspect();}
+            try{await this.#authResult(this.#client(true).auth.signInWithPassword({email:email.trim(),password}));return await this.#inspect();}
             catch(e){this.#discard();throw e;}
         });
     }
@@ -1217,6 +1324,7 @@ class CollaborationClient {
         assert(emailValue(email));
         return this.#exclusive(async()=>{
             this.#signedOut();
+            this.#clearSavedSession();
             try{await this.#authResult(this.#client().auth.resetPasswordForEmail(email.trim()));return {phase:'check_email'};}
             finally{this.#discard();}
         });
@@ -1226,8 +1334,10 @@ class CollaborationClient {
         return this.#exclusive(async()=>{
             this.#signedOut();
             try{
-                await this.#authResult(this.#client().auth.verifyOtp({email:email.trim(),token:code,type:purpose==='signup'?'email':'recovery'}));
-                this.#recovery=purpose==='recovery';return await this.#inspect();
+                this.#recovery=purpose==='recovery';
+                if(this.#recovery)this.#clearSavedSession();
+                await this.#authResult(this.#client(!this.#recovery).auth.verifyOtp({email:email.trim(),token:code,type:purpose==='signup'?'email':'recovery'}));
+                return await this.#inspect();
             }catch(e){this.#discard();throw e;}
         });
     }
@@ -1252,19 +1362,60 @@ class CollaborationClient {
             await this.#inspect();
             assert(!this.#enrollment,'enrollment_in_progress');
             const sdk=this.#client(),existing=await this.#authResult(sdk.auth.mfa.listFactors());
-            assert(!(existing?.totp||[]).some(f=>f.status==='verified')||this.#state.aal==='aal2','mfa_required');
-            const result=await this.#authResult(sdk.auth.mfa.enroll({factorType:'totp',friendlyName:'Z-Score Niger'}));
+            assert(Array.isArray(existing?.all??existing?.totp),'invalid_response');
+            assert(!(existing.all??existing.totp).some(f=>f?.status==='verified')||this.#state.aal==='aal2','mfa_required');
+            const result=await this.#authResult(sdk.auth.mfa.enroll({factorType:'totp',friendlyName:(existing.all??existing.totp).some(f=>f?.status==='verified')?'Z-Score Niger '+crypto.randomUUID().slice(0,8):'Z-Score Niger'}));
             assert(uuid(result?.id)&&typeof result?.totp?.secret==='string'&&/^[A-Z2-7]{16,128}$/i.test(result.totp.secret),'invalid_factor');
             this.#enrollment=result.id;
-            // Return only the manual secret; the UI must never inject provider SVG or HTML.
-            return {id:result.id,secret:result.totp.secret};
+            // SVGo may prepend XML declarations and generator comments. Keep only the
+            // SVG image, encoded locally; never inject it as markup or request a remote QR.
+            const value=result.totp.qr_code;let qr=null;
+            if(typeof value==='string'&&value.length<=1048576){
+                let svg=value.trim();const prefix=/^data:image\/svg\+xml(?:;utf-8|;charset=utf-8)?,/i;
+                if(prefix.test(svg)){svg=svg.replace(prefix,'').trim();if(!svg.startsWith('<'))try{svg=decodeURIComponent(svg);}catch{svg='';}}
+                svg=svg.replace(/^\uFEFF/,'').trim();
+                // Strip ordinary XML preamble, generator comments and the SVG 1.x external DTD.
+                svg=svg.replace(/^(?:(?:<\?xml[^?]*\?>|<!--[\s\S]*?-->|<!DOCTYPE\s+svg\s+PUBLIC\s+"[^"]*"\s+"[^"]*"\s*>|<!DOCTYPE\s+svg\s+SYSTEM\s+"[^"]*"\s*>)\s*)+/i,'');
+                if(/^<svg\b/i.test(svg)&&/<\/svg>\s*$/i.test(svg)&&!/<!(?:DOCTYPE|ENTITY)\b/i.test(svg))qr='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+            }
+            return {id:result.id,secret:result.totp.secret,...(qr?{qr}:{})};
+        });
+    }
+    async removeVerifiedTotp(targetFactor,proofFactor,code){
+        assert(uuid(targetFactor)&&uuid(proofFactor)&&otpValue(code));
+        return this.#exclusive(async()=>{
+            assert(this.#state.phase==='ready'&&this.#state.aal==='aal2'&&!this.#enrollment,'mfa_required');
+            const account=this.#state.accountId,sdk=this.#client();await this.#inspect();assert(this.#state.accountId===account&&this.#state.aal==='aal2','mfa_required');
+            const before=await this.#authResult(sdk.auth.mfa.listFactors()),verified=(before?.totp??[]).filter(f=>f.status==='verified');
+            assert(verified.some(f=>f.id===targetFactor)&&verified.some(f=>f.id===proofFactor),'invalid_factor');
+            const challenge=await this.#authResult(sdk.auth.mfa.challenge({factorId:proofFactor}));assert(uuid(challenge?.id),'invalid_factor');
+            await this.#authResult(sdk.auth.mfa.verify({factorId:proofFactor,challengeId:challenge.id,code}));
+            await this.#inspect();assert(this.#state.accountId===account&&this.#state.aal==='aal2','mfa_required');
+            await this.#authResult(sdk.auth.mfa.unenroll({factorId:targetFactor}));
+            // Force fresh authentication after a security-factor change; never retain stale AAL claims.
+            let confirmed=false;try{const result=await sdk.auth.signOut({scope:'global'});if(result?.error)throw fail('remote_signout_unconfirmed');confirmed=true;}
+            finally{this.#clearSavedSession();this.#discard({reuseConfirmed:confirmed});}
+            return {phase:'signed_out'};
         });
     }
     async cancelEnrollment(){
         return this.#exclusive(async()=>{
             assert(this.#enrollment&&this.#state.accountId,'no_enrollment');
+            const account=this.#state.accountId,factorId=this.#enrollment;
             await this.#inspect();
-            await this.#authResult(this.#client().auth.mfa.unenroll({factorId:this.#enrollment}));this.#enrollment=null;
+            assert(this.#state.accountId===account&&this.#enrollment===factorId&&!this.#recovery,'invalid_factor');
+            const sdk=this.#client();
+            const reply=await sdk.rpc('collab_cancel_unverified_totp',{target_factor:factorId});
+            if(reply?.error)throw rpcError(reply.error);
+            if(reply?.data==='challenged'){
+                // Preserve the existing supported Auth path after a challenge has been issued.
+                // Never silently delete a challenged factor from the managed Auth schema:
+                // an in-flight verification could still reference it.
+                const factors=await this.#authResult(sdk.auth.mfa.listFactors());
+                assert((factors?.all??[]).some(f=>f.id===factorId&&f.status==='unverified'&&f.factor_type==='totp'),'invalid_factor');
+                await this.#authResult(sdk.auth.mfa.unenroll({factorId}));
+            }else assert(reply?.data==='cancelled','invalid_response');
+            this.#enrollment=null;
         });
     }
     async verifyTotp(factorId,code){
@@ -1288,11 +1439,7 @@ class CollaborationClient {
         assert(this.#state.phase==='ready'&&account&&!this.#recovery,'mfa_required');
         await this.#inspect();
         assert(this.#state.phase==='ready'&&this.#state.accountId===account,'mfa_required');
-        const {user}=await this.#authResult(this.#client().auth.getUser());
-        assert(user?.id===account&&user.email_confirmed_at&&emailValue(user.email)&&!user.is_anonymous,'unverified_session');
-        const pending=typeof user.new_email==='string'&&user.new_email!==''?user.new_email:null;
-        assert(pending===null||emailValue(pending),'invalid_response');
-        return Object.freeze({accountId:account,current:user.email,pending});
+        const snapshot=this.emailContextSnapshot;assert(snapshot?.accountId===account,'unverified_session');return snapshot;
     }
     async emailChangeContext(){return this.#exclusive(()=>this.#emailChangeUser());}
     async requestEmailChange(newEmail){
@@ -1305,6 +1452,21 @@ class CollaborationClient {
             await this.#authResult(this.#client().auth.updateUser({email:next}));
             const after=await this.#emailChangeUser();
             assert(after.accountId===before.accountId&&after.current===before.current&&after.pending?.toLowerCase()===next.toLowerCase(),'email_change_uncertain');
+            return after;
+        });
+    }
+    async cancelEmailChange(expected){
+        assert(expected&&uuid(expected.accountId)&&emailValue(expected.current)&&emailValue(expected.pending));
+        return this.#exclusive(async()=>{
+            const before=await this.#emailChangeUser();
+            assert(before.accountId===expected.accountId&&before.current===expected.current&&before.pending===expected.pending,'email_change_uncertain');
+            let response;
+            try{response=await this.#client().rpc('collab_cancel_my_email_change',{expected_current:before.current,expected_pending:before.pending});}
+            catch(_){throw fail('email_change_uncertain');}
+            if(response?.error){if(response.error.code==='40001')throw fail('email_change_uncertain');throw rpcError(response.error);}
+            assert(response?.data===true,'email_change_uncertain');
+            const after=await this.#emailChangeUser();
+            assert(after.accountId===before.accountId&&after.current===before.current&&after.pending===null,'email_change_uncertain');
             return after;
         });
     }
@@ -1340,8 +1502,7 @@ class CollaborationClient {
         return this.#exclusive(async()=>{
             assert(this.#state.accountId,'sign_in_required');await this.#inspect();
             const sdk=this.#client();
-            const factors=await this.#authResult(sdk.auth.mfa.listFactors());
-            if(!this.#recovery||(factors?.totp||[]).some(f=>f.status==='verified'))assert(this.#state.aal==='aal2','mfa_required');
+            if(await this.#hasVerifiedFactor(sdk))assert(this.#state.aal==='aal2','mfa_required');
             const params={password};if(nonce!==null)params.nonce=nonce;
             await this.#authResult(sdk.auth.updateUser(params));
             try{const r=await sdk.auth.signOut({scope:'global'});if(r?.error)throw fail('remote_signout_unconfirmed');}
@@ -1352,17 +1513,90 @@ class CollaborationClient {
     }
     async requestReauthentication(){
         return this.#exclusive(async()=>{
-            assert(this.#state.phase==='ready','mfa_required');await this.#inspect();assert(this.#state.phase==='ready','mfa_required');
-            await this.#authResult(this.#client().auth.reauthenticate());return {phase:'check_email'};
+            assert(this.#state.accountId,'sign_in_required');await this.#inspect();
+            const sdk=this.#client();
+            if(await this.#hasVerifiedFactor(sdk))assert(this.#state.aal==='aal2','mfa_required');
+            await this.#authResult(sdk.auth.reauthenticate());return {phase:'check_email'};
         });
     }
     async signOut({allDevices=false}={}){
         assert(typeof allDevices==='boolean');
         return this.#exclusive(async()=>{
             const sdk=this.#sdk;
-            try{if(sdk){const r=await sdk.auth.signOut({scope:allDevices?'global':'local'});if(r?.error)throw fail('remote_signout_unconfirmed');}return {phase:'signed_out'};}
+            let confirmed=false;
+            try{if(sdk){const r=await sdk.auth.signOut({scope:allDevices?'global':'local'});if(r?.error)throw fail('remote_signout_unconfirmed');confirmed=true;}return {phase:'signed_out'};}
             catch(_){throw fail('remote_signout_unconfirmed');}
-            finally{this.#discard();}
+            finally{this.#clearSavedSession();this.#discard({reuseConfirmed:confirmed});}
+        });
+    }
+    async rpcReadGroup(reads,{signal}={}){
+        // Only dashboard metadata and scoped event aggregates, never patient records, backup or writes. One fresh provider identity check for this bounded group.
+        // Each RPC still independently enforces session, role and organization authorization in PostgreSQL.
+        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page','collab_member_management_page','collab_list_ownership_offers','collab_organization_management_overview','collab_my_display_name','collab_service_activity','collab_service_activity_detail','collab_service_notification_page','collab_service_notification_range','collab_list_shared_lots']);
+        assert(Array.isArray(reads)&&reads.length>0&&reads.length<=3&&reads.every(r=>Array.isArray(r)&&r.length===2&&allowed.has(r[0])),'unsupported_operation');
+        const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]);
+        return this.#exclusive(async()=>{
+            signal?.throwIfAborted();
+            assert(this.#state.phase==='ready','mfa_required');
+            const account=this.#state.accountId,state=await this.#inspect();
+            assert(state.accountId===account&&state.phase==='ready','mfa_required');
+            signal?.throwIfAborted();
+            const sdk=this.#client();
+            const results=await Promise.allSettled(requests.map(async([name,payload])=>{
+                let result;
+                try{
+                    result=await this.#timed('rpc.'+name,()=>{
+                        const read=sdk.rpc(name,payload);
+                        return signal?read.abortSignal(signal):read;
+                    });
+                }catch{signal?.throwIfAborted();throw fail('request_failed');}
+                if(result?.error)throw rpcError(result.error);
+                assert(result&&Object.hasOwn(result,'data'),'request_failed');return result.data;
+            }));
+            signal?.throwIfAborted();
+            const rejected=results.find(r=>r.status==='rejected');if(rejected)throw rejected.reason;
+            assert(this.#state.accountId===account&&this.#state.phase==='ready','mfa_required');
+            return results.map(r=>r.value);
+        });
+    }
+    async sendInvitationEmail(invitationId,tokenHex,language){
+        assert(uuid(invitationId)&&typeof tokenHex==='string'&&/^[0-9a-f]{64}$/.test(tokenHex)&&['fr','en','ar'].includes(language));
+        return this.#exclusive(async()=>{
+            assert(this.#state.phase==='ready','mfa_required');
+            const account=this.#state.accountId,state=await this.#inspect();
+            assert(state.accountId===account&&state.phase==='ready','mfa_required');
+            // A verified account plus its current SDK session supplies the explicit bearer.
+            // One direct request: never replay a business invitation after a transport error.
+            const {session}=await this.#authResult(this.#client().auth.getSession());
+            assert(session?.user?.id===account&&typeof session.access_token==='string'&&session.access_token.length>0,'unverified_session');
+            let response;
+            try{response=await fetch(ZSCORE_COLLAB_URL+'/functions/v1/collaboration-invitation-email',{
+                method:'POST',headers:{apikey:this.#key,authorization:'Bearer '+session.access_token,'content-type':'application/json'},
+                body:JSON.stringify({invitation_id:invitationId,token_hex:tokenHex,preferred_language:language}),
+                cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(50000)
+            });}
+            catch{console.warn('Z-Score invitation email: transport failure');return 'unknown';}
+            assert(this.#state.accountId===account&&this.#state.phase==='ready','mfa_required');
+            if(!response.ok){console.warn('Z-Score invitation email: HTTP '+response.status);return [401,403].includes(response.status)?'forbidden':'unknown';}
+            let data;try{data=await response.json();}catch{console.warn('Z-Score invitation email: invalid response');return 'unknown';}
+            const status=data?.status;
+            return ['sent','failed','unknown','unavailable','forbidden','rate_limited'].includes(status)?status:'unknown';
+        });
+    }
+    async sendOwnershipEmail(offerId,event,language){
+        assert(uuid(offerId)&&['offered','accepted','cancelled'].includes(event)&&['fr','en','ar'].includes(language));
+        return this.#exclusive(async()=>{
+            assert(this.#state.phase==='ready','mfa_required');
+            const account=this.#state.accountId,state=await this.#inspect();
+            assert(state.accountId===account&&state.phase==='ready','mfa_required');
+            const {session}=await this.#authResult(this.#client().auth.getSession());
+            assert(session?.user?.id===account&&typeof session.access_token==='string'&&session.access_token.length>0,'unverified_session');
+            let response;
+            try{response=await fetch(ZSCORE_COLLAB_URL+'/functions/v1/collaboration-ownership-email',{method:'POST',headers:{apikey:this.#key,authorization:'Bearer '+session.access_token,'content-type':'application/json'},body:JSON.stringify({offer_id:offerId,event_name:event,preferred_language:language}),cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(55000)});}catch{return 'unknown';}
+            assert(this.#state.accountId===account&&this.#state.phase==='ready','mfa_required');
+            if(!response.ok)return [401,403].includes(response.status)?'forbidden':'unknown';
+            let data;try{data=await response.json();}catch{return 'unknown';}
+            return ['sent','failed','unknown','unavailable','forbidden','rate_limited'].includes(data?.status)?data.status:'unknown';
         });
     }
     async rpc(name,args={}){
@@ -1373,14 +1607,14 @@ class CollaborationClient {
             if(name==='collab_write_evidenced_observation')assert(await scientificDigest(payload.evidence_text)===payload.evidence_digest);
             const state=await this.#inspect();
             assert(state.accountId===account&&state.phase==='ready','mfa_required');
-            let result;try{result=await this.#client().rpc(name,payload);}catch(_){throw fail('request_failed');}
+            let result;try{result=await this.#timed('rpc.'+name,()=>this.#client().rpc(name,payload));}catch(_){throw fail('request_failed');}
             if(result?.error)throw rpcError(result.error);
             assert(result&&Object.hasOwn(result,'data'),'request_failed');
             return result.data;
         });
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage});}
+if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage,safeServiceNotificationRange};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage,safeServiceNotificationRange});}
 
 })();

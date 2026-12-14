@@ -446,15 +446,22 @@ test('equivalent measurement units do not create a new version but a changed qua
     assert.equal(store.records.sessions.length,2);
 });
 
-test('update notices dismiss without removing update or retry actions from Settings',()=>{
- const app=Object.assign(Object.create(WorkspaceApp.prototype),{translations,prefs:{language:'fr',theme:'light',growthProfile:'who'},updateError:'updateFailedHelp',offlineRegistration:{waiting:{}}});
- const old=global.document;global.document={getElementById:()=>null};
- try{
-  assert.ok(app.updateHTML().includes('dismiss-update-notice'));assert.ok(app.updateHTML().includes('update-toast'));
-  app.dismissUpdateNotice();assert.equal(app.updateHTML(),'');assert.equal(app.updateError,'updateFailedHelp');assert.ok(app.offlineRegistration.waiting);
-  assert.ok(app.settingsHTML().includes('data-action="apply-update"'));assert.ok(app.settingsHTML().includes('data-action="check-update"'));
-  app.updateError=null;assert.ok(app.updateHTML().includes(translations.fr.updateReady));
- }finally{global.document=old;}
+test('detected updates are persistent, non-dismissible and keep Settings actions in all languages',()=>{
+ const app=Object.assign(Object.create(WorkspaceApp.prototype),{translations,prefs:{language:'fr',theme:'light',growthProfile:'who'},pendingUpdate:{severity:'normal'}});
+ for(const language of ['fr','en','ar']){
+  app.prefs.language=language;assert.ok(app.updateHTML().includes(translations[language].updateDetected));assert.ok(!app.updateHTML().includes('dismiss-update-notice'));assert.ok(app.updateHTML().includes('update-toast'));
+  app.offlineRegistration={active:{},installing:{state:'installing'}};assert.ok(app.updateHTML().includes(translations[language].updateDownloading));
+  app.offlineRegistration={waiting:{}};assert.ok(app.updateHTML().includes(translations[language].updateReady));assert.ok(app.settingsHTML().includes('data-action="apply-update"'));
+  app.updateError='updateFailedHelp';assert.ok(app.updateHTML().includes(translations[language].updateFailed));assert.ok(app.settingsHTML().includes('data-action="check-update"'));
+  app.updateError=null;app.offlineRegistration=null;
+ }
+});
+test('pending release metadata survives restart and is removed only for the loaded target revision',t=>{
+ const oldDoc=global.document,oldStorage=global.localStorage,values=new Map(),from='a'.repeat(64),target='b'.repeat(64);let current=from;
+ global.document={querySelector:()=>({content:current})};global.localStorage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ t.after(()=>{global.document=oldDoc;global.localStorage=oldStorage;});
+ const app=Object.create(WorkspaceApp.prototype);app.rememberPendingUpdate({revision:target,version:'5.15.0',updateSeverity:'important'});const restarted=Object.create(WorkspaceApp.prototype);restarted.restorePendingUpdate();assert.equal(restarted.pendingUpdate.target,target);assert.equal(restarted.pendingUpdate.severity,'important');
+ current=target;const updated=Object.create(WorkspaceApp.prototype);updated.restorePendingUpdate();assert.equal(updated.pendingUpdate,undefined);assert.equal(values.size,0);
 });
 test('reference help keeps all fourteen sources and verification metadata without backup search in every language',()=>{
  for(const language of ['fr','en','ar']){
@@ -486,11 +493,13 @@ test('floating mobile navigation relocates work actions and keeps navigation and
     const previous=global.document,dialog={dataset:{},classList:{add(){},remove(){}},showModal(){this.open=true;},querySelector(){return null;}},opener={setAttribute(){}};
     global.document={getElementById:id=>id==='header-dialog'?dialog:id==='menu-button'?opener:null};
     try{
-        for(const language of ['fr','en','ar'])for(const page of ['single','batch','history','references','settings']){
+        for(const language of ['fr','en','ar'])for(const page of ['single','batch','history','references','collaboration','settings']){
             const app=Object.assign(Object.create(WorkspaceApp.prototype),{prefs:{language},translations,page,closeInfo(){},closeChoice(){},updateConnection(){},updateSaveStatus(){},icon(){return ''; }});
             app.openHeaderPanel('menu');
             assert.equal(dialog.dataset.opener,'menu-button');
-            assert.equal((dialog.innerHTML.match(/data-action="header-page"/g)||[]).length,5);
+            assert.equal((dialog.innerHTML.match(/data-action="header-page"/g)||[]).length,6);
+            assert.equal((dialog.innerHTML.match(/data-value="collaboration"/g)||[]).length,1);
+            assert.ok(dialog.innerHTML.indexOf('data-value="collaboration"')<dialog.innerHTML.indexOf('data-value="settings"'));
             assert.equal((dialog.innerHTML.match(/aria-current="page"/g)||[]).length,1);
             assert.ok(!dialog.innerHTML.includes('data-action="close-header"'));
             assert.ok(dialog.innerHTML.includes('id="menu-connection"'));
@@ -947,3 +956,27 @@ test('mass archive duplicate identities produce a distinct error and rollback th
         assert.equal(await store.abandon(id,partial),true);assert.equal(await store.job(id),undefined);
     }finally{store.close();global.indexedDB=oldDB;global.IDBKeyRange=oldRange;}
 });
+
+test('release metadata detects a same-version revision before worker download and persists it without trusting malformed metadata',async t=>{
+ const originalDoc=global.document,originalStorage=global.localStorage,originalFetch=global.fetch,originalNavigator=Object.getOwnPropertyDescriptor(global,'navigator');
+ const from='a'.repeat(64),target='b'.repeat(64),values=new Map();let meta={format:1,version:'5.15.0',revision:target,id:'c'.repeat(64),updateSeverity:'normal'};
+ global.document={baseURI:'https://example.invalid/',querySelector:()=>({content:from})};global.localStorage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ Object.defineProperty(global,'navigator',{configurable:true,value:{onLine:true,serviceWorker:{}}});
+ global.fetch=async(url,opts)=>{assert.equal(String(url),'https://example.invalid/release-manifest.json');assert.equal(opts.cache,'no-store');return {ok:true,json:async()=>meta};};
+ t.after(()=>{global.document=originalDoc;global.localStorage=originalStorage;global.fetch=originalFetch;if(originalNavigator)Object.defineProperty(global,'navigator',originalNavigator);else delete global.navigator;});
+ const app=Object.assign(Object.create(WorkspaceApp.prototype),{updateUpdateStatus(){},offlineRegistration:{active:{}}});
+ await app.inspectPublishedRelease();assert.equal(app.pendingUpdate.target,target);assert.equal(app.updateNoticeState().stage,'detected');assert.equal(app.updateNoticeState().available,false);
+ navigator.onLine=false;assert.equal(app.updateNoticeState().stage,'offline');assert.ok(values.size);
+ navigator.onLine=true;meta={...meta,revision:'invalid'};await app.inspectPublishedRelease();assert.equal(app.pendingUpdate.target,target);
+ meta={...meta,revision:from};await app.inspectPublishedRelease();assert.equal(app.pendingUpdate,null);assert.equal(values.size,0);
+});
+
+test('R0.138 history navigation displays the destination before IndexedDB finishes and ignores an obsolete destination',async()=>{const calls=[];let resolve;const app=Object.assign(Object.create(WorkspaceApp.prototype),{history:{catalog:()=>new Promise(r=>{resolve=r;})},render(focus){calls.push(['render',this.page,this.historyCatalogLoading,focus]);},renderHistoryList(){calls.push(['list',this.page,this.historyCatalogLoading]);}});const pending=app.openHistoryPage('versions','main');assert.deepEqual(calls,[['render','history',true,'main']]);app.page='single';resolve([{id:'old'}]);await pending;assert.equal(app.sessions,undefined);assert.equal(app.historyCatalogLoading,false);assert.equal(calls.length,1);const fresh=app.openHistoryPage('backup');resolve([{id:'new'}]);await fresh;assert.equal(app.sessions[0].id,'new');assert.deepEqual(calls.at(-1),['list','history',false]);});
+test('R0.138 loading skeleton uses localized status without claiming a percentage',()=>{for(const language of ['fr','en','ar']){const app=Object.assign(Object.create(WorkspaceApp.prototype),{translations,prefs:{language}});const html=app.loadingSkeletonHTML();assert.ok(html.includes(translations[language].uiLoadingSection));assert.ok(html.includes('role="status"'));assert.ok(html.includes('aria-hidden="true"'));assert.ok(!html.includes('%'));}});
+
+test('R0.138 identical in-flight local follow-up reads coalesce, but never persist after completion or cross entry identity',async()=>{const entry={child:{caseId:'fixture',gender:'F',birthDate:''}},other={child:{...entry.child}};let calls=0;const releases=[];const app=Object.assign(Object.create(WorkspaceApp.prototype),{history:{caseVisits(){calls++;return new Promise(r=>releases.push(r));}},saving:Promise.resolve()});const x=app.pendingFollowupRead(entry),y=app.pendingFollowupRead(entry),z=app.pendingFollowupRead(other);assert.equal(x,y);assert.notEqual(x,z);await Promise.resolve();assert.equal(calls,2);releases[0]({entries:[]});releases[1]({entries:[]});await Promise.all([x,z]);assert.equal(app.followupRead,null);const fresh=app.pendingFollowupRead(entry);await Promise.resolve();assert.equal(calls,3);releases[2]({entries:[]});await fresh;});
+
+test('R0.139 local history reads coalesce only while pending in the same history and save chain',async()=>{let calls=0;const releases=[];const history={catalog(){calls++;return new Promise(r=>releases.push(r));}};const app=Object.assign(Object.create(WorkspaceApp.prototype),{history,saving:Promise.resolve()});const a=app.pendingHistoryCatalog(),b=app.pendingHistoryCatalog();assert.equal(a,b);assert.equal(calls,1);app.saving=Promise.resolve();const c=app.pendingHistoryCatalog();assert.notEqual(c,a);assert.equal(calls,2);releases[0]([]);releases[1]([]);await Promise.all([a,c]);assert.equal(app.historyCatalogFlight,null);});
+test('R0.139 loading shapes are distinct and never advertise synthetic clinical values',()=>{const app=Object.assign(Object.create(WorkspaceApp.prototype),{translations,prefs:{language:'fr'}});assert.match(app.loadingSkeletonHTML('table'),/zs-skeleton-table-local/);assert.match(app.loadingSkeletonHTML('chart'),/zs-skeleton-chart/);assert.match(app.loadingSkeletonHTML(),/zs-skeleton-lines/);});
+
+test('Fenton visit picker is informative only and cannot enter calculations or preferences',()=>{const {GrowthProfile}=require('../../src/js/services/growth-profile.js'),a=Object.assign(Object.create(WorkspaceApp.prototype),{activeChoice:{selectId:'single-growthProfile'},prefs:{growthProfile:'who'},state:{draft:{growthProfile:'who'},batchDraft:{growthProfile:'intergrowth'}},closeChoice(focus){assert.equal(focus,true);this.closed=true;},toast(key){this.notice=key;}});const before=JSON.stringify(a.state);a.chooseValue('fenton-unavailable');assert.equal(a.notice,'fentonNotActivated');assert.equal(a.closed,true);assert.equal(JSON.stringify(a.state),before);assert.equal(a.prefs.growthProfile,'who');a.activeChoice={selectId:'batch-growthProfile'};a.chooseValue('fenton-unavailable');assert.equal(JSON.stringify(a.state),before);assert.throws(()=>GrowthProfile.read({growthProfile:'fenton'}),/growthProfileInvalid/);assert.throws(()=>GrowthProfile.read({growthProfile:'fenton-unavailable'}),/growthProfileInvalid/);const text=fs.readFileSync(path.join(__dirname,'../../src/js/workspace-app.js'),'utf8');assert.ok(text.includes("options.push({value:'fenton-unavailable'"));const translations=json('src/data/interface-translations.json');for(const lang of ['fr','en','ar'])assert.ok(translations[lang].fentonNotActivated&&translations[lang].profileFentonUnavailable);});

@@ -56,5 +56,31 @@ do $$begin
  if (select count(*) from zscore_private.invitation_events)<>6 then raise exception 'unexpected event count';end if;
  if (select count(*) from zscore_private.invitations where accepted_at is not null)<>2 then raise exception 'duplicate acceptance';end if;
 end$$;
-select 'PASS: invitation creation, validation, deduplication, token/email binding, revocation, replay, role restriction, audit' as outcome;
+-- Defaults are real stored grants, never simulated by the UI. Existing grants are preserved.
+do $$
+declare o uuid:=current_setting('zscore_test.org')::uuid; s uuid:=current_setting('zscore_test.service')::uuid; u uuid:='31000000-0000-4000-8000-000000000002'; a uuid:='31000000-0000-4000-8000-000000000001'; p zscore_private.clinical_authorizations%rowtype; r text; v uuid; i uuid; token text; claims_owner text:='{"sub":"31000000-0000-4000-8000-000000000001","role":"authenticated","session_id":"32000000-0000-4000-8000-000000000001","aal":"aal2"}'; claims_member text:='{"sub":"31000000-0000-4000-8000-000000000002","role":"authenticated","session_id":"32000000-0000-4000-8000-000000000002","aal":"aal2"}';
+begin
+ select * into strict p from zscore_private.clinical_authorizations where service_id=s and user_id=u;
+ if not p.read_own or not p.contribute or p.read_all or p.review or p.export_data or p.restore_data or p.revision<>1 or p.granted_by<>a then raise exception 'contributor defaults mismatch';end if;
+ if (select count(*) from zscore_private.clinical_authorizations where user_id='31000000-0000-4000-8000-000000000004')<>0 then raise exception 'organization-only default grant';end if;
+ perform set_config('request.jwt.claims',claims_owner,true);
+ perform public.collab_set_clinical_authorization_checked(o,s,u,'{"read_own":true,"read_all":false,"contribute":false,"review":false,"export":false,"restore":false}'::jsonb,1,p.org_revision,p.service_revision,'Remove contribution explicitly',gen_random_uuid());
+ token:=repeat('f1',32);i:=public.collab_create_invitation(o,s,'invite-member@example.invalid','member','contributor',encode(sha256(decode(token,'hex')),'hex'),gen_random_uuid());
+ perform set_config('request.jwt.claims',claims_member,true);
+ perform public.collab_accept_invitation(current_setting('zscore_test.invite')::uuid,repeat('a1',32),'Member');
+ perform public.collab_accept_invitation(i,token,'Member');
+ select * into strict p from zscore_private.clinical_authorizations where service_id=s and user_id=u;
+ if p.contribute or p.revision<>2 then raise exception 'replay or same-role invitation restored removed rights';end if;
+ foreach r in array array['reader','manager'] loop
+  perform set_config('request.jwt.claims',claims_owner,true);
+  v:=public.collab_create_service(o,'Synthetic '||r,gen_random_uuid());token:=replace(gen_random_uuid()::text||gen_random_uuid()::text,'-','');
+  i:=public.collab_create_invitation(o,v,'invite-member@example.invalid','member',r,encode(sha256(decode(token,'hex')),'hex'),gen_random_uuid());
+  perform set_config('request.jwt.claims',claims_member,true);
+  perform public.collab_accept_invitation(i,token,'Member');perform public.collab_accept_invitation(i,token,'Member');
+  select * into strict p from zscore_private.clinical_authorizations where service_id=v and user_id=u;
+  if not p.read_own or not p.read_all or p.contribute<>(r='manager') or p.review<>(r='manager') or p.export_data or p.restore_data or p.revision<>1 then raise exception 'wrong role defaults: %',r;end if;
+ end loop;
+ if (select count(*) from zscore_private.membership_changes where organization_id=o and payload->>'source'='invitation_role_defaults')<>3 then raise exception 'default permission audit count';end if;
+end$$;
+select 'PASS: invitation role defaults reader/contributor/manager, audit, organization-only, replay and customized rights preserved' as outcome;
 rollback;

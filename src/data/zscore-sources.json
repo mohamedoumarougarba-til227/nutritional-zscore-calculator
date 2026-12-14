@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 12553457,
-  "sha256": "4b39e213850a55744bbf9849f2299addf4d93f013f032d53f677827fd1eb513d",
+  "bytes": 13626433,
+  "sha256": "17d72d0859b8fae96dbd6ec5168580960a2de51cd0edfb81af3aed32568d9056",
   "files": [
     {
       "file": ".gitattributes",
@@ -25,6 +25,16 @@
       "file": ".github/PULL_REQUEST_TEMPLATE.md",
       "bytes": 968,
       "sha256": "ac40d19f6b88b13544e2e5929c01c1833b558c57e65c2ceee51a6a95f6bc993e"
+    },
+    {
+      "file": ".github/qualification/collaboration-r0101-browser.mjs",
+      "bytes": 104324,
+      "sha256": "0ed8388eb2ce942d009488195e6a8d1b8b417ac1b98ab74f9236615acc7526a6"
+    },
+    {
+      "file": ".github/workflows/collab-clinical-qualification.yml",
+      "bytes": 4226,
+      "sha256": "85b8a12a191f417d943ad0a97f61e6415f04ec7820f7736196bb4f282456323a"
     },
     {
       "file": ".github/workflows/public-checks.yml",
@@ -108,8 +118,8 @@
     },
     {
       "file": "docs/maintenance/COLLABORATION_AUTH_EMAILS.md",
-      "bytes": 1688,
-      "sha256": "4cce98bd55c4271371e043218e647236c022e4b93c3f381a3bc0cf27390f56e9"
+      "bytes": 14022,
+      "sha256": "c69285b0b0b72fcaf0df9841d6db87310e442132150c435eef2c58e4c2652570"
     },
     {
       "file": "docs/maintenance/COLLABORATION_AUTH_INTEGRATION.md",
@@ -353,8 +363,8 @@
     },
     {
       "file": "src/css/workspace.css",
-      "bytes": 149971,
-      "sha256": "fadb54fc0b8ffc9d029aad8d09ce72541e27d36c3d8c242fb8cd1c9bcc1c368e"
+      "bytes": 408625,
+      "sha256": "a2fcf985853cc6fcb2f759db8135c85f5715ac42370294da8cf77cd63a882332"
     },
     {
       "file": "src/data/LICENSE-TIL.txt",
@@ -383,8 +393,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 286537,
-      "sha256": "81e1191496065a03e269a25921ab93c9e5f1af0ff1ec4fad0f1a0f696c59c4e4"
+      "bytes": 289899,
+      "sha256": "d88a849539f0a510258d464e2593644a517a178a72e8e01a66db55bb6211ff76"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -423,8 +433,8 @@
     },
     {
       "file": "src/js/components/collaboration-account.js",
-      "bytes": 309836,
-      "sha256": "bc613b15c93adfde05d84489c556096e4a3f7d190b665d6c50c88f24ac589c8a"
+      "bytes": 608390,
+      "sha256": "7d9824f9fcfb58a4373cdbb51526d672508f7d046052804fe52d97745512cccd"
     },
     {
       "file": "src/js/components/growth-chart.js",
@@ -448,8 +458,8 @@
     },
     {
       "file": "src/js/services/collaboration-client.js",
-      "bytes": 109632,
-      "sha256": "4ccb9a726e181bdcb8e61a43419c9daf3c10fd2cebd7640603f0a83342d49ccd"
+      "bytes": 133663,
+      "sha256": "aa4b2711eced8e1b65a265eb2e7f7c2d3f9864409678f95c1ad40ae2058e5ac7"
     },
     {
       "file": "src/js/services/csv-manager.js",
@@ -553,13 +563,13 @@
     },
     {
       "file": "src/js/workspace-app.js",
-      "bytes": 300497,
-      "sha256": "470fb61a616acabe14c13ebe212dad714f6bb5913c7d4f5d95a812cebc268163"
+      "bytes": 314385,
+      "sha256": "9ac883a6a39c1d61abc1ba79100b7ec56fbfa84c1fd84950aae3913886207c44"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
-      "bytes": 8696,
-      "sha256": "eecda5a7159032f7c0ff76dd35ca41fc7f66f35ba0153d038c1a44a473339e06"
+      "bytes": 19421,
+      "sha256": "3b0e7700ea7619f0cf07f337a75e65326f0440f9af0b68afe6d53c7779187394"
     },
     {
       "file": "src/manifest.json",
@@ -695,6 +705,26 @@
       "file": "supabase/candidates/service_notification_state.sql",
       "bytes": 14334,
       "sha256": "929110bbe2711aad74e0baf8dcdae9103eda278c353e4e24144d33c49b03fe59"
+    },
+    {
+      "file": "supabase/functions/collaboration-invitation-email/index.ts",
+      "bytes": 3898,
+      "sha256": "f2746a95b52b40a517d1a33288289654596e08e1fbc658ab3ac3933cc0f2cd53"
+    },
+    {
+      "file": "supabase/functions/collaboration-invitation-email/message.mjs",
+      "bytes": 7339,
+      "sha256": "b4257afc4c74cf09752bbd4c390a190f73487179598f07337bf48796b996a145"
+    },
+    {
+      "file": "supabase/functions/collaboration-ownership-email/index.ts",
+      "bytes": 4282,
+      "sha256": "b6043dd61bde00e73e1ebf07b3b40b4e6ba4a315a8adac98a8f840790d2cab50"
+    },
+    {
+      "file": "supabase/functions/collaboration-ownership-email/message.mjs",
+      "bytes": 7190,
+      "sha256": "d63a1c4fc2a4c8522889e2407c3c56b0a969f3c1379d8f5d050878d390cf115b"
     },
     {
       "file": "supabase/migrations/20261130023150_collaboration_identity_boundary.sql",
@@ -862,9 +892,99 @@
       "sha256": "d6aacb8d5a6ac517fb9022c999a640c3682b8711c1c52415423ec4ecbb36a84d"
     },
     {
+      "file": "supabase/migrations/20261208032108_collaboration_inbox_member_directory.sql",
+      "bytes": 6213,
+      "sha256": "d97b92bafab050e7b3ee988418322f1d8120ef2d2eec28b35669de43b208e8f5"
+    },
+    {
+      "file": "supabase/migrations/20261208203134_collaboration_numbered_admin_pages.sql",
+      "bytes": 4061,
+      "sha256": "f3610419aefd31f1b77e7dae6b92bc0ba092b5b639edda3a66cb2eaacac5ee88"
+    },
+    {
+      "file": "supabase/migrations/20261208213814_collaboration_metadata_decline_member_filters.sql",
+      "bytes": 17011,
+      "sha256": "ab2d6628017916a6d62900d67fd73f3608b5b627af1142ac5b518d37d6003888"
+    },
+    {
+      "file": "supabase/migrations/20261208213855_collaboration_declined_invitation_history.sql",
+      "bytes": 1890,
+      "sha256": "501398cf7d35f0842b1f335e726090715ff4895889b62655e70d9d5875b25280"
+    },
+    {
+      "file": "supabase/migrations/20261208214356_collaboration_service_pages_assignment_batches.sql",
+      "bytes": 7389,
+      "sha256": "e7f3824d6da483e9a98a470697cbd0b042fe1984791468f3e051d731bdbdec5f"
+    },
+    {
+      "file": "supabase/migrations/20261208215002_collaboration_reversible_service_archive.sql",
+      "bytes": 16965,
+      "sha256": "d2c7c9e7d6a224e486c81a78f5ed35b8c4302e1736116dd50853ff214e7952c3"
+    },
+    {
+      "file": "supabase/migrations/20261208215713_collaboration_invitation_email_delivery.sql",
+      "bytes": 5318,
+      "sha256": "d080ac28ed0b0152d3c15f0829f1e4f918701f4f9865e897ac0c49e1432c032f"
+    },
+    {
+      "file": "supabase/migrations/20261208215747_collaboration_invitation_email_finish_boundary.sql",
+      "bytes": 761,
+      "sha256": "6d356fccd8c47abcf8ac6e6ac38597b3138be3ae3fa167859c7e06d31cadc1c9"
+    },
+    {
+      "file": "supabase/migrations/20261209191104_collaboration_invitation_recent_history.sql",
+      "bytes": 2643,
+      "sha256": "5d42907f5a3a1d081d3a2ab579dd69423d43ad3e38b7daf6f55aa5b1135f0fac"
+    },
+    {
+      "file": "supabase/migrations/20261209215139_collaboration_ownership_email_delivery.sql",
+      "bytes": 6372,
+      "sha256": "76ad81681769367db85d8c55f2dc146da2e7e1907cf81123bcac3a157483022a"
+    },
+    {
+      "file": "supabase/migrations/20261209232216_collaboration_member_management_recovery.sql",
+      "bytes": 15231,
+      "sha256": "29ffafb2396f4508c6cd4ede792ffab0993b97a09fdc0d76362bc0bc6599451a"
+    },
+    {
+      "file": "supabase/migrations/20261209234146_collaboration_atomic_member_editor_history.sql",
+      "bytes": 10882,
+      "sha256": "ee7a5ae4eb3a7f430d901791781e91a1f735523cf5e0fc87238ab661ded18aa7"
+    },
+    {
+      "file": "supabase/migrations/20261209235027_collaboration_history_page_and_inactive_edit.sql",
+      "bytes": 7562,
+      "sha256": "64880add754f25ab0994d21908e60342bb13cd008ddfbc17317c24dbd233f2d8"
+    },
+    {
+      "file": "supabase/migrations/20261210004957_collaboration_integrated_clinical_editor.sql",
+      "bytes": 11220,
+      "sha256": "b28c2b1b20117579b57ed160bacd7409151bf82ad7f1386da0bfd8f198f3c946"
+    },
+    {
+      "file": "supabase/migrations/20261210020029_collaboration_transfer_role_boundary.sql",
+      "bytes": 3988,
+      "sha256": "20f65a187fbb4f519422d18e3217da18b7835947c5d523c9bed263f2498b7ea8"
+    },
+    {
+      "file": "supabase/migrations/20261210024237_collaboration_invitation_role_defaults.sql",
+      "bytes": 6425,
+      "sha256": "d0a239bb223dcb8a23e1a65db904c4442df88cfc5e6c08d01272e084408470c4"
+    },
+    {
+      "file": "supabase/migrations/20261214012747_service_notification_range.sql",
+      "bytes": 5197,
+      "sha256": "9e1a588e2d3232833b0900fb13c1100ec0301fb5c7bd26ea1f119a94836fbfe6"
+    },
+    {
       "file": "supabase/tests/clinical_authorization.sql",
       "bytes": 6606,
       "sha256": "b082fe492433b0b245143200038a13219da91d6f0aa8f60f63ba1529457aa3a8"
+    },
+    {
+      "file": "supabase/tests/collaboration_inbox_member_directory.sql",
+      "bytes": 7188,
+      "sha256": "992e321cf38450b4fab75061bb84b7058596190d28589c4c9532740c662e92b0"
     },
     {
       "file": "supabase/tests/collaboration_operational_maintenance_local.sql",
@@ -878,13 +998,13 @@
     },
     {
       "file": "supabase/tests/identity_boundary.sql",
-      "bytes": 6071,
-      "sha256": "0f87cc1922e53a9c7a6add62b12ed9e65162d5faf8962644ed5a4077f48bf6e5"
+      "bytes": 6351,
+      "sha256": "6359dc1e90d6449078cf0868bedf732d19f1433aa67244045a947acc5d3cc6aa"
     },
     {
       "file": "supabase/tests/invitation_boundary.sql",
-      "bytes": 6558,
-      "sha256": "4ac459f2242924839667119322df7d358c4042d9ba0abf412012c322236786be"
+      "bytes": 9831,
+      "sha256": "ada1d26f647b25c66fd48e43ef6e0348a27ba146f2648b5e19a0930fe7ad2d6d"
     },
     {
       "file": "supabase/tests/invitation_history.sql",
@@ -908,8 +1028,8 @@
     },
     {
       "file": "supabase/tests/membership_control.sql",
-      "bytes": 6204,
-      "sha256": "a4dea4a6126ea4b9518c35eacb361d14e2339a50a6127569f62a704149ace81b"
+      "bytes": 17444,
+      "sha256": "af198593296f7b5600791364d7f4d49b07e3e80160531523ede22e3356f1f272"
     },
     {
       "file": "supabase/tests/ownership_offer_context.sql",
@@ -948,8 +1068,8 @@
     },
     {
       "file": "supabase/tests/security_baseline.sql",
-      "bytes": 2403,
-      "sha256": "2fb47b5827a147ea1b719bc21fd9d23d2785617b2ddd20b903354865b164a7ea"
+      "bytes": 3585,
+      "sha256": "71f40ff875aed98c47bdd970fe309391aed87e39d5eb227a0695fa77337e1ae5"
     },
     {
       "file": "supabase/tests/segmented_restore_plan_closed.sql",
@@ -993,8 +1113,8 @@
     },
     {
       "file": "supabase/tests/service_notification_state_local.sql",
-      "bytes": 12385,
-      "sha256": "1d376a6f2568163a005ad5a538c181760868b00ad3c0efb793521c130ce2645b"
+      "bytes": 16460,
+      "sha256": "8dc3d4cfe6789703358673bada267272b1d1bc3d8415c66968ed1e60896d295d"
     },
     {
       "file": "supabase/tests/service_roster.sql",
@@ -1018,13 +1138,13 @@
     },
     {
       "file": "tools/git-sync-allowlist.json",
-      "bytes": 17254,
-      "sha256": "d687810f5de8939c0ce7b089d433293a65862bc3b8bc6fce56561f95219295d7"
+      "bytes": 19240,
+      "sha256": "e82c88be069e912f9bcd4fb02fe7637cd3700c9b9f891a4f17536d8a89caa8a1"
     },
     {
       "file": "tools/public-tests/batch-correction.test.cjs",
-      "bytes": 34916,
-      "sha256": "b58f9697a62e5ff84d67b803e93f14b08499b131ef4274762c87fbadc7b02b6b"
+      "bytes": 34975,
+      "sha256": "7170dbd18ce07e63599295c0db453b59e69d78db88f463cb4683cbefdd894ceb"
     },
     {
       "file": "tools/public-tests/cdc.test.cjs",
@@ -1033,13 +1153,18 @@
     },
     {
       "file": "tools/public-tests/collaboration-account.test.cjs",
-      "bytes": 51023,
-      "sha256": "7727d0eb010454d94a90a0c2915221a5a9d9008ba30e2ff9c26f73dc7145626f"
+      "bytes": 163703,
+      "sha256": "b567a9a952923d1b0ef303c52143a0c1bbef1d32aafb526f99a6af19acc5d4e5"
     },
     {
       "file": "tools/public-tests/collaboration-client.test.cjs",
-      "bytes": 86380,
-      "sha256": "e3fef80fba10169684bb27d664057fba6c24cd44ad4b9c7f76b10e84933cd0cb"
+      "bytes": 115323,
+      "sha256": "21b365a93943b8d2cf85f54b577462f0488c8ec1d72f982c938aa3f78097df50"
+    },
+    {
+      "file": "tools/public-tests/collaboration-invitation-email.test.cjs",
+      "bytes": 6106,
+      "sha256": "e99df8b8384e88499b907dfb6900456403fb3759a08c2451144294acf26aeb2e"
     },
     {
       "file": "tools/public-tests/individual-report.test.cjs",
@@ -1088,8 +1213,8 @@
     },
     {
       "file": "tools/public-tests/public.test.cjs",
-      "bytes": 77930,
-      "sha256": "36e58b049ed1ebbe45adb7abf6e54a9952535a98465a049be0cd3044bc856d1b"
+      "bytes": 85839,
+      "sha256": "bb7888612d0146cfebf83dd98a5d9e94d53dd6d4d1e3b75e6e047c27682679ee"
     },
     {
       "file": "tools/public-tests/reporting.test.cjs",
@@ -1513,8 +1638,8 @@
     },
     {
       "file": "tools/scripts/build-release.cjs",
-      "bytes": 4927,
-      "sha256": "db1840873428b210cabcb5395d5e86f4bf95fc2075cec19b3c62dc8e721151ed"
+      "bytes": 5490,
+      "sha256": "df226dad224dd670445c61a18df133416bbf9bff252ca8ea26de811dec32d60e"
     },
     {
       "file": "tools/scripts/build-social-preview.py",
@@ -1523,8 +1648,8 @@
     },
     {
       "file": "tools/scripts/build-source-archive.cjs",
-      "bytes": 6700,
-      "sha256": "5e729ce615bc1851cf1aa135833f38c1cdebbff72558601fea3ba03d8e2f90e8"
+      "bytes": 6721,
+      "sha256": "dd98f9f88b6b394de1cec86e0c6808804caf31658c56b3ffc14dafed9bced25c"
     },
     {
       "file": "tools/scripts/build-who-additional.py",
@@ -1603,8 +1728,8 @@
     },
     {
       "file": "tools/scripts/vercel-build.cjs",
-      "bytes": 2118,
-      "sha256": "160419ab07b8c66c657761f377200f40fc0f588f0fe5782b9437d370ac04d36e"
+      "bytes": 2182,
+      "sha256": "5f49b3d6bb2d1d9704ad400e4c47ede6b10917ca18969136df8461d11663ed63"
     },
     {
       "file": "tools/verification/README.md",
