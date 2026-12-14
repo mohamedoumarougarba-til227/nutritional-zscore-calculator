@@ -3647,3 +3647,25 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
  #collaboration-dialog .collab-service-card.has-service-access .collab-service-actions>.collab-service-edit{position:static;flex:none}
 }
 @media(pointer:coarse){:is(#collaboration-dialog,#collaboration-action-dialog) .collab-join-form .collab-mfa-actions>.btn,#collaboration-dialog .collab-service-actions>.collab-service-access{min-height:44px}}
+
+/* Compact navigation and a single organization-list heading with visible actions. */
+@media(min-width:761px){
+ :root:not([data-nav-collapsed=true]) #main-nav>[data-page=collaboration]{gap:5px;padding-inline:6px}
+ :root:not([data-nav-collapsed=true]) #main-nav>[data-page=collaboration] .nav-text{white-space:nowrap;font-size:12px;letter-spacing:-.15px;flex:none}
+ :root:not([data-nav-collapsed=true]) #main-nav>[data-page=collaboration] .ui-icon{width:18px;height:18px;flex:0 0 18px}
+ :root:not([data-nav-collapsed=true]) #main-nav>[data-page=collaboration] .collab-global-chevron{width:12px;height:12px}
+}
+#collaboration-dialog .collab-list-heading{flex-wrap:wrap;align-items:center;gap:6px}
+#collaboration-dialog .collab-list-heading>.collab-list-title{flex:1 0 auto;max-width:100%;font-size:13px;overflow-wrap:anywhere}
+#collaboration-dialog .collab-list-heading>.collab-list-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-inline-start:auto;max-width:100%;flex-wrap:wrap}
+#collaboration-dialog .collab-list-heading .collab-list-toggle,
+#collaboration-dialog .collab-list-heading .collab-org-refresh{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:0;min-height:34px;max-width:100%;padding:5px 6px;gap:4px;font-size:11px;white-space:nowrap;line-height:1.3}
+#collaboration-dialog .collab-list-heading .collab-list-toggle-label{display:inline;font-size:inherit}
+#collaboration-dialog .collab-list-heading .collab-list-toolbar svg{width:14px;height:14px;flex:none}
+#collaboration-dialog .collab-org-create-actions{justify-self:end}
+@media(max-width:760px){
+ #collaboration-dialog.collab-page-mode.collab-dashboard .collab-list-heading .collab-list-toolbar{display:flex}
+}
+@media(pointer:coarse){
+ #collaboration-dialog .collab-list-heading .collab-list-toolbar>.btn{min-height:44px}
+}

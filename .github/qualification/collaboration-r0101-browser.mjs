@@ -158,6 +158,7 @@ try{
    await click('#collaboration-action-dialog .collab-account-close');await wait('!document.querySelector("#collaboration-action-dialog").open&&!!document.querySelector("[data-org-pane=services][aria-pressed=true]")','account close retains organization');
   }
  }
+ assert.ok(await ev('(()=>{const p=document.querySelector(".collab-list-heading"),b=p.querySelector(".collab-list-toggle-label"),r=p.querySelector(".collab-org-refresh"),card=document.querySelector(".collab-org-card[aria-pressed=true]");return p.querySelector(".collab-list-title").textContent.includes("(")&&b.getClientRects().length>0&&r.getClientRects().length>0&&!!card.querySelector(".collab-role-label")&&!!card.querySelector(".collab-verification-label")&&!document.querySelector("#collaboration-header-context .collab-header-org-role")&&p.scrollWidth<=p.clientWidth+1;})()'));
  await click('.collab-list-toggle');assert.ok(await ev('document.querySelector(".collab-split-layout").classList.contains("is-list-collapsed")'));
  assert.ok(await ev('document.querySelector(".collab-list-panel").hidden&&getComputedStyle(document.querySelector(".collab-list-panel")).display==="none"'));await click('.collab-header-org-toggle');assert.ok(await ev('!document.querySelector(".collab-split-layout").classList.contains("is-list-collapsed")'));
  stage='R0.119 authenticated create and invitation forms';
