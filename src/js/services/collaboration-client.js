@@ -1283,9 +1283,9 @@ class CollaborationClient {
             return session.access_token;
         }catch(_){return null;}
     }
-    async #readIdentity(){
+    async #readIdentity(forceFresh=false){
         const before=await this.#readBinding(),lease=this.#readVerification,now=this.#readClock();
-        if(before&&lease&&lease.sdk===this.#sdk&&lease.state===this.#state&&lease.token===before&&this.#state.phase==='ready'&&now>=lease.at&&now-lease.at<VERIFIED_READ_WINDOW_MS)return {state:this.#state,binding:before};
+        if(!forceFresh&&before&&lease&&lease.sdk===this.#sdk&&lease.state===this.#state&&lease.token===before&&this.#state.phase==='ready'&&now>=lease.at&&now-lease.at<VERIFIED_READ_WINDOW_MS)return {state:this.#state,binding:before};
         this.#readVerification=null;
         const state=await this.#inspect(),after=await this.#readBinding();
         if(before&&before!==after)throw fail('unverified_session');
@@ -1559,11 +1559,11 @@ class CollaborationClient {
         // Each RPC still independently enforces session, role and organization authorization in PostgreSQL.
         const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page','collab_member_management_page','collab_member_edit_assignment_page_v2','collab_list_ownership_offers','collab_organization_management_overview','collab_my_display_name','collab_service_activity','collab_service_activity_detail','collab_service_notification_page','collab_service_notification_range','collab_list_shared_lots']);
         assert(Array.isArray(reads)&&reads.length>0&&reads.length<=3&&reads.every(r=>Array.isArray(r)&&r.length===2&&allowed.has(r[0])),'unsupported_operation');
-        const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]),reuse=this.#reuseVerifiedReads&&requests.every(([name])=>verifiedReadNames.has(name));
+        const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]),share=this.#reuseVerifiedReads,reuse=share&&requests.every(([name])=>verifiedReadNames.has(name));
         return this.#exclusive(async()=>{
             signal?.throwIfAborted();
             assert(this.#state.phase==='ready','mfa_required');
-            const account=this.#state.accountId,{state,binding}=reuse?await this.#readIdentity():{state:await this.#inspect(),binding:null};
+            const account=this.#state.accountId,{state,binding}=share?await this.#readIdentity(!reuse):{state:await this.#inspect(),binding:null};
             assert(state.accountId===account&&state.phase==='ready','mfa_required');
             signal?.throwIfAborted();
             const sdk=this.#client();
@@ -1582,8 +1582,9 @@ class CollaborationClient {
             const rejected=results.find(r=>r.status==='rejected');if(rejected)throw rejected.reason;
             await this.#confirmReadBinding(binding);
             assert(this.#state.accountId===account&&this.#state.phase==='ready','mfa_required');
+            // A mixed read group still requires fresh identity. Its successful verification seeds subsequent eligible reads.
             return results.map(r=>r.value);
-        },reuse);
+        },share);
     }
     async sendInvitationEmail(invitationId,tokenHex,language){
         assert(uuid(invitationId)&&typeof tokenHex==='string'&&/^[0-9a-f]{64}$/.test(tokenHex)&&['fr','en','ar'].includes(language));

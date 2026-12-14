@@ -810,16 +810,28 @@ function safeNumberedPage(value,requested,parse){
 async function readAdminDisplayPage(read,requested,size,parse,seed=null,readGroup=null){
     if(!Number.isSafeInteger(requested)||requested<1||!Number.isSafeInteger(size)||size<7||size>10)throw coded('invalid_input');
     const physical=n=>Math.floor((n-1)*size/ADMIN_PAGE_SIZE)+1;
-    const firstRequested=physical(requested);
-    const initial=safeNumberedPage(seed&&firstRequested===1?seed:await read(firstRequested),firstRequested,parse);
+    const firstRequested=physical(requested),lastRequested=Math.ceil(requested*size/ADMIN_PAGE_SIZE);
+    if(!Number.isSafeInteger(firstRequested)||!Number.isSafeInteger(lastRequested)||lastRequested-firstRequested>2)throw coded('invalid_input');
+    // A visible administrative page spans at most three physical five-row pages.
+    // Request that window in one bounded verified group instead of a sequential probe and tail.
+    const prepared=new Map();let initial;
+    if(seed&&firstRequested===1)initial=safeNumberedPage(seed,firstRequested,parse);
+    else if(readGroup){
+        const wanted=Array.from({length:lastRequested-firstRequested+1},(_,i)=>firstRequested+i),values=await readGroup(wanted);
+        if(!Array.isArray(values)||values.length!==wanted.length)throw coded('invalid_response');
+        const parsed=values.map((v,i)=>safeNumberedPage(v,wanted[i],parse));initial=parsed[0];
+        if(parsed.some(v=>v.total!==initial.total))throw coded('invalid_response');
+        for(const value of parsed)if(!prepared.has(value.page))prepared.set(value.page,value);
+    }else initial=safeNumberedPage(await read(firstRequested),firstRequested,parse);
+    prepared.set(initial.page,initial);
     const total=initial.total,page=Math.min(requested,Math.max(1,Math.ceil(total/size)));
     if(!total)return {page:1,total:0,size,rows:[]};
     const offset=(page-1)*size,first=physical(page),last=Math.ceil(Math.min(offset+size,total)/ADMIN_PAGE_SIZE),pages=[];
     for(let n=first;n<=last;n++)pages.push(n);
-    const remaining=pages.filter(n=>n!==initial.page),additional=new Map();
+    const remaining=pages.filter(n=>!prepared.has(n)),additional=new Map(prepared);
     if(remaining.length&&readGroup){const values=await readGroup(remaining);if(!Array.isArray(values)||values.length!==remaining.length)throw coded('invalid_response');remaining.forEach((n,i)=>additional.set(n,safeNumberedPage(values[i],n,parse)));}
     else for(const n of remaining)additional.set(n,safeNumberedPage(await read(n),n,parse));
-    const fetched=pages.map(n=>n===initial.page?initial:additional.get(n));
+    const fetched=pages.map(n=>additional.get(n));
     if(fetched.some((v,i)=>v.total!==total||v.page!==pages[i]))throw coded('invalid_response');
     const rows=fetched.flatMap(v=>v.rows),keys=rows.map(r=>r?.id??(r?.actor_id&&r?.request_id?r.actor_id+':'+r.request_id:null)).filter(x=>x!==null);
     if(new Set(keys).size!==keys.length)throw coded('invalid_response');
@@ -1562,7 +1574,7 @@ class CollaborationAccountPanel{
             let completed=false;
             const reads=[['collab_service_catalog',{target_org:org.id,after_id:null,page_size:PAGE}],['collab_service_catalog_page',{target_org:org.id,requested_page:1}]];
             if(['owner','admin'].includes(org.role))reads.push(['collab_my_quota_summary',{target_org:org.id}]);
-            this.#warmFlight=(async()=>{const values=await this.#client.rpcReadGroup(reads,{signal});if(!current())return;safeRows(values[0],'service');safeNumberedPage(values[1],1,safeServiceCatalogPageRows);attempts.set(org,{org,account,at:performance.now(),values});completed=true;})().catch(()=>{if(!this.#busy&&this.#client.state.phase==='signed_out'){this.#afterSignout();if(this.#pageDialog.open)this.#render();}else if(!this.#busy&&this.#client.state.phase!=='ready'){this.#clearSpaces();this.#view='mfa';if(this.#pageDialog.open)this.#render();}}).finally(()=>{if(signal.aborted&&!completed&&this.#landingCatalog===attempts)attempts.delete(org);this.#warmFlight=null;this.#warmAbort=null;if(completed||signal.aborted)this.#scheduleWarm();});
+            this.#warmFlight=(async()=>{const values=await this.#client.rpcReadGroup(reads,{signal});if(!current())return;safeRows(values[0],'service');safeNumberedPage(values[1],1,safeServiceCatalogPageRows);attempts.set(org,{org,account,at:performance.now(),values});completed=true;})().catch(()=>{if(!this.#busy&&this.#client.state.phase==='signed_out'){this.#afterSignout();if(this.#pageDialog.open)this.#render();}else if(!this.#busy&&this.#client.state.phase!=='ready'){this.#clearSpaces();this.#view='mfa';if(this.#pageDialog.open)this.#render();}}).finally(()=>{if(signal.aborted&&!completed&&this.#landingCatalog===attempts)attempts.delete(org);this.#warmFlight=null;this.#warmAbort=null;if(completed||signal.aborted||this.#landingCatalog===attempts&&this.#client.state.phase==='ready')this.#scheduleWarm();});
         },0);
     }
     #scheduleWarm(){

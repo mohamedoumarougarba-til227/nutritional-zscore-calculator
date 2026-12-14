@@ -1194,7 +1194,7 @@ test('adaptive pagination serializes exclusive reads and uses bounded identity-c
  const all=Array.from({length:49},(_,i)=>({id:i+1}));let busy=false;const batches=[];
  const group=async pages=>{assert.equal(busy,false,'overlapping exclusive client calls');busy=true;try{batches.push(pages);await Promise.resolve();return pages.map(n=>{const page=Math.min(n,10);return {page,total:49,rows:all.slice((page-1)*5,page*5)};});}finally{busy=false;}};
  const read=async n=>(await group([n]))[0];assert.deepEqual((await P(read,2,9,x=>x)).rows,all.slice(9,18));
- batches.length=0;assert.deepEqual((await P(read,2,9,x=>x,null,group)).rows,all.slice(9,18));assert.deepEqual(batches,[[2],[3,4]]);
+ batches.length=0;assert.deepEqual((await P(read,2,9,x=>x,null,group)).rows,all.slice(9,18));assert.deepEqual(batches,[[2,3,4]]);
 });
 test('history and directory never overlap exclusive client calls; startup and service warm presentations remain scoped',()=>{
  const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
@@ -1292,4 +1292,15 @@ test('unified MFA cancellation withdraws the secret immediately and restores set
 });
 test('read-only lot navigation preserves scoped service presentations and the contribution summary updates existing DOM',()=>{
  const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("this.#readButton(actions,'openLot',()=>this.#loadLot(lot),{loadingHost:area,serviceTab:true,retainTable:true})"));assert.ok(s.includes("this.#readButton(nav,'transferInbox',()=>this.#loadTransferInbox(),{loadingHost:body,serviceTab:true,retainTable:true})"));assert.ok(s.includes('const summaryRows=[]'));assert.ok(s.includes('if(row.description.textContent!==shown)'));assert.ok(s.includes('while(summaryRows.length>index)summaryRows.pop().node.remove()'));assert.ok(!s.includes('const updateSummary=()=>{summaryList.replaceChildren()'));
+});
+
+
+test('adaptive page uses one bounded group in range, clamps safely at the end and rejects inconsistent totals',async()=>{
+ const {readAdminDisplayPage:P}=require('../../src/js/components/collaboration-account.js');
+ for(const total of [0,1,5,6,7,8,9,10,11,17,19,21,49,101])for(const size of [7,8,9,10]){
+  const all=Array.from({length:total},(_,i)=>({id:i+1})),groups=[];const read=async n=>{const page=Math.min(n,Math.max(1,Math.ceil(total/5)));return {page,total,rows:all.slice((page-1)*5,page*5)};};
+  const group=async ns=>{assert.ok(ns.length>=1&&ns.length<=3);groups.push(ns);return Promise.all(ns.map(read));};
+  for(const requested of [1,2,3,Math.max(1,Math.ceil(total/size)),100]){groups.length=0;const result=await P(read,requested,size,x=>x,null,group),actual=Math.min(requested,Math.max(1,Math.ceil(total/size)));assert.equal(result.page,actual);assert.deepEqual(result.rows,all.slice((actual-1)*size,actual*size));assert.ok(groups.length<=2);if(requested<=Math.max(1,Math.ceil(total/size)))assert.equal(groups.length,1);}
+ }
+ const inconsistent=async ns=>ns.map((n,i)=>{const total=i===0?20:21;return {page:n,total,rows:Array.from({length:5},(_,j)=>({id:(n-1)*5+j}))};});await assert.rejects(P(()=>{},1,10,x=>x,null,inconsistent),{code:'invalid_response'});
 });

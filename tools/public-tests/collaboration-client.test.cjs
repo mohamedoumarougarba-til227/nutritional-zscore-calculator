@@ -1082,3 +1082,10 @@ test('verified administrative reads share a bounded identity check without exten
  const rpc=sdk.rpc;sdk.rpc=async()=>({error:{code:'42501'}});await assert.rejects(client.rpcReadGroup(reads));sdk.rpc=rpc;await client.rpcReadGroup(reads);assert.equal(checks,6);
  sdk.rpc=async()=>{token='synthetic-three';return ok({success:true});};await assert.rejects(client.rpcReadGroup(reads),{code:'unverified_session'});sdk.rpc=rpc;await client.rpcReadGroup(reads);assert.equal(checks,7);await client.signOut();await assert.rejects(client.rpcReadGroup(reads),{code:'mfa_required'});
 });
+
+
+test('mixed startup group remains freshly verified and seeds subsequent eligible metadata reads',async()=>{
+ const {client,sdk,calls}=fixture({aal:'aal2',reuseVerifiedReads:true});let checks=0;const user=sdk.auth.getUser;sdk.auth.getUser=async()=>{checks++;return user();};sdk.auth.getSession=async()=>ok({session:{user:{id},access_token:'synthetic-startup',expires_at:Math.floor(Date.now()/1000)+3600}});
+ await client.signIn('test@example.invalid','test-password');checks=0;const eligible=['collab_list_my_organizations',{after_id:null,page_size:25}],mixed=[eligible,['collab_my_quota_summary',{target_org:null}],['collab_platform_is_admin',{}]];
+ await client.rpcReadGroup(mixed);assert.equal(checks,1);await client.rpcReadGroup([eligible]);assert.equal(checks,1);await client.rpc('collab_my_display_name');assert.equal(checks,1);await client.rpcReadGroup(mixed);assert.equal(checks,2);await client.rpcReadGroup([eligible]);assert.equal(checks,2);await client.rpc('collab_my_quota_summary',{target_org:null});assert.equal(checks,3);await client.rpcReadGroup([eligible]);assert.equal(checks,4);assert.equal(calls.filter(c=>c[0]==='rpc').length,11);
+});
