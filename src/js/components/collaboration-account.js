@@ -2520,11 +2520,15 @@ class CollaborationAccountPanel{
         const reused=this.#servicePaneCurrent()&&(reusePresentation||this.#workspaceContext!==null);
         const ctx=reused?this.#workspaceContext:await this.#freshContext();
         if(this.#workspace?.scope!==scope||!(this.#backupAllowed(ctx,'export')||this.#backupAllowed(ctx,'restore')))throw coded('forbidden');
-        this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyVerified:false,pending:null,receipt:null,reviewPlan:null,receiptPage:null,receiptsOpen:true,receiptError:false,receiptChecked:false,segmentedExport:null,v2:null,v2Journal:null,v2Receipt:null,v2JournalUnavailable:false};
+        this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyVerified:false,pending:null,receipt:null,reviewPlan:null,receiptPage:null,receiptsOpen:true,receiptError:false,receiptChecked:false,segmentedExport:null,v2:null,v2Journal:null,v2Receipt:null,v2JournalUnavailable:false,journalChecking:false};
         const b=this.#backup;
         if(this.#backupAllowed(ctx,'restore')&&this.#backupAllowed(ctx,'export')){
+            b.journalChecking=true;
+            // Paint the authorized destination without exposing any backup/restore controls until recovery is known.
+            if(this.#busy){if(!this.#updateProfessionalPane())this.#render();}
             try{await window.CollaborationObservation.SegmentedPublicationJournal.run(scope,saved=>{if(this.#backupCurrent(b))b.v2Journal=saved;});}
             catch(_){if(this.#backupCurrent(b))b.v2JournalUnavailable=true;}
+            finally{if(this.#backupCurrent(b))b.journalChecking=false;}
         }
         if(this.#backupCurrent(b)&&!b.v2Journal&&!b.v2JournalUnavailable){
             if(this.#backupAllowed(ctx,'restore')&&this.#backupAllowed(ctx,'export')){
@@ -2917,6 +2921,7 @@ class CollaborationAccountPanel{
     #backupView(body){
         const b=this.#backup,ctx=this.#workspaceContext;if(!this.#backupCurrent(b))return;
         body.classList.add('collab-service-backup');const heading=this.#sectionTitle(body,'backupTitle','backupSafetyIntro');heading.classList.add('collab-service-panel-heading','collab-backup-heading');
+        if(b.journalChecking){this.#localLoading(body);return;}
         if(b.pending){
             this.#p(body,this.#t('backupUnknown'),'notice');
             this.#p(body,b.pending.request_key,'hint');
@@ -3014,6 +3019,8 @@ class CollaborationAccountPanel{
                 if(n.feed.truncated&&n.feed.items.length)pages.push(this.#notificationRequest(scope,n.days,n.feed.items.at(-1)));
                 if(n.after)pages.push(this.#notificationRequest(scope,n.days,n.trail.at(-2)??null));
             }
+            // The next page of the visible table is more likely to be needed than an unrelated tab.
+            const next=pages.shift();if(next&&current())await this.#warmScheduledNavigation(this.#serviceReadRequest(scope,ctx,[next]),current);
             for(const key of ['activity','notifications','lots']){if(!current())return;if(key===active)continue;const request=this.#professionalAheadRequest(key,w);if(request){const values=await this.#warmScheduledNavigation(request,current);if(current()&&values&&request.current())try{this.#materializeProfessionalAhead(key,w,ctx,values);}catch(_){/* Leave unverified presentation absent; foreground reads remain authoritative. */}}}
             for(const read of pages){if(!current())return;await this.#warmScheduledNavigation(this.#serviceReadRequest(scope,ctx,[read]),current);}
         },100);
