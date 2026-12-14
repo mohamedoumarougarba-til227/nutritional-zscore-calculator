@@ -2922,7 +2922,7 @@ class CollaborationAccountPanel{
         const params=this.#notificationParams(scope,days,after),review=ctx.permissions.review&&ctx.permissions.read_all;
         const reads=[this.#notificationRequest(scope,days,after)],prefetched=this.#cachedServiceNavigation(scope,ctx,reads);
         const [raw]=await (prefetched??this.#readNavigation(this.#serviceReadRequest(scope,ctx,reads)));
-        const feed=(typeof days==='number'?window.CollaborationObservation.safeServiceNotificationPage:window.CollaborationObservation.safeServiceNotificationRange)(raw,scope,params,review);
+        const feed=typeof days==='number'?window.CollaborationObservation.safeServiceNotificationPage(raw,scope,params,review):window.CollaborationObservation.safeServiceNotificationRange(raw,scope,params,review);
         if(expectedPreference!==null&&feed.only_unread!==expectedPreference)throw coded('revision_conflict');
         if(!current())throw coded('forbidden');
         // Recheck rights before rendering review counters or decisions.
