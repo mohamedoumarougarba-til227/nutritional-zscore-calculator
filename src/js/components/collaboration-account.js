@@ -3182,12 +3182,13 @@ class CollaborationAccountPanel{
         const source=a.detail?.report.metrics??r,analysis=this.#el('div','','collab-service-analysis-grid');stats.append(analysis);
         this.#serviceActivityTrend(analysis,a,series,source);this.#serviceActivityDaily(analysis,a,series);this.#serviceActivityRanking(stats,a);
     }
-    async #loadNotifications(days=7,after=null,expectedPreference=null,trail=[null],page=1){
+    async #loadNotifications(days=7,after=null,expectedPreference=null,trail=[null],page=1,verified=null){
         const scope=this.#workspace?.scope,started=globalThis.ZScorePerformanceAudit===true?performance.now():null;
         this.#notifications=null;
         if(!scope||this.#lot)throw coded('invalid_input');this.#notificationPeriod(days);
         const current=()=>this.#workspace?.scope===scope&&this.#client.state.phase==='ready'&&this.#client.state.accountId===scope.accountId&&!this.#lot;
-        const ctx=await this.#freshContext();
+        // A caller may pass only the just-verified context from this same read-only operation.
+        const ctx=verified?.scope===scope&&verified.context===this.#workspaceContext?verified.context:await this.#freshContext();
         if(!current()||!ctx.permissions.read_own)throw coded('forbidden');
         const params=this.#notificationParams(scope,days,after),review=ctx.permissions.review&&ctx.permissions.read_all;
         const reads=[this.#notificationRequest(scope,days,after)],prefetched=this.#cachedServiceNavigation(scope,ctx,reads);
@@ -3216,7 +3217,7 @@ class CollaborationAccountPanel{
         if(!n||scope!==this.#workspace?.scope)throw coded('forbidden');
         const ctx=await this.#freshContext();
         if(this.#notifications!==n||this.#workspace?.scope!==scope||!ctx.permissions.read_own)throw coded('forbidden');
-        wanted=wanted??!n.feed.only_unread;if(wanted===n.feed.only_unread){await this.#loadNotifications(days??n.days,null,wanted);return;}
+        wanted=wanted??!n.feed.only_unread;if(wanted===n.feed.only_unread){await this.#loadNotifications(days??n.days,null,wanted,[null],1,{scope,context:ctx});return;}
         const result=await this.#client.rpc('collab_set_service_notification_preference',{...this.#params(),only_unread:wanted});
         if(result!==wanted)throw coded('invalid_response');
         if(this.#notifications!==n||this.#workspace?.scope!==scope)throw coded('forbidden');
@@ -4277,16 +4278,24 @@ class CollaborationAccountPanel{
         this.#sectionTitle(area,a.report.scope==='service'?'activityService':'activitySelf');this.#metrics(area,this.#activityMetrics(a.report));
         const service=services.find(s=>s.id===a.serviceId);if(service)this.#button(area,'workspaceOpen',()=>void this.#run(()=>this.#openWorkspace(org,service),{quiet:true}));
     }
+    #organizationActivityRequest(org,period,after){
+        const account=this.#client.state.accountId,catalog=this.#services,baseCursor=this.#serviceCursor;
+        const params={target_org:org.id,...activityBounds(period.from,period.to),after_id:after,page_size:PAGE};
+        const current=()=>this.#org===org&&this.#services===catalog&&this.#serviceCursor===baseCursor&&this.#client.state.phase==='ready'&&this.#client.state.accountId===account&&['owner','admin'].includes(org.role)&&this.#view==='spaces'&&this.#orgPane==='activity'&&this.#dialog===this.#pageDialog&&this.#dialog.open&&!document.hidden&&navigator.onLine!==false;
+        const read=async signal=>{
+            let page=after===baseCursor?catalog:null,raw;
+            if(page){raw=signal?(await this.#client.rpcReadGroup([['collab_organization_management_overview',params]],{signal}))[0]:await this.#client.rpc('collab_organization_management_overview',params);}
+            else{const [rows,report]=await this.#client.rpcReadGroup([['collab_service_catalog',{target_org:org.id,after_id:after,page_size:PAGE}],['collab_organization_management_overview',params]],{signal});page=safeRows(rows,'service');raw=report;}
+            signal?.throwIfAborted();return {page,result:safeOrganizationOverview(raw,params,account,page)};
+        };
+        return {key:JSON.stringify(['org-activity',account,org.id,org.role,baseCursor,params]),current,read};
+    }
     async #loadOrganizationActivity(org,period,requestedCursor=undefined){
         const old=this.#orgActivity,account=this.#client.state.accountId,catalog=this.#services,baseCursor=this.#serviceCursor;
         const after=requestedCursor===undefined?(old?.org===org?old.after??baseCursor:baseCursor):requestedCursor;
         const current=()=>this.#org===org&&this.#services===catalog&&this.#serviceCursor===baseCursor&&this.#client.state.phase==='ready'&&this.#client.state.accountId===account;
         if(!current()||!['owner','admin'].includes(org.role))throw coded('forbidden');
-        const params={target_org:org.id,...activityBounds(period.from,period.to),after_id:after,page_size:PAGE};
-        let page=after===baseCursor?catalog:null,raw;
-        if(page)raw=await this.#client.rpc('collab_organization_management_overview',params);
-        else{const [rows,report]=await this.#client.rpcReadGroup([['collab_service_catalog',{target_org:org.id,after_id:after,page_size:PAGE}],['collab_organization_management_overview',params]]);page=safeRows(rows,'service');raw=report;}
-        const result=safeOrganizationOverview(raw,params,account,page);
+        const {page,result}=await this.#readNavigation(this.#organizationActivityRequest(org,period,after));
         if(!current())throw coded('forbidden');
         this.#orgActivity={org,page,catalog,after,account,period:{...period},result,detailsOpen:old?.org===org&&old.account===account?old.detailsOpen:undefined,localPage:old?.org===org&&old.account===account&&old.after===after?old.localPage:undefined};
     }
@@ -4366,7 +4375,14 @@ class CollaborationAccountPanel{
             if(count>size)this.#numberedPage(tableHost,localPage,count,n=>{localPage=n;a.localPage=n;paint();},size,true,null,'org-activity-services');
         };
         paint();
-        const after=a.after??this.#serviceCursor;if(after||v.rows.length===PAGE&&v.total_services>PAGE){const pager=this.#el('div','','collab-workspace-toolbar collab-org-activity-server-page');byService.append(pager);if(after)this.#button(pager,'orgActivityPageFirst',()=>void this.#run(()=>this.#loadOrganizationActivity(org,a.period,null),{quiet:true,paneOnly:true}));if(v.rows.length===PAGE&&v.total_services>PAGE)this.#button(pager,'orgActivityPageNext',()=>void this.#run(()=>this.#loadOrganizationActivity(org,a.period,v.rows.at(-1).service),{quiet:true,paneOnly:true}));}
+        const after=a.after??this.#serviceCursor;if(after||v.rows.length===PAGE&&v.total_services>PAGE){
+            const pager=this.#el('div','','collab-workspace-toolbar collab-org-activity-server-page');byService.append(pager);
+            const targets=[],add=(label,cursor)=>{const request=()=>this.#organizationActivityRequest(org,a.period,cursor);const button=this.#button(pager,label,()=>void this.#run(()=>this.#loadOrganizationActivity(org,a.period,cursor),{quiet:true,paneOnly:true,navigationRead:true,navigationRequest:request(),loadingHost:tableHost,retainTable:true}));const warm=()=>{if(!button.disabled&&button.isConnected)this.#warmNavigation(request());};button.addEventListener('pointerenter',warm);button.addEventListener('focus',warm);targets.push(request);};
+            if(v.rows.length===PAGE&&v.total_services>PAGE)add('orgActivityPageNext',v.rows.at(-1).service);
+            if(after)add('orgActivityPageFirst',null);
+            if(after&&targets.length===2)pager.prepend(pager.lastElementChild);
+            const epoch=this.#aheadEpoch,timer=setTimeout(async()=>{this.#paginationTimers.delete(timer);const current=()=>epoch===this.#aheadEpoch&&!this.#busy&&pager.isConnected&&byService.open&&this.#orgActivity===a&&this.#canSpeculate();for(const request of targets){if(!current())return;await this.#warmScheduledNavigation(request(),current);}},80);this.#paginationTimers.add(timer);
+        }
     }
     async selectNavigationRoot(kind){
         if(!['orgs','inbox'].includes(kind)||this.#client?.state.phase!=='ready'||this.#busy||this.#actionDialog.open||!['spaces','workspace','contributions'].includes(this.#view))return false;
