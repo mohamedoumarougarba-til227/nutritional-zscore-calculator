@@ -94,6 +94,9 @@ do $page$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=curren
  if g->>'unread_count'<>'3' or jsonb_array_length(g->'items')<>3 then raise exception 'mark unread';end if;
  begin perform public.collab_service_notification_page(o,s,d,2,'contribution_validated',gen_random_uuid(),3);raise exception 'invalid cursor accepted';exception when invalid_parameter_value then null;end;
  begin perform public.collab_set_service_notification_preference(o,current_setting('zscore_test.other_service')::uuid,true);raise exception 'foreign preference';exception when insufficient_privilege then null;end;
+ if (public.collab_service_notification_range(o,s,d,d,50,null,null,null)->>'unread_count')<>'3' then raise exception 'date range parity';end if;
+ begin perform public.collab_service_notification_range(o,s,d,d-1,50,null,null,null);raise exception 'invalid range accepted';exception when invalid_parameter_value then null;end;
+ begin perform public.collab_service_notification_range(o,s,d-366,d,50,null,null,null);raise exception 'oversize range accepted';exception when invalid_parameter_value then null;end;
 end$page$;
 select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000003","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000003","aal":"aal2"}',true);
 do $private$declare f jsonb;begin
@@ -103,6 +106,7 @@ end$private$;
 select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000004","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000004","aal":"aal2"}',true);
 do $outsider$begin
  begin perform public.collab_service_notification_page(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,current_date,50,null,null,null);raise exception 'outsider page';exception when insufficient_privilege then null;end;
+ begin perform public.collab_service_notification_range(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,current_date-60,current_date-31,50,null,null,null);raise exception 'outsider range';exception when insufficient_privilege then null;end;
 end$outsider$;
 reset role;
 do $grants$begin

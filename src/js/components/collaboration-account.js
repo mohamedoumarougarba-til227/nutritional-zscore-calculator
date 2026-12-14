@@ -941,14 +941,20 @@ for(const [lang,copy] of Object.entries({
  ar:{activityPeriodLabel:'الفترة (UTC)',activityOrgContext:'سياق المؤسسة',activityContextMembers:'الأعضاء النشطون',activityCovered:'الخدمات المشمولة',activityCoveredHelp:'الخدمات التي يمكنك قراءة جميع مساهماتها / جميع الخدمات المسجلة في المؤسسة. الإحصاءات السريرية تشمل الخدمات المصرح بها فقط.',activityCurrent:'الحالة الحالية',activityNonDraft:'المساهمات دون المسودات',activityReviewPending:'بانتظار المراجعة',activityServiceSplit:'التوزيع',activityStatusDetail:'عرض الحالات',activityPeriodTitle:'الأحداث خلال الفترة المحددة',activityStateTitle:'الحالة الحالية دون المسودات',activityStatusSplit:'توزيع حالات المساهمات',activityNoCases:'لا مساهمات خارج المسودات',activityTableTitle:'التفاصيل حسب الخدمة',transferDetailTitle:'تفاصيل التحويل الوارد',inviteAcceptShort:'قبول',inviteCodeHint:'أدخل رمز الدعوة',serviceAdvanced:'خيارات متقدمة',workspaceOpenShort:'فتح الخدمة',memberFilterButton:'عوامل التصفية',directoryCategoryNav:'الأعضاء والدعوات',orgMembersShort:'الأعضاء',directoryTabShort:'الأعضاء / الدعوات'}
 }))Object.assign(labels[lang],copy);
 for(const [lang,copy] of Object.entries({
- fr:{servicePaneSafetyInfo:'Connexion requise. Les dossiers personnels restent séparés.',backupIntro:'Les sauvegardes sont chiffrées et liées au service. Elles ne restaurent pas les comptes ni les habilitations.',notificationsHelp:'Décisions et demandes à examiner, sur 30 jours maximum, sans résultat médical. Actualisez pour les nouveaux événements.',backupV2Help:'Format standard : 1 Mio et 2 048 lignes par table. Export segmenté si le navigateur le permet.',backupV2Unsupported:'Ce navigateur permet uniquement l’export standard.',notificationOnlyUnread:'Non lues uniquement',notificationAll:'Toutes les notifications',backupStandardHelp:'Format standard : 1 Mio et 2 048 lignes par table. Le fichier est vérifié avant restauration.',backupReceiptShort:'Reçus de restauration'},
- en:{servicePaneSafetyInfo:'Connection required. Personal records remain separate.',backupIntro:'Backups are encrypted and bound to the service. They do not restore accounts or permissions.',notificationsHelp:'Decisions and review requests, up to 30 days, without medical results. Refresh for new events.',backupV2Help:'Standard format: 1 MiB and 2,048 rows per table. Segmented export when supported.',backupV2Unsupported:'This browser supports standard export only.',notificationOnlyUnread:'Unread only',notificationAll:'All notifications',backupStandardHelp:'Standard format: 1 MiB and 2,048 rows per table. The file is verified before restoration.',backupReceiptShort:'Restore receipts'},
- ar:{servicePaneSafetyInfo:'الاتصال مطلوب. تبقى السجلات الشخصية منفصلة.',backupIntro:'النسخ الاحتياطية مشفرة ومرتبطة بالخدمة. لا تستعيد الحسابات أو الصلاحيات.',notificationsHelp:'القرارات وطلبات المراجعة خلال 30 يوماً كحد أقصى دون نتائج طبية. حدّث لعرض الأحداث الجديدة.',backupV2Help:'التنسيق القياسي: 1 ميبي بايت و2048 صفاً لكل جدول. تصدير مجزأ عند توفر الدعم.',backupV2Unsupported:'يدعم هذا المتصفح التصدير القياسي فقط.',notificationOnlyUnread:'غير المقروءة فقط',notificationAll:'كل الإشعارات',backupStandardHelp:'التنسيق القياسي: 1 ميبي بايت و2048 صفاً لكل جدول. يُتحقق من الملف قبل الاستعادة.',backupReceiptShort:'إيصالات الاستعادة'}
+ fr:{servicePaneSafetyInfo:'Connexion requise. Les dossiers personnels restent séparés.',backupIntro:'Les sauvegardes sont chiffrées et liées au service. Elles ne restaurent pas les comptes ni les habilitations.',notificationsHelp:'Décisions et demandes à examiner. Choisissez une période et actualisez pour les nouveaux événements. Connexion requise.',backupV2Help:'Format standard : 1 Mio et 2 048 lignes par table. Export segmenté si le navigateur le permet.',backupV2Unsupported:'Ce navigateur permet uniquement l’export standard.',notificationOnlyUnread:'Non lues uniquement',notificationAll:'Toutes les notifications',backupStandardHelp:'Format standard : 1 Mio et 2 048 lignes par table. Le fichier est vérifié avant restauration.',backupReceiptShort:'Reçus de restauration'},
+ en:{servicePaneSafetyInfo:'Connection required. Personal records remain separate.',backupIntro:'Backups are encrypted and bound to the service. They do not restore accounts or permissions.',notificationsHelp:'Decisions and review requests. Choose a date range and refresh for new events. Connection required.',backupV2Help:'Standard format: 1 MiB and 2,048 rows per table. Segmented export when supported.',backupV2Unsupported:'This browser supports standard export only.',notificationOnlyUnread:'Unread only',notificationAll:'All notifications',backupStandardHelp:'Standard format: 1 MiB and 2,048 rows per table. The file is verified before restoration.',backupReceiptShort:'Restore receipts'},
+ ar:{servicePaneSafetyInfo:'الاتصال مطلوب. تبقى السجلات الشخصية منفصلة.',backupIntro:'النسخ الاحتياطية مشفرة ومرتبطة بالخدمة. لا تستعيد الحسابات أو الصلاحيات.',notificationsHelp:'القرارات وطلبات المراجعة. اختر الفترة وحدّث لعرض الأحداث الجديدة. الاتصال مطلوب.',backupV2Help:'التنسيق القياسي: 1 ميبي بايت و2048 صفاً لكل جدول. تصدير مجزأ عند توفر الدعم.',backupV2Unsupported:'يدعم هذا المتصفح التصدير القياسي فقط.',notificationOnlyUnread:'غير المقروءة فقط',notificationAll:'كل الإشعارات',backupStandardHelp:'التنسيق القياسي: 1 ميبي بايت و2048 صفاً لكل جدول. يُتحقق من الملف قبل الاستعادة.',backupReceiptShort:'إيصالات الاستعادة'}
 }))Object.assign(labels[lang],copy);
 for(const lang of ['fr','en','ar']){
     labels[lang].backupSafetyIntro=labels[lang].backupIntro+' '+labels[lang].servicePaneSafetyInfo;
-    labels[lang].notificationsSafetyHelp=labels[lang].notificationsHelp+' '+labels[lang].servicePaneSafetyInfo;
+    labels[lang].notificationsSafetyHelp=labels[lang].notificationsHelp;
 }
+for(const [lang,copy] of Object.entries({
+ fr:{notificationArchiveNote:'Avant les 30 derniers jours, l’état de lecture peut ne plus être conservé. Ces événements restent consultables dans Toutes les notifications.',notificationUnknownRead:'État non conservé',notificationKnownUnread:'Non lues (état disponible)',notificationDateRange:'Période UTC (366 jours maximum par recherche)',notificationMode:'Afficher',restoreLaunch:'Vérifier',restoreSegmentedShort:'Format segmenté',restorePick:'Sélectionner une archive',backupCountLots:'Lots',backupCountContributions:'Contributions',backupCountEvents:'Événements',backupCountEvidence:'Preuves',backupCountRequests:'Demandes',backupCountItems:'Éléments',backupCountDecisions:'Décisions',backupCountMaterializations:'Matérialisations'},
+ en:{notificationArchiveNote:'Read status may no longer be retained before the last 30 days. These events remain available under All notifications.',notificationUnknownRead:'Status not retained',notificationKnownUnread:'Unread (known status)',notificationDateRange:'UTC range (up to 366 days per search)',notificationMode:'Show',restoreLaunch:'Check',restoreSegmentedShort:'Segmented format',restorePick:'Select an archive',backupCountLots:'Lots',backupCountContributions:'Contributions',backupCountEvents:'Events',backupCountEvidence:'Evidence',backupCountRequests:'Requests',backupCountItems:'Items',backupCountDecisions:'Decisions',backupCountMaterializations:'Materializations'},
+ ar:{notificationArchiveNote:'قد لا تكون حالة القراءة محفوظة قبل آخر 30 يوماً. تبقى هذه الأحداث متاحة ضمن كل الإشعارات.',notificationUnknownRead:'الحالة غير محفوظة',notificationKnownUnread:'غير المقروءة (الحالة معروفة)',notificationDateRange:'فترة UTC (366 يوماً كحد أقصى لكل بحث)',notificationMode:'عرض',restoreLaunch:'تحقق',restoreSegmentedShort:'التنسيق المجزأ',restorePick:'اختر الأرشيف',backupCountLots:'الدفعات',backupCountContributions:'المساهمات',backupCountEvents:'الأحداث',backupCountEvidence:'الأدلة',backupCountRequests:'الطلبات',backupCountItems:'العناصر',backupCountDecisions:'القرارات',backupCountMaterializations:'التنفيذ'}
+}))Object.assign(labels[lang],copy);
+
 // R0.155: bounded in-memory presentation only, never clinical observations, backup
 // archives, recovery journals or authorization decisions. Lifetime follows the workspace.
 class ServicePaneMemory{
@@ -995,7 +1001,7 @@ class CollaborationAccountPanel{
         this.#dialog=this.#pageDialog=dialog;this.#clinicalUI=clinicalUI;
         this.#actionDialog=document.createElement('dialog');this.#actionDialog.id='collaboration-action-dialog';this.#actionDialog.setAttribute('aria-labelledby','collaboration-action-dialog-title');document.body.append(this.#actionDialog);
         this.#bindSurface(dialog);this.#bindSurface(this.#actionDialog);
-        document.addEventListener('visibilitychange',()=>{if(document.hidden)this.#servicePaneMemory.clear();});
+        // R0.157: hiding a tab does not change the verified workspace identity.
         window.addEventListener('offline',()=>this.#servicePaneMemory.clear());
         document.addEventListener('pointerdown',e=>{const h=this.#historyMenu;if(h&&!h.trigger.contains(e.target)&&!h.menu.contains(e.target))this.#closeHistoryMenu();},true);
         window.addEventListener('resize',()=>{this.#closeHistoryMenu();this.#hideInfo();this.#syncDesktopHeader();globalThis.ZScoreNotices?.refresh();});
@@ -2317,7 +2323,7 @@ class CollaborationAccountPanel{
         this.#stopAutomaticBackup();
         const scope=this.#workspace?.scope,started=globalThis.ZScorePerformanceAudit===true?performance.now():null;
         if(!scope||this.#lot||this.#sessionRecovery.forAccount(scope.accountId))throw coded('forbidden');
-        const reused=reusePresentation&&this.#servicePane('backup')===true;
+        const reused=this.#servicePaneCurrent()&&(reusePresentation||this.#workspaceContext!==null);
         const ctx=reused?this.#workspaceContext:await this.#freshContext();
         if(this.#workspace?.scope!==scope||!(this.#backupAllowed(ctx,'export')||this.#backupAllowed(ctx,'restore')))throw coded('forbidden');
         this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyVerified:false,pending:null,receipt:null,reviewPlan:null,receiptPage:null,receiptChecked:false,segmentedExport:null,v2:null,v2Journal:null,v2Receipt:null,v2JournalUnavailable:false};
@@ -2326,7 +2332,7 @@ class CollaborationAccountPanel{
             try{await window.CollaborationObservation.SegmentedPublicationJournal.run(scope,saved=>{if(this.#backupCurrent(b))b.v2Journal=saved;});}
             catch(_){if(this.#backupCurrent(b))b.v2JournalUnavailable=true;}
         }
-        if(this.#backupCurrent(b)&&!b.v2Journal&&!b.v2JournalUnavailable){if(!reused)this.#rememberServicePane('backup',true);}else this.#servicePaneMemory.drop('backup');
+        if(this.#backupCurrent(b)&&!b.v2Journal&&!b.v2JournalUnavailable){this.#rememberServicePane('backup',true);}else this.#servicePaneMemory.drop('backup');
         this.#perf('panel.backup-ready',started);
     }
     #stopAutomaticBackup(){
@@ -2608,11 +2614,25 @@ class CollaborationAccountPanel{
             });
         });
     }
+    #compactRestoreFile(form,id,actionKey){
+        form.classList.add('collab-compact-restore-form');
+        const file=this.#el('input');file.type='file';file.id=id;file.accept='.enc';file.tabIndex=-1;file.classList.add('collab-restore-native-file');file.setAttribute('aria-label',this.#t('backupFile'));
+        const pick=this.#button(form,'restorePick',()=>file.click());pick.classList.add('collab-restore-file-pick');pick.replaceChildren(this.#glyph('ellipsis'));pick.title=this.#t('restorePick');pick.setAttribute('aria-label',this.#t('restorePick'));
+        const filename=this.#el('span','','collab-restore-filename');filename.hidden=true;filename.dir='auto';
+        const submit=this.#el('button',this.#t('restoreLaunch'),'btn primary');submit.type='submit';submit.title=this.#t(actionKey);submit.setAttribute('aria-label',this.#t(actionKey));submit.disabled=true;
+        form.append(file,filename,submit);file.addEventListener('change',()=>{const selected=file.files?.[0];filename.hidden=!selected;filename.textContent=selected?.name??'';filename.title=selected?.name??'';submit.disabled=!selected;});
+        return file;
+    }
+    #backupCountsView(parent,counts){
+        const keys=[['lots','backupCountLots'],['contributions','backupCountContributions'],['events','backupCountEvents'],['evidence','backupCountEvidence'],['requests','backupCountRequests'],['items','backupCountItems'],['decisions','backupCountDecisions'],['materializations','backupCountMaterializations']];
+        const maximum=Math.max(1,...keys.map(([k])=>counts[k]));const summary=this.#el('dl','','collab-backup-counts');
+        for(const [key,label] of keys){const row=this.#el('div','','collab-backup-count-row'),term=this.#el('dt',this.#t(label)),value=this.#el('dd'),meter=this.#el('progress');meter.max=maximum;meter.value=counts[key];meter.setAttribute('aria-label',this.#t(label));value.append(meter,this.#el('strong',counts[key].toLocaleString(this.#lang)));row.append(term,value);summary.append(row);}parent.append(summary);
+    }
     #segmentedRestoreView(body,b){
         const ctx=this.#workspaceContext;
         if(!this.#backupAllowed(ctx,'restore')||!this.#backupAllowed(ctx,'export'))return;
-        const area=this.#el('section','','card collab-backup-segmented');body.append(area);
-        this.#sectionTitle(area,'v2Review','v2ReviewHelp');
+        const area=this.#el('section','','collab-backup-segmented collab-restore-method');body.append(area);
+        this.#sectionTitle(area,'restoreSegmentedShort','v2ReviewHelp');
         const v=b.v2;
         if(b.v2JournalUnavailable){this.#p(area,this.#t('durableUnavailable'),'notice');return;}
         if(b.v2Journal){
@@ -2645,9 +2665,7 @@ class CollaborationAccountPanel{
         if(v?.safetyStage)this.#button(area,'v2SafetyCancel',()=>void this.#run(()=>this.#cancelSegmentedStage(true)));
         else if(v?.session)this.#button(area,'v2Cancel',()=>void this.#run(()=>this.#cancelSegmentedStage()));
         if(v?.cancelling||v?.plan)return;
-        const form=this.#el('form','','collab-form collab-workspace-file-form'),file=this.#field(form,'backupFile','file');file.accept='.enc';
-        const label=form.querySelector('label[for="'+file.id+'"]');file.id='collab-segmented-restore-file';if(label)label.htmlFor=file.id;
-        const submit=this.#el('button',this.#t(v?'v2Resume':'v2Review'),'btn primary');submit.type='submit';form.append(submit);
+        const form=this.#el('form','','collab-form'),file=this.#compactRestoreFile(form,'collab-segmented-restore-file',v?'v2Resume':'v2Review');
         form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy&&file.files?.[0])void this.#run(()=>this.#prepareSegmentedRestore(file.files[0]));});area.append(form);
     }
     #backupView(body){
@@ -2678,24 +2696,25 @@ class CollaborationAccountPanel{
                 body.append(section);
             }
         }
+        const columns=this.#el('div','','collab-backup-columns');body.append(columns);
         if(this.#backupAllowed(ctx,'export')){
-            const exportArea=this.#el('section','','card collab-workspace-card collab-backup-export');body.append(exportArea);this.#sectionTitle(exportArea,'workspaceBackupExport','backupV2Help');
+            const exportArea=this.#el('section','','card collab-workspace-card collab-backup-export');columns.append(exportArea);this.#sectionTitle(exportArea,'workspaceBackupExport','backupV2Help');
             const controls=this.#el('div','','collab-workspace-toolbar collab-backup-export-actions');exportArea.append(controls);
-            if(typeof window.showSaveFilePicker==='function')this.#button(controls,'backupV2',()=>void this.#run(()=>this.#saveSegmentedServiceBackup()),true);
+            if(typeof window.showSaveFilePicker==='function')this.#button(controls,'backupV2',()=>void this.#run(()=>this.#saveSegmentedServiceBackup(),{quiet:true,workspaceOnly:true,serviceTab:true}),true);
             else this.#p(exportArea,this.#t('backupV2Unsupported'),'hint collab-backup-format-note');
             if(b.segmentedExport){
                 this.#p(exportArea,this.#t('backupV2Done'),'notice');
-                this.#p(exportArea,this.#t('backupCounts')+' : '+['lots','contributions','events','evidence','requests','items','decisions','materializations'].map(k=>b.segmentedExport.counts[k]).join(' / '),'hint');
+                this.#backupCountsView(exportArea,b.segmentedExport.counts);
             }
-            this.#button(controls,'backupCreate',()=>void this.#run(()=>this.#captureServiceBackup()),typeof window.showSaveFilePicker!=='function');
-            if(b.exportFile){this.#p(exportArea,this.#t('backupCounts')+' : '+['lots','contributions','events','evidence','requests','items','decisions','materializations'].map(k=>b.exportFile.counts[k]).join(' / '),'hint');this.#button(controls,'backupDownload',()=>this.#downloadServiceBackup(b,b.exportFile));}
+            this.#button(controls,'backupCreate',()=>void this.#run(()=>this.#captureServiceBackup(),{quiet:true,workspaceOnly:true,serviceTab:true}),typeof window.showSaveFilePicker!=='function');
+            if(b.exportFile){this.#backupCountsView(exportArea,b.exportFile.counts);this.#button(controls,'backupDownload',()=>this.#downloadServiceBackup(b,b.exportFile));}
             this.#automaticBackupView(exportArea,b,ctx);
         }
         if(!this.#backupAllowed(ctx,'restore'))return;
-        const restoreArea=this.#el('section','','card collab-workspace-card collab-backup-restore');body.append(restoreArea);this.#sectionTitle(restoreArea,'workspaceBackupRestore');
+        const restoreArea=this.#el('section','','card collab-workspace-card collab-backup-restore');columns.append(restoreArea);this.#sectionTitle(restoreArea,'workspaceBackupRestore');
         const formats=this.#el('div','','collab-backup-formats');restoreArea.append(formats);this.#segmentedRestoreView(formats,b);
         if(b.v2||b.v2Journal||b.v2JournalUnavailable)return;
-        const standard=this.#el('section','','card collab-backup-standard');formats.append(standard);this.#sectionTitle(standard,'workspaceBackupStandard','backupStandardHelp');const form=this.#el('form','','collab-form collab-workspace-file-form'),file=this.#field(form,'backupFile','file');file.accept='.enc';const submit=this.#el('button',this.#t('backupInspect'),'btn primary');submit.type='submit';form.append(submit);form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy)void this.#run(()=>this.#inspectServiceBackup(file.files?.[0]));});standard.append(form);
+        const standard=this.#el('section','','collab-backup-standard collab-restore-method');formats.append(standard);this.#sectionTitle(standard,'workspaceBackupStandard','backupStandardHelp');const form=this.#el('form','','collab-form'),file=this.#compactRestoreFile(form,'collab-standard-restore-file','backupInspect');form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy)void this.#run(()=>this.#inspectServiceBackup(file.files?.[0]));});standard.append(form);
         if(!b.plan)return;
         this.#p(restoreArea,this.#t('backupMissing')+' : '+b.plan.missing+' · '+this.#t('backupConflict')+' : '+b.plan.conflicts,'notice');
         if(b.plan.conflicts){this.#p(restoreArea,this.#t('backupBlocked'),'notice');return;}
@@ -2720,7 +2739,9 @@ class CollaborationAccountPanel{
         return [['collab_service_activity',{...base,page_offset:offset,page_size:PAGE}],['collab_service_activity_detail',{...base,...selected}]];
     }
     #emptyActivityFilters(){return {target_lot:null,target_member:null,current_status:null,event_action:null};}
-    #notificationParams(scope,days,after=null){return {target_org:scope.organizationId,target_service:scope.serviceId,from_date:notificationFromDate(days),page_size:50,after_kind:after?.kind??null,after_object:after?.object_id??null,after_revision:after?.revision??null};}
+    #notificationPeriod(days){if(typeof days==='number')return {from:notificationFromDate(days),to:activityPeriod('day').to};activityBounds(days?.from,days?.to);if(days.to>activityPeriod('day').to)throw coded('invalid_input');return {from:days.from,to:days.to};}
+    #notificationParams(scope,days,after=null){const p=this.#notificationPeriod(days),params={target_org:scope.organizationId,target_service:scope.serviceId,from_date:p.from,page_size:50,after_kind:after?.kind??null,after_object:after?.object_id??null,after_revision:after?.revision??null};if(typeof days!=='number')params.to_date=p.to;return params;}
+    #notificationRequest(scope,days,after=null){return [typeof days==='number'?'collab_service_notification_page':'collab_service_notification_range',this.#notificationParams(scope,days,after)];}
     #rememberServicePresentation(){if(this.#activity){const a=this.#activity;this.#servicePresentation.activity={period:{...a.period},offset:a.offset,rankPage:a.rankPage,filters:{...(a.detail?.filters??this.#emptyActivityFilters())},trendOpen:a.trendOpen,dailyOpen:a.dailyOpen,dailyPage:a.dailyPage,rankingOpen:a.rankingOpen};}if(this.#notifications)this.#servicePresentation.notifications={days:this.#notifications.days};}
     #servicePaneCurrent(){
         const w=this.#workspace;
@@ -2736,7 +2757,7 @@ class CollaborationAccountPanel{
         const scope=w?.scope,ctx=this.#workspaceContext;if(!scope||!ctx?.synthetic||!canReadLots(ctx)||this.#workspace!==w||this.#view!=='workspace'||this.#lot||this.#backup)return null;
         if(this.#servicePane(key))return null;
         if(key==='activity'&&(ctx.permissions.read_own||ctx.permissions.read_all)){const a=this.#servicePresentation.activity;return this.#serviceReadRequest(scope,ctx,this.#activityRequests(scope,a?.period??activityPeriod('week'),a?.offset??0,a?.filters??this.#emptyActivityFilters()));}
-        if(key==='notifications'&&ctx.permissions.read_own)return this.#serviceReadRequest(scope,ctx,[['collab_service_notification_page',this.#notificationParams(scope,this.#servicePresentation.notifications?.days??7)]]);
+        if(key==='notifications'&&ctx.permissions.read_own)return this.#serviceReadRequest(scope,ctx,[this.#notificationRequest(scope,this.#servicePresentation.notifications?.days??7)]);
         if(key==='lots')return this.#serviceReadRequest(scope,ctx,[['collab_list_shared_lots',{target_org:scope.organizationId,target_service:scope.serviceId,after_id:this.#lotCursor,page_size:PAGE}]]);
         return null;
     }
@@ -2753,8 +2774,8 @@ class CollaborationAccountPanel{
                 if(this.#lotCursor)pages.push(['collab_list_shared_lots',{target_org:scope.organizationId,target_service:scope.serviceId,after_id:null,page_size:PAGE}]);
             }else if(active==='notifications'){
                 const n=this.#notifications;
-                if(n.feed.truncated&&n.feed.items.length)pages.push(['collab_service_notification_page',this.#notificationParams(scope,n.days,n.feed.items.at(-1))]);
-                if(n.after)pages.push(['collab_service_notification_page',this.#notificationParams(scope,n.days)]);
+                if(n.feed.truncated&&n.feed.items.length)pages.push(this.#notificationRequest(scope,n.days,n.feed.items.at(-1)));
+                if(n.after)pages.push(this.#notificationRequest(scope,n.days));
             }
             for(const read of pages){if(!current())return;await this.#warmScheduledNavigation(this.#serviceReadRequest(scope,ctx,[read]),current);}
             for(const key of ['activity','notifications','lots']){if(!current())return;if(key===active)continue;const request=this.#professionalAheadRequest(key,w);if(request)await this.#warmScheduledNavigation(request,current);}
@@ -2894,14 +2915,14 @@ class CollaborationAccountPanel{
     async #loadNotifications(days=7,after=null,expectedPreference=null){
         const scope=this.#workspace?.scope,started=globalThis.ZScorePerformanceAudit===true?performance.now():null;
         this.#notifications=null;
-        if(!scope||this.#lot||![1,7,30].includes(days))throw coded('invalid_input');
+        if(!scope||this.#lot)throw coded('invalid_input');this.#notificationPeriod(days);
         const current=()=>this.#workspace?.scope===scope&&this.#client.state.phase==='ready'&&this.#client.state.accountId===scope.accountId&&!this.#lot;
         const ctx=await this.#freshContext();
         if(!current()||!ctx.permissions.read_own)throw coded('forbidden');
         const params=this.#notificationParams(scope,days,after),review=ctx.permissions.review&&ctx.permissions.read_all;
-        const reads=[['collab_service_notification_page',params]],prefetched=this.#cachedServiceNavigation(scope,ctx,reads);
+        const reads=[this.#notificationRequest(scope,days,after)],prefetched=this.#cachedServiceNavigation(scope,ctx,reads);
         const [raw]=await (prefetched??this.#readNavigation(this.#serviceReadRequest(scope,ctx,reads)));
-        const feed=window.CollaborationObservation.safeServiceNotificationPage(raw,scope,params,review);
+        const feed=(typeof days==='number'?window.CollaborationObservation.safeServiceNotificationPage:window.CollaborationObservation.safeServiceNotificationRange)(raw,scope,params,review);
         if(expectedPreference!==null&&feed.only_unread!==expectedPreference)throw coded('revision_conflict');
         if(!current())throw coded('forbidden');
         // Recheck rights before rendering review counters or decisions.
@@ -2911,7 +2932,7 @@ class CollaborationAccountPanel{
     }
     async #changeNotificationRead(item){
         const n=this.#notifications,scope=n?.scope;
-        if(!n||scope!==this.#workspace?.scope||!n.feed.items.includes(item))throw coded('forbidden');
+        if(!n||scope!==this.#workspace?.scope||!n.feed.items.includes(item)||typeof item.read!=='boolean')throw coded('forbidden');
         const ctx=await this.#freshContext();
         if(this.#notifications!==n||this.#workspace?.scope!==scope||!ctx.permissions.read_own)throw coded('forbidden');
         const wanted=!item.read;
@@ -2920,30 +2941,38 @@ class CollaborationAccountPanel{
         if(this.#notifications!==n||this.#workspace?.scope!==scope)throw coded('forbidden');
         await this.#loadNotifications(n.days);
     }
-    async #changeNotificationPreference(){
+    async #changeNotificationPreference(wanted=null,days=null){
         const n=this.#notifications,scope=n?.scope;
         if(!n||scope!==this.#workspace?.scope)throw coded('forbidden');
         const ctx=await this.#freshContext();
         if(this.#notifications!==n||this.#workspace?.scope!==scope||!ctx.permissions.read_own)throw coded('forbidden');
-        const wanted=!n.feed.only_unread;
+        wanted=wanted??!n.feed.only_unread;if(wanted===n.feed.only_unread){await this.#loadNotifications(days??n.days,null,wanted);return;}
         const result=await this.#client.rpc('collab_set_service_notification_preference',{...this.#params(),only_unread:wanted});
         if(result!==wanted)throw coded('invalid_response');
         if(this.#notifications!==n||this.#workspace?.scope!==scope)throw coded('forbidden');
-        await this.#loadNotifications(n.days,null,wanted);
+        await this.#loadNotifications(days??n.days,null,wanted);
     }
     #notificationsView(body){
         const n=this.#notifications;if(!n||n.scope!==this.#workspace?.scope)return;
-        const area=this.#el('section','','card collab-workspace-card collab-service-notifications');body.append(area);const heading=this.#sectionTitle(area,'notifications','notificationsSafetyHelp');heading.classList.add('collab-service-panel-heading');
-        const refresh=this.#iconButton(heading,'refresh','refresh',()=>void this.#run(()=>this.#loadNotifications(n.days),{quiet:true,workspaceOnly:true,serviceTab:true}));refresh.classList.add('collab-service-activity-refresh');
-        const bar=this.#el('div','','collab-workspace-toolbar collab-notification-filters');area.append(bar);
-        const label=this.#el('label',this.#t('workspaceNotificationPeriod'),'collab-field'),select=this.#el('select');for(const [key,days] of [['notificationToday',1],['notificationSevenDays',7],['notificationThirtyDays',30]]){const o=this.#el('option',this.#t(key));o.value=String(days);select.append(o);}select.value=String(n.days);label.append(select);bar.append(label);select.addEventListener('change',()=>void this.#run(()=>this.#loadNotifications(Number(select.value)),{quiet:true,workspaceOnly:true,serviceTab:true}));
-        const f=n.feed;
-        const only=this.#button(bar,f.only_unread?'notificationAll':'notificationOnlyUnread',()=>void this.#run(()=>this.#changeNotificationPreference(),{workspaceOnly:true,serviceTab:true}));only.classList.add('collab-notification-toggle');only.setAttribute('aria-pressed',String(f.only_unread));only.prepend(this.#glyph('filter'));
-        this.#p(bar,this.#t('workspaceNotificationFrom')+' '+this.#dateDisplay(f.from_date)+' (UTC)','hint collab-notification-from');
-        const metrics=[['notificationUnread',f.unread_count]];if(f.pending_transfers!==null)metrics.push(['notificationPendingTransfers',f.pending_transfers],['notificationPendingContributions',f.pending_contributions]);this.#metrics(area,metrics).classList.add('collab-notification-metrics');
-        const rows=f.items.map(item=>{const actions=this.#el('div','','collab-workspace-toolbar');this.#button(actions,item.read?'notificationMarkUnread':'notificationMarkRead',()=>void this.#run(()=>this.#changeNotificationRead(item),{workspaceOnly:true,serviceTab:true}));const date=new Date(item.created_at),state=this.#el('span',this.#t(item.read?'notificationRead':'notificationUnreadState'),'collab-notification-state');state.dataset.unread=String(!item.read);return [this.#t(item.kind),this.#timestamp(date),state,item.revision.toLocaleString(this.#lang),actions];});
+        const area=this.#el('section','','card collab-workspace-card collab-service-notifications');body.append(area);
+        const heading=this.#sectionTitle(area,'notifications','notificationsSafetyHelp');heading.classList.add('collab-service-panel-heading','collab-activity-main-head','collab-notification-heading');
+        const f=n.feed,period={from:f.from_date,to:f.to_date??this.#notificationPeriod(n.days).to};
+        this.#periodForm(area,period,(p,form)=>{
+            if(p.to>activityPeriod('day').to)throw coded('invalid_input');
+            const days=[1,7,30].find(d=>p.from===notificationFromDate(d)&&p.to===activityPeriod('day').to)??p;
+            return this.#changeNotificationPreference(form.elements.namedItem('notificationMode').value==='unread',days);
+        },'service-notifications',form=>{
+            const label=this.#el('label',this.#t('notificationMode'),'collab-field'),select=this.#el('select');select.name='notificationMode';
+            for(const [value,key] of [['all','notificationAll'],['unread','notificationOnlyUnread']]){const option=this.#el('option',this.#t(key));option.value=value;select.append(option);}label.append(select);form.append(label);
+            select.value=f.only_unread?'unread':'all';return reset=>{select.value=reset?'all':f.only_unread?'unread':'all';};
+        },heading);
+        const refresh=this.#iconButton(heading.querySelector('.collab-activity-head-actions'),'refresh','refresh',()=>void this.#run(()=>this.#loadNotifications(n.days),{quiet:true,workspaceOnly:true,serviceTab:true}));refresh.classList.add('collab-service-activity-refresh');
+        const metrics=[[(f.read_state_from&&f.from_date<f.read_state_from)?'notificationKnownUnread':'notificationUnread',f.unread_count,'mail']];if(f.pending_transfers!==null)metrics.push(['notificationPendingTransfers',f.pending_transfers,'folder'],['notificationPendingContributions',f.pending_contributions,'clipboard']);
+        const summary=this.#el('dl','','collab-notification-summary');for(const [key,count,icon] of metrics){const group=this.#el('div','','collab-notification-summary-item');const term=this.#el('dt');term.append(this.#glyph(icon),this.#el('span',this.#t(key)));group.append(term,this.#el('dd',count.toLocaleString(this.#lang)));summary.append(group);}area.append(summary);
+        if(f.read_state_from&&f.from_date<f.read_state_from)this.#p(area,this.#t('notificationArchiveNote'),'hint');
+        const rows=f.items.map(item=>{const actions=this.#el('div','','collab-workspace-toolbar');if(typeof item.read==='boolean')this.#button(actions,item.read?'notificationMarkUnread':'notificationMarkRead',()=>void this.#run(()=>this.#changeNotificationRead(item),{workspaceOnly:true,serviceTab:true}));const date=new Date(item.created_at),state=this.#el('span',this.#t(item.read===null?'notificationUnknownRead':item.read?'notificationRead':'notificationUnreadState'),'collab-notification-state');state.dataset.unread=String(item.read===false);return [this.#t(item.kind),this.#timestamp(date),state,item.revision.toLocaleString(this.#lang),actions];});
         this.#dataTable(area,['workspaceNotificationEvent','workspaceNotificationDate','workspaceNotificationState','revision','workspaceActions'],rows);
-        const pager=this.#el('div','','collab-workspace-toolbar');if(n.after||f.truncated)area.append(pager);const page=(label,after)=>{const b=this.#button(pager,label,()=>void this.#run(()=>this.#loadNotifications(n.days,after,after?f.only_unread:null),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:area,serviceTab:true}));const warm=()=>{if(this.#notifications!==n||this.#workspace?.scope!==n.scope)return;this.#warmNavigation(this.#serviceReadRequest(n.scope,this.#workspaceContext,[['collab_service_notification_page',this.#notificationParams(n.scope,n.days,after)]]));};b.addEventListener('pointerenter',warm);b.addEventListener('focus',warm);};if(n.after)page('notificationFirst',null);
+        const pager=this.#el('div','','collab-workspace-toolbar');if(n.after||f.truncated)area.append(pager);const page=(label,after)=>{const b=this.#button(pager,label,()=>void this.#run(()=>this.#loadNotifications(n.days,after,after?f.only_unread:null),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:area,serviceTab:true}));const warm=()=>{if(this.#notifications!==n||this.#workspace?.scope!==n.scope)return;this.#warmNavigation(this.#serviceReadRequest(n.scope,this.#workspaceContext,[this.#notificationRequest(n.scope,n.days,after)]));};b.addEventListener('pointerenter',warm);b.addEventListener('focus',warm);};if(n.after)page('notificationFirst',null);
         if(f.truncated){this.#p(pager,this.#t('notificationMore'),'hint');page('notificationOlder',f.items.at(-1));}
     }
     #updateProfessionalPane(){
@@ -2999,7 +3028,7 @@ class CollaborationAccountPanel{
                     else if(key==='notifications')await this.#loadNotifications(this.#servicePresentation.notifications?.days??7);
                     else await this.#reloadWorkspaceLots();
                 }catch(e){if(inLot&&this.#workspace===w){this.#clearWorkspace();this.#view='spaces';}throw e;}
-            },{quiet:true,workspaceOnly:!inLot,navigationRead:!inLot&&key!=='backup',navigationRequest:!inLot?this.#professionalAheadRequest(key,w):null,replacePane:!inLot,trigger:cached===true?null:trigger,serviceTab:!inLot,silentPane:cached===true});
+            },{quiet:true,workspaceOnly:!inLot,navigationRead:!inLot&&key!=='backup',navigationRequest:!inLot?this.#professionalAheadRequest(key,w):null,replacePane:!inLot,trigger:key==='backup'&&!inLot?null:trigger,serviceTab:!inLot,silentPane:key==='backup'&&!inLot});
         };
         // Each professional destination owns its refresh action; no duplicate header refresh.
         if(!ctx.synthetic)this.#p(body,this.#t('workspaceClosed'),'notice');
@@ -3845,7 +3874,7 @@ class CollaborationAccountPanel{
             const tools=this.#el('div','','collab-activity-head-actions');head.append(tools);
             const current=this.#el('span',this.#t('activityPeriodLabel')+' : '+this.#dateDisplay(period.from)+' – '+this.#dateDisplay(period.to),'collab-active-period');current.dir='auto';tools.append(current);
             trigger=this.#button(tools,'memberFilterButton',()=>{});trigger.classList.add('collab-activity-filter-trigger');trigger.prepend(this.#glyph('filter'));trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-expanded','false');
-            panel=this.#el('div','','collab-directory-filter-popover collab-period-filter-popover');panel.id='collab-'+kind+'-period-filter';if(kind==='service-detail')panel.classList.add('collab-service-period-filter');panel.setAttribute('role','dialog');panel.setAttribute('aria-label',this.#t('activityPeriodLabel'));trigger.setAttribute('aria-controls',panel.id);parent.append(panel);
+            panel=this.#el('div','','collab-directory-filter-popover collab-period-filter-popover');panel.id='collab-'+kind+'-period-filter';if(kind==='service-detail'||kind==='service-notifications')panel.classList.add('collab-service-period-filter');if(kind==='service-notifications')panel.classList.add('collab-notification-filters');panel.setAttribute('role','dialog');panel.setAttribute('aria-label',this.#t('activityPeriodLabel'));trigger.setAttribute('aria-controls',panel.id);parent.append(panel);
             const top=this.#el('div','','collab-filter-head');top.append(this.#glyph('calendar'),this.#el('strong',this.#t('activityPeriodLabel')));const close=this.#button(top,'close',()=>this.#closeHistoryMenu(true));close.textContent='×';close.setAttribute('aria-label',this.#t('close'));panel.append(top);
         }
         const form=this.#el('form','','collab-form collab-org-activity-form collab-workspace-period');(panel||parent).append(form);
@@ -3854,7 +3883,7 @@ class CollaborationAccountPanel{
         const submit=this.#el('button',this.#t('activityApply'),'btn primary');submit.type='submit';form.append(submit);
         const clearValidity=()=>{from.setCustomValidity('');to.setCustomValidity('');};form.addEventListener('input',clearValidity);form.addEventListener('change',clearValidity);
         if(panel){
-            const actions=this.#el('div','','collab-filter-actions');submit.before(actions);this.#button(actions,'filterReset',()=>{const p=activityPeriod('week');from.value=this.#dateDisplay(p.from);to.value=this.#dateDisplay(p.to);if(typeof restoreExtra==='function')restoreExtra(true);clearValidity();});actions.append(submit);
+            const actions=this.#el('div','','collab-filter-actions');submit.before(actions);this.#button(actions,'filterReset',()=>{const p=kind==='service-notifications'?this.#notificationPeriod(7):activityPeriod('week');from.value=this.#dateDisplay(p.from);to.value=this.#dateDisplay(p.to);if(typeof restoreExtra==='function')restoreExtra(true);clearValidity();});actions.append(submit);
             const serviceSelect=form.elements.namedItem('activityServiceChoice'),serviceDefault=serviceSelect?.value;
             trigger.addEventListener('click',()=>{
                 if(this.#historyMenu?.menu===panel){this.#closeHistoryMenu(true);return;}if(this.#busy||!trigger.isConnected)return;
@@ -3868,7 +3897,7 @@ class CollaborationAccountPanel{
             panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.#closeHistoryMenu(true);}});
             panel.addEventListener('toggle',()=>{if(this.#historyMenu?.menu===panel&&this.#historyMenu.layered&&!panel.matches(':popover-open'))this.#closeHistoryMenu();});
         }
-        form.addEventListener('submit',e=>{e.preventDefault();if(this.#busy||panel&&this.#historyMenu?.menu!==panel)return;let next;try{next={from:collaborationDateParse(from.value,from.dataset.collabDate),to:collaborationDateParse(to.value,to.dataset.collabDate)};activityBounds(next.from,next.to);}catch{to.setCustomValidity(this.#t('workspaceDateInvalid'));to.reportValidity();return;}if(panel)this.#closeHistoryMenu(true);void this.#run(()=>onApply(next,form),{quiet:true,paneOnly:kind==='org'||kind==='member',workspaceOnly:kind==='service-detail',serviceTab:kind==='service-detail'});});return form;
+        form.addEventListener('submit',e=>{e.preventDefault();if(this.#busy||panel&&this.#historyMenu?.menu!==panel)return;let next;try{next={from:collaborationDateParse(from.value,from.dataset.collabDate),to:collaborationDateParse(to.value,to.dataset.collabDate)};activityBounds(next.from,next.to);if(kind==='service-notifications'&&next.to>activityPeriod('day').to)throw coded('invalid_input');}catch{to.setCustomValidity(this.#t('workspaceDateInvalid'));to.reportValidity();return;}if(panel)this.#closeHistoryMenu(true);void this.#run(()=>onApply(next,form),{quiet:true,paneOnly:kind==='org'||kind==='member',workspaceOnly:kind==='service-detail'||kind==='service-notifications',serviceTab:kind==='service-detail'||kind==='service-notifications'});});return form;
     }
     #metrics(parent,metrics){
         const grid=this.#el('dl','','collab-metric-grid');for(const [key,n] of metrics){const cell=this.#el('div','','collab-metric');cell.append(this.#el('dt',this.#t(key)),this.#el('dd',n.toLocaleString(this.#lang)));grid.append(cell);}parent.append(grid);return grid;

@@ -1,0 +1,57 @@
+name: R0157 service refinement qualification
+on:
+  push:
+    branches: ['qualification/r0157-service-refinement-20261214']
+permissions:
+  contents: read
+concurrency:
+  group: r0157-service-refinement
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Reconstruct candidate and test
+        run: |
+          set -euo pipefail
+          git checkout --detach a7c8f88c0fb0ebf150b7d29cd404a2c15b13f944
+          git checkout "$GITHUB_SHA" -- src/js/components/collaboration-account.js src/css/workspace.css src/js/services/collaboration-client.js tools/public-tests/collaboration-account.test.cjs tools/public-tests/collaboration-client.test.cjs supabase/migrations/20261214010000_service_notification_range.sql supabase/tests/service_notification_state_local.sql
+          npm ci --ignore-scripts --no-audit --no-fund --include=dev
+          npm run build:release
+          git add -- src/js/components/collaboration-account.js src/css/workspace.css src/js/services/collaboration-client.js tools/public-tests/collaboration-account.test.cjs tools/public-tests/collaboration-client.test.cjs supabase/migrations/20261214010000_service_notification_range.sql supabase/tests/service_notification_state_local.sql src/index.html src/data/zscore-sources.json src/data/zscore-sources.zip src/release-manifest.json src/sw.js src/legal.html src/legal-en.html src/legal-ar.html
+          git diff --cached --check
+          echo "CANDIDATE_TREE=$(git write-tree)"
+          npm run check:release
+          npm test
+          npm run verify:public
+          npm run audit:licenses
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 20
+      - name: Verify same source on Node 20
+        run: |
+          set -euo pipefail
+          npm test
+          npm run verify:public
+          npm run check:release
+      - name: Isolated database qualification
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/zscore-r0157"
+          mkdir -p "$root"
+          npx --yes supabase@2.122.1 init --workdir "$root"
+          mkdir -p "$root/supabase/migrations"
+          cp -a supabase/migrations/. "$root/supabase/migrations/"
+          npx --yes supabase@2.122.1 start --workdir "$root"
+          docker exec -i supabase_db_zscore-r0157 psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -v zscore_local_fixture=true < supabase/tests/service_notification_state_local.sql
+      - name: Stop isolated database
+        if: always()
+        run: npx --yes supabase@2.122.1 stop --workdir "$RUNNER_TEMP/zscore-r0157" || true
