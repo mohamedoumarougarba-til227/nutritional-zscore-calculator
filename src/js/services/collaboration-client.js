@@ -1220,12 +1220,15 @@ class DurableClinicalQueue {
     }
 }
 
+// Read-only endpoints whose deployed SQL enforces session_ok(true) and scope.
+const verifiedReadNames=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page','collab_member_management_page','collab_list_ownership_offers','collab_organization_management_overview','collab_my_display_name','collab_service_activity','collab_service_activity_detail','collab_service_notification_page','collab_service_notification_range','collab_list_shared_lots','collab_service_workspace_context','collab_member_edit_assignment_page_v2']);
+const VERIFIED_READ_WINDOW_MS=15000;
 class CollaborationClient {
-    #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;#accountEmail=null;#emailSnapshot=null;#storage=null;#authStore=null;#idleSdk=null;#idleStore=null;
-    constructor({createClient,publishableKey,authStorage=null}={}){
+    #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;#accountEmail=null;#emailSnapshot=null;#storage=null;#authStore=null;#idleSdk=null;#idleStore=null;#readVerification=null;#reuseVerifiedReads;#readClock;
+    constructor({createClient,publishableKey,authStorage=null,reuseVerifiedReads=false,readClock=()=>performance.now()}={}){
         assert(typeof createClient==='function','sdk_unavailable');
         assert(typeof publishableKey==='string'&&/^sb_publishable_[A-Za-z0-9_-]{16,256}$/.test(publishableKey),'invalid_public_key');
-        this.#factory=createClient;this.#key=publishableKey;
+        this.#factory=createClient;this.#key=publishableKey;this.#reuseVerifiedReads=reuseVerifiedReads===true;this.#readClock=readClock;
         this.#storage=authStorage&&['getItem','setItem','removeItem'].every(k=>typeof authStorage[k]==='function')?authStorage:null;
     }
     get state(){return this.#state;}
@@ -1246,7 +1249,7 @@ class CollaborationClient {
     }
     #clearSavedSession(){if(this.#storage)for(const key of COLLAB_AUTH_KEYS)try{this.#storage.removeItem(key);}catch{}}
     #discard({preserveStored=false,reuseConfirmed=false}={}){
-        const sdk=this.#sdk,store=this.#authStore;this.#sdk=null;this.#authStore=null;this.#recovery=false;this.#enrollment=null;this.#accountEmail=null;this.#emailSnapshot=null;this.#set('signed_out');
+        const sdk=this.#sdk,store=this.#authStore;this.#readVerification=null;this.#sdk=null;this.#authStore=null;this.#recovery=false;this.#enrollment=null;this.#accountEmail=null;this.#emailSnapshot=null;this.#set('signed_out');
         store?.close(preserveStored);
         if(reuseConfirmed&&sdk&&store&&!this.#idleSdk){this.#idleSdk=sdk;this.#idleStore=store;return;}
         try{const cleanup=typeof sdk?.auth?.dispose==='function'?sdk.auth.dispose():sdk?.auth?.stopAutoRefresh?.();Promise.resolve(cleanup).catch(()=>{});}catch{}
@@ -1266,10 +1269,31 @@ class CollaborationClient {
             }catch(e){this.#discard({preserveStored:e?.code==='network_unavailable'||e?.code==='rate_limited'});throw e;}
         });
     }
-    async #exclusive(fn){
+    async #exclusive(fn,retainReadVerification=false){
         assert(!this.#busy,'operation_in_progress');
+        if(!retainReadVerification)this.#readVerification=null;
         this.#busy=true;
-        try{return await fn();}finally{this.#busy=false;}
+        try{return await fn();}catch(e){this.#readVerification=null;throw e;}finally{this.#busy=false;}
+    }
+    // Local session is a bearer-continuity check, never independent identity proof.
+    async #readBinding(){
+        if(!this.#reuseVerifiedReads||typeof this.#sdk?.auth?.getSession!=='function')return null;
+        try{const {session}=await this.#authResult(this.#sdk.auth.getSession());
+            if(session?.user?.id!==this.#state.accountId||typeof session.access_token!=='string'||!session.access_token||!Number.isFinite(session.expires_at)||session.expires_at*1000-Date.now()<=5000)return null;
+            return session.access_token;
+        }catch(_){return null;}
+    }
+    async #readIdentity(){
+        const before=await this.#readBinding(),lease=this.#readVerification,now=this.#readClock();
+        if(before&&lease&&lease.sdk===this.#sdk&&lease.state===this.#state&&lease.token===before&&this.#state.phase==='ready'&&now>=lease.at&&now-lease.at<VERIFIED_READ_WINDOW_MS)return {state:this.#state,binding:before};
+        this.#readVerification=null;
+        const state=await this.#inspect(),after=await this.#readBinding();
+        if(before&&before!==after)throw fail('unverified_session');
+        if(before&&after&&state.phase==='ready'){this.#readVerification={sdk:this.#sdk,state,token:after,at:this.#readClock()};return {state,binding:after};}
+        return {state,binding:null};
+    }
+    async #confirmReadBinding(binding){
+        if(binding&&await this.#readBinding()!==binding)throw fail('unverified_session');
     }
     async #authResult(promise){
         let result;try{result=await promise;}catch(e){throw authError(e);}
@@ -1284,6 +1308,7 @@ class CollaborationClient {
     }
     async #timed(label,fn){const start=globalThis.ZScorePerformanceAudit===true?performance.now():null;try{return await fn();}finally{if(start!==null)try{console.debug('[ZScore perf]',label,Math.round(performance.now()-start));}catch(_){}}}
     async #inspect(){
+        this.#readVerification=null;
         const sdk=this.#client();
         try{
             const {user}=await this.#timed('auth.getUser',()=>this.#authResult(sdk.auth.getUser()));
@@ -1530,15 +1555,15 @@ class CollaborationClient {
         });
     }
     async rpcReadGroup(reads,{signal}={}){
-        // Only dashboard metadata, scoped event aggregates and revision-checked member assignment settings, never patient records, backup or writes. One fresh provider identity check for this bounded group.
+        // Only dashboard metadata, scoped event aggregates and revision-checked member assignment settings, never patient records, backup or writes. Shared bounded identity verification for explicitly eligible reads.
         // Each RPC still independently enforces session, role and organization authorization in PostgreSQL.
         const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page','collab_member_management_page','collab_member_edit_assignment_page_v2','collab_list_ownership_offers','collab_organization_management_overview','collab_my_display_name','collab_service_activity','collab_service_activity_detail','collab_service_notification_page','collab_service_notification_range','collab_list_shared_lots']);
         assert(Array.isArray(reads)&&reads.length>0&&reads.length<=3&&reads.every(r=>Array.isArray(r)&&r.length===2&&allowed.has(r[0])),'unsupported_operation');
-        const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]);
+        const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]),reuse=this.#reuseVerifiedReads&&requests.every(([name])=>verifiedReadNames.has(name));
         return this.#exclusive(async()=>{
             signal?.throwIfAborted();
             assert(this.#state.phase==='ready','mfa_required');
-            const account=this.#state.accountId,state=await this.#inspect();
+            const account=this.#state.accountId,{state,binding}=reuse?await this.#readIdentity():{state:await this.#inspect(),binding:null};
             assert(state.accountId===account&&state.phase==='ready','mfa_required');
             signal?.throwIfAborted();
             const sdk=this.#client();
@@ -1555,9 +1580,10 @@ class CollaborationClient {
             }));
             signal?.throwIfAborted();
             const rejected=results.find(r=>r.status==='rejected');if(rejected)throw rejected.reason;
+            await this.#confirmReadBinding(binding);
             assert(this.#state.accountId===account&&this.#state.phase==='ready','mfa_required');
             return results.map(r=>r.value);
-        });
+        },reuse);
     }
     async sendInvitationEmail(invitationId,tokenHex,language){
         assert(uuid(invitationId)&&typeof tokenHex==='string'&&/^[0-9a-f]{64}$/.test(tokenHex)&&['fr','en','ar'].includes(language));
@@ -1600,18 +1626,19 @@ class CollaborationClient {
         });
     }
     async rpc(name,args={}){
-        const payload=validatedRpc(name,args);
+        const payload=validatedRpc(name,args),reuse=this.#reuseVerifiedReads&&verifiedReadNames.has(name);
         return this.#exclusive(async()=>{
             assert(this.#state.phase==='ready','mfa_required');
             const account=this.#state.accountId;
             if(name==='collab_write_evidenced_observation')assert(await scientificDigest(payload.evidence_text)===payload.evidence_digest);
-            const state=await this.#inspect();
+            const {state,binding}=reuse?await this.#readIdentity():{state:await this.#inspect(),binding:null};
             assert(state.accountId===account&&state.phase==='ready','mfa_required');
             let result;try{result=await this.#timed('rpc.'+name,()=>this.#client().rpc(name,payload));}catch(_){throw fail('request_failed');}
             if(result?.error)throw rpcError(result.error);
+            await this.#confirmReadBinding(binding);
             assert(result&&Object.hasOwn(result,'data'),'request_failed');
             return result.data;
-        });
+        },reuse);
     }
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage,safeServiceNotificationRange};

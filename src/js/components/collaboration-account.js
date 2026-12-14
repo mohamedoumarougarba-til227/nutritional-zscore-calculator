@@ -1091,7 +1091,7 @@ class CollaborationAccountPanel{
     #initClient(){
         if(!this.#client){
             let authStorage=null;try{authStorage=window.localStorage;}catch{}
-            this.#client=new window.CollaborationClient({publishableKey:PUBLISHABLE_KEY,authStorage,createClient:(url,key,opts)=>window.supabase.createClient(url,key,{...opts,global:{fetch:boundedFetch(window.fetch.bind(window))}})});
+            this.#client=new window.CollaborationClient({publishableKey:PUBLISHABLE_KEY,authStorage,reuseVerifiedReads:true,createClient:(url,key,opts)=>window.supabase.createClient(url,key,{...opts,global:{fetch:boundedFetch(window.fetch.bind(window))}})});
         }
     }
     prepare(lang){

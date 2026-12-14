@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {CollaborationClient,validatedRpc,projectSharedObservation}=require('../../src/js/services/collaboration-client.js');
 const id='81000000-0000-4000-8000-000000000001',factor='81000000-0000-4000-8000-000000000002',challenge='81000000-0000-4000-8000-000000000003';
 const ok=data=>({data,error:null});
-function fixture({aal='aal1',confirmed=true,failLogout=false,signupSession=false}={}){
+function fixture({aal='aal1',confirmed=true,failLogout=false,signupSession=false,reuseVerifiedReads=false,readClock=()=>performance.now()}={}){
     const calls=[];let level=aal;const sdk={auth:{
         signUp:async p=>{calls.push(['signup',p]);return ok({session:signupSession?{}:null});},
         signInWithPassword:async p=>{calls.push(['signin',p]);return ok({});},
@@ -18,7 +18,7 @@ function fixture({aal='aal1',confirmed=true,failLogout=false,signupSession=false
             challenge:async p=>{calls.push(['challenge',p]);return ok({id:challenge});},
             verify:async p=>{calls.push(['verify',p]);level='aal2';return ok({});}}
     },rpc:async(n,p)=>{calls.push(['rpc',n,p]);return ok({success:true});}};
-    const client=new CollaborationClient({publishableKey:'sb_publishable_synthetic_only_1234567890',createClient:(url,key,opts)=>{calls.push(['factory',url,opts]);return sdk;}});
+    const client=new CollaborationClient({publishableKey:'sb_publishable_synthetic_only_1234567890',reuseVerifiedReads,readClock,createClient:(url,key,opts)=>{calls.push(['factory',url,opts]);return sdk;}});
     return {client,calls,sdk};
 }
 test('rejects privileged keys and uses only ephemeral SDK sessions',async()=>{
@@ -1072,3 +1072,13 @@ test('R0.157 range response retains unknown historical state and rejects mismatc
 
 
 test('revision-checked member assignment read can use the bounded verified gate but clinical records and mutations cannot',async()=>{const {client,calls}=fixture({aal:'aal2'});await client.signIn('test@example.invalid','test-password');const org='81000000-0000-4000-8000-000000000001',user='81000000-0000-4000-8000-000000000002';assert.deepEqual(await client.rpcReadGroup([['collab_member_edit_assignment_page_v2',{target_org:org,target_user:user,requested_page:1}]]),[{success:true}]);await assert.rejects(client.rpcReadGroup([['collab_apply_member_edit_v2',{}]]),{code:'unsupported_operation'});await assert.rejects(client.rpcReadGroup([['collab_list_shared_contributions',{}]]),{code:'unsupported_operation'});assert.equal(calls.filter(c=>c[0]==='rpc').length,1);});
+
+
+test('verified administrative reads share a bounded identity check without extending its age or weakening sensitive operations',async()=>{
+ let now=0,checks=0,token='synthetic-one';const {client,sdk}=fixture({aal:'aal2',reuseVerifiedReads:true,readClock:()=>now});const user=sdk.auth.getUser;sdk.auth.getUser=async()=>{checks++;return user();};sdk.auth.getSession=async()=>ok({session:{user:{id},access_token:token,expires_at:Math.floor(Date.now()/1000)+3600}});
+ await client.signIn('test@example.invalid','test-password');checks=0;const reads=[['collab_list_my_organizations',{after_id:null,page_size:25}]];
+ await client.rpcReadGroup(reads);assert.equal(checks,1);now=10000;await client.rpc('collab_list_my_organizations',reads[0][1]);await client.rpcReadGroup(reads);assert.equal(checks,1);now=15001;await client.rpcReadGroup(reads);assert.equal(checks,2);
+ token='synthetic-two';await client.rpcReadGroup(reads);assert.equal(checks,3);await client.rpc('collab_create_service',{target_org:id,service_name:'S',request_key:id});assert.equal(checks,4);await client.rpcReadGroup(reads);assert.equal(checks,5);
+ const rpc=sdk.rpc;sdk.rpc=async()=>({error:{code:'42501'}});await assert.rejects(client.rpcReadGroup(reads));sdk.rpc=rpc;await client.rpcReadGroup(reads);assert.equal(checks,6);
+ sdk.rpc=async()=>{token='synthetic-three';return ok({success:true});};await assert.rejects(client.rpcReadGroup(reads),{code:'unverified_session'});sdk.rpc=rpc;await client.rpcReadGroup(reads);assert.equal(checks,7);await client.signOut();await assert.rejects(client.rpcReadGroup(reads),{code:'mfa_required'});
+});
