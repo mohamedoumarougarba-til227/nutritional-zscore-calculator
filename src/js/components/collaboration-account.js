@@ -617,6 +617,11 @@ const durableLabels={"fr":{"durableEnable":"Activer la reprise durable dans ce l
 for(const lang of Object.keys(durableLabels))Object.assign(labels[lang],durableLabels[lang]);
 const restoreReceiptLabels={"fr":{"backupReceipts":"Mes reçus de restauration","backupReceiptCheck":"Consulter le reçu de cette requête","backupReceiptAbsent":"Aucun reçu trouvé pour l’instant. Cela ne prouve pas que la requête a échoué."},"en":{"backupReceipts":"My restore receipts","backupReceiptCheck":"Check this request's receipt","backupReceiptAbsent":"No receipt found yet. This does not prove the request failed."},"ar":{"backupReceipts":"إيصالات الاستعادة الخاصة بي","backupReceiptCheck":"التحقق من إيصال هذا الطلب","backupReceiptAbsent":"لم يُعثر على إيصال بعد. لا يثبت ذلك فشل الطلب."}};
 for(const lang of Object.keys(restoreReceiptLabels))Object.assign(labels[lang],restoreReceiptLabels[lang]);
+for(const [lang,copy] of Object.entries({
+    fr:{receiptEmpty:'Vos reçus de restauration apparaîtront ici après une restauration.',receiptRangePartial:'Affichage de {from} à {to} · suite disponible',receiptLoadFailed:'Impossible de consulter les reçus. Actualisez pour réessayer.'},
+    en:{receiptEmpty:'Your restore receipts will appear here after a restore.',receiptRangePartial:'Showing {from} to {to} · more available',receiptLoadFailed:'Could not load receipts. Refresh to try again.'},
+    ar:{receiptEmpty:'ستظهر إيصالات الاستعادة هنا بعد إجراء الاستعادة.',receiptRangePartial:'عرض {from} إلى {to} · توجد نتائج أخرى',receiptLoadFailed:'تعذر تحميل الإيصالات. حدّث للمحاولة مرة أخرى.'}
+}))Object.assign(labels[lang],copy);
 class SessionCreationRecovery{
     #sealed=null;
     #timer=null;
@@ -960,7 +965,7 @@ for(const [lang,copy] of Object.entries({
 class ServicePaneMemory{
     #entries=new Map();
     put(key,workspace,context,value){
-        if(!['lots','activity','notifications','backup'].includes(key)||!workspace||!context||(key==='backup'&&value!==true))return;
+        if(!['lots','activity','notifications','backup','backupReceipts'].includes(key)||!workspace||!context||(key==='backup'&&value!==true))return;
         this.#entries.set(key,{workspace,context:JSON.stringify(context),value});
     }
     get(key,workspace,context){
@@ -2326,13 +2331,19 @@ class CollaborationAccountPanel{
         const reused=this.#servicePaneCurrent()&&(reusePresentation||this.#workspaceContext!==null);
         const ctx=reused?this.#workspaceContext:await this.#freshContext();
         if(this.#workspace?.scope!==scope||!(this.#backupAllowed(ctx,'export')||this.#backupAllowed(ctx,'restore')))throw coded('forbidden');
-        this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyVerified:false,pending:null,receipt:null,reviewPlan:null,receiptPage:null,receiptChecked:false,segmentedExport:null,v2:null,v2Journal:null,v2Receipt:null,v2JournalUnavailable:false};
+        this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyVerified:false,pending:null,receipt:null,reviewPlan:null,receiptPage:null,receiptsOpen:true,receiptError:false,receiptChecked:false,segmentedExport:null,v2:null,v2Journal:null,v2Receipt:null,v2JournalUnavailable:false};
         const b=this.#backup;
         if(this.#backupAllowed(ctx,'restore')&&this.#backupAllowed(ctx,'export')){
             try{await window.CollaborationObservation.SegmentedPublicationJournal.run(scope,saved=>{if(this.#backupCurrent(b))b.v2Journal=saved;});}
             catch(_){if(this.#backupCurrent(b))b.v2JournalUnavailable=true;}
         }
-        if(this.#backupCurrent(b)&&!b.v2Journal&&!b.v2JournalUnavailable){this.#rememberServicePane('backup',true);}else this.#servicePaneMemory.drop('backup');
+        if(this.#backupCurrent(b)&&!b.v2Journal&&!b.v2JournalUnavailable){
+            if(this.#backupAllowed(ctx,'restore')&&this.#backupAllowed(ctx,'export')){
+                b.receiptPage=this.#servicePane('backupReceipts');
+                if(!b.receiptPage)await this.#loadReceiptPresentation();
+            }
+            if(this.#backupCurrent(b))this.#rememberServicePane('backup',true);
+        }else this.#servicePaneMemory.drop('backup');
         this.#perf('panel.backup-ready',started);
     }
     #stopAutomaticBackup(){
@@ -2468,12 +2479,20 @@ class CollaborationAccountPanel{
         if(!this.#backupCurrent(b))throw coded('forbidden');
         b.selected=envelope;b.plan=plan;
     }
-    async #readRestoreReceipts(after=null,exact=false){
+    async #loadReceiptPresentation(){
+        const b=this.#backup;
+        try{await this.#readRestoreReceipts();}
+        catch(e){
+            if(!this.#backupCurrent(b)||['forbidden','mfa_required','unverified_session'].includes(e?.code))throw e;
+            b.receiptError=true;this.#servicePaneMemory.drop('backupReceipts');
+        }
+    }
+    async #readRestoreReceipts(after=null,exact=false,page=1){
         const b=this.#backup,pending=b?.pending;
         if(!this.#backupCurrent(b)||exact&&!pending)throw coded('forbidden');
         const ctx=await this.#freshContext();
         if(!this.#backupCurrent(b)||b.pending!==pending||!this.#backupAllowed(ctx,'restore')||!this.#backupAllowed(ctx,'export'))throw coded('forbidden');
-        const params={...this.#params(),target_request:exact?pending.request_key:null,after_request:after,page_size:PAGE};
+        const params={...this.#params(),target_request:exact?pending.request_key:null,after_request:after,page_size:exact?PAGE:PAGE+1};
         const rows=window.CollaborationObservation.safeRestoreReceiptRows(await this.#client.rpc('collab_service_restore_receipts',params),b.scope,params);
         if(!this.#backupCurrent(b)||b.pending!==pending)throw coded('forbidden');
         if(exact){
@@ -2481,10 +2500,16 @@ class CollaborationAccountPanel{
             if(!rows.length)return;
             const receipt=window.CollaborationObservation.safeBackupReceipt(rows[0].receipt,b.scope,b.plan,b.safety);
             this.#finishBackupReceipt(b,receipt);
-        }else b.receiptPage={rows,after};
+            await this.#loadReceiptPresentation();
+        }else{
+            const cursors=(b.receiptPage?.cursors??[]).slice(0,page-1);cursors.push(after);
+            const shown=rows.slice(0,PAGE),hasNext=rows.length>PAGE;
+            b.receiptPage={rows:shown,after,page,cursors,hasNext,total:hasNext?null:(page-1)*PAGE+shown.length};
+            b.receiptError=false;this.#rememberServicePane('backupReceipts',b.receiptPage);
+        }
     }
     #finishBackupReceipt(b,receipt){
-        b.receipt=receipt;b.pending=null;b.plan=null;b.safety=null;b.safetyVerified=false;b.selected=null;b.reviewPlan=null;b.receiptChecked=false;b.receiptPage=null;
+        b.receipt=receipt;b.pending=null;b.plan=null;b.safety=null;b.safetyVerified=false;b.selected=null;b.reviewPlan=null;b.receiptChecked=false;b.receiptPage=null;this.#servicePaneMemory.drop('backupReceipts');
     }
     async #restoreServiceBackup(){
         const b=this.#backup;if(!this.#backupCurrent(b)||!b.plan||!b.safety||b.plan.conflicts||!b.safetyVerified)throw coded('forbidden');
@@ -2499,6 +2524,7 @@ class CollaborationAccountPanel{
             if(!this.#backupCurrent(b))throw coded('forbidden');
             this.#finishBackupReceipt(b,receipt);
         });
+        await this.#loadReceiptPresentation();
     }
     async #prepareSegmentedRestore(file){
         const b=this.#backup;
@@ -2619,14 +2645,18 @@ class CollaborationAccountPanel{
         const file=this.#el('input');file.type='file';file.id=id;file.accept='.enc';file.tabIndex=-1;file.classList.add('collab-restore-native-file');file.setAttribute('aria-label',this.#t('backupFile'));
         const pick=this.#button(form,'restorePick',()=>file.click());pick.classList.add('collab-restore-file-pick');pick.replaceChildren(this.#glyph('ellipsis'));pick.title=this.#t('restorePick');pick.setAttribute('aria-label',this.#t('restorePick'));
         const filename=this.#el('span','','collab-restore-filename');filename.hidden=true;filename.dir='auto';
-        const submit=this.#el('button',this.#t('restoreLaunch'),'btn primary');submit.type='submit';submit.title=this.#t(actionKey);submit.setAttribute('aria-label',this.#t(actionKey));submit.disabled=true;
-        form.append(file,filename,submit);file.addEventListener('change',()=>{const selected=file.files?.[0];filename.hidden=!selected;filename.textContent=selected?.name??'';filename.title=selected?.name??'';submit.disabled=!selected;});
+        const submit=this.#el('button',this.#t('restoreLaunch'),'btn primary');submit.type='submit';submit.title=this.#t(actionKey);submit.setAttribute('aria-label',this.#t(actionKey));submit.disabled=true;submit.hidden=true;
+        form.append(file,filename,submit);file.addEventListener('change',()=>{const selected=file.files?.[0];filename.hidden=!selected;filename.textContent=selected?.name??'';filename.title=selected?.name??'';submit.disabled=!selected;submit.hidden=!selected;});
         return file;
     }
     #backupCountsView(parent,counts){
         const keys=[['lots','backupCountLots'],['contributions','backupCountContributions'],['events','backupCountEvents'],['evidence','backupCountEvidence'],['requests','backupCountRequests'],['items','backupCountItems'],['decisions','backupCountDecisions'],['materializations','backupCountMaterializations']];
-        const maximum=Math.max(1,...keys.map(([k])=>counts[k]));const summary=this.#el('dl','','collab-backup-counts');
-        for(const [key,label] of keys){const row=this.#el('div','','collab-backup-count-row'),term=this.#el('dt',this.#t(label)),value=this.#el('dd'),meter=this.#el('progress');meter.max=maximum;meter.value=counts[key];meter.setAttribute('aria-label',this.#t(label));value.append(meter,this.#el('strong',counts[key].toLocaleString(this.#lang)));row.append(term,value);summary.append(row);}parent.append(summary);
+        const summary=this.#el('dl','','collab-backup-counts');
+        for(const [key,label] of keys){
+            const row=this.#el('div','','collab-backup-count-row'),term=this.#el('dt',this.#t(label)),value=this.#el('dd',counts[key].toLocaleString(this.#lang));
+            row.classList.toggle('has-count',counts[key]>0);row.append(term,value);summary.append(row);
+        }
+        parent.append(summary);
     }
     #segmentedRestoreView(body,b){
         const ctx=this.#workspaceContext;
@@ -2668,6 +2698,32 @@ class CollaborationAccountPanel{
         const form=this.#el('form','','collab-form'),file=this.#compactRestoreFile(form,'collab-segmented-restore-file',v?'v2Resume':'v2Review');
         form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy&&file.files?.[0])void this.#run(()=>this.#prepareSegmentedRestore(file.files[0]));});area.append(form);
     }
+    #backupReceiptsView(parent,b){
+        const section=this.#el('details','','collab-service-activity-disclosure collab-service-ranking collab-backup-receipts');
+        section.open=b.receiptsOpen!==false;
+        const summary=this.#el('summary'),line=this.#el('span','','collab-service-ranking-summary'),title=this.#el('span',this.#t('backupReceipts'),'collab-service-ranking-label');
+        line.append(title);summary.append(line);section.append(summary);section.addEventListener('toggle',()=>{b.receiptsOpen=section.open;});parent.append(section);
+        const host=this.#el('div','','collab-service-ranking-table');section.append(host);
+        const data=b.receiptPage;
+        if(!data){
+            if(b.receiptError)this.#p(host,this.#t('receiptLoadFailed'),'hint');
+            this.#iconButton(host,'refresh','refresh',()=>void this.#run(()=>this.#loadReceiptPresentation(),{quiet:true,workspaceOnly:true,serviceTab:true}));
+            return;
+        }
+        const {rows,page,cursors,hasNext,total}=data;
+        if(!rows.length&&page===1){
+            const empty=this.#el('div','','collab-backup-receipt-empty');empty.setAttribute('role','img');empty.setAttribute('aria-label',this.#t('receiptEmpty'));empty.title=this.#t('receiptEmpty');empty.append(this.#glyph('history'));host.append(empty);return;
+        }
+        if(rows.length)this.#dataTable(host,['workspaceNotificationDate','backupDone','workspaceBackupReceiptIds'],rows.map(row=>[this.#timestamp(new Date(row.receipt.created_at)),row.receipt.inserted.toLocaleString(this.#lang),row.request_key+' · '+row.receipt.backup_id]));
+        const bar=this.#el('div','','collab-numbered-page'),fmt=n=>n.toLocaleString(this.#lang),from=rows.length?(page-1)*PAGE+1:0,to=(page-1)*PAGE+rows.length;
+        const range=rows.length?this.#t(total===null?'receiptRangePartial':'numberedRange').replace('{from}',fmt(from)).replace('{to}',fmt(to)).replace('{total}',total===null?'':fmt(total)):'';
+        bar.append(this.#el('span',range,'hint'));host.append(bar);
+        const nav=this.#el('nav','','collab-numbered-nav');nav.setAttribute('aria-label',this.#t('numberedNavigation'));bar.append(nav);
+        const go=(cursor,n)=>void this.#run(()=>this.#readRestoreReceipts(cursor,false,n),{quiet:true,workspaceOnly:true,serviceTab:true});
+        const rtl=this.#lang==='ar',previous=this.#button(nav,'numberedPrevious',()=>go(cursors[page-2]??null,page-1));previous.textContent=rtl?'›':'‹';previous.title=this.#t('numberedPrevious');previous.setAttribute('aria-label',previous.title);previous.disabled=this.#busy||page<=1;
+        const current=this.#button(nav,'numberedPage',()=>{});current.textContent=fmt(page);current.setAttribute('aria-current','page');current.setAttribute('aria-label',this.#t('numberedPage').replace('{page}',fmt(page)));current.disabled=true;
+        const next=this.#button(nav,'numberedNext',()=>go(rows.at(-1).request_key,page+1));next.textContent=rtl?'‹':'›';next.title=this.#t('numberedNext');next.setAttribute('aria-label',next.title);next.disabled=this.#busy||!hasNext;
+    }
     #backupView(body){
         const b=this.#backup,ctx=this.#workspaceContext;if(!this.#backupCurrent(b))return;
         body.classList.add('collab-service-backup');const heading=this.#sectionTitle(body,'backupTitle','backupSafetyIntro');heading.classList.add('collab-service-panel-heading','collab-backup-heading');
@@ -2685,36 +2741,27 @@ class CollaborationAccountPanel{
             return;
         }
         if(b.receipt)this.#p(body,this.#t('backupDone')+' '+b.receipt.inserted,'notice');
-        if(this.#backupAllowed(ctx,'restore')&&this.#backupAllowed(ctx,'export')){
-            const receipts=this.#button(heading,'backupReceipts',()=>void this.#run(()=>this.#readRestoreReceipts(),{quiet:true,workspaceOnly:true,serviceTab:true}));receipts.classList.add('collab-backup-receipt-action');receipts.prepend(this.#glyph('history'));
-            if(b.receiptPage){
-                const {rows,after}=b.receiptPage,section=this.#el('section','','card collab-workspace-card collab-backup-receipts');
-                this.#sectionTitle(section,'backupReceipts');
-                this.#dataTable(section,['workspaceNotificationDate','backupDone','workspaceBackupReceiptIds'],rows.map(row=>{const date=new Date(row.receipt.created_at);return [this.#timestamp(date),row.receipt.inserted.toLocaleString(this.#lang),row.request_key+' · '+row.receipt.backup_id];}));
-                const pager=this.#el('div','','collab-workspace-toolbar');if(after||rows.length===PAGE)section.append(pager);if(after)this.#button(pager,'backupReceipts',()=>void this.#run(()=>this.#readRestoreReceipts(),{quiet:true,workspaceOnly:true,serviceTab:true}));
-                if(rows.length===PAGE)this.#button(pager,'next',()=>void this.#run(()=>this.#readRestoreReceipts(rows.at(-1).request_key),{quiet:true,workspaceOnly:true,serviceTab:true}));
-                body.append(section);
-            }
-        }
         const columns=this.#el('div','','collab-backup-columns');body.append(columns);
+        if(this.#backupAllowed(ctx,'restore')&&this.#backupAllowed(ctx,'export'))this.#backupReceiptsView(body,b);
         if(this.#backupAllowed(ctx,'export')){
-            const exportArea=this.#el('section','','card collab-workspace-card collab-backup-export');columns.append(exportArea);this.#sectionTitle(exportArea,'workspaceBackupExport','backupV2Help');
-            const controls=this.#el('div','','collab-workspace-toolbar collab-backup-export-actions');exportArea.append(controls);
+            const exportArea=this.#el('section','','card collab-workspace-card collab-backup-export');columns.append(exportArea);const exportHead=this.#sectionTitle(exportArea,'workspaceBackupExport','backupV2Help');exportHead.classList.add('collab-backup-export-head');
+            const controls=this.#el('div','','collab-workspace-toolbar collab-backup-export-actions');exportHead.append(controls);
             if(typeof window.showSaveFilePicker==='function')this.#button(controls,'backupV2',()=>void this.#run(()=>this.#saveSegmentedServiceBackup(),{quiet:true,workspaceOnly:true,serviceTab:true}),true);
             else this.#p(exportArea,this.#t('backupV2Unsupported'),'hint collab-backup-format-note');
             if(b.segmentedExport){
                 this.#p(exportArea,this.#t('backupV2Done'),'notice');
                 this.#backupCountsView(exportArea,b.segmentedExport.counts);
             }
-            this.#button(controls,'backupCreate',()=>void this.#run(()=>this.#captureServiceBackup(),{quiet:true,workspaceOnly:true,serviceTab:true}),typeof window.showSaveFilePicker!=='function');
-            if(b.exportFile){this.#backupCountsView(exportArea,b.exportFile.counts);this.#button(controls,'backupDownload',()=>this.#downloadServiceBackup(b,b.exportFile));}
+            if(b.exportFile){this.#backupCountsView(exportArea,b.exportFile.counts);this.#button(controls,'backupDownload',()=>this.#downloadServiceBackup(b,b.exportFile),true);}
+            this.#button(controls,'backupCreate',()=>void this.#run(()=>this.#captureServiceBackup(),{quiet:true,workspaceOnly:true,serviceTab:true}));
             this.#automaticBackupView(exportArea,b,ctx);
         }
         if(!this.#backupAllowed(ctx,'restore'))return;
         const restoreArea=this.#el('section','','card collab-workspace-card collab-backup-restore');columns.append(restoreArea);this.#sectionTitle(restoreArea,'workspaceBackupRestore');
-        const formats=this.#el('div','','collab-backup-formats');restoreArea.append(formats);this.#segmentedRestoreView(formats,b);
-        if(b.v2||b.v2Journal||b.v2JournalUnavailable)return;
+        const formats=this.#el('div','','collab-backup-formats');restoreArea.append(formats);
+        if(b.v2||b.v2Journal||b.v2JournalUnavailable){this.#segmentedRestoreView(formats,b);return;}
         const standard=this.#el('section','','collab-backup-standard collab-restore-method');formats.append(standard);this.#sectionTitle(standard,'workspaceBackupStandard','backupStandardHelp');const form=this.#el('form','','collab-form'),file=this.#compactRestoreFile(form,'collab-standard-restore-file','backupInspect');form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy)void this.#run(()=>this.#inspectServiceBackup(file.files?.[0]));});standard.append(form);
+        this.#segmentedRestoreView(formats,b);
         if(!b.plan)return;
         this.#p(restoreArea,this.#t('backupMissing')+' : '+b.plan.missing+' · '+this.#t('backupConflict')+' : '+b.plan.conflicts,'notice');
         if(b.plan.conflicts){this.#p(restoreArea,this.#t('backupBlocked'),'notice');return;}

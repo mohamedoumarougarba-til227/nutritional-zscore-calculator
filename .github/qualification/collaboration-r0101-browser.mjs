@@ -498,7 +498,13 @@ try{
  await click('[data-workspace-pane=notifications]');await wait('!!document.querySelector("[data-workspace-pane=notifications][aria-pressed=true]")&&!document.querySelector("[data-workspace-pane=notifications]:disabled")&&!!document.querySelector(".collab-professional-panel .collab-workspace-table-wrap")','notifications table');
  assert.ok(await ev('window.__r133Shell===document.querySelector(".collab-list-panel")'));
  await click('[data-workspace-pane=backup]');await wait('!!document.querySelector("[data-workspace-pane=backup][aria-pressed=true]")&&!document.querySelector("[data-workspace-pane=backup]:disabled")&&!!document.querySelector(".collab-backup-export")&&!!document.querySelector(".collab-backup-restore")','backup sections');
- await textClick('.collab-professional-panel button',['My restore receipts','Restore receipts']);await wait('!!document.querySelector(".collab-backup-receipts .collab-history-table")&&!document.querySelector("[data-workspace-pane=backup]:disabled")','receipt table');
+ await wait('!!document.querySelector(".collab-backup-receipts[open]")&&!!document.querySelector(".collab-backup-receipts .collab-history-table,.collab-backup-receipts .collab-backup-receipt-empty")&&!document.querySelector("[data-workspace-pane=backup]:disabled")','automatic receipt section');
+ assert.equal(await ev('document.querySelectorAll(".collab-backup-receipt-action").length'),0);
+ assert.ok(await ev('document.querySelector(".collab-backup-formats").firstElementChild.classList.contains("collab-backup-standard")'));
+ assert.ok(await ev('Array.from(document.querySelectorAll(".collab-compact-restore-form button[type=submit]")).every(b=>b.hidden&&b.disabled)'));
+ assert.ok(await ev('!document.querySelector(".collab-backup-receipt-empty")||!document.querySelector(".collab-backup-receipts table")'));
+ await click('.collab-backup-receipts>summary');assert.equal(await ev('document.querySelector(".collab-backup-receipts").open'),false);
+ await click('.collab-backup-receipts>summary');assert.equal(await ev('document.querySelector(".collab-backup-receipts").open'),true);
  await click('[data-workspace-pane=lots]');await wait('!!document.querySelector(".collab-lot-modal")&&!!document.querySelector("[data-workspace-pane=lots][aria-pressed=true]")&&!document.querySelector("[data-workspace-pane=lots]:disabled")','lot creation dialog');
  await click('.collab-workspace-section-title button.primary');await wait('document.querySelector(".collab-lot-modal").open','lot modal opened');
  await textClick('.collab-lot-modal button',['Cancel']);assert.equal(await ev('document.querySelector(".collab-lot-modal").open'),false);

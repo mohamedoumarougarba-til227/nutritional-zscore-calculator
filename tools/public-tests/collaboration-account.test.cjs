@@ -1091,3 +1091,21 @@ test('R0.155 notification and backup presentation retains meaningful help and se
 });
 
 test('R0.157 notification period uses shared popover and backup retains local safety checks',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('collab_service_notification_range'));assert.ok(s.includes('notificationUnknownRead'));assert.ok(s.includes("typeof item.read==='boolean'"));assert.ok(s.includes("collab-backup-columns"));assert.ok(s.includes("this.#compactRestoreFile(form,'collab-standard-restore-file','backupInspect')"));assert.ok(s.includes("SegmentedPublicationJournal.run(scope"));assert.ok(s.includes("this.#backupCountsView(exportArea,b.exportFile.counts)"));});
+
+test('Backup receipt presentation is scoped, initially expanded and does not invent a total',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ const {ServicePaneMemory}=require('../../src/js/components/collaboration-account.js'),cache=new ServicePaneMemory(),w={},ctx={synthetic:true,permissions:{restore:true,export:true}},page={rows:[],page:1};
+ cache.put('backupReceipts',w,ctx,page);assert.equal(cache.get('backupReceipts',w,ctx),page);assert.equal(cache.get('backupReceipts',{},ctx),null);
+ assert.ok(s.includes("section.open=b.receiptsOpen!==false"));
+ assert.ok(s.includes("collab-service-activity-disclosure collab-service-ranking collab-backup-receipts"));
+ assert.ok(s.includes("page_size:exact?PAGE:PAGE+1"));
+ assert.ok(s.includes("total:hasNext?null:"));
+ assert.ok(s.includes("submit.hidden=!selected"));
+ assert.ok(s.includes("submit.hidden=true"));
+ assert.ok(c.includes(".collab-compact-restore-form>.btn[hidden]"));
+ const view=s.slice(s.indexOf('    #backupView(body){'),s.indexOf('    #serviceReadRequest('));
+ assert.ok(view.indexOf("body.append(columns)")<view.indexOf("this.#backupReceiptsView(body,b)"));
+ assert.ok(view.indexOf("'backupDownload'")<view.indexOf("'backupCreate'"));
+ assert.ok(view.indexOf("standard.append(form)")<view.lastIndexOf("this.#segmentedRestoreView(formats,b)"));
+ assert.ok(!view.includes("collab-backup-receipt-action"));
+});
