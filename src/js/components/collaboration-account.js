@@ -940,9 +940,30 @@ for(const [lang,copy] of Object.entries({
  en:{activityPeriodLabel:'Period (UTC)',activityOrgContext:'Organization context',activityContextMembers:'Active members',activityCovered:'Services covered',activityCoveredHelp:'Services where you can read all contributions / all services registered in the organization. Clinical statistics cover only authorized services.',activityCurrent:'Current workload',activityNonDraft:'Non-draft contributions',activityReviewPending:'Awaiting review',activityServiceSplit:'Breakdown',activityStatusDetail:'View statuses',activityPeriodTitle:'Events in the selected period',activityStateTitle:'Current workload · excluding drafts',activityStatusSplit:'Contribution status breakdown',activityNoCases:'No non-draft contributions',activityTableTitle:'Service breakdown',transferDetailTitle:'Received transfer details',inviteAcceptShort:'Accept',inviteCodeHint:'Enter invitation code',serviceAdvanced:'Advanced options',workspaceOpenShort:'Open service',memberFilterButton:'Filters',directoryCategoryNav:'Members and invitations',orgMembersShort:'Members',directoryTabShort:'Members / invites'},
  ar:{activityPeriodLabel:'الفترة (UTC)',activityOrgContext:'سياق المؤسسة',activityContextMembers:'الأعضاء النشطون',activityCovered:'الخدمات المشمولة',activityCoveredHelp:'الخدمات التي يمكنك قراءة جميع مساهماتها / جميع الخدمات المسجلة في المؤسسة. الإحصاءات السريرية تشمل الخدمات المصرح بها فقط.',activityCurrent:'الحالة الحالية',activityNonDraft:'المساهمات دون المسودات',activityReviewPending:'بانتظار المراجعة',activityServiceSplit:'التوزيع',activityStatusDetail:'عرض الحالات',activityPeriodTitle:'الأحداث خلال الفترة المحددة',activityStateTitle:'الحالة الحالية دون المسودات',activityStatusSplit:'توزيع حالات المساهمات',activityNoCases:'لا مساهمات خارج المسودات',activityTableTitle:'التفاصيل حسب الخدمة',transferDetailTitle:'تفاصيل التحويل الوارد',inviteAcceptShort:'قبول',inviteCodeHint:'أدخل رمز الدعوة',serviceAdvanced:'خيارات متقدمة',workspaceOpenShort:'فتح الخدمة',memberFilterButton:'عوامل التصفية',directoryCategoryNav:'الأعضاء والدعوات',orgMembersShort:'الأعضاء',directoryTabShort:'الأعضاء / الدعوات'}
 }))Object.assign(labels[lang],copy);
+for(const [lang,copy] of Object.entries({
+ fr:{servicePaneSafetyInfo:'Connexion requise. Les dossiers personnels restent séparés.',backupIntro:'Les sauvegardes sont chiffrées et liées au service. Elles ne restaurent pas les comptes ni les habilitations.',notificationsHelp:'Décisions et demandes à examiner, sur 30 jours maximum, sans résultat médical. Actualisez pour les nouveaux événements.',backupV2Help:'Format standard : 1 Mio et 2 048 lignes par table. Export segmenté si le navigateur le permet.',backupV2Unsupported:'Ce navigateur permet uniquement l’export standard.',notificationOnlyUnread:'Non lues uniquement',notificationAll:'Toutes les notifications',backupStandardHelp:'Format standard : 1 Mio et 2 048 lignes par table. Le fichier est vérifié avant restauration.',backupReceiptShort:'Reçus de restauration'},
+ en:{servicePaneSafetyInfo:'Connection required. Personal records remain separate.',backupIntro:'Backups are encrypted and bound to the service. They do not restore accounts or permissions.',notificationsHelp:'Decisions and review requests, up to 30 days, without medical results. Refresh for new events.',backupV2Help:'Standard format: 1 MiB and 2,048 rows per table. Segmented export when supported.',backupV2Unsupported:'This browser supports standard export only.',notificationOnlyUnread:'Unread only',notificationAll:'All notifications',backupStandardHelp:'Standard format: 1 MiB and 2,048 rows per table. The file is verified before restoration.',backupReceiptShort:'Restore receipts'},
+ ar:{servicePaneSafetyInfo:'الاتصال مطلوب. تبقى السجلات الشخصية منفصلة.',backupIntro:'النسخ الاحتياطية مشفرة ومرتبطة بالخدمة. لا تستعيد الحسابات أو الصلاحيات.',notificationsHelp:'القرارات وطلبات المراجعة خلال 30 يوماً كحد أقصى دون نتائج طبية. حدّث لعرض الأحداث الجديدة.',backupV2Help:'التنسيق القياسي: 1 ميبي بايت و2048 صفاً لكل جدول. تصدير مجزأ عند توفر الدعم.',backupV2Unsupported:'يدعم هذا المتصفح التصدير القياسي فقط.',notificationOnlyUnread:'غير المقروءة فقط',notificationAll:'كل الإشعارات',backupStandardHelp:'التنسيق القياسي: 1 ميبي بايت و2048 صفاً لكل جدول. يُتحقق من الملف قبل الاستعادة.',backupReceiptShort:'إيصالات الاستعادة'}
+}))Object.assign(labels[lang],copy);
 for(const lang of ['fr','en','ar']){
-    labels[lang].backupSafetyIntro=labels[lang].backupIntro+' '+labels[lang].workspaceSafetyInfo;
-    labels[lang].notificationsSafetyHelp=labels[lang].notificationsHelp+' '+labels[lang].workspaceSafetyInfo;
+    labels[lang].backupSafetyIntro=labels[lang].backupIntro+' '+labels[lang].servicePaneSafetyInfo;
+    labels[lang].notificationsSafetyHelp=labels[lang].notificationsHelp+' '+labels[lang].servicePaneSafetyInfo;
+}
+// R0.155: bounded in-memory presentation only, never clinical observations, backup
+// archives, recovery journals or authorization decisions. Lifetime follows the workspace.
+class ServicePaneMemory{
+    #entries=new Map();
+    put(key,workspace,context,value){
+        if(!['lots','activity','notifications','backup'].includes(key)||!workspace||!context||(key==='backup'&&value!==true))return;
+        this.#entries.set(key,{workspace,context:JSON.stringify(context),value});
+    }
+    get(key,workspace,context){
+        const item=this.#entries.get(key);if(!item)return null;
+        if(item.workspace!==workspace||item.context!==JSON.stringify(context)){this.#entries.delete(key);return null;}
+        return item.value;
+    }
+    drop(key){this.#entries.delete(key);}
+    clear(){this.#entries.clear();}
 }
 class CollaborationAccountPanel{
     #accountReturn=null;
@@ -956,7 +977,7 @@ class CollaborationAccountPanel{
     #invitations=[];#inviteCursor=null;#inviteTotal=0;#inviteHistoryRows=[];#inviteHistoryPage=1;#inviteHistoryTotal=0;#inviteOpen=false;#inviteHistoryOpen=false;#inviteAttempt=new InvitationAttempt();#inviteDelivery=null;#inviteCodeHidden=false;#inviteCopyState='';
     #ownershipOffers=[];#ownershipOpen=false;
     #clinicalTarget=null;#clinicalContext=null;
-    #workspace=null;#workspaceContext=null;#workspaceOpening=null;#lots=[];#lotCursor=null;#servicePresentation={activity:null,notifications:null};
+    #workspace=null;#workspaceContext=null;#workspaceOpening=null;#lots=[];#lotCursor=null;#servicePresentation={activity:null,notifications:null};#servicePaneMemory=new ServicePaneMemory();
     #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;#transferPreview=null;#transferInbox=null;#transferWrite=new PendingTransferWrite();#sessionRecovery=new SessionCreationRecovery();#durablePassword=null;#durablePending=false;#durableAvailable=false;#durableCleanup=false;#activity=null;#backup=null;#autoBackupTimer=null;
     #queuePending=false;#queueAvailable=false;#queueHead=null;#queuePassword=null;#orgActivity=null;#notifications=null;#pendingInvites=null;#joinTarget=null;#platformOverview=null;
     #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;#emailChange=null;#emailConfirmed=new Set();#passwordCodeRequired=false;#passwordCodeUntil=0;
@@ -974,6 +995,8 @@ class CollaborationAccountPanel{
         this.#dialog=this.#pageDialog=dialog;this.#clinicalUI=clinicalUI;
         this.#actionDialog=document.createElement('dialog');this.#actionDialog.id='collaboration-action-dialog';this.#actionDialog.setAttribute('aria-labelledby','collaboration-action-dialog-title');document.body.append(this.#actionDialog);
         this.#bindSurface(dialog);this.#bindSurface(this.#actionDialog);
+        document.addEventListener('visibilitychange',()=>{if(document.hidden)this.#servicePaneMemory.clear();});
+        window.addEventListener('offline',()=>this.#servicePaneMemory.clear());
         document.addEventListener('pointerdown',e=>{const h=this.#historyMenu;if(h&&!h.trigger.contains(e.target)&&!h.menu.contains(e.target))this.#closeHistoryMenu();},true);
         window.addEventListener('resize',()=>{this.#closeHistoryMenu();this.#hideInfo();this.#syncDesktopHeader();globalThis.ZScoreNotices?.refresh();});
         window.matchMedia('(max-width: 760px)').addEventListener?.('change',()=>{if(this.#pageDialog.open&&this.#view==='spaces'&&this.#client?.state.phase==='ready'&&!this.#busy){this.#accountSecurityOpen=false;this.#render();}});
@@ -1273,7 +1296,7 @@ class CollaborationAccountPanel{
     #clearInvitations(){this.#historyPages.clear();this.#warmSteps.clear();this.#clearInviteNotices();this.#inviteHistoryOpen=false;this.#inviteCodeHidden=false;this.#inviteCopyState='';this.#inviteFormOpen=false;this.#invitations=[];this.#inviteCursor=null;this.#inviteTotal=0;this.#inviteHistoryRows=[];this.#inviteHistoryPage=1;this.#inviteHistoryTotal=0;this.#inviteOpen=false;this.#inviteDelivery=null;}
     #clearOwnership(){this.#ownershipOffers=[];this.#ownershipOpen=false;}
     #clearLot(){this.#transferPreview=null;this.#queuePending=false;this.#queueAvailable=false;this.#queueHead=null;this.#queuePassword=null;this.#durablePassword=null;this.#durablePending=false;this.#durableAvailable=false;this.#durableCleanup=false;this.#transferInbox=null;this.#transferWrite.clear();this.#lotRefreshPending=false;this.#lot=null;this.#contributions=[];this.#contributionCursor=null;this.#editor=null;this.#preview=null;this.#contributionHistory=null;this.#clinicalRequests.clear();}
-    #clearWorkspace(){this.#servicePresentation={activity:null,notifications:null};this.#invalidateNavigationAhead();this.#stopAutomaticBackup();this.#activity=null;this.#notifications=null;this.#backup=null;this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#workspaceOpening=null;this.#lots=[];this.#lotCursor=null;}
+    #clearWorkspace(){this.#servicePaneMemory.clear();this.#servicePresentation={activity:null,notifications:null};this.#invalidateNavigationAhead();this.#stopAutomaticBackup();this.#activity=null;this.#notifications=null;this.#backup=null;this.#clearLot();this.#workspace=null;this.#workspaceContext=null;this.#workspaceOpening=null;this.#lots=[];this.#lotCursor=null;}
     #clearSpaces(){this.#accountReturn=null;clearTimeout(this.#warmTimer);this.#warmTimer=null;this.#warmOrg=null;this.#warmSteps.clear();this.#profileSnapshot=null;this.#mfaRemoveTarget=null;this.#servicePageData=null;this.#metadataTarget=null;this.#memberFilters=null;this.#orgLoading=false;this.#orgListCollapsed=false;this.#mobileOrgListCollapsed=false;this.#orgPane='services';this.#myInvitationsOpen=false;this.#accountSecurityOpen=false;this.#platformOverview=null;this.#pendingInvites=null;this.#joinTarget=null;this.#orgActivity=null;this.#clearWorkspace();this.#clearOwnership();this.#clearInvitations();this.#inviteAttempt.clear();this.#clearMembers();this.#orgs=[];this.#services=[];this.#accounts=[];this.#org=null;this.#quota=null;this.#accountQuota=null;this.#platform=false;this.#orgCursor=null;this.#serviceCursor=null;this.#accountCursor=null;this.#target=null;this.#loaded=false;this.#keys.clear();}
     #afterSignout(){this.#resetPasswordCode();globalThis.ZScoreNotices?.clear('collaboration');this.#mfaDeferred=false;this.#emailChange=null;this.#emailConfirmed.clear();this.#clearSpaces();this.#email='';this.#factors=[];this.#factorsLoaded=false;this.#enrollment=null;this.#view='login';this.#resendUntil=0;this.#factorId=null;}
     #error(e){const key=e?.code;
@@ -1331,8 +1354,9 @@ class CollaborationAccountPanel{
         return ()=>{clearTimeout(timer);indicator.remove();tableWrap?.classList.remove('zs-table-loading');if(paneReplaced)target.classList.remove('zs-pane-loading');if(inlinePending)target.classList.remove('zs-inline-pending');if(prior===null)target.removeAttribute('aria-busy');else target.setAttribute('aria-busy',prior);};
     }
     #perf(stage,started){if(started!==null)try{console.debug('[ZScore perf]',stage,Math.round(performance.now()-started));}catch(_){} }
-    async #run(fn,{quiet=false,paneOnly=false,workspaceOnly=false,navigationRead=false,navigationRequest=null,loadingHost=null,replacePane=false,trigger=null}={}){
+    async #run(fn,{quiet=false,paneOnly=false,workspaceOnly=false,navigationRead=false,navigationRequest=null,loadingHost=null,replacePane=false,trigger=null,serviceTab=false,silentPane=false}={}){
         if(this.#busy||this.#landingPreview())return;
+        if(!serviceTab)this.#servicePaneMemory.clear();
         const audit=globalThis.ZScorePerformanceAudit===true,started=audit?performance.now():null;
         clearTimeout(this.#aheadTimer);this.#aheadTimer=null;clearTimeout(this.#professionalAheadTimer);this.#professionalAheadTimer=null;this.#clearPaginationTimers();this.#aheadEpoch++;if(!navigationRead)this.#invalidateNavigationAhead();this.#navigationRead=navigationRead;
         clearTimeout(this.#warmTimer);this.#warmTimer=null;
@@ -1340,13 +1364,13 @@ class CollaborationAccountPanel{
         this.#busy=true;this.#quietBusy=quiet;clearInterval(this.#resendTimer);this.#resendTimer=null;this.#message='';const controls=[...new Set([...this.#dialog.querySelectorAll('button,input,select,textarea'),...(this.#dialog===this.#actionDialog?this.#pageDialog.querySelectorAll('button,input,select,textarea'):[]),...(this.#desktopTop?.querySelectorAll('button,input,select')||[])])];const disabled=controls.map(x=>[x,x.disabled]);for(const x of controls){if(!paneOnly||!x.closest('.collab-org-tabs'))x.disabled=true;}
         const status=this.#dialog.querySelector('[data-collab-status]');if(status){status.classList.toggle('zs-progress-sr',quiet||!!loadingHost);status.textContent=this.#t(quiet?'loadingSection':'busy');}
         trigger?.classList.add('zs-action-pending');if(trigger)trigger.setAttribute('aria-busy','true');
-        const finishPending=quiet||loadingHost?this.#pendingSurface(loadingHost,replacePane):()=>{};
+        const finishPending=silentPane?()=>{}:quiet||loadingHost?this.#pendingSurface(loadingHost,replacePane):()=>{};
         // Keep a read already in flight for this exact destination. Cancel unrelated RPCs
         // before waiting for the exclusive client to finish its current authorization check.
         this.#warmAbort?.abort();
         if(!navigationRead||!navigationRequest||this.#aheadKey!==navigationRequest.key)this.#aheadAbort?.abort();
         try{if(this.#warmFlight)await this.#warmFlight;if(this.#aheadFlight)await this.#aheadFlight;this.#perf('panel.wait-speculation',started);const work=audit?performance.now():null;try{await fn();}finally{this.#perf('panel.foreground-work',work);}}
-        catch(e){this.#invalidateNavigationAhead();this.#message=this.#error(e);if(['workspace','contributions'].includes(this.#view)&&['forbidden','mfa_required','unverified_session'].includes(e?.code)){this.#clearWorkspace();this.#view='spaces';}if(this.#client.state.phase==='signed_out'){const view=this.#view,email=this.#email,cooldown=this.#resendUntil;this.#afterSignout();this.#resendUntil=cooldown;if(['login','signup','recover','verifySignup','verifyRecovery'].includes(view)){this.#view=view;this.#email=email;}}}
+        catch(e){this.#servicePaneMemory.clear();this.#invalidateNavigationAhead();this.#message=this.#error(e);if(['workspace','contributions'].includes(this.#view)&&['forbidden','mfa_required','unverified_session'].includes(e?.code)){this.#clearWorkspace();this.#view='spaces';}if(this.#client.state.phase==='signed_out'){const view=this.#view,email=this.#email,cooldown=this.#resendUntil;this.#afterSignout();this.#resendUntil=cooldown;if(['login','signup','recover','verifySignup','verifyRecovery'].includes(view)){this.#view=view;this.#email=email;}}}
         finally{finishPending();trigger?.classList.remove('zs-action-pending');trigger?.removeAttribute('aria-busy');if(this.#transferWrite.active&&!['sessionRecoveryLoaded','recoveryPrepared','recoveryLoaded','recoveryInvalid'].includes(this.#message))this.#message='transferUnknown';if(this.#clinicalRequests.active&&!['recoveryPrepared','recoveryLoaded','recoveryInvalid','sessionRecoveryLoaded'].includes(this.#message))this.#message='writeUnknown';this.#busy=false;this.#quietBusy=false;this.#navigationRead=false;if(paneOnly)this.#paneReading=false;for(const [x,was] of disabled)if(x.isConnected)x.disabled=was;if(this.#dialog.open){if(paneOnly&&this.#client.state.phase==='ready'&&this.#view==='spaces'&&this.#org&&!this.#message)this.#updateOrgPane();else if(!(workspaceOnly&&!this.#message&&this.#updateProfessionalPane()))this.#render();const status=this.#dialog.querySelector('[data-collab-status]');if(status)status.textContent='';if(focusTab&&document.activeElement===document.body)this.#dialog.querySelector('[data-workspace-pane='+focusTab+'][aria-pressed=true]')?.focus({preventScroll:true});}this.#scheduleWarm();this.#scheduleProfessionalAhead();this.#perf('panel.total',started);}
     }
     async #afterAuth(){
@@ -2277,7 +2301,7 @@ class CollaborationAccountPanel{
                 const lotArgs={...params,after_id:after,page_size:PAGE};
                 const lotRaw=await this.#client.rpc('collab_list_shared_lots',lotArgs);
                 if(this.#workspace!==workspace||this.#client.state.accountId!==scope.accountId||this.#client.state.phase!=='ready')throw coded('forbidden');
-                this.#lots=safeSharedLots(lotRaw,after);
+                this.#lots=safeSharedLots(lotRaw,after);this.#rememberServicePane('lots',{rows:this.#lots,cursor:this.#lotCursor});
                 const request=this.#serviceReadRequest(scope,ctx,[['collab_list_shared_lots',lotArgs]]);
                 if(request.current())this.#navigationAhead.start(request.key,request.current,()=>[lotRaw]).catch(()=>{});
             }
@@ -2289,11 +2313,12 @@ class CollaborationAccountPanel{
     }
     #backupCurrent(b){return !!b&&this.#backup===b&&this.#workspace?.scope===b.scope&&this.#client.state.phase==='ready'&&this.#client.state.accountId===b.scope.accountId;}
     #backupAllowed(ctx,kind){return ctx?.synthetic&&['owner','admin'].includes(ctx.orgRole)&&ctx.permissions.read_all&&ctx.permissions[kind]===true;}
-    async #openBackup(){
+    async #openBackup(reusePresentation=false){
         this.#stopAutomaticBackup();
         const scope=this.#workspace?.scope,started=globalThis.ZScorePerformanceAudit===true?performance.now():null;
         if(!scope||this.#lot||this.#sessionRecovery.forAccount(scope.accountId))throw coded('forbidden');
-        const ctx=await this.#freshContext();
+        const reused=reusePresentation&&this.#servicePane('backup')===true;
+        const ctx=reused?this.#workspaceContext:await this.#freshContext();
         if(this.#workspace?.scope!==scope||!(this.#backupAllowed(ctx,'export')||this.#backupAllowed(ctx,'restore')))throw coded('forbidden');
         this.#backup={scope,exportFile:null,selected:null,plan:null,safety:null,safetyVerified:false,pending:null,receipt:null,reviewPlan:null,receiptPage:null,receiptChecked:false,segmentedExport:null,v2:null,v2Journal:null,v2Receipt:null,v2JournalUnavailable:false};
         const b=this.#backup;
@@ -2301,6 +2326,7 @@ class CollaborationAccountPanel{
             try{await window.CollaborationObservation.SegmentedPublicationJournal.run(scope,saved=>{if(this.#backupCurrent(b))b.v2Journal=saved;});}
             catch(_){if(this.#backupCurrent(b))b.v2JournalUnavailable=true;}
         }
+        if(this.#backupCurrent(b)&&!b.v2Journal&&!b.v2JournalUnavailable){if(!reused)this.#rememberServicePane('backup',true);}else this.#servicePaneMemory.drop('backup');
         this.#perf('panel.backup-ready',started);
     }
     #stopAutomaticBackup(){
@@ -2585,7 +2611,7 @@ class CollaborationAccountPanel{
     #segmentedRestoreView(body,b){
         const ctx=this.#workspaceContext;
         if(!this.#backupAllowed(ctx,'restore')||!this.#backupAllowed(ctx,'export'))return;
-        const area=this.#el('section','','card');body.append(area);
+        const area=this.#el('section','','card collab-backup-segmented');body.append(area);
         this.#sectionTitle(area,'v2Review','v2ReviewHelp');
         const v=b.v2;
         if(b.v2JournalUnavailable){this.#p(area,this.#t('durableUnavailable'),'notice');return;}
@@ -2626,7 +2652,7 @@ class CollaborationAccountPanel{
     }
     #backupView(body){
         const b=this.#backup,ctx=this.#workspaceContext;if(!this.#backupCurrent(b))return;
-        this.#sectionTitle(body,'backupTitle','backupSafetyIntro');
+        body.classList.add('collab-service-backup');const heading=this.#sectionTitle(body,'backupTitle','backupSafetyIntro');heading.classList.add('collab-service-panel-heading','collab-backup-heading');
         if(b.pending){
             this.#p(body,this.#t('backupUnknown'),'notice');
             this.#p(body,b.pending.request_key,'hint');
@@ -2642,33 +2668,34 @@ class CollaborationAccountPanel{
         }
         if(b.receipt)this.#p(body,this.#t('backupDone')+' '+b.receipt.inserted,'notice');
         if(this.#backupAllowed(ctx,'restore')&&this.#backupAllowed(ctx,'export')){
-            const receiptBar=this.#el('div','','collab-workspace-toolbar');body.append(receiptBar);this.#button(receiptBar,'backupReceipts',()=>void this.#run(()=>this.#readRestoreReceipts(),{quiet:true}));
+            const receipts=this.#button(heading,'backupReceipts',()=>void this.#run(()=>this.#readRestoreReceipts(),{quiet:true,workspaceOnly:true,serviceTab:true}));receipts.classList.add('collab-backup-receipt-action');receipts.prepend(this.#glyph('history'));
             if(b.receiptPage){
                 const {rows,after}=b.receiptPage,section=this.#el('section','','card collab-workspace-card collab-backup-receipts');
                 this.#sectionTitle(section,'backupReceipts');
                 this.#dataTable(section,['workspaceNotificationDate','backupDone','workspaceBackupReceiptIds'],rows.map(row=>{const date=new Date(row.receipt.created_at);return [this.#timestamp(date),row.receipt.inserted.toLocaleString(this.#lang),row.request_key+' · '+row.receipt.backup_id];}));
-                const pager=this.#el('div','','collab-workspace-toolbar');if(after||rows.length===PAGE)section.append(pager);if(after)this.#button(pager,'backupReceipts',()=>void this.#run(()=>this.#readRestoreReceipts(),{quiet:true}));
-                if(rows.length===PAGE)this.#button(pager,'next',()=>void this.#run(()=>this.#readRestoreReceipts(rows.at(-1).request_key),{quiet:true}));
+                const pager=this.#el('div','','collab-workspace-toolbar');if(after||rows.length===PAGE)section.append(pager);if(after)this.#button(pager,'backupReceipts',()=>void this.#run(()=>this.#readRestoreReceipts(),{quiet:true,workspaceOnly:true,serviceTab:true}));
+                if(rows.length===PAGE)this.#button(pager,'next',()=>void this.#run(()=>this.#readRestoreReceipts(rows.at(-1).request_key),{quiet:true,workspaceOnly:true,serviceTab:true}));
                 body.append(section);
             }
         }
         if(this.#backupAllowed(ctx,'export')){
             const exportArea=this.#el('section','','card collab-workspace-card collab-backup-export');body.append(exportArea);this.#sectionTitle(exportArea,'workspaceBackupExport','backupV2Help');
-            this.#automaticBackupView(exportArea,b,ctx);const controls=this.#el('div','','collab-workspace-toolbar');exportArea.append(controls);
+            const controls=this.#el('div','','collab-workspace-toolbar collab-backup-export-actions');exportArea.append(controls);
             if(typeof window.showSaveFilePicker==='function')this.#button(controls,'backupV2',()=>void this.#run(()=>this.#saveSegmentedServiceBackup()),true);
-            else controls.append(this.#info('backupV2Unsupported'));
+            else this.#p(exportArea,this.#t('backupV2Unsupported'),'hint collab-backup-format-note');
             if(b.segmentedExport){
                 this.#p(exportArea,this.#t('backupV2Done'),'notice');
                 this.#p(exportArea,this.#t('backupCounts')+' : '+['lots','contributions','events','evidence','requests','items','decisions','materializations'].map(k=>b.segmentedExport.counts[k]).join(' / '),'hint');
             }
-            this.#button(controls,'backupCreate',()=>void this.#run(()=>this.#captureServiceBackup()));
+            this.#button(controls,'backupCreate',()=>void this.#run(()=>this.#captureServiceBackup()),typeof window.showSaveFilePicker!=='function');
             if(b.exportFile){this.#p(exportArea,this.#t('backupCounts')+' : '+['lots','contributions','events','evidence','requests','items','decisions','materializations'].map(k=>b.exportFile.counts[k]).join(' / '),'hint');this.#button(controls,'backupDownload',()=>this.#downloadServiceBackup(b,b.exportFile));}
+            this.#automaticBackupView(exportArea,b,ctx);
         }
         if(!this.#backupAllowed(ctx,'restore'))return;
         const restoreArea=this.#el('section','','card collab-workspace-card collab-backup-restore');body.append(restoreArea);this.#sectionTitle(restoreArea,'workspaceBackupRestore');
-        this.#segmentedRestoreView(restoreArea,b);
+        const formats=this.#el('div','','collab-backup-formats');restoreArea.append(formats);this.#segmentedRestoreView(formats,b);
         if(b.v2||b.v2Journal||b.v2JournalUnavailable)return;
-        this.#sectionTitle(restoreArea,'workspaceBackupStandard');const form=this.#el('form','','collab-form collab-workspace-file-form'),file=this.#field(form,'backupFile','file');file.accept='.enc';const submit=this.#el('button',this.#t('backupInspect'),'btn primary');submit.type='submit';form.append(submit);form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy)void this.#run(()=>this.#inspectServiceBackup(file.files?.[0]));});restoreArea.append(form);
+        const standard=this.#el('section','','card collab-backup-standard');formats.append(standard);this.#sectionTitle(standard,'workspaceBackupStandard','backupStandardHelp');const form=this.#el('form','','collab-form collab-workspace-file-form'),file=this.#field(form,'backupFile','file');file.accept='.enc';const submit=this.#el('button',this.#t('backupInspect'),'btn primary');submit.type='submit';form.append(submit);form.addEventListener('submit',e=>{e.preventDefault();if(!this.#busy)void this.#run(()=>this.#inspectServiceBackup(file.files?.[0]));});standard.append(form);
         if(!b.plan)return;
         this.#p(restoreArea,this.#t('backupMissing')+' : '+b.plan.missing+' · '+this.#t('backupConflict')+' : '+b.plan.conflicts,'notice');
         if(b.plan.conflicts){this.#p(restoreArea,this.#t('backupBlocked'),'notice');return;}
@@ -2695,8 +2722,19 @@ class CollaborationAccountPanel{
     #emptyActivityFilters(){return {target_lot:null,target_member:null,current_status:null,event_action:null};}
     #notificationParams(scope,days,after=null){return {target_org:scope.organizationId,target_service:scope.serviceId,from_date:notificationFromDate(days),page_size:50,after_kind:after?.kind??null,after_object:after?.object_id??null,after_revision:after?.revision??null};}
     #rememberServicePresentation(){if(this.#activity){const a=this.#activity;this.#servicePresentation.activity={period:{...a.period},offset:a.offset,rankPage:a.rankPage,filters:{...(a.detail?.filters??this.#emptyActivityFilters())},trendOpen:a.trendOpen,dailyOpen:a.dailyOpen,dailyPage:a.dailyPage,rankingOpen:a.rankingOpen};}if(this.#notifications)this.#servicePresentation.notifications={days:this.#notifications.days};}
+    #servicePaneCurrent(){
+        const w=this.#workspace;
+        return !!w&&!!this.#workspaceContext&&this.#view==='workspace'&&!this.#lot&&this.#client.state.phase==='ready'&&this.#client.state.accountId===w.scope.accountId&&this.#dialog===this.#pageDialog&&this.#dialog.open&&!document.hidden&&navigator.onLine!==false;
+    }
+    #rememberServicePane(key,value){
+        if(this.#servicePaneCurrent())this.#servicePaneMemory.put(key,this.#workspace,this.#workspaceContext,value);
+    }
+    #servicePane(key){
+        return this.#servicePaneCurrent()?this.#servicePaneMemory.get(key,this.#workspace,this.#workspaceContext):null;
+    }
     #professionalAheadRequest(key,w){
         const scope=w?.scope,ctx=this.#workspaceContext;if(!scope||!ctx?.synthetic||!canReadLots(ctx)||this.#workspace!==w||this.#view!=='workspace'||this.#lot||this.#backup)return null;
+        if(this.#servicePane(key))return null;
         if(key==='activity'&&(ctx.permissions.read_own||ctx.permissions.read_all)){const a=this.#servicePresentation.activity;return this.#serviceReadRequest(scope,ctx,this.#activityRequests(scope,a?.period??activityPeriod('week'),a?.offset??0,a?.filters??this.#emptyActivityFilters()));}
         if(key==='notifications'&&ctx.permissions.read_own)return this.#serviceReadRequest(scope,ctx,[['collab_service_notification_page',this.#notificationParams(scope,this.#servicePresentation.notifications?.days??7)]]);
         if(key==='lots')return this.#serviceReadRequest(scope,ctx,[['collab_list_shared_lots',{target_org:scope.organizationId,target_service:scope.serviceId,after_id:this.#lotCursor,page_size:PAGE}]]);
@@ -2737,11 +2775,11 @@ class CollaborationAccountPanel{
         // A cached read completed before the fresh authorization check at entry; cold reads still recheck after transport.
         const latest=prefetched?ctx:await this.#freshContext();
         if(this.#workspace?.scope!==scope||this.#client.state.phase!=='ready'||JSON.stringify(latest)!==JSON.stringify(ctx))throw coded('forbidden');
-        if(initial){if(!canReadLots(latest))throw coded('forbidden');this.#lots=safeSharedLots(values[2],initial.after);this.#lotCursor=initial.after;}
+        if(initial){if(!canReadLots(latest))throw coded('forbidden');this.#lots=safeSharedLots(values[2],initial.after);this.#lotCursor=initial.after;this.#rememberServicePane('lots',{rows:this.#lots,cursor:this.#lotCursor});}
         if(offset>0&&offset>=report.eligible)return this.#loadActivity(period,0,filters,1);
         const captions=prior?.scope===scope&&prior.report.scope===report.scope?Object.fromEntries(['target_lot','target_member'].filter(k=>selected[k]&&selected[k]===prior.detail?.filters[k]).map(k=>[k,prior.detail.captions?.[k]])):null;
         const a={scope,period:{...period},offset,report,rankPage,trendOpen:prior?.scope===scope?prior.trendOpen:true,dailyOpen:prior?.scope===scope?prior.dailyOpen:true,dailyPage:prior?.scope===scope&&prior.period.from===period.from&&prior.period.to===period.to?prior.dailyPage:1,rankingOpen:prior?.scope===scope?prior.rankingOpen:true};
-        this.#assignActivityDetail(a,selected,data,captions,prior?.detail);this.#activity=a;
+        this.#assignActivityDetail(a,selected,data,captions,prior?.detail);this.#activity=a;this.#rememberServicePane('activity',a);
     }
     #assignActivityDetail(a,filters,data,previousCaptions,old){
         const member=a.report.rows.find(r=>r.user_id===filters.target_member),priorCaption=k=>old?.filters[k]===filters[k]?old?.captions?.[k]:undefined;
@@ -2760,7 +2798,7 @@ class CollaborationAccountPanel{
         const latest=await this.#freshContext();
         const sameGroup=latest.permissions.read_all&&(['owner','admin'].includes(latest.orgRole)||latest.serviceRole==='manager');
         if(this.#activity!==a||this.#workspace?.scope!==scope||this.#client.state.phase!=='ready'||group!==sameGroup)throw coded('forbidden');
-        this.#assignActivityDetail(a,filters,data,previousCaptions,old);a.dailyPage=1;
+        this.#assignActivityDetail(a,filters,data,previousCaptions,old);a.dailyPage=1;this.#rememberServicePane('activity',a);
     }
     async #loadActivityRank(a,offset,page){
         const scope=this.#workspace?.scope;if(!scope||a!==this.#activity||a.scope!==scope||this.#lot)throw coded('forbidden');
@@ -2772,7 +2810,7 @@ class CollaborationAccountPanel{
         const latest=prefetched?ctx:await this.#freshContext();
         if(this.#activity!==a||this.#workspace?.scope!==scope||JSON.stringify(latest)!==JSON.stringify(ctx))throw coded('forbidden');
         if(offset>0&&offset>=report.eligible)return this.#loadActivityRank(a,0,1);
-        a.report=report;a.offset=offset;a.rankPage=page;
+        a.report=report;a.offset=offset;a.rankPage=page;this.#rememberServicePane('activity',a);
     }
     #serviceActivityFilters(form,a){
         const filters=a.detail?.filters??{},captions=a.detail?.captions??{};
@@ -2836,7 +2874,7 @@ class CollaborationAccountPanel{
             this.#dataTable(host,['workspaceContributor','orgActivityShortFirst','orgActivityShortResubmit'],r.rows.slice(Math.max(0,start),Math.max(0,start)+size).map(row=>[row.display_name||row.user_id,row.first_submissions.toLocaleString(this.#lang),(row.submissions-row.first_submissions).toLocaleString(this.#lang)]));
             host.querySelector(':scope > .collab-workspace-table-wrap').dataset.numberedRows='';
             if(limit<total)this.#p(host,this.#t('activityPage')+' : '+limit.toLocaleString(this.#lang)+' / '+total.toLocaleString(this.#lang),'hint');
-            if(limit>size)this.#numberedPage(host,page,limit,n=>{const offset=Math.floor((n-1)*size/PAGE)*PAGE;if(offset===a.offset){page=n;a.rankPage=n;paint();}else return this.#run(()=>this.#loadActivityRank(a,offset,n),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:host});},size,true,n=>{const offset=Math.floor((n-1)*size/PAGE)*PAGE;return offset===a.offset?null:this.#serviceReadRequest(a.scope,this.#workspaceContext,[['collab_service_activity',this.#activityRequests(a.scope,a.period,offset,this.#emptyActivityFilters())[0][1]]]);},'service-ranking');
+            if(limit>size)this.#numberedPage(host,page,limit,n=>{const offset=Math.floor((n-1)*size/PAGE)*PAGE;if(offset===a.offset){page=n;a.rankPage=n;paint();}else return this.#run(()=>this.#loadActivityRank(a,offset,n),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:host,serviceTab:true});},size,true,n=>{const offset=Math.floor((n-1)*size/PAGE)*PAGE;return offset===a.offset?null:this.#serviceReadRequest(a.scope,this.#workspaceContext,[['collab_service_activity',this.#activityRequests(a.scope,a.period,offset,this.#emptyActivityFilters())[0][1]]]);},'service-ranking');
         };paint();
     }
     #activityView(body){
@@ -2847,7 +2885,7 @@ class CollaborationAccountPanel{
             const f=Object.fromEntries(['target_lot','target_member','current_status','event_action'].map(k=>[k,form.elements.namedItem(k)?.value||null]));
             return p.from===a.period.from&&p.to===a.period.to?this.#loadActivityDetail(f):this.#loadActivity(p,0,f);
         },'service-detail',form=>this.#serviceActivityFilters(form,a),heading);
-        const refresh=this.#iconButton(heading.querySelector('.collab-activity-head-actions'),'refresh','refresh',()=>void this.#run(()=>this.#loadActivity(a.period,a.offset,a.detail?.filters??null,a.rankPage),{quiet:true,workspaceOnly:true}));refresh.classList.add('collab-service-activity-refresh');
+        const refresh=this.#iconButton(heading.querySelector('.collab-activity-head-actions'),'refresh','refresh',()=>void this.#run(()=>this.#loadActivity(a.period,a.offset,a.detail?.filters??null,a.rankPage),{quiet:true,workspaceOnly:true,serviceTab:true}));refresh.classList.add('collab-service-activity-refresh');
         if(r.scope==='self')heading.querySelector('h3').textContent=this.#t('activitySelf');
         if(filtered){const chips=this.#el('div','','collab-service-active-filters');stats.append(chips);chips.setAttribute('aria-label',this.#t('serviceFiltered'));for(const [key,v] of Object.entries(filters)){if(!v)continue;const label=key==='target_lot'||key==='target_member'?(a.detail.captions[key]??v):key==='current_status'?this.#t(v):this.#t(({submit:'activityAllSubmissions',validate:'activityValidate',refuse:'activityRefuse',request_correction:'activityCorrection'})[v]);chips.append(this.#el('span',this.#t(key)+' : '+label));}}
         const source=a.detail?.report.metrics??r,analysis=this.#el('div','','collab-service-analysis-grid');stats.append(analysis);
@@ -2869,7 +2907,7 @@ class CollaborationAccountPanel{
         // Recheck rights before rendering review counters or decisions.
         const latest=prefetched?ctx:await this.#freshContext();
         if(!current()||!latest.permissions.read_own||review!==(latest.permissions.review&&latest.permissions.read_all))throw coded('forbidden');
-        this.#notifications={scope,days,feed,after};this.#perf('panel.notifications-ready',started);
+        this.#notifications={scope,days,feed,after};this.#rememberServicePane('notifications',this.#notifications);this.#perf('panel.notifications-ready',started);
     }
     async #changeNotificationRead(item){
         const n=this.#notifications,scope=n?.scope;
@@ -2895,16 +2933,17 @@ class CollaborationAccountPanel{
     }
     #notificationsView(body){
         const n=this.#notifications;if(!n||n.scope!==this.#workspace?.scope)return;
-        const area=this.#el('section','','card collab-workspace-card');body.append(area);this.#sectionTitle(area,'notifications','notificationsSafetyHelp');
-        const bar=this.#el('div','','collab-workspace-toolbar');area.append(bar);
-        const label=this.#el('label',this.#t('workspaceNotificationPeriod'),'collab-field'),select=this.#el('select');for(const [key,days] of [['notificationToday',1],['notificationSevenDays',7],['notificationThirtyDays',30]]){const o=this.#el('option',this.#t(key));o.value=String(days);select.append(o);}select.value=String(n.days);label.append(select);bar.append(label);select.addEventListener('change',()=>void this.#run(()=>this.#loadNotifications(Number(select.value)),{quiet:true,workspaceOnly:true}));
-        this.#button(bar,'refresh',()=>void this.#run(()=>this.#loadNotifications(n.days),{quiet:true,workspaceOnly:true}));const f=n.feed;
-        const only=this.#button(bar,f.only_unread?'notificationAll':'notificationOnlyUnread',()=>void this.#run(()=>this.#changeNotificationPreference()));only.setAttribute('aria-pressed',String(f.only_unread));bar.append(this.#info('notificationPaging'));
-        this.#p(area,this.#t('workspaceNotificationFrom')+' '+this.#dateDisplay(f.from_date)+' (UTC)','hint');
-        const metrics=[['notificationUnread',f.unread_count]];if(f.pending_transfers!==null)metrics.push(['notificationPendingTransfers',f.pending_transfers],['notificationPendingContributions',f.pending_contributions]);this.#metrics(area,metrics);
-        const rows=f.items.map(item=>{const actions=this.#el('div','','collab-workspace-toolbar');this.#button(actions,item.read?'notificationMarkUnread':'notificationMarkRead',()=>void this.#run(()=>this.#changeNotificationRead(item)));const date=new Date(item.created_at);return [this.#t(item.kind),this.#timestamp(date),this.#t(item.read?'notificationRead':'notificationUnreadState'),item.revision.toLocaleString(this.#lang),actions];});
+        const area=this.#el('section','','card collab-workspace-card collab-service-notifications');body.append(area);const heading=this.#sectionTitle(area,'notifications','notificationsSafetyHelp');heading.classList.add('collab-service-panel-heading');
+        const refresh=this.#iconButton(heading,'refresh','refresh',()=>void this.#run(()=>this.#loadNotifications(n.days),{quiet:true,workspaceOnly:true,serviceTab:true}));refresh.classList.add('collab-service-activity-refresh');
+        const bar=this.#el('div','','collab-workspace-toolbar collab-notification-filters');area.append(bar);
+        const label=this.#el('label',this.#t('workspaceNotificationPeriod'),'collab-field'),select=this.#el('select');for(const [key,days] of [['notificationToday',1],['notificationSevenDays',7],['notificationThirtyDays',30]]){const o=this.#el('option',this.#t(key));o.value=String(days);select.append(o);}select.value=String(n.days);label.append(select);bar.append(label);select.addEventListener('change',()=>void this.#run(()=>this.#loadNotifications(Number(select.value)),{quiet:true,workspaceOnly:true,serviceTab:true}));
+        const f=n.feed;
+        const only=this.#button(bar,f.only_unread?'notificationAll':'notificationOnlyUnread',()=>void this.#run(()=>this.#changeNotificationPreference(),{workspaceOnly:true,serviceTab:true}));only.classList.add('collab-notification-toggle');only.setAttribute('aria-pressed',String(f.only_unread));only.prepend(this.#glyph('filter'));
+        this.#p(bar,this.#t('workspaceNotificationFrom')+' '+this.#dateDisplay(f.from_date)+' (UTC)','hint collab-notification-from');
+        const metrics=[['notificationUnread',f.unread_count]];if(f.pending_transfers!==null)metrics.push(['notificationPendingTransfers',f.pending_transfers],['notificationPendingContributions',f.pending_contributions]);this.#metrics(area,metrics).classList.add('collab-notification-metrics');
+        const rows=f.items.map(item=>{const actions=this.#el('div','','collab-workspace-toolbar');this.#button(actions,item.read?'notificationMarkUnread':'notificationMarkRead',()=>void this.#run(()=>this.#changeNotificationRead(item),{workspaceOnly:true,serviceTab:true}));const date=new Date(item.created_at),state=this.#el('span',this.#t(item.read?'notificationRead':'notificationUnreadState'),'collab-notification-state');state.dataset.unread=String(!item.read);return [this.#t(item.kind),this.#timestamp(date),state,item.revision.toLocaleString(this.#lang),actions];});
         this.#dataTable(area,['workspaceNotificationEvent','workspaceNotificationDate','workspaceNotificationState','revision','workspaceActions'],rows);
-        const pager=this.#el('div','','collab-workspace-toolbar');if(n.after||f.truncated)area.append(pager);const page=(label,after)=>{const b=this.#button(pager,label,()=>void this.#run(()=>this.#loadNotifications(n.days,after,after?f.only_unread:null),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:area}));const warm=()=>{if(this.#notifications!==n||this.#workspace?.scope!==n.scope)return;this.#warmNavigation(this.#serviceReadRequest(n.scope,this.#workspaceContext,[['collab_service_notification_page',this.#notificationParams(n.scope,n.days,after)]]));};b.addEventListener('pointerenter',warm);b.addEventListener('focus',warm);};if(n.after)page('notificationFirst',null);
+        const pager=this.#el('div','','collab-workspace-toolbar');if(n.after||f.truncated)area.append(pager);const page=(label,after)=>{const b=this.#button(pager,label,()=>void this.#run(()=>this.#loadNotifications(n.days,after,after?f.only_unread:null),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:area,serviceTab:true}));const warm=()=>{if(this.#notifications!==n||this.#workspace?.scope!==n.scope)return;this.#warmNavigation(this.#serviceReadRequest(n.scope,this.#workspaceContext,[['collab_service_notification_page',this.#notificationParams(n.scope,n.days,after)]]));};b.addEventListener('pointerenter',warm);b.addEventListener('focus',warm);};if(n.after)page('notificationFirst',null);
         if(f.truncated){this.#p(pager,this.#t('notificationMore'),'hint');page('notificationOlder',f.items.at(-1));}
     }
     #updateProfessionalPane(){
@@ -2923,7 +2962,7 @@ class CollaborationAccountPanel{
         const [raw]=await (prefetched??this.#readNavigation(this.#serviceReadRequest(scope,ctx,reads)));const rows=safeSharedLots(raw,after);
         const latest=prefetched?ctx:await this.#freshContext();if(JSON.stringify(latest)!==JSON.stringify(ctx)||!canReadLots(latest))throw coded('forbidden');
         if(this.#workspace!==w||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
-        this.#lots=rows;this.#lotCursor=after;
+        this.#lots=rows;this.#lotCursor=after;this.#rememberServicePane('lots',{rows,cursor:after});
     }
     #workspaceView(body,nav){
         const w=this.#workspace,ctx=this.#workspaceContext;
@@ -2936,7 +2975,32 @@ class CollaborationAccountPanel{
         const leave=this.#button(nav,'serviceNavBack',async()=>{if(!await this.#canSwitchOrganization())return;this.#clearWorkspace();this.#orgPane='services';this.#switch('spaces');});leave.title=this.#t('workspaceBackOrg');leave.setAttribute('aria-label',this.#t('workspaceBackOrg'));leave.classList.add('collab-workspace-return');leave.prepend(this.#glyph('back'));
         const active=this.#workspaceOpening??(this.#backup?'backup':this.#activity?'activity':this.#notifications?'notifications':'lots'),inLot=this.#view==='contributions';
         nav.dataset.workspaceMode=inLot?'contributions':active;
-        const open=async (key,trigger)=>{if(this.#busy||key===active&&!inLot||!await this.#mayLeaveClinical()||this.#busy||this.#workspace!==w)return;for(const tab of nav.querySelectorAll('[data-workspace-pane]'))tab.setAttribute('aria-pressed',String(tab.dataset.workspacePane===key));void this.#run(async()=>{if(inLot){this.#clearLot();this.#view='workspace';}this.#rememberServicePresentation();this.#stopAutomaticBackup();this.#backup=null;this.#activity=null;this.#notifications=null;try{if(key==='backup')await this.#openBackup();else if(key==='activity'){const a=this.#servicePresentation.activity;await this.#loadActivity(a?.period??activityPeriod('week'),a?.offset??0,a?.filters??null,a?.rankPage??1);if(a&&this.#activity)for(const k of ['trendOpen','dailyOpen','dailyPage','rankingOpen'])this.#activity[k]=a[k];}else if(key==='notifications')await this.#loadNotifications(this.#servicePresentation.notifications?.days??7);else await this.#reloadWorkspaceLots();}catch(e){if(inLot&&this.#workspace===w){this.#clearWorkspace();this.#view='spaces';}throw e;}},{quiet:true,workspaceOnly:!inLot,navigationRead:!inLot&&key!=='backup',navigationRequest:!inLot?this.#professionalAheadRequest(key,w):null,replacePane:!inLot,trigger});};
+        const open=async (key,trigger)=>{
+            if(this.#busy||key===active&&!inLot||!await this.#mayLeaveClinical()||this.#busy||this.#workspace!==w)return;
+            const cached=!inLot?this.#servicePane(key):null;
+            if(cached&&key!=='backup'){
+                const restoreFocus=document.activeElement===trigger;
+                this.#invalidateNavigationAhead();this.#rememberServicePresentation();this.#stopAutomaticBackup();
+                this.#backup=null;this.#activity=null;this.#notifications=null;this.#message='';
+                if(key==='activity')this.#activity=cached;
+                else if(key==='notifications')this.#notifications=cached;
+                else {this.#lots=cached.rows;this.#lotCursor=cached.cursor;}
+                if(!this.#updateProfessionalPane())this.#render();
+                if(restoreFocus)this.#dialog.querySelector('[data-workspace-pane='+key+']')?.focus({preventScroll:true});
+                return;
+            }
+            for(const tab of nav.querySelectorAll('[data-workspace-pane]'))tab.setAttribute('aria-pressed',String(tab.dataset.workspacePane===key));
+            void this.#run(async()=>{
+                if(inLot){this.#clearLot();this.#view='workspace';}
+                this.#rememberServicePresentation();this.#stopAutomaticBackup();this.#backup=null;this.#activity=null;this.#notifications=null;
+                try{
+                    if(key==='backup')await this.#openBackup(cached===true);
+                    else if(key==='activity'){const a=this.#servicePresentation.activity;await this.#loadActivity(a?.period??activityPeriod('week'),a?.offset??0,a?.filters??null,a?.rankPage??1);if(a&&this.#activity)for(const k of ['trendOpen','dailyOpen','dailyPage','rankingOpen'])this.#activity[k]=a[k];}
+                    else if(key==='notifications')await this.#loadNotifications(this.#servicePresentation.notifications?.days??7);
+                    else await this.#reloadWorkspaceLots();
+                }catch(e){if(inLot&&this.#workspace===w){this.#clearWorkspace();this.#view='spaces';}throw e;}
+            },{quiet:true,workspaceOnly:!inLot,navigationRead:!inLot&&key!=='backup',navigationRequest:!inLot?this.#professionalAheadRequest(key,w):null,replacePane:!inLot,trigger:cached===true?null:trigger,serviceTab:!inLot,silentPane:cached===true});
+        };
         // Each professional destination owns its refresh action; no duplicate header refresh.
         if(!ctx.synthetic)this.#p(body,this.#t('workspaceClosed'),'notice');
         else if(!canReadLots(ctx))this.#p(body,this.#t('workspaceNoRights'),'notice');
@@ -2953,7 +3017,7 @@ class CollaborationAccountPanel{
             if(this.#backup){this.#backupView(panel);return;}
             if(this.#activity){this.#activityView(panel);return;}
             if(this.#notifications){this.#notificationsView(panel);return;}
-            const area=this.#el('section','','card collab-workspace-card');panel.append(area);const title=this.#sectionTitle(area,'sharedLots');title.title=this.#t('workspaceSafetyInfo');title.classList.add('collab-lots-heading');const refresh=this.#iconButton(title,'refresh','refresh',()=>void this.#run(()=>this.#reloadWorkspaceLots(),{quiet:true,workspaceOnly:true}));refresh.classList.add('collab-service-activity-refresh');
+            const area=this.#el('section','','card collab-workspace-card');panel.append(area);const title=this.#sectionTitle(area,'sharedLots');title.title=this.#t('workspaceSafetyInfo');title.classList.add('collab-lots-heading');const refresh=this.#iconButton(title,'refresh','refresh',()=>void this.#run(()=>this.#reloadWorkspaceLots(),{quiet:true,workspaceOnly:true,serviceTab:true}));refresh.classList.add('collab-service-activity-refresh');
             if(ctx.permissions.contribute){
                 const create=this.#el('dialog','','collab-lot-modal');create.setAttribute('aria-label',this.#t('workspaceCreateLot'));const openCreate=this.#button(title,'workspaceCreateLot',()=>{if(!this.#busy&&!create.open){create.showModal();create.querySelector('input[name=lotName]')?.focus();}},true);openCreate.setAttribute('aria-haspopup','dialog');area.append(create);this.#sectionTitle(create,'workspaceCreateLot','workspaceSafetyInfo');create.addEventListener('cancel',e=>{if(this.#busy)e.preventDefault();});
                 const form=this.#form(create,'createLot',[['lotName','text','',true,150]],async d=>{
@@ -2962,7 +3026,7 @@ class CollaborationAccountPanel{
                 });form.classList.add('collab-lot-modal-form');const actions=this.#el('div','','collab-workspace-toolbar collab-lot-modal-actions'),submit=form.querySelector('button[type=submit]');if(submit){submit.before(actions);actions.append(submit);}else form.append(actions);this.#button(actions,'cancel',()=>{if(!this.#busy)create.close();});
             }
             const rows=this.#lots.map(lot=>{const actions=this.#el('div','','collab-workspace-toolbar');if(this.#clinicalUI&&(ctx.permissions.read_own||ctx.permissions.read_all))this.#readButton(actions,'openLot',()=>this.#loadLot(lot),{loadingHost:area});return [lot.name,this.#timestamp(lot.createdAt,false),actions];});
-            this.#dataTable(area,['lotName','workspaceDateCreated','workspaceActions'],rows);const pager=this.#el('div','','collab-workspace-toolbar');if(this.#lotCursor||this.#lots.length===PAGE)area.append(pager);const page=(label,after)=>{const b=this.#button(pager,label,()=>void this.#run(()=>this.#reloadWorkspaceLots(after),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:area}));const warm=()=>{if(this.#workspace!==w)return;this.#warmNavigation(this.#serviceReadRequest(scope,this.#workspaceContext,[['collab_list_shared_lots',{...this.#params(),after_id:after,page_size:PAGE}]]));};b.addEventListener('pointerenter',warm);b.addEventListener('focus',warm);};if(this.#lotCursor)page('first',null);if(this.#lots.length===PAGE)page('next',this.#lots.at(-1).id);
+            this.#dataTable(area,['lotName','workspaceDateCreated','workspaceActions'],rows);const pager=this.#el('div','','collab-workspace-toolbar');if(this.#lotCursor||this.#lots.length===PAGE)area.append(pager);const page=(label,after)=>{const b=this.#button(pager,label,()=>void this.#run(()=>this.#reloadWorkspaceLots(after),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:area,serviceTab:true}));const warm=()=>{if(this.#workspace!==w)return;this.#warmNavigation(this.#serviceReadRequest(scope,this.#workspaceContext,[['collab_list_shared_lots',{...this.#params(),after_id:after,page_size:PAGE}]]));};b.addEventListener('pointerenter',warm);b.addEventListener('focus',warm);};if(this.#lotCursor)page('first',null);if(this.#lots.length===PAGE)page('next',this.#lots.at(-1).id);
         }
     }
     #params(){
@@ -2972,6 +3036,7 @@ class CollaborationAccountPanel{
     async #freshContext(){
         const scope=this.#workspace?.scope,params=this.#params(),ctx=safeWorkspaceContext(await this.#client.rpc('collab_service_workspace_context',params),scope);
         if(this.#workspace?.scope!==scope||this.#client.state.accountId!==scope.accountId||!ctx.synthetic||!(ctx.permissions.read_own||ctx.permissions.read_all))throw coded('forbidden');
+        if(JSON.stringify(this.#workspaceContext)!==JSON.stringify(ctx))this.#servicePaneMemory.clear();
         this.#workspaceContext=ctx;return ctx;
     }
     async #loadLot(lot,after=null){
@@ -3803,7 +3868,7 @@ class CollaborationAccountPanel{
             panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.#closeHistoryMenu(true);}});
             panel.addEventListener('toggle',()=>{if(this.#historyMenu?.menu===panel&&this.#historyMenu.layered&&!panel.matches(':popover-open'))this.#closeHistoryMenu();});
         }
-        form.addEventListener('submit',e=>{e.preventDefault();if(this.#busy||panel&&this.#historyMenu?.menu!==panel)return;let next;try{next={from:collaborationDateParse(from.value,from.dataset.collabDate),to:collaborationDateParse(to.value,to.dataset.collabDate)};activityBounds(next.from,next.to);}catch{to.setCustomValidity(this.#t('workspaceDateInvalid'));to.reportValidity();return;}if(panel)this.#closeHistoryMenu(true);void this.#run(()=>onApply(next,form),{quiet:true,paneOnly:kind==='org'||kind==='member',workspaceOnly:kind==='service-detail'});});return form;
+        form.addEventListener('submit',e=>{e.preventDefault();if(this.#busy||panel&&this.#historyMenu?.menu!==panel)return;let next;try{next={from:collaborationDateParse(from.value,from.dataset.collabDate),to:collaborationDateParse(to.value,to.dataset.collabDate)};activityBounds(next.from,next.to);}catch{to.setCustomValidity(this.#t('workspaceDateInvalid'));to.reportValidity();return;}if(panel)this.#closeHistoryMenu(true);void this.#run(()=>onApply(next,form),{quiet:true,paneOnly:kind==='org'||kind==='member',workspaceOnly:kind==='service-detail',serviceTab:kind==='service-detail'});});return form;
     }
     #metrics(parent,metrics){
         const grid=this.#el('dl','','collab-metric-grid');for(const [key,n] of metrics){const cell=this.#el('div','','collab-metric');cell.append(this.#el('dt',this.#t(key)),this.#el('dd',n.toLocaleString(this.#lang)));grid.append(cell);}parent.append(grid);return grid;
@@ -4168,6 +4233,6 @@ class CollaborationAccountPanel{
         globalThis.ZScoreNotices?.refresh();
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={readAccountLandingMetadata,NavigationReadAhead,CollaborationAccountPanel,accountPasswordStrength,RequestKeys,safeRows,safeMemberRows,safeMemberDirectory,safeInboxRows,safeServiceCatalogPageRows,safeAssignmentMatrixRows,servicePickerOptions,partitionInvitations,safeNumberedPage,numberedPageLinks,memberDraftChange,memberDraftCount,safeIntegratedAssignmentRows,memberClinicalProjection,memberClinicalEntries,memberClinicalDraftValid,projectedClinicalCeilings,serviceRoleDefaults,applyServiceRoleDefaults,editClinicalPermission,clinicalDraftAgainstBaseline,reconcileClinicalDrafts,safeMembershipHistory,memberEditOptions,canManageServiceAssignments,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,safeRecentInvitationHistory,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,notificationFromDate,safeActivity,organizationPanes,accountCanCreateOrganization,collaborationDateFormat,collaborationDateDisplay,collaborationDateParse,collaborationTimestamp,collaborationStatusSegments,organizationActivitySummary,safeOrganizationOverview,safePlatformOverview,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
+if(typeof module!=='undefined'&&module.exports)module.exports={readAccountLandingMetadata,NavigationReadAhead,ServicePaneMemory,CollaborationAccountPanel,accountPasswordStrength,RequestKeys,safeRows,safeMemberRows,safeMemberDirectory,safeInboxRows,safeServiceCatalogPageRows,safeAssignmentMatrixRows,servicePickerOptions,partitionInvitations,safeNumberedPage,numberedPageLinks,memberDraftChange,memberDraftCount,safeIntegratedAssignmentRows,memberClinicalProjection,memberClinicalEntries,memberClinicalDraftValid,projectedClinicalCeilings,serviceRoleDefaults,applyServiceRoleDefaults,editClinicalPermission,clinicalDraftAgainstBaseline,reconcileClinicalDrafts,safeMembershipHistory,memberEditOptions,canManageServiceAssignments,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,safeRecentInvitationHistory,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,notificationFromDate,safeActivity,organizationPanes,accountCanCreateOrganization,collaborationDateFormat,collaborationDateDisplay,collaborationDateParse,collaborationTimestamp,collaborationStatusSegments,organizationActivitySummary,safeOrganizationOverview,safePlatformOverview,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
 else window.CollaborationAccountPanel=CollaborationAccountPanel;
 })();
