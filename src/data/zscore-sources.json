@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 13600529,
-  "sha256": "eb60608d5eb449c63fa0e422c2301cf937a9e9b7b11e205d0a0df634d3d1a87c",
+  "bytes": 13626433,
+  "sha256": "17d72d0859b8fae96dbd6ec5168580960a2de51cd0edfb81af3aed32568d9056",
   "files": [
     {
       "file": ".gitattributes",
@@ -363,8 +363,8 @@
     },
     {
       "file": "src/css/workspace.css",
-      "bytes": 404572,
-      "sha256": "5715e7ff8300ff9c85b3a7e5f75bdec0f3f65b63f47aa71df4308cd10a598a6d"
+      "bytes": 408625,
+      "sha256": "a2fcf985853cc6fcb2f759db8135c85f5715ac42370294da8cf77cd63a882332"
     },
     {
       "file": "src/data/LICENSE-TIL.txt",
@@ -393,8 +393,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 289459,
-      "sha256": "04cd749f5a9bf456999c8018cae7c4ffbfbf16db3a8e1fc169e9ce574f42d7af"
+      "bytes": 289899,
+      "sha256": "d88a849539f0a510258d464e2593644a517a178a72e8e01a66db55bb6211ff76"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -433,8 +433,8 @@
     },
     {
       "file": "src/js/components/collaboration-account.js",
-      "bytes": 602846,
-      "sha256": "3c0a22d4ca1f28baae9f84ef8a93f4a9c42b667d1a5e3cb0eaa8039428b23dac"
+      "bytes": 608390,
+      "sha256": "7d9824f9fcfb58a4373cdbb51526d672508f7d046052804fe52d97745512cccd"
     },
     {
       "file": "src/js/components/growth-chart.js",
@@ -458,8 +458,8 @@
     },
     {
       "file": "src/js/services/collaboration-client.js",
-      "bytes": 131501,
-      "sha256": "10b0fe42ee0762a039c1ef94d292f85d4910f22a82155c8d081bc39db7e39fbe"
+      "bytes": 133663,
+      "sha256": "aa4b2711eced8e1b65a265eb2e7f7c2d3f9864409678f95c1ad40ae2058e5ac7"
     },
     {
       "file": "src/js/services/csv-manager.js",
@@ -563,8 +563,8 @@
     },
     {
       "file": "src/js/workspace-app.js",
-      "bytes": 313926,
-      "sha256": "98248bd561fdb6ab539e4e26653a3c39562323cfc115ce10998536ac8f2e5bf4"
+      "bytes": 314385,
+      "sha256": "9ac883a6a39c1d61abc1ba79100b7ec56fbfa84c1fd84950aae3913886207c44"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
@@ -972,6 +972,11 @@
       "sha256": "d0a239bb223dcb8a23e1a65db904c4442df88cfc5e6c08d01272e084408470c4"
     },
     {
+      "file": "supabase/migrations/20261214012747_service_notification_range.sql",
+      "bytes": 5197,
+      "sha256": "9e1a588e2d3232833b0900fb13c1100ec0301fb5c7bd26ea1f119a94836fbfe6"
+    },
+    {
       "file": "supabase/tests/clinical_authorization.sql",
       "bytes": 6606,
       "sha256": "b082fe492433b0b245143200038a13219da91d6f0aa8f60f63ba1529457aa3a8"
@@ -1108,8 +1113,8 @@
     },
     {
       "file": "supabase/tests/service_notification_state_local.sql",
-      "bytes": 12385,
-      "sha256": "1d376a6f2568163a005ad5a538c181760868b00ad3c0efb793521c130ce2645b"
+      "bytes": 16460,
+      "sha256": "8dc3d4cfe6789703358673bada267272b1d1bc3d8415c66968ed1e60896d295d"
     },
     {
       "file": "supabase/tests/service_roster.sql",
@@ -1133,8 +1138,8 @@
     },
     {
       "file": "tools/git-sync-allowlist.json",
-      "bytes": 19167,
-      "sha256": "e1be795d6b7d8843f9f82636245ce6b53cd2896605309d25340ed791f8f5e8c6"
+      "bytes": 19240,
+      "sha256": "e82c88be069e912f9bcd4fb02fe7637cd3700c9b9f891a4f17536d8a89caa8a1"
     },
     {
       "file": "tools/public-tests/batch-correction.test.cjs",
@@ -1148,13 +1153,13 @@
     },
     {
       "file": "tools/public-tests/collaboration-account.test.cjs",
-      "bytes": 162893,
-      "sha256": "7faf9a6c28fdf12de4cc064c8ed8628e4407bb86cb9adeb46221e0b613a906bb"
+      "bytes": 163703,
+      "sha256": "b567a9a952923d1b0ef303c52143a0c1bbef1d32aafb526f99a6af19acc5d4e5"
     },
     {
       "file": "tools/public-tests/collaboration-client.test.cjs",
-      "bytes": 113811,
-      "sha256": "db803f24727fed28176325ffec1d0a43c7f812140a9d328c87b5a39aaf5cc102"
+      "bytes": 115323,
+      "sha256": "21b365a93943b8d2cf85f54b577462f0488c8ec1d72f982c938aa3f78097df50"
     },
     {
       "file": "tools/public-tests/collaboration-invitation-email.test.cjs",
@@ -1208,8 +1213,8 @@
     },
     {
       "file": "tools/public-tests/public.test.cjs",
-      "bytes": 84466,
-      "sha256": "df34544b34ecc255c747a5e7315b7e622c874a22033d8c7c22f7d49141e2ddd2"
+      "bytes": 85839,
+      "sha256": "bb7888612d0146cfebf83dd98a5d9e94d53dd6d4d1e3b75e6e047c27682679ee"
     },
     {
       "file": "tools/public-tests/reporting.test.cjs",
