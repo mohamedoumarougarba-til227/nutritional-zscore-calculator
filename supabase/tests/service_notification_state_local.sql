@@ -103,6 +103,37 @@ do $private$declare f jsonb;begin
  f:=public.collab_service_notification_page(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,(now() at time zone 'UTC')::date,50,null,null,null);
  if f->>'only_unread'<>'false' or f->>'unread_count'<>'0' then raise exception 'other account preference leaked';end if;
 end$private$;
+-- Backdate only synthetic rows created inside this rolled-back local fixture.
+reset role;
+update zscore_private.shared_contribution_events
+ set created_at=((now() at time zone 'UTC')::date-45)::timestamp at time zone 'UTC'
+ where organization_id=current_setting('zscore_test.org')::uuid
+ and service_id=current_setting('zscore_test.service')::uuid
+ and contribution_id=any((current_setting('zscore_test.ids')::uuid[])[1:2])
+ and action='validate';
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000002","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000002","aal":"aal2"}',true);
+do $historical$declare o uuid:=current_setting('zscore_test.org')::uuid;s uuid:=current_setting('zscore_test.service')::uuid;d date:=(now() at time zone 'UTC')::date;f jsonb;g jsonb;i jsonb;begin
+ perform public.collab_set_service_notification_preference(o,s,false);
+ f:=public.collab_service_notification_range(o,s,d-45,d-45,1,null,null,null);
+ if jsonb_array_length(f->'items')<>1 or f->>'truncated'<>'true' or f->>'unread_count'<>'0' or f->'items'->0->'read' is distinct from 'null'::jsonb then raise exception 'historical first page or unknown read status';end if;
+ i:=f->'items'->0;
+ g:=public.collab_service_notification_range(o,s,d-45,d-45,1,i->>'kind',(i->>'object_id')::uuid,(i->>'revision')::bigint);
+ if jsonb_array_length(g->'items')<>1 or g->>'truncated'<>'false' or g->'items'->0->>'object_id'=i->>'object_id' or g->'items'->0->'read' is distinct from 'null'::jsonb then raise exception 'historical cursor duplicate/gap';end if;
+ g:=public.collab_service_notification_range(o,s,d-45,d,50,null,null,null);
+ if jsonb_array_length(g->'items')<>3 or g->>'unread_count'<>'1' then raise exception 'mixed historical and recent events';end if;
+ perform public.collab_set_service_notification_preference(o,s,true);
+ g:=public.collab_service_notification_range(o,s,d-45,d,50,null,null,null);
+ if jsonb_array_length(g->'items')<>1 or g->'items'->0->'read' is distinct from 'false'::jsonb then raise exception 'unknown state classified as unread';end if;
+ begin perform public.collab_set_service_notification_read(o,s,i->>'kind',(i->>'object_id')::uuid,(i->>'revision')::bigint,true);raise exception 'obsolete read-state write accepted';exception when insufficient_privilege then null;end;
+ begin perform public.collab_service_notification_range(o,current_setting('zscore_test.other_service')::uuid,d-45,d,50,null,null,null);raise exception 'foreign service historical read accepted';exception when insufficient_privilege then null;end;
+end$historical$;
+select 'PASS: historical events at 45 days, exact date, pagination, unknown read state and scoped access' as outcome;
+select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000003","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000003","aal":"aal2"}',true);
+do $history_private$declare f jsonb;begin
+ f:=public.collab_service_notification_range(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,current_date-60,current_date,50,null,null,null);
+ if jsonb_array_length(f->'items')<>0 then raise exception 'historical events leaked to another authorized reviewer';end if;
+end$history_private$;
 select set_config('request.jwt.claims','{"sub":"81000000-0000-4000-8000-000000000004","role":"authenticated","session_id":"82000000-0000-4000-8000-000000000004","aal":"aal2"}',true);
 do $outsider$begin
  begin perform public.collab_service_notification_page(current_setting('zscore_test.org')::uuid,current_setting('zscore_test.service')::uuid,current_date,50,null,null,null);raise exception 'outsider page';exception when insufficient_privilege then null;end;
