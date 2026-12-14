@@ -3604,3 +3604,31 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 #main-nav .collab-global-subnav>button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
 @media(min-width:1100px){#collaboration-dialog .collab-split-layout:not(.is-list-collapsed){grid-template-columns:minmax(285px,340px) minmax(0,1fr)}}
 @media(max-width:760px){#collaboration-dialog .collab-org-tree .btn,#collaboration-dialog .collab-tree-inbox{min-height:42px}#collaboration-dialog .collab-org-tree .collab-tree-disclose{min-height:42px}#main-nav .collab-global-subnav{display:none}}
+
+/* Compact organization tree; invitations are a separate main-navigation destination. */
+#main-nav [data-page=collaboration] .collab-global-chevron{width:14px;height:14px;flex:none;margin-inline-start:auto}
+#main-nav [data-page=collaboration][aria-expanded=false] .collab-global-chevron{transform:rotate(-90deg)}
+[dir=rtl] #main-nav [data-page=collaboration][aria-expanded=false] .collab-global-chevron{transform:rotate(90deg)}
+#main-nav .collab-global-subnav[hidden]{display:none!important}
+[data-nav-collapsed=true] #main-nav .collab-global-chevron{display:none}
+.collab-mobile-roots{display:grid;gap:3px;padding-inline-start:18px}
+.collab-mobile-roots .header-choice{font-size:13px}
+.collab-modal-roots{display:flex;gap:5px;flex-wrap:wrap}
+#collaboration-dialog .collab-split-layout.is-inbox-destination{grid-template-columns:minmax(0,1fr);gap:0}
+#collaboration-dialog .is-inbox-destination>.collab-list-panel{display:none!important}
+#collaboration-dialog .collab-org-card .collab-org-disclose{width:14px;height:14px;flex:none}
+#collaboration-dialog .collab-org-card[aria-expanded=false] .collab-org-disclose{transform:rotate(-90deg)}
+#collaboration-dialog[dir=rtl] .collab-org-card[aria-expanded=false] .collab-org-disclose{transform:rotate(90deg)}
+#collaboration-dialog .collab-org-tree .collab-tree-service-heading>.collab-tree-disclose{margin-inline-start:auto}
+#collaboration-dialog .collab-org-tree{gap:1px}
+#collaboration-dialog .collab-org-tree .collab-tree-group,#collaboration-dialog .collab-org-tree .collab-tree-children{gap:1px}
+#collaboration-dialog .collab-org-tree .collab-history-option{padding-block:4px}
+@media(min-width:761px) and (pointer:fine){#collaboration-dialog .collab-org-tree .btn{min-height:30px;padding-block:4px}}
+#collaboration-dialog .collab-inbox-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+#collaboration-dialog .collab-inbox-heading h3{margin:0}
+#collaboration-dialog .collab-inbox-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-inline-start:auto;min-width:0;max-width:100%}
+#collaboration-dialog .collab-inbox-actions>.btn{width:auto;max-width:100%;min-height:36px;padding:7px 10px;font-size:12px;white-space:normal}
+#collaboration-dialog .collab-inbox-actions .collab-invitation-refresh{position:static;inset:auto}
+#collaboration-dialog .collab-inbox-pane .collab-invitation-content{padding-block-start:0}
+#collaboration-dialog .collab-inbox-pane .collab-invitation-content:empty{display:none}
+@media(pointer:coarse){#collaboration-dialog .collab-inbox-actions>.btn{min-height:44px}}
