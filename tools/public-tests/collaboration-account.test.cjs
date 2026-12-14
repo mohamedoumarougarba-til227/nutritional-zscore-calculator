@@ -1230,3 +1230,10 @@ test('idle warmup resumes on reconnect or visibility with bounded retry and prio
  assert.ok(warm.includes('this.#warmFailures.size?750:100'));
  assert.ok(professional.indexOf("for(const key of ['activity','notifications','lots'])")<professional.indexOf('for(const read of pages)'));
 });
+
+test('lot redesign retains one clinical form and original evidence workflow without fabricated data or automatic writes',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(path.join(__dirname,'../../src/css/workspace.css'),'utf8');
+ const editor=s.slice(s.indexOf('    #contributionEditor(body){'),s.indexOf('    async #readQueueStatus(')),lot=s.slice(s.indexOf('    #contributionView(body){'),s.indexOf('    #dateFormat(){'));
+ assert.equal((editor.match(/ui\.form\(e\.raw\)/g)||[]).length,1);assert.ok(editor.includes('form.append(...panels)'));assert.ok(editor.includes('p.hidden=n!==e.step'));assert.ok(editor.includes('ui.project(ui.read(form))'));assert.ok(editor.includes('await ui.proof(payload,computed.entry)'));assert.ok(editor.includes("await this.#clinicalMutation('collab_write_evidenced_observation'"));assert.ok(editor.includes('save.disabled=!e.computed'));assert.ok(editor.includes("await this.#confirm('draftUnsaved')"));assert.ok(editor.includes('updateSummary()'));
+ assert.ok(lot.includes('this.#contributions.length.toLocaleString(this.#lang)'));assert.ok(lot.includes('collab-lot-recovery-grid'));assert.ok(lot.includes("if(canRecover&&this.#queuePending"));assert.ok(lot.includes('this.#clinicalRequests.active'));assert.ok(lot.includes('this.#transferWrite.active'));assert.ok(lot.includes('this.#sessionRecovery.forAccount'));assert.ok(!lot.includes("this.#p(body,this.#t('empty')"));assert.ok(c.includes('.collab-lot-step-panel[hidden]{display:none!important}'));
+});
