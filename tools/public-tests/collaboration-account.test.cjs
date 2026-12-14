@@ -1258,7 +1258,7 @@ test('landing catalog warms a bounded visible set sequentially, permits an abort
  const warm=s.slice(s.indexOf('    #scheduleLandingCatalog(){'),s.indexOf('    #scheduleWarm(){'));
  assert.ok(warm.includes('this.#landingCatalog===attempts'));assert.ok(warm.includes('this.#orgs.slice(0,3).includes(org)'));
  assert.ok(warm.includes('if(signal.aborted&&!completed&&this.#landingCatalog===attempts)attempts.delete(org)'));
- assert.ok(warm.includes('if(completed||signal.aborted)this.#scheduleWarm()'));assert.doesNotMatch(warm,/Promise\.all/);
+ assert.ok(warm.includes("if(completed||signal.aborted||this.#landingCatalog===attempts&&this.#client.state.phase==='ready')this.#scheduleWarm()"));assert.doesNotMatch(warm,/Promise\.all/);
  assert.ok(s.includes('const cached=this.#landingCatalog.get(org);this.#landingCatalog=new Map()'));
  assert.ok(s.includes('cached?.account===account&&cached.org===org'));assert.ok(s.includes('performance.now()-cached.at<=12000'));
 });
@@ -1304,3 +1304,13 @@ test('adaptive page uses one bounded group in range, clamps safely at the end an
  }
  const inconsistent=async ns=>ns.map((n,i)=>{const total=i===0?20:21;return {page:n,total,rows:Array.from({length:5},(_,j)=>({id:(n-1)*5+j}))};});await assert.rejects(P(()=>{},1,10,x=>x,null,inconsistent),{code:'invalid_response'});
 });
+
+
+test('selected service initial context and lots share a bounded read, limited access remains independently checked',async()=>{
+ const {readServiceOpening:O}=require('../../src/js/components/collaboration-account.js');const params={target_org:'o',target_service:'s'},calls=[];const ctx={permissions:{read_own:true}},rows=[{id:'lot'}];
+ const client={rpcReadGroup:async reads=>{calls.push(reads);return [ctx,rows];},rpc:async(...args)=>{calls.push(args);return ctx;}};
+ assert.deepEqual(await O(client,params,null,true),{context:ctx,lots:rows,hasLots:true});assert.equal(calls.length,1);assert.equal(calls[0][0][0],'collab_service_workspace_context');assert.equal(calls[0][1][0],'collab_list_shared_lots');assert.deepEqual(calls[0][1][1],{...params,after_id:null,page_size:25});
+ calls.length=0;client.rpcReadGroup=async()=>{calls.push('denied');throw Object.assign(Error('denied'),{code:'forbidden'});};assert.deepEqual(await O(client,params,null,true),{context:ctx,lots:null,hasLots:false});assert.equal(calls.length,2);assert.equal(calls[1][0],'collab_service_workspace_context');
+ calls.length=0;client.rpcReadGroup=async()=>{throw Object.assign(Error('offline'),{code:'network_unavailable'});};await assert.rejects(O(client,params,null,true),{code:'network_unavailable'});assert.equal(calls.length,0);assert.deepEqual(await O(client,params,null,false),{context:ctx,lots:null,hasLots:false});assert.equal(calls.length,1);
+});
+test('return from a read-only lot rechecks authorization before reusing the exact service presentation',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),b=s.slice(s.indexOf('const cached=!inLot?this.#servicePane(key)'),s.indexOf('// Each professional destination'));assert.ok(b.includes("if(inLot&&key!=='backup')"));assert.ok(b.indexOf('await this.#freshContext()')<b.indexOf('const prepared=this.#servicePane(key)'));assert.ok(b.includes('serviceTab:true'));assert.ok(b.includes("if(key==='backup')await this.#openBackup"));});

@@ -395,6 +395,16 @@ for(const lang of ['fr','en','ar'])labels[lang].serviceActivityIntro=labels[lang
 for(const [lang,copy] of Object.entries({fr:{serviceActivityIntro:'Selon vos droits, les chiffres couvrent le service ou votre activité personnelle. Les filtres détaillés s’appliquent au graphique et au tableau quotidien ; le classement couvre toute la période. Les dates sont calculées en UTC.',serviceRankingHelp:'Les totaux incluent les acteurs historiques autorisés. Le classement porte uniquement sur les contributeurs actuellement habilités, sur toute la période. L’absence de première soumission ne signifie pas une absence d’activité.'},en:{serviceActivityIntro:'Depending on your permissions, figures cover the service or your own activity. Detail filters apply to the chart and daily table; ranking covers the entire period. Dates are calculated in UTC.',serviceRankingHelp:'Totals include authorized historical actors. Ranking covers currently authorized contributors only, over the entire period. No first submission does not mean no activity.'},ar:{serviceActivityIntro:'تغطي الأرقام نشاط الخدمة أو نشاطك الشخصي حسب صلاحياتك. تنطبق عوامل التصفية التفصيلية على الرسم والجدول اليومي، ويشمل الترتيب كامل الفترة. تُحسب التواريخ بتوقيت UTC.',serviceRankingHelp:'تشمل المجاميع المشاركين السابقين ضمن النطاق المصرح به. يقتصر الترتيب على المساهمين المصرح لهم حالياً طوال الفترة. عدم وجود إرسال أول لا يعني غياب النشاط.'}}))Object.assign(labels[lang],copy);
 for(const [lang,copy] of Object.entries({fr:{serviceTrend:'Évolution quotidienne',serviceUnfiltered:'Ensemble du périmètre autorisé',serviceFiltered:'Résultats filtrés',serviceRankingPeriod:'Classement sur la période entière, hors filtres détaillés.',serviceNoEvents:'Aucun événement sur cette période et dans ce périmètre.',serviceTrendUnavailable:'Tendances indisponibles. Actualisez pour réessayer.',serviceContributorActivity:'Activité des contributeurs',serviceFilterChoices:'Les choix de lots et d’auteurs proviennent des pages chargées.',serviceOwnActivity:'Activité personnelle'},en:{serviceTrend:'Daily activity trend',serviceUnfiltered:'Entire authorized scope',serviceFiltered:'Filtered results',serviceRankingPeriod:'Ranking for the entire period, without detail filters.',serviceNoEvents:'No events in this period and scope.',serviceTrendUnavailable:'Trends unavailable. Refresh to retry.',serviceContributorActivity:'Contributor activity',serviceFilterChoices:'Lot and actor choices come from loaded pages.',serviceOwnActivity:'Personal activity'},ar:{serviceTrend:'تطور النشاط اليومي',serviceUnfiltered:'كامل النطاق المصرح به',serviceFiltered:'النتائج المصفاة',serviceRankingPeriod:'الترتيب لكامل الفترة دون عوامل التصفية التفصيلية.',serviceNoEvents:'لا أحداث في هذه الفترة وهذا النطاق.',serviceTrendUnavailable:'الاتجاهات غير متاحة. حدّث لإعادة المحاولة.',serviceContributorActivity:'نشاط المساهمين',serviceFilterChoices:'خيارات الدفعات ومنفذي الأحداث من الصفحات المحملة.',serviceOwnActivity:'النشاط الشخصي'}}))Object.assign(labels[lang],copy);
 function canReadLots(context){return context?.synthetic===true&&['read_own','read_all','contribute','review'].some(k=>context.permissions[k]===true);}
+// Only the selected service, never contribution records. If the lots RPC denies access,
+// independently verify the service context so the limited-access screen remains available.
+async function readServiceOpening(client,params,after,withLots){
+    const contextRead=['collab_service_workspace_context',params];
+    if(withLots){
+        try{const [context,lots]=await client.rpcReadGroup([contextRead,['collab_list_shared_lots',{...params,after_id:after,page_size:PAGE}]]);return {context,lots,hasLots:true};}
+        catch(e){if(e?.code!=='forbidden')throw e;}
+    }
+    return {context:await client.rpc(...contextRead),lots:null,hasLots:false};
+}
 const contributionStates=['draft','submitted','correction','validated','refused','archived'];
 const contributionActions=['create','edit','submit','request_correction','validate','refuse','archive'];
 const validTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
@@ -2447,19 +2457,21 @@ class CollaborationAccountPanel{
         const scope=window.WorkspaceScope.organization(this.#client.state.accountId,org.id,service.id);
         const params={target_org:scope.organizationId,target_service:scope.serviceId};
         const started=globalThis.ZScorePerformanceAudit===true?performance.now():null;
-        const ctx=safeWorkspaceContext(await this.#client.rpc('collab_service_workspace_context',params),scope);
-        if(this.#org!==org||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
+        const opening=await readServiceOpening(this.#client,params,after,!period);
+        const ctx=safeWorkspaceContext(opening.context,scope);
+        if(this.#org!==org||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
         const workspace=Object.freeze({scope,org,service});
         this.#workspace=workspace;this.#workspaceContext=ctx;this.#lotCursor=after;this.#view='workspace';
         if(!canReadLots(ctx))return;
         this.#workspaceOpening=period?'activity':'lots';
-        this.#render();
+        // A grouped first page is already available: do not paint a transient empty/skeleton screen.
+        if(!opening.hasLots)this.#render();
         this.#perf('panel.service-structure',started);
         try{
             if(period)await this.#loadActivity(period,0,null,1,{context:ctx,after});
             else{
                 const lotArgs={...params,after_id:after,page_size:PAGE};
-                const lotRaw=await this.#client.rpc('collab_list_shared_lots',lotArgs);
+                const lotRaw=opening.hasLots?opening.lots:await this.#client.rpc('collab_list_shared_lots',lotArgs);
                 if(this.#workspace!==workspace||this.#client.state.accountId!==scope.accountId||this.#client.state.phase!=='ready')throw coded('forbidden');
                 this.#lots=safeSharedLots(lotRaw,after);this.#rememberServicePane('lots',{rows:this.#lots,cursor:this.#lotCursor});
                 const request=this.#serviceReadRequest(scope,ctx,[['collab_list_shared_lots',lotArgs]]);
@@ -3257,12 +3269,20 @@ class CollaborationAccountPanel{
                 if(inLot){this.#clearLot();this.#view='workspace';}
                 this.#rememberServicePresentation();this.#stopAutomaticBackup();this.#backup=null;this.#activity=null;this.#notifications=null;
                 try{
+                    // A read-only trip into a lot need not discard validated service presentation.
+                    // Recheck the exact service rights before reuse; mutations and errors already clear memory.
+                    if(inLot&&key!=='backup'){
+                        await this.#freshContext();
+                        if(this.#workspace!==w||this.#client.state.phase!=='ready')throw coded('forbidden');
+                        const prepared=this.#servicePane(key);
+                        if(prepared){if(key==='activity')this.#activity=prepared;else if(key==='notifications')this.#notifications=prepared;else{this.#lots=prepared.rows;this.#lotCursor=prepared.cursor;}return;}
+                    }
                     if(key==='backup')await this.#openBackup(cached===true);
                     else if(key==='activity'){const a=this.#servicePresentation.activity;await this.#loadActivity(a?.period??activityPeriod('week'),a?.offset??0,a?.filters??null,a?.rankPage??1);if(a&&this.#activity)for(const k of ['trendOpen','dailyOpen','dailyPage','rankingOpen'])this.#activity[k]=a[k];}
                     else if(key==='notifications')await this.#loadNotifications(this.#servicePresentation.notifications?.days??7);
                     else await this.#reloadWorkspaceLots();
                 }catch(e){if(inLot&&this.#workspace===w){this.#clearWorkspace();this.#view='spaces';}throw e;}
-            },{quiet:true,workspaceOnly:!inLot,navigationRead:!inLot&&key!=='backup',navigationRequest:!inLot?this.#professionalAheadRequest(key,w):null,replacePane:!inLot,trigger:key==='backup'&&!inLot?null:trigger,serviceTab:!inLot,silentPane:key==='backup'&&!inLot});
+            },{quiet:true,workspaceOnly:!inLot,navigationRead:!inLot&&key!=='backup',navigationRequest:!inLot?this.#professionalAheadRequest(key,w):null,replacePane:!inLot,trigger:key==='backup'&&!inLot?null:trigger,serviceTab:true,silentPane:key==='backup'&&!inLot});
         };
         // Each professional destination owns its refresh action; no duplicate header refresh.
         if(!ctx.synthetic)this.#p(body,this.#t('workspaceClosed'),'notice');
@@ -4583,6 +4603,6 @@ class CollaborationAccountPanel{
         globalThis.ZScoreNotices?.refresh();
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={paginationWarmOrder,nextLandingCatalog,adminDisplaySize,readAdminDisplayPage,notificationWindow,readAccountLandingMetadata,NavigationReadAhead,ServicePaneMemory,CollaborationAccountPanel,accountPasswordStrength,RequestKeys,safeRows,safeMemberRows,safeMemberDirectory,safeInboxRows,safeServiceCatalogPageRows,safeAssignmentMatrixRows,servicePickerOptions,partitionInvitations,safeNumberedPage,numberedPageLinks,memberDraftChange,memberDraftCount,safeIntegratedAssignmentRows,memberClinicalProjection,memberClinicalEntries,memberClinicalDraftValid,projectedClinicalCeilings,serviceRoleDefaults,applyServiceRoleDefaults,editClinicalPermission,clinicalDraftAgainstBaseline,reconcileClinicalDrafts,safeMembershipHistory,memberEditOptions,canManageServiceAssignments,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,safeRecentInvitationHistory,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,notificationFromDate,safeActivity,organizationPanes,accountCanCreateOrganization,collaborationDateFormat,collaborationDateDisplay,collaborationDateParse,collaborationTimestamp,collaborationStatusSegments,organizationActivitySummary,safeOrganizationOverview,safePlatformOverview,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
+if(typeof module!=='undefined'&&module.exports)module.exports={readServiceOpening,paginationWarmOrder,nextLandingCatalog,adminDisplaySize,readAdminDisplayPage,notificationWindow,readAccountLandingMetadata,NavigationReadAhead,ServicePaneMemory,CollaborationAccountPanel,accountPasswordStrength,RequestKeys,safeRows,safeMemberRows,safeMemberDirectory,safeInboxRows,safeServiceCatalogPageRows,safeAssignmentMatrixRows,servicePickerOptions,partitionInvitations,safeNumberedPage,numberedPageLinks,memberDraftChange,memberDraftCount,safeIntegratedAssignmentRows,memberClinicalProjection,memberClinicalEntries,memberClinicalDraftValid,projectedClinicalCeilings,serviceRoleDefaults,applyServiceRoleDefaults,editClinicalPermission,clinicalDraftAgainstBaseline,reconcileClinicalDrafts,safeMembershipHistory,memberEditOptions,canManageServiceAssignments,safeServiceRoster,serviceEditOptions,parseInvitationCode,safeInvitationRows,safeRecentInvitationHistory,InvitationAttempt,canOfferOwnership,safeOwnershipContext,safeOwnershipOffers,clinicalEditable,safeClinicalContext,checkedPermissions,safeWorkspaceContext,safeSharedLots,canReadLots,safeContributions,safeContributionHistory,contributionControls,boundedFetch,confirmedWriteRefresh,PendingClinicalWrite,PendingTransferWrite,SessionCreationRecovery,safeTransferRows,safeTransferItems,safeTransferReceipt,activityPeriod,activityBounds,notificationFromDate,safeActivity,organizationPanes,accountCanCreateOrganization,collaborationDateFormat,collaborationDateDisplay,collaborationDateParse,collaborationTimestamp,collaborationStatusSegments,organizationActivitySummary,safeOrganizationOverview,safePlatformOverview,queueOperationAllowed,verifyQueuedReply,uuidPredecessor,checkQueuedLot};
 else window.CollaborationAccountPanel=CollaborationAccountPanel;
 })();
