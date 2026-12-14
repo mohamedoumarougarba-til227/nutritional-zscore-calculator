@@ -3725,3 +3725,18 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 #collaboration-dialog .collab-lot-record-meta>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
 #collaboration-dialog .collab-lot-record-meta small{font-weight:650;color:var(--muted)}
 #collaboration-dialog .collab-lot-step-panel .form-grid>.field input,#collaboration-dialog .collab-lot-step-panel .form-grid>.field select{font-size:14px}
+
+/* Verified release download: a real file-count bar, or animated indeterminate preparation. */
+.release-progress{display:grid;gap:6px;margin:10px 0 12px;min-width:0}
+.release-progress-track{position:relative;overflow:hidden;height:8px;border-radius:999px;background:var(--control-line)}
+.release-progress progress{display:block;width:100%;height:8px;border:0;border-radius:999px;accent-color:var(--accent);background:transparent;appearance:none;-webkit-appearance:none}
+.release-progress progress::-webkit-progress-bar{background:transparent;border-radius:999px}
+.release-progress progress::-webkit-progress-value{background:var(--accent);border-radius:999px;transition:width .2s ease}
+.release-progress progress::-moz-progress-bar{background:var(--accent);border-radius:999px;transition:width .2s ease}
+.release-progress[data-indeterminate="true"] progress{opacity:0}
+.release-progress[data-indeterminate="true"] .release-progress-track::after{content:'';position:absolute;inset-block:0;inset-inline-start:0;width:36%;background:var(--accent);border-radius:999px;animation:release-progress-sweep 1.25s ease-in-out infinite alternate}
+@keyframes release-progress-sweep{from{transform:translateX(0)}to{transform:translateX(178%)}}
+[dir="rtl"] .release-progress[data-indeterminate="true"] .release-progress-track::after{animation-name:release-progress-sweep-rtl}
+@keyframes release-progress-sweep-rtl{from{transform:translateX(0)}to{transform:translateX(-178%)}}
+.release-progress-label{font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.release-progress[data-indeterminate="true"] .release-progress-track::after{animation:none;width:36%}.release-progress progress::-webkit-progress-value{transition:none}.release-progress progress::-moz-progress-bar{transition:none}}

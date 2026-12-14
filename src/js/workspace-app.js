@@ -2615,23 +2615,60 @@ class WorkspaceApp {
             this.updateUpdateStatus();
         }finally{clearTimeout(timer);}
     }
+    acceptReleaseProgress(event){
+        const worker=this.offlineRegistration?.installing, data=event.data;
+        if(!worker||event.source!==worker||data?.type!=='RELEASE_INSTALL_PROGRESS'||! /^[a-f0-9]{64}$/.test(data.revision||'')||!['downloading','committing'].includes(data.phase)||!Number.isSafeInteger(data.total)||data.total<1||data.total>10000||!Number.isSafeInteger(data.done)||data.done<0||data.done>data.total||data.phase==='committing'&&data.done!==data.total)return false;
+        const prior=this.updateProgress;
+        if(prior?.worker===worker&&(prior.revision!==data.revision||prior.total!==data.total||prior.done>data.done||prior.phase==='committing'&&data.phase!=='committing'))return false;
+        this.updateProgress={worker,revision:data.revision,phase:data.phase,done:data.done,total:data.total};
+        this.paintUpdateProgress();return true;
+    }
+    updateProgressState(){
+        const worker=this.offlineRegistration?.installing,p=this.updateProgress;
+        if(worker&&p?.worker===worker){
+            if(p.phase==='committing')return {label:this.t('updateFinalizing'),total:null,done:null};
+            return {label:this.t('updateVerifiedFiles').replace('{done}',this.number(p.done,0)).replace('{total}',this.number(p.total,0)),total:p.total,done:p.done};
+        }
+        return {label:this.t('updatePreparing'),total:null,done:null};
+    }
+    updateProgressHTML(){
+        const p=this.updateProgressState();
+        return `<div class="release-progress" data-release-progress data-indeterminate="${p.total===null}"><div class="release-progress-track"><progress aria-label="${this.esc(this.t('updateDownloading'))}" ${p.total===null?'':`max="${p.total}" value="${p.done}"`}></progress></div><span class="release-progress-label" aria-live="off">${this.esc(p.label)}</span></div>`;
+    }
+    paintUpdateProgress(){
+        const p=this.updateProgressState();
+        for(const host of document.querySelectorAll('[data-release-progress]')){
+            host.dataset.indeterminate=String(p.total===null);const bar=host.querySelector('progress'),label=host.querySelector('.release-progress-label');
+            if(bar){if(p.total===null){bar.removeAttribute('value');bar.removeAttribute('max');}else{bar.max=p.total;bar.value=p.done;}}
+            if(label&&label.textContent!==p.label)label.textContent=p.label;
+        }
+    }
+    cancelUpdateRetry(){if(this.updateRetryTimer!=null)clearTimeout(this.updateRetryTimer);this.updateRetryTimer=null;}
+    scheduleDetectedUpdate(){
+        if(this.updateRetryTimer!=null||!this.pendingUpdate||this.reloadAvailable||this.offlineRegistration?.waiting||this.offlineRegistration?.installing||this.updateApplying||this.updateError||navigator.onLine===false||!('serviceWorker' in navigator))return;
+        const target=this.pendingUpdate.target??'unknown';if(this.updateRetryTarget!==target){this.updateRetryTarget=target;this.updateRetryCount=0;}
+        const count=this.updateRetryCount||0;
+        if(count>=2){this.updateError='updateFailedHelp';return;}
+        this.updateRetryCount=count+1;
+        this.updateRetryTimer=setTimeout(()=>{this.updateRetryTimer=null;if(this.pendingUpdate&&!this.reloadAvailable&&!this.offlineRegistration?.waiting&&!this.offlineRegistration?.installing&&navigator.onLine!==false)void this.checkUpdate(false);else this.updateUpdateStatus();},count===0?4000:12000);
+    }
     updateNoticeState(){
         const available=!!this.offlineRegistration?.waiting||!!this.reloadAvailable,installing=!!this.offlineRegistration?.active&&this.offlineRegistration?.installing?.state==='installing';
         const detected=!!this.pendingUpdate||installing||available,error=this.updateError||'';
-        const stage=this.updateApplying?'applying':detected&&!available&&globalThis.navigator?.onLine===false?'offline':error?'failed':available?'ready':installing?'downloading':detected?'detected':'';
+        const stage=this.updateApplying?'applying':detected&&!available&&globalThis.navigator?.onLine===false?'offline':error?'failed':available?'ready':installing||detected&&(this.updateChecking||this.updateRetryTimer!=null)?'downloading':detected?'detected':'';
         const title={applying:'updateSaving',failed:'updateFailed',ready:'updateReady',offline:'updateWaitingConnection',downloading:'updateDownloading',detected:'updateDetected'}[stage];
         const help={applying:'updateHelp',failed:'updateFailedHelp',ready:'updateHelp',offline:'updateWaitingHelp',downloading:'updateDownloadingHelp',detected:'updateDetectedHelp'}[stage];
-        return {available,error,stage,title,help,severity:this.pendingUpdate?.severity??'normal',busy:!!this.updateApplying||!!this.updateChecking||installing,key:stage?JSON.stringify([stage,error,this.pendingUpdate?.target,this.updateAssetError||'']):''};
+        return {available,error,stage,title,help,severity:this.pendingUpdate?.severity??'normal',busy:!!this.updateApplying||!!this.updateChecking||installing||this.updateRetryTimer!=null,key:stage?JSON.stringify([stage,error,this.pendingUpdate?.target,this.updateAssetError||'']):''};
     }
     updateHTML(){
         const {available,error,stage,title,help,severity,busy}=this.updateNoticeState();if(!stage)return '';
         const warning=error||stage==='offline'||severity!=='normal',action=available?'apply-update':'check-update';
         const button=this.updateApplying?'updateSaving':available?'updateApply':stage==='downloading'?'updateDownloading':'updateRetry';
-        return `<div class="notice update-toast ${warning?'warn':'recovery'}" role="${error||severity==='critical'?'alert':'status'}"><div class="update-toast-heading"><strong>${this.t(title)}</strong></div><p>${this.t(help)}</p>${severity!=='normal'?`<p>${this.t(severity==='critical'?'updateCriticalNotice':'updateImportantNotice')}</p>`:''}${error&&error!=='updateFailedHelp'?`<p>${this.esc(this.t(error))}</p>`:''}<button class="btn" data-action="${action}" ${busy?'disabled':''}>${this.t(button)}</button></div>`;
+        return `<div class="notice update-toast ${warning?'warn':'recovery'}" role="${error||severity==='critical'?'alert':'status'}"><div class="update-toast-heading"><strong>${this.t(title)}</strong></div><p>${this.t(help)}</p>${stage==='downloading'?this.updateProgressHTML():''}${severity!=='normal'?`<p>${this.t(severity==='critical'?'updateCriticalNotice':'updateImportantNotice')}</p>`:''}${error&&error!=='updateFailedHelp'?`<p>${this.esc(this.t(error))}</p>`:''}<button class="btn" data-action="${action}" ${busy?'disabled':''}>${this.t(button)}</button></div>`;
     }
     updateSettingsHTML(){
         const {available,error,stage,title,help,severity,busy}=this.updateNoticeState();
-        return `${stage?`<div class="settings-update-state ${error||severity!=='normal'?'update-state-warning':''}" role="status"><strong>${this.t(title)}</strong><details><summary>${this.t('updateDetailsTitle')}</summary><p>${this.t(help)}</p>${severity!=='normal'?`<p>${this.t(severity==='critical'?'updateCriticalNotice':'updateImportantNotice')}</p>`:''}${error&&error!=='updateFailedHelp'?`<p>${this.esc(this.t(error))}</p>`:''}${error&&this.updateAssetError?`<p><bdi>${this.esc(this.updateAssetError)}</bdi></p>`:''}</details></div>`:''}<div class="toolbar settings-update-actions"><button class="btn" data-action="check-update" ${busy?'disabled':''}>${this.t(this.updateChecking?'settingsChecking':'updateCheck')}</button>${available?`<button class="btn primary" data-action="apply-update" ${busy?'disabled':''}>${this.t(this.updateApplying?'updateSaving':'updateApply')}</button>`:''}</div>`;
+        return `${stage?`<div class="settings-update-state ${error||severity!=='normal'?'update-state-warning':''}" role="status"><strong>${this.t(title)}</strong>${stage==='downloading'?this.updateProgressHTML():''}<details><summary>${this.t('updateDetailsTitle')}</summary><p>${this.t(help)}</p>${severity!=='normal'?`<p>${this.t(severity==='critical'?'updateCriticalNotice':'updateImportantNotice')}</p>`:''}${error&&error!=='updateFailedHelp'?`<p>${this.esc(this.t(error))}</p>`:''}${error&&this.updateAssetError?`<p><bdi>${this.esc(this.updateAssetError)}</bdi></p>`:''}</details></div>`:''}<div class="toolbar settings-update-actions"><button class="btn" data-action="check-update" ${busy?'disabled':''}>${this.t(this.updateChecking?'settingsChecking':'updateCheck')}</button>${available?`<button class="btn primary" data-action="apply-update" ${busy?'disabled':''}>${this.t(this.updateApplying?'updateSaving':'updateApply')}</button>`:''}</div>`;
     }
     updateUpdateStatus(){
         const el=document.getElementById('update-notice');if(el)el.innerHTML=this.updateHTML();
@@ -2640,16 +2677,17 @@ class WorkspaceApp {
     startUpdateMonitoring(){
         if(this.updateMonitoring)return;this.updateMonitoring=true;
         const check=(force=false)=>{if(document.visibilityState==='hidden'||navigator.onLine===false)return;if(!force&&Date.now()-(this.lastUpdateCheck||0)<30000)return;void this.checkUpdate(false);};
-        window.addEventListener('online',()=>{this.updateUpdateStatus();check(true);});
-        window.addEventListener('offline',()=>this.updateUpdateStatus());
+        window.addEventListener('online',()=>{this.cancelUpdateRetry();this.updateRetryCount=0;this.updateUpdateStatus();check(true);});
+        window.addEventListener('offline',()=>{this.cancelUpdateRetry();this.updateUpdateStatus();});
         window.addEventListener('focus',()=>check());window.addEventListener('pageshow',()=>check());
         document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});
-        window.addEventListener('storage',event=>{if(event.key==='zscore-pending-release-v1'){if(event.newValue)this.restorePendingUpdate();else check(true);this.updateUpdateStatus();}});
+        window.addEventListener('storage',event=>{if(event.key==='zscore-pending-release-v1'){if(event.newValue)this.restorePendingUpdate();check(true);this.updateUpdateStatus();}});
         this.updateMonitorTimer=setInterval(()=>check(),900000);check(true);
     }
     async checkUpdate(manual=true){
         if(this.updateChecking||this.updateApplying)return;
         if(navigator.onLine===false){this.updateUpdateStatus();if(manual&&!this.pendingUpdate)this.toast('settingsUpdateOffline',true);return;}
+        this.cancelUpdateRetry();if(manual)this.updateRetryCount=0;
         this.lastUpdateCheck=Date.now();this.updateChecking=true;
         if(manual||this.pendingUpdate){this.updateError=null;this.updateAssetError='';}this.updateUpdateStatus();
         let failed=false;
@@ -2660,7 +2698,7 @@ class WorkspaceApp {
         }catch(_){failed=true;}
         finally{
             if(failed&&(manual||this.pendingUpdate)&&!this.offlineRegistration?.waiting&&!this.offlineRegistration?.installing)this.updateError='updateFailedHelp';
-            this.updateChecking=false;this.updateUpdateStatus();
+            this.updateChecking=false;if(!failed)this.scheduleDetectedUpdate();this.updateUpdateStatus();
             if(manual&&!failed&&!this.updateError&&!this.pendingUpdate&&!this.offlineRegistration?.waiting)this.toast('updateChecked');
         }
     }
@@ -2699,8 +2737,9 @@ class WorkspaceApp {
             if(!this.offlineListeners){
                 this.offlineListeners=true;
                 navigator.serviceWorker.addEventListener('message',event=>{
+                    if(event.data?.type==='RELEASE_INSTALL_PROGRESS'){this.acceptReleaseProgress(event);return;}
                     if(event.data?.type!=='RELEASE_INSTALL_FAILED')return;
-                    const asset=String(event.data.asset||'');
+                    this.cancelUpdateRetry();const asset=String(event.data.asset||'');
                     this.updateAssetError=/^[a-zA-Z0-9_./-]{1,200}$/.test(asset)?asset:'';
                     this.updateError='updateFailedHelp';this.updateUpdateStatus();
                 });
@@ -2713,14 +2752,14 @@ class WorkspaceApp {
             const watch=worker=>{
                 if(!worker)return;
                 const isUpdate=!!registration.active;
-                if(isUpdate){this.rememberPendingUpdate();this.updateError=null;this.updateUpdateStatus();}
+                if(isUpdate){this.cancelUpdateRetry();this.updateProgress=null;this.rememberPendingUpdate();this.updateError=null;this.updateUpdateStatus();try{worker.postMessage({type:'RELEASE_PROGRESS_REQUEST'});}catch(_){}}
                 let installed=['installed','activating','activated'].includes(worker.state);
                 worker.addEventListener('statechange',()=>{
                     // A successfully installed worker becoming obsolete is normal replacement,
                     // not a failed download. An uncontrolled first-load tab may see an update
                     // activate immediately, so it must still offer the saved-work reload.
-                    if(['installed','activating','activated'].includes(worker.state)){installed=true;this.updateError=null;this.updateAssetError='';}
-                    if(worker.state==='redundant'&&!installed){if(!registration.active)this.offlineState='offlineFailed';this.updateError='updateFailedHelp';this.updateOfflineStatus();}
+                    if(['installed','activating','activated'].includes(worker.state)){installed=true;this.cancelUpdateRetry();this.updateProgress=null;this.updateError=null;this.updateAssetError='';}
+                    if(worker.state==='redundant'&&!installed){this.cancelUpdateRetry();this.updateProgress=null;if(!registration.active)this.offlineState='offlineFailed';this.updateError='updateFailedHelp';this.updateOfflineStatus();}
                     if(worker.state==='activated'){
                         if(isUpdate)this.reloadAvailable=true;
                         else if(!controlled)this.reloadAvailable=false;

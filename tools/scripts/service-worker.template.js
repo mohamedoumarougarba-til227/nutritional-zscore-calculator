@@ -6,6 +6,13 @@ const hashes = new Map(STATIC_ASSETS.map((asset,i)=>[assetURLs[i],RELEASE.assets
 // The corresponding source archives remain verified downloads. A slow download must not block the calculator's offline install.
 const sourceArchives = ['data/zscore-sources.zip','data/who-data-sources.zip'];
 const precacheURLs = assetURLs.filter((_,index)=>!sourceArchives.includes(STATIC_ASSETS[index]));
+// Progress contains only counts of verified application assets, never user data.
+let releaseProgress=null,lastProgressAt=0;
+async function broadcastReleaseProgress(phase,done,force=false){
+    releaseProgress={type:'RELEASE_INSTALL_PROGRESS',revision:RELEASE.revision,phase,done,total:precacheURLs.length};
+    const now=Date.now();if(!force&&now-lastProgressAt<150)return;lastProgressAt=now;
+    try{const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const client of clients){try{client.postMessage(releaseProgress);}catch(_){}}}catch(_){}
+}
 async function verifiedResponse(url) {
     const fetchURL=url===self.registration.scope&&hashes.get(url)===hashes.get(new URL('index.html',self.registration.scope).href)?new URL('index.html',self.registration.scope).href:url;
     const response = await fetch(new Request(fetchURL,{cache:'reload',credentials:'same-origin'}));
@@ -21,8 +28,9 @@ async function verifyResponse(url,response) {
 self.addEventListener('install', event => {
     event.waitUntil((async()=>{
         // Validate the entire set before writing. A rejected install leaves the active release alone.
-        const responses = new Array(precacheURLs.length);let cursor=0;
-        async function download(){while(cursor<precacheURLs.length){const i=cursor++;responses[i]=await verifiedResponse(precacheURLs[i]);}}
+        const responses = new Array(precacheURLs.length);let cursor=0,completed=0;
+        await broadcastReleaseProgress('downloading',0,true);
+        async function download(){while(cursor<precacheURLs.length){const i=cursor++;responses[i]=await verifiedResponse(precacheURLs[i]);completed++;await broadcastReleaseProgress('downloading',completed,completed===precacheURLs.length);}}
         // Avoid dozens of concurrent transfers on weak mobile connections.
         try{await Promise.all(Array.from({length:Math.min(3,precacheURLs.length)},download));}
         catch(error){
@@ -34,6 +42,7 @@ self.addEventListener('install', event => {
             }catch(_){}
             throw error;
         }
+        await broadcastReleaseProgress('committing',completed,true);
         const cache = await caches.open(STATIC_CACHE_NAME);
         await Promise.all(precacheURLs.map((url,i)=>cache.put(url,responses[i])));
         // No automatic skipWaiting: open work stays on its current release.
@@ -60,6 +69,10 @@ self.addEventListener('fetch', event => {
     })());
 });
 self.addEventListener('message',event=>{
+    if(event.data?.type==='RELEASE_PROGRESS_REQUEST'){
+        if(releaseProgress&&event.source?.id&&event.source.url?.startsWith(self.registration.scope))try{event.source.postMessage(releaseProgress);}catch(_){}
+        return;
+    }
     if(event.data?.type!=='ACTIVATE_UPDATE'||!event.ports?.[0])return;
     event.waitUntil((async()=>{
         const port=event.ports[0],source=event.source;
