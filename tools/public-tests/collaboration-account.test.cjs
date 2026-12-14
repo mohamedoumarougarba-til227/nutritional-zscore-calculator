@@ -994,7 +994,7 @@ test('R0.151 compact contribution layout and foreground reads retain fresh scope
  const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
  assert.match(s,/if\(inLot\)\{this.#clearLot\(\);this.#view='workspace';\}/);
  assert.match(s,/catch\(e\)\{if\(inLot&&this.#workspace===w\)\{this.#clearWorkspace\(\);this.#view='spaces';\}throw e;/);
- assert.ok(s.includes("this.#readButton(nav,'transferInbox',()=>this.#loadTransferInbox(),{loadingHost:body})"));
+ assert.ok(s.includes("this.#readButton(nav,'transferInbox',()=>this.#loadTransferInbox(),{loadingHost:body,serviceTab:true,retainTable:true})"));
  assert.ok(s.includes("this.#readButton(section,'transferRead',()=>this.#readTransferInbox(row),{loadingHost:section})"));
  assert.ok(s.includes("trigger.setAttribute('aria-busy','true')"));
  assert.ok(s.includes("trigger?.removeAttribute('aria-busy')"));
