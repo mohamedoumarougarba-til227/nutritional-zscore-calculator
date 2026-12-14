@@ -825,7 +825,7 @@ function safeNumberedPage(value,requested,parse){
     if(!value||Object.keys(value).length!==3||!Number.isSafeInteger(value.total)||value.total<0||!Number.isSafeInteger(value.page)||!Number.isSafeInteger(requested)||requested<1||value.page!==Math.min(requested,Math.max(1,Math.ceil(value.total/ADMIN_PAGE_SIZE)))||!Array.isArray(value.rows)||value.rows.length!==Math.min(ADMIN_PAGE_SIZE,Math.max(0,value.total-(value.page-1)*ADMIN_PAGE_SIZE)))throw coded('invalid_response');
     return {page:value.page,total:value.total,rows:parse(value.rows)};
 }
-async function readAdminDisplayPage(read,requested,size,parse,seed=null,readGroup=null){
+async function readAdminDisplayPage(read,requested,size,parse,seed=null,readGroup=null,probeFirst=false){
     if(!Number.isSafeInteger(requested)||requested<1||!Number.isSafeInteger(size)||size<7||size>10)throw coded('invalid_input');
     const physical=n=>Math.floor((n-1)*size/ADMIN_PAGE_SIZE)+1;
     const firstRequested=physical(requested),lastRequested=Math.ceil(requested*size/ADMIN_PAGE_SIZE);
@@ -834,6 +834,9 @@ async function readAdminDisplayPage(read,requested,size,parse,seed=null,readGrou
     // Request that window in one bounded verified group instead of a sequential probe and tail.
     const prepared=new Map();let initial;
     if(seed&&firstRequested===1)initial=safeNumberedPage(seed,firstRequested,parse);
+    // A new filtered directory may contain zero or very few rows. Read its first
+    // page before deciding whether any tail is necessary; never request a duplicate clamped page.
+    else if(probeFirst&&firstRequested===1)initial=safeNumberedPage(await read(1),1,parse);
     else if(readGroup){
         const wanted=Array.from({length:lastRequested-firstRequested+1},(_,i)=>firstRequested+i),values=await readGroup(wanted);
         if(!Array.isArray(values)||values.length!==wanted.length)throw coded('invalid_response');
@@ -1883,7 +1886,8 @@ class CollaborationAccountPanel{
         const current=()=>scope()&&reference.current();
         const read=async(signal,seed=null)=>{
             const readGroup=async pages=>{signal?.throwIfAborted();if(!scope())throw coded('forbidden');const values=await this.#client.rpcReadGroup(pages.map(n=>requestAt(n).rpc),{signal});signal?.throwIfAborted();if(!scope())throw coded('forbidden');return values;};
-            return readAdminDisplayPage(async n=>(await readGroup([n]))[0],page,size,parse,seed,readGroup);
+            const probeFirst=page===1&&reference.rpc[0]==='collab_member_management_page'&&filters?.org===org.id;
+            return readAdminDisplayPage(async n=>(await readGroup([n]))[0],page,size,parse,seed,readGroup,probeFirst);
         };
         return {key:JSON.stringify(['admin-display',reference.key,page,size]),current,read};
     }
