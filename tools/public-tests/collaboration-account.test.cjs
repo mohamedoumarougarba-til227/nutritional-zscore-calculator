@@ -1244,3 +1244,21 @@ test('step navigation leaves the complete clinical form serializable, correction
  assert.ok(editor.includes("reason.removeAttribute('name')"));assert.ok(editor.includes('form.append(...panels)'));assert.ok(editor.includes('p.hidden=n!==e.step'));assert.ok(a.includes('Object.fromEntries(new FormData(form))'));assert.ok(editor.includes('e.raw={...e.raw,...ui.read(form)}'));assert.ok(editor.includes('go(5,true)'));assert.ok(editor.includes('e.computed=null;resultBox.replaceChildren();save.disabled=true'));
  assert.ok(inbox.includes('row.submitter===box.scope.accountId?sent:received'));assert.ok(inbox.includes('box.rows.filter'));assert.ok(inbox.includes('this.#readTransferInbox(row)'));assert.ok(inbox.includes('this.#loadTransferInbox(a)'));
 });
+
+
+test('landing catalog warms a bounded visible set sequentially, permits an aborted attempt to resume, and consumes only a scoped fresh result',()=>{
+ const {nextLandingCatalog}=require('../../src/js/components/collaboration-account.js');
+ const orgs=Array.from({length:5},(_,id)=>({id})),attempts=new Map();
+ assert.equal(nextLandingCatalog(orgs,attempts),orgs[0]);attempts.set(orgs[0],{});
+ assert.equal(nextLandingCatalog(orgs,attempts),orgs[1]);attempts.set(orgs[1],null);
+ assert.equal(nextLandingCatalog(orgs,attempts),orgs[2]);attempts.delete(orgs[1]);
+ assert.equal(nextLandingCatalog(orgs,attempts),orgs[1]);attempts.set(orgs[1],{});attempts.set(orgs[2],null);
+ assert.equal(nextLandingCatalog(orgs,attempts),null);
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const warm=s.slice(s.indexOf('    #scheduleLandingCatalog(){'),s.indexOf('    #scheduleWarm(){'));
+ assert.ok(warm.includes('this.#landingCatalog===attempts'));assert.ok(warm.includes('this.#orgs.slice(0,3).includes(org)'));
+ assert.ok(warm.includes('if(signal.aborted&&!completed&&this.#landingCatalog===attempts)attempts.delete(org)'));
+ assert.ok(warm.includes('if(completed||signal.aborted)this.#scheduleWarm()'));assert.doesNotMatch(warm,/Promise\.all/);
+ assert.ok(s.includes('const cached=this.#landingCatalog.get(org);this.#landingCatalog=new Map()'));
+ assert.ok(s.includes('cached?.account===account&&cached.org===org'));assert.ok(s.includes('performance.now()-cached.at<=12000'));
+});
