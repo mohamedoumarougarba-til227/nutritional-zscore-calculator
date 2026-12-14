@@ -930,7 +930,7 @@ test('collaboration entry never offers sign-in while a stored session is being v
 test('session entry refreshes the current host and ignores obsolete navigation after restoration',()=>{
     const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
     assert.match(s,/if\(this\.#startup\|\|\(!this\.#restoreAttempted&&this\.#client\.state\.phase==='signed_out'&&this\.#client\.hasStoredSession\)\)/);
-    assert.match(s,/finally\{this\.#startup=null;this\.#syncPageEntry\(\);\}/);
+    assert.match(s,/finally\{this\.#startup=null;this\.#syncPageEntry\(\);this\.#scheduleWarm\(\);\}/);
     assert.match(s,/if\(epoch!==this\.#openEpoch\|\|host&&!this\.#pageHost\?\.isConnected\)return/);
     assert.match(s,/\+\+this\.#openEpoch;this\.#clearDesktopHeader/);
     assert.match(s,/this\.#pageHost=host;this\.#lang=locale\(lang\);this\.#syncPageEntry\(\)/);
