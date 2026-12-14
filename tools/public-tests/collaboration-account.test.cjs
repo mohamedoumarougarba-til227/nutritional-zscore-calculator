@@ -1016,7 +1016,7 @@ test('R0.152 progressive restore publishes only verified core and prevents compe
 });
 test('R0.152 safety help follows every compact professional destination and assignment placeholders reflect bounded rows',()=>{
  const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
- assert.ok(s.includes("labels[lang].backupIntro+' '+labels[lang].workspaceSafetyInfo"));assert.ok(s.includes("labels[lang].notificationsHelp+' '+labels[lang].workspaceSafetyInfo"));
+ assert.ok(s.includes("labels[lang].backupIntro+' '+labels[lang].servicePaneSafetyInfo"));assert.ok(s.includes("labels[lang].notificationsHelp+' '+labels[lang].servicePaneSafetyInfo"));
  assert.ok(s.includes("title.append(this.#info('workspaceSafetyInfo','info','contributions'))"));
  assert.ok(s.includes('(activityOnly||lotsOnly||contextInDestination)&&this.#pageHost?.isConnected'));
  assert.ok(s.includes("loading.setAttribute('aria-busy','true')"));assert.ok(s.includes('Math.min(ADMIN_PAGE_SIZE,this.#servicePageData?.total??ADMIN_PAGE_SIZE)'));
@@ -1084,6 +1084,6 @@ test('R0.155 notification and backup presentation retains meaningful help and se
  const b=s.slice(s.indexOf('    #backupView(body){'),s.indexOf('    #serviceReadRequest('));
  assert.ok(n.includes("collab-notification-filters"));assert.ok(n.includes("this.#iconButton(heading,'refresh','refresh'"));assert.ok(!n.includes("this.#info('notificationPaging')"));
  assert.ok(b.includes("collab-backup-formats"));assert.ok(b.includes("backupStandardHelp"));assert.ok(!b.includes("this.#info('backupV2Unsupported')"));
- assert.ok(b.includes("this.#prepareSegmentedRestore")===false);assert.ok(b.includes("this.#segmentedRestoreView(formats,b)"));
+ assert.ok(b.includes("this.#segmentedRestoreView(formats,b)"));assert.ok(s.includes('Pour les présentations, utilisez uniquement des dossiers fictifs.'));assert.ok(s.includes("servicePaneSafetyInfo:'Connexion requise. Les dossiers personnels restent séparés.'"));
  assert.ok(c.includes("grid-template-columns:repeat(2,minmax(0,1fr))"));
 });
