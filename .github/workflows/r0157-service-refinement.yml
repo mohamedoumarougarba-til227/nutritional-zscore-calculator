@@ -2,6 +2,11 @@ name: R0157 service refinement qualification
 on:
   push:
     branches: ['qualification/r0157-service-refinement-20261214']
+    paths:
+      - 'src/**'
+      - 'tools/public-tests/**'
+      - 'supabase/**'
+      - '.github/workflows/r0157-service-refinement.yml'
 permissions:
   contents: read
 concurrency:
