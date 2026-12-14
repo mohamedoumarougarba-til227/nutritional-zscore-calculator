@@ -25,7 +25,7 @@ test('transport accepts only the pinned Auth/RPC origin and forbids caching, coo
 
 test('auth UI retains branded mark, compact inline recovery and resend, password confirmation and no secret persistence',()=>{
  const fs=require('node:fs'),path=require('node:path');const src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
- assert.match(src,/#inline\(form,'password','forgot'/);assert.match(src,/#inline\(form,'code','resend'/);assert.match(src,/confirm\.setCustomValidity/);assert.match(src,/delete data\.confirmPassword/);assert.match(src,/brand-mark collab-mark/);assert.match(src,/Date\.now\(\)\+60000/);assert.doesNotMatch(src,/localStorage\.setItem|sessionStorage\.setItem|\.innerHTML\s*=/);
+ assert.match(src,/#inline\(form,'password','forgot'/);assert.match(src,/#inline\(form,'code','resend'/);assert.match(src,/confirm\.setCustomValidity/);assert.match(src,/delete data\.confirmPassword/);assert.match(src,/brand-mark collab-mark/);assert.match(src,/Date\.now\(\)\+60000/);assert.ok(src.includes('#orgListCollapsed=false;#mobileOrgListCollapsed=false;'));assert.doesNotMatch(src,/localStorage\.setItem|sessionStorage\.setItem|\.innerHTML\s*=/);
 });
 
 test('recovery must load verified factors before rendering password reset, resend retains deadline and the visibility control is accessible',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.match(s,/if\(!this\.#factorsLoaded\)/);assert.match(s,/this\.#resendUntil=cooldown/);assert.match(s,/toggle\.setAttribute\('aria-label'/);assert.match(s,/createElementNS/);});
@@ -36,11 +36,11 @@ test('organization members are bounded, ordered, typed and stripped of unneeded 
     assert.deepEqual(safeMemberRows([row]),[{id,name:'<img src=x>',role:'member',status:'active',revision:1}]);
     for(const invalid of [[row,row],[{...row,user_id:b},row],[{...row,role:'platform_admin'}],[{...row,status:'deleted'}],[{...row,revision:0}],[{...row,revision:'1'}],[{...row,display_name:{}}],Array(26).fill(row)])assert.throws(()=>safeMemberRows(invalid),{code:'invalid_response'});
 });
-test('administrative member editor rejects owner, self, revoked and non-admin actors',()=>{
+test('administrative member editor rejects owner, self and non-admin actors and supports explicit recovery',()=>{
     const m={id:'81000000-0000-4000-8000-000000000002',role:'member',status:'active',revision:1};
     assert.deepEqual(memberEditOptions('owner',id,m),{roles:['admin','member'],statuses:['active','suspended','revoked']});
     assert.deepEqual(memberEditOptions('admin',id,m).roles,['member']);
-    for(const [actor,member] of [['member',m],['admin',{...m,role:'admin'}],['owner',{...m,role:'owner'}],['owner',{...m,id}],['owner',{...m,status:'revoked'}]])assert.equal(memberEditOptions(actor,id,member),null);
+    for(const [actor,member] of [['member',m],['admin',{...m,role:'admin'}],['owner',{...m,role:'owner'}],['owner',{...m,id}]])assert.equal(memberEditOptions(actor,id,member),null);
 });
 
 test('service roster validates joined roles, null assignment and exact revision',()=>{
@@ -218,7 +218,7 @@ test('uncertain clinical write is frozen and retries only within exact account, 
 });
 test('pending clinical writes take precedence over editors and require explicit leave warning',()=>{
     const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
-    assert.match(src,/#mayLeaveClinical\(\)\{return this\.#clinicalRequests\.active\?window\.confirm/);
+    assert.match(src,/#leaveRisk\(\)\{return this\.#clinicalRequests\.active\?'writeExit'/);
     assert.match(src,/if\(this\.#clinicalRequests\.active\)\{\s*this\.#p\(body,this\.#t\('writeUnknown'\)/);
     assert.match(src,/#clinicalRequests\.accept\(item,await this\.#client\.rpc\(item\.name,item\.payload\)\)/);
     assert.match(src,/#clearLot\(\)\{[^\n]+#clinicalRequests\.clear\(\)/);
@@ -445,8 +445,12 @@ test('ordinary queue transport uses bound lot RPC and publication requires an ex
 test('service notifications clear on workspace change and render only strict validated feed after current authorization',()=>{
     const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
     assert.match(s,/#clearWorkspace\(\)\{[^\n]*#notifications=null/);
-    const block=s.slice(s.indexOf('async #loadNotifications('),s.indexOf('#workspaceView(body){'));
-    assert.match(block,/safeServiceNotificationPage\(await this\.#client\.rpc\('collab_service_notification_page'/);
+    const block=s.slice(s.indexOf('async #loadNotifications('),s.indexOf('#workspaceView(body,nav){'));
+    assert.match(block,/const reads=\[this\.#notificationRequest\(scope,days,after\)\],prefetched=this\.#cachedServiceNavigation\(scope,ctx,reads\)/);
+    assert.match(block,/prefetched\?\?this\.#readNavigation\(this\.#serviceReadRequest\(scope,ctx,reads\)\)/);
+    assert.match(block,/const latest=prefetched\?ctx:await this\.#freshContext\(\)/);
+    assert.ok(block.indexOf('const ctx=await this.#freshContext()')<block.indexOf('prefetched=this.#cachedServiceNavigation'));
+    assert.match(block,/safeServiceNotificationPage\(raw,scope,params,review\)/);
     assert.match(block,/review!==\(latest.permissions.review&&latest.permissions.read_all\)/);
     assert.doesNotMatch(block,/innerHTML|\.reason|\.observation/);
 });
@@ -496,13 +500,14 @@ test('H23/H24/H26 local SQL regression guards catch malformed delimiters and fix
 
 test('notification state actions bind current page, account and scope, invite count has no recipient input',()=>{
     const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
-    const block=s.slice(s.indexOf('async #changeNotificationRead('),s.indexOf('#workspaceView(body){'));
+    const block=s.slice(s.indexOf('async #changeNotificationRead('),s.indexOf('#workspaceView(body,nav){'));
     assert.match(block,/n.feed.items.includes\(item\)/);
     assert.match(block,/this.#notifications!==n\|\|this.#workspace\?\.scope!==scope/);
     assert.match(block,/collab_set_service_notification_read/);assert.match(block,/collab_set_service_notification_preference/);
-    assert.match(block,/f.items.at\(-1\),f.only_unread/);
+    assert.match(block,/page\('notificationOlder',f.items.at\(-1\)\)/);
+    assert.match(block,/#loadNotifications\(n.days,after,after\?f.only_unread:null\)/);
     const invite=s.slice(s.indexOf('async #checkMyInvitations('),s.indexOf('#spaces(body){'));
-    assert.match(invite,/rpc\('collab_my_pending_invitation_count'\)/);
+    assert.match(invite,/rpcReadGroup\(\[\['collab_my_pending_invitation_count',\{\}\],\['collab_my_pending_invitation_details'/);
     assert.doesNotMatch(invite,/email|token/);
 });
 
@@ -526,4 +531,563 @@ test('platform overview only accepts non-clinical exact aggregates bound to the 
     for(const bad of [{confirmed_accounts:5},{organizations:3},{application_relation_bytes:-1},{contributions:4},{account_id:'81000000-0000-4000-8000-000000000002'}])assert.throws(()=>P({...report,...bad},id),{code:'invalid_response'});
 });
 
-test('account results use a non-flow anchored toast and do not render the obsolete confidentiality block',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');assert.doesNotMatch(s,/const warning=this\.#el\('details','','collab-pilot'\)/);assert.match(s,/anchor\.append\(submit,status\)/);assert.match(s,/status\.setAttribute\('aria-live','polite'\)/);assert.match(c,/\.collab-toast\{position:absolute/);assert.match(c,/bottom:calc\(100% \+ 8px\)/);});
+test('account results use the shared transient notice center and retain input validation',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),b=read('src/js/workspace-bootstrap.js'),c=read('src/css/workspace.css');assert.ok(s.includes("globalThis.ZScoreNotices?.push(this.#t(key)"));assert.ok(s.includes("const key=this.#message;this.#message=''"));assert.ok(!s.includes('collab-toast-floating'));assert.ok(b.includes("this.host.setAttribute('popover','manual')"));assert.ok(b.includes("d.matches(':modal')"));assert.ok(c.includes('.zscore-notice-stack{position:fixed'));assert.ok(s.includes("this.#heading(body,'loginTitle');"));assert.ok(s.includes("confirm.setCustomValidity"));});
+
+test('auth dialogs ignore backdrop presses and use one timed accessible information bubble with compact codes',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');assert.match(s,/if\(!outside\(e\)\)return;e\.preventDefault\(\)/);assert.match(s,/startedOutside&&dialog\.classList\.contains\('collab-dashboard'\)&&window\.matchMedia\('\(max-width: 680px\)'\)\.matches&&!this\.#busy&&!this\.#enrollment&&await this\.#mayLeaveClinical\(\)/);assert.match(s,/setTimeout\(\(\)=>this\.#hideInfo\(\),4000\)/);assert.doesNotMatch(s,/b\.title=this\.#t\(key\);b\.setAttribute\('aria-label',this\.#t\(key\)\);b\.append\(this\.#glyph\(kind\)\)/);assert.match(s,/b\.setAttribute\('aria-describedby',tip\.id\)/);assert.match(s,/\['code','totp'\]\.includes\(key\)\)wrap\.classList\.add\('collab-code-field'\)/);assert.match(s,/this\.#dialog\.append\(tip\)/);assert.match(s,/tip\.showPopover\(\)/);assert.match(s,/this\.#placeBubble\(tip,button\)/);assert.match(s,/vh-b\.height-margin/);assert.match(c,/\.collab-info-tip\.is-detached\{display:block;position:fixed/);assert.match(c,/\.collab-info-fallback\{overflow:visible\}/);assert.doesNotMatch(c,/\.collab-info:hover \.collab-info-tip/);});
+
+test('email change presents both independent code inputs with a single sequential submit and clears confirmations on resend',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');const view=s.slice(s.indexOf('    #emailChangeView(body){'),s.indexOf('    #page(parent,rows,cursor,load){'));assert.match(view,/this\.#headingInfo\(body,'emailChangeTitle','emailChangeHelp'\)/);assert.match(view,/for\(const side of \['old','new'\]\)/);assert.match(view,/input\.pattern='\[0-9\]\{6,10\}'/);assert.match(view,/this\.#client\.confirmEmailChange\(side,codes\[side\],ctx\)/);assert.match(view,/if\(result\.completed\)\{this\.#afterSignout\(\)/);assert.match(view,/this\.#emailConfirmed\.add\(side\)/);assert.match(view,/requestEmailChange\(ctx\.pending\);this\.#emailConfirmed\.clear\(\)/);assert.doesNotMatch(view,/#emailSide|dataset\.emailSide/);assert.match(view,/this\.#link\(resendRow,'resend'/);assert.ok(view.indexOf("this.#resendLabel(resend)")<view.indexOf("for(const side of ['old','new'])"));assert.doesNotMatch(view,/this\.#button\(resendRow/);assert.match(c,/\.collab-email-confirm-row\{display:grid/);assert.match(c,/\.collab-labeled-icon/);});
+
+
+test('password change reveals the email security code only after an explicit server reauthentication response',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');const v=s.slice(s.indexOf('    #password(body,recovery=false){'),s.indexOf('    #emailChangeView(body){'));assert.match(v,/#headingInfo\(body,'passwordTitle','passwordSecurityHelp'\)/);assert.match(v,/if\(this\.#passwordCodeRequired\)fields\.push\(\['nonce','text','',true,8,'one-time-code'\]\)/);assert.match(v,/\['reauthentication_needed','reauthentication_not_valid'\]\.includes\(e\?\.code\)\)this\.#passwordCodeRequired=true;throw e/);assert.match(v,/if\(this\.#passwordCodeRequired\)\{\s*const receive=this\.#inline\(form,'nonce','reauth'/);assert.match(v,/await this\.#client\.requestReauthentication\(\)/);assert.match(v,/#resendLabel\(receive,'reauth',this\.#passwordCodeUntil\)/);assert.match(s,/#afterSignout\(\)\{this\.#resetPasswordCode\(\)/);assert.match(s,/Code de sécurité reçu par e-mail/);assert.match(s,/Recevoir un code/);});
+
+
+test('account password strength is advisory, treats predictable and numeric passwords conservatively',()=>{const {accountPasswordStrength:s}=require('../../src/js/components/collaboration-account.js');assert.equal(s(''),0);for(const p of ['12345678','00000000','87654321','password123','Abcd1234Abcd1234','50731928'])assert.equal(s(p),1,p);assert.equal(s('507319284651'),2);assert.equal(s('G7!cR2#kW9@m'),3);const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.match(src,/if\(\['newPassword','confirmPassword'\]\.includes\(key\)\)input\.minLength=8/);assert.match(src,/password\.minLength=12/);assert.match(src,/strength\.textContent=level\?/);});
+
+
+test('dashboard identity replaces logo, groups MFA and logout, limits backdrop dismissal to the idle mobile dashboard and adapts organization actions',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');const start=s.indexOf('        if(dashboard){'),end=s.indexOf('        }else{',start),header=s.slice(start,end);assert.match(header,/this\.#client\.accountEmail/);assert.doesNotMatch(header,/#iconButton\(accountLine,'optionalMfa','lockOff'/);assert.match(s,/#button\(security,'activateMfa'/);assert.match(s,/collab-account-open/);assert.match(header,/#iconButton\(accountLine,'logout','logout'/);assert.doesNotMatch(header,/brand-mark|Z-Score Niger/);const spaces=s.slice(s.indexOf('    #spaces(body){'),s.indexOf('    async #loadAccounts'));assert.doesNotMatch(spaces,/optionalMfaHelp|#button\(more,'optionalMfa'/);assert.match(spaces,/#iconButton\(orgActions,'refresh'/);assert.match(spaces,/#iconButton\(orgActions,'createOrg'/);assert.match(c,/\.collab-org-actions\{grid-column:2;grid-row:1/);assert.match(c,/\.collab-dashboard-close\{grid-area:1\/3/);assert.doesNotMatch(c,/\.collab-header-actions:has\(\.collab-dashboard-close\)\{display:none\}/);});
+
+
+test('dashboard separates organizations, invitations and account security; disclosures default closed and retain state when refreshed',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(path.join(__dirname,'../../src/css/workspace.css'),'utf8');const v=s.slice(s.indexOf('    #spaces(body){'),s.indexOf('    async #loadAccounts'));assert.match(s,/#myInvitationsOpen=false;#accountSecurityOpen=false;/);assert.match(v,/this\.#switch\('createOrganization'\)/);assert.doesNotMatch(v,/#form\(organizations,'createOrg'/);assert.match(s,/#createOrganization\(body\)\{[\s\S]*?this\.#form\(body,'createOrg'/);assert.ok(v.indexOf("detailHost.append(section)")<v.indexOf("const invitations="));assert.match(v,/organizations.hidden=collapsed/);assert.match(v,/secondary.append\(invitations\)/);assert.match(v,/invitations.open=this\.#myInvitationsOpen/);assert.match(v,/this\.#myInvitationsOpen=true;inviteRefresh/);assert.match(v,/#iconButton\(inviteActions,'refresh','refresh'/);assert.match(v,/#button\(inviteActions,'inviteAccept'/);assert.match(v,/this\.#openAccount\(\)/);assert.match(v,/collab-account-open/);assert.doesNotMatch(v,/collab-security-actions/);assert.match(s,/#button\(sessions,'logoutAll'/);assert.doesNotMatch(v,/#button\(invitations,'invitationCheck'/);assert.match(c,/\.collab-invitation-refresh\{position:absolute/);});
+
+
+test('mobile dashboard provides an explicit non-signout close and dedicated identity layout',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');const start=s.indexOf('        if(dashboard){'),end=s.indexOf('        }else{',start),header=s.slice(start,end);assert.match(header,/#button\(actions,'close',async\(\)=>\{if\(!this\.#busy&&!this\.#enrollment&&await this\.#mayLeaveClinical\(\)\)d\.close\(\);\}\)/);assert.match(header,/collab-dashboard-logout/);assert.doesNotMatch(header,/collab-dashboard-lock/);assert.match(c,/\.collab-account-address\{grid-area:2\/1\/3\/3/);assert.match(c,/\.collab-dashboard-lock\{grid-area:2\/3/);assert.match(c,/\.collab-dashboard-logout\{grid-area:1\/2/);assert.match(c,/\.collab-dashboard-section\{border:1px solid var\(--line\)/);});
+
+
+test('account panel restores only a stored session on login opening through normal verified auth path',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');const open=s.slice(s.indexOf('    #initClient(){'),s.indexOf('    #t(key)'));assert.match(open,/authStorage=window\.localStorage/);assert.match(open,/this\.#client\.hasStoredSession/);assert.match(open,/await this\.#client\.restoreSession\(\);if\(state\.accountId\)await this\.#afterAuth\(\)/);});
+
+
+test('collaboration navigation mounts the shared guarded panel as a page while preserving auth dialogs and personal forms',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),a=read('src/js/workspace-app.js'),c=read('src/css/workspace.css');assert.match(a,/references','collaboration','settings'/);assert.match(a,/id="collaboration-page"/);assert.match(a,/this\.accountPanel\?\.parkPage\(\)/);assert.match(a,/this\.accountPanel\.open\(this\.prefs\.language,document\.getElementById\('collaboration-entry-button'\),host\)/);assert.match(a,/!await this\.accountPanel\.leavePage\(\)/);assert.match(s,/this\.#client\.state\.phase==='ready'&&!\['password','emailChange','mfaSetup','joinInvitation','createOrganization','createService','memberEdit','renameOrganization','editServiceMetadata','editProfileName','mfaManage','accountSecurity'\]\.includes\(this\.#view\)/);assert.match(s,/if\(!d\.open\)d\.show\(\)/);assert.match(s,/if\(!d\.open\)d\.showModal\(\)/);assert.match(s,/if\(this\.#busy\|\|this\.#enrollment\|\|this\.#actionDialog\.open\|\|!await this\.#mayLeaveClinical\(\)\|\|this\.#busy\|\|this\.#enrollment\)return false/);assert.match(c,/\.collab-page-mode\[open\]\{position:static/);assert.match(c,/\.collab-page-mode \.collab-body\{overflow:visible;max-height:none/);});
+
+
+test('desktop and mobile navigation both expose the collaborative page without a redundant account card in settings',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/workspace-app.js'),'utf8');const nav=s.slice(s.indexOf('<nav id="main-nav"'),s.indexOf('</nav></aside>'));assert.match(nav,/'references','collaboration','settings'/);assert.match(nav,/data-page="\$\{p\}"/);const settings=s.slice(s.indexOf('    settingsHTML() {'),s.indexOf('    settingsHTML() {')+3500);assert.doesNotMatch(settings,/#accountButtonHTML|accountButtonHTML\('settings'\)|CollaborationAccountPanel\.label/);assert.match(settings,/settings-preferences/);assert.match(s,/id="collaboration-header-account"/);assert.match(s,/id="collaboration-header-context"/);});
+
+
+test('organization dashboard separates service management, activity and administrative panes without changing role gates',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(path.join(__dirname,'../../src/css/workspace.css'),'utf8');const v=s.slice(s.indexOf('    #spaces(body){'),s.indexOf('    async #loadAccounts'));assert.match(v,/collab-overview-grid/);assert.match(v,/collab-org-card/);assert.match(v,/const canManage=\['owner','admin'\]\.includes\(o.role\)/);assert.match(v,/else if\(canManage&&this\.#orgPane==='activity'\)this\.#organizationActivityView\(pane,o\)/);assert.ok(v.includes("if(this.#directoryKind==='invitations')this.#invitationSection(pane,o);else this.#memberSection(pane,o)"));assert.doesNotMatch(v,/\['invites','tabInvites'/);assert.match(v,/else if\(canManage&&this\.#orgPane==='ownership'\)\{[^\n]*this\.#ownershipSection\(pane,o\)/);assert.match(v,/this\.#switch\('createService'\)/);assert.doesNotMatch(v,/#form\(pane,'createService'/);assert.match(v,/if\(canManage\)\{const edit=this\.#iconButton\(actions,'editServiceMetadata','ellipsis'/);assert.match(v,/this\.#switch\('editServiceMetadata'\)/);assert.doesNotMatch(v,/'serviceMembers'/);assert.ok(v.includes("if(s.role&&!s.archived){const open=this.#button(actions,'workspaceOpen'"));assert.match(c,/\.collab-org-activity-form\{grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\) auto/);});
+
+
+test('split organization list and detail, guarded switch, scoped data publication and mobile collapse',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css'),app=read('src/js/workspace-app.js');assert.match(s,/detailHost.append\(section\)/);assert.ok(s.includes("if(this.#busy||!row.isConnected||!await this.#canSwitchOrganization()||this.#busy||!row.isConnected)return"));assert.ok(s.includes("if(this.#org?.id===o.id){this.#closeOrganization()"));assert.match(s,/this\.#org=null;this\.#services=\[\];this\.#servicePageData=null;this\.#quota=null;this\.#serviceCursor=null/);assert.match(s,/this\.#org=org;this\.#services=services;this\.#servicePageData=servicePage;this\.#serviceCursor=after;this\.#quota=quota/);assert.match(s,/this\.#inviteDelivery\|\|this\.#inviteAttempt.organization/);assert.match(s,/organizations.hidden=collapsed/);assert.match(s,/this\.#navigateOrgPane\(key,o\)/);assert.match(s,/this\.#selectOrgPane\(key,org\)/);assert.match(c,/\.collab-list-panel,#collaboration-dialog \.collab-detail-host\{overflow-y:auto/);assert.match(c,/\.collab-split-layout,#collaboration-dialog \.collab-split-layout.is-list-collapsed\{grid-template-columns:minmax\(0,1fr\)/);assert.match(app,/mobile-floating-menu/);});
+
+
+test('mobile organization selector exposes actual selected organization, compact period presets and retains existing floating navigation',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css'),a=read('src/js/workspace-app.js');assert.match(s,/if\(collapsed&&this\.#org\)/);assert.match(s,/this\.#el\('strong',this\.#org.name\)/);assert.match(s,/#periodForm\(section,period/);assert.match(c,/\.collab-org-periods\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);assert.match(c,/\.is-list-collapsed.has-selection \.collab-org-detail-heading\{display:none\}/);assert.match(a,/id="menu-button"[^>]*mobile-floating-menu/);});
+
+
+test('desktop account controls and active organization occupy the real application header, with responsive reparenting and cleanup',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css'),a=read('src/js/workspace-app.js');assert.match(a,/id="collaboration-header-context"/);assert.match(a,/id="collaboration-header-account"/);assert.match(s,/slot.append\(top\);this\.#desktopTop=top/);assert.match(s,/this\.#el\('strong',this\.#org.name,'collab-header-org-name'\)/);assert.match(s,/d.prepend\(this\.#desktopTop\);this\.#desktopTop=null/);assert.match(s,/this\.#present\(\);if\(!overlay\)\{this\.#syncDesktopHeader\(\)/);assert.match(s,/this\.#desktopTop\?\.querySelectorAll\('button,input,select'\)/);assert.match(s,/this\.#clearDesktopHeader\(\);this\.#pageHost\?/);assert.match(s,/window.matchMedia\('\(min-width: 761px\)'\)/);assert.match(c,/\.collab-header-account \.collab-header-profile\{display:flex/);assert.match(a,/mobile-floating-menu/);});
+
+
+test('desktop account opens a single dialog and logout keeps a non-shrinking SVG',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(path.join(__dirname,'../../src/css/workspace.css'),'utf8');assert.ok(s.includes("accountOpen.setAttribute('aria-haspopup','dialog')"));assert.ok(s.includes("this.#openAccountTab('editProfileName')"));assert.ok(c.includes('.collab-account-open svg{width:17px;height:17px;flex:0 0 17px}'));assert.ok(c.includes('grid-template-columns:repeat(4,minmax(0,1fr))'));assert.ok(c.includes('#collaboration-header-account .collab-account-open{order:1}'));});
+
+
+test('session preparation is initiated at app boot; account actions retain the underlying page; cached pane navigation does not require a new read',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),a=read('src/js/workspace-app.js'),c=read('src/css/workspace.css');assert.match(a,/this\.ensureCollaborationPanel\(\)\?\.prepare\(this\.prefs\.language\)/);assert.match(s,/if\(this\.#startup\)return this\.#startup/);assert.match(s,/const startup=this\.prepare\(lang\);this\.#syncPageEntry\(\);this\.#paintRestoringLanding\(\);\s*await startup/);assert.match(s,/this\.#actionDialog\.id='collaboration-action-dialog'/);assert.match(s,/\['password','emailChange','mfaSetup','joinInvitation','createOrganization','createService','memberEdit','renameOrganization','editServiceMetadata','editProfileName','mfaManage','accountSecurity'\]\.includes\(this\.#view\)/);assert.match(s,/if\(d===this\.#actionDialog\)\{if\(!d\.open\)d\.showModal\(\);return;/);assert.match(s,/this\.#orgPane=key;/);assert.match(s,/if\(this\.#paneReading\|\|this\.#paneLoaded\(key\)\)\{this\.#updateOrgPane\(\);return;/);assert.match(s,/this\.#paneReading=true;this\.#updateOrgPane\(\)/);assert.match(s,/quiet:true,paneOnly:true/);assert.match(s,/this\.#org=org;if\(window\.matchMedia/);assert.match(c,/#collaboration-action-dialog\.collab-auth-compact/);});
+
+
+test('compact organization panel shows membership count and action dialogs omit duplicate account controls',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),v=s.slice(s.indexOf('    #spaces(body){'),s.indexOf('    async #loadAccounts'));assert.match(v,/orgsAndInvitations/);assert.match(v,/this\.#orgs.length.toLocaleString/);assert.match(v,/if\(collapsed\)left.append\(listToolbar\);else listHead.append\(listToolbar\)/);assert.doesNotMatch(v,/dashboardNoOrg|dashboardOrgHelp|dashboardCheckInvite|dashboardSelectedOrg|collab-dashboard-note/);assert.match(s,/!this\.#enrollment&&!\['mfaSetup','password','emailChange','joinInvitation','createOrganization','createService','memberEdit','renameOrganization','editServiceMetadata','editProfileName','mfaManage','accountSecurity'\].includes\(this\.#view\)/);assert.match(s,/this\.#view='mfaSetup';this\.#render\(\);/);assert.match(s,/this\.#actionDialog.close\(\);this\.#actionDialog.replaceChildren\(\);this\.#view='spaces'/);});
+
+
+test('organization list can collapse without a selection; creation and invitation use guarded dialogs; voluntary signout confirms first',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const spaces=s.slice(s.indexOf('    #spaces(body){'),s.indexOf('    async #loadAccounts'));
+ assert.ok(spaces.includes('const collapsed=this.#listCollapsed();'));
+ assert.ok(spaces.includes("this.#switch('createOrganization')"));
+ assert.ok(!spaces.includes("this.#form(organizations,'createOrg'"));
+ const create=s.slice(s.indexOf('    #createOrganization(body){'),s.indexOf('    #joinInvitation(body){'));
+ assert.ok(create.includes("this.#form(body,'createOrg'"));
+ assert.ok(create.includes("['name','text','',true,150],['profile','text','',true,100]"));
+ assert.ok(create.includes("this.#button(actions,'cancelAction',()=>this.#switch('spaces'))"));
+ assert.ok(create.includes("this.#mutate('collab_create_organization'"));
+ const logout=s.slice(s.indexOf('    async #signOutLocal(){'),s.indexOf('    #heading(body,title,intro)'));
+ assert.ok(logout.includes("if(this.#busy||!await this.#confirm('logoutLocalConfirm')||!await this.#mayLeaveClinical())return;"));
+ assert.ok(logout.indexOf('await this.#confirm')<logout.indexOf('this.#sessionRecovery.clear()'));
+ assert.ok(s.includes("!['mfaSetup','password','emailChange','joinInvitation','createOrganization','createService','memberEdit','renameOrganization','editServiceMetadata','editProfileName','mfaManage','accountSecurity'].includes(this.#view)"));
+ assert.ok(s.includes("!await this.#confirm('logoutConfirm')||!await this.#mayLeaveClinical()"));assert.ok(s.includes("this.#client.signOut({allDevices:true})"));
+});
+
+
+test('mobile collaboration uses a compact email menu and independent organization disclosure without hiding desktop controls',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ assert.ok(s.includes('#mobileOrgListCollapsed=false'));
+ assert.ok(s.includes("if(window.matchMedia('(max-width: 760px)').matches&&this.#pageHost?.isConnected)return this.#mobileOrgListCollapsed"));
+ assert.ok(s.includes('this.#mobileOrgListCollapsed=!this.#mobileOrgListCollapsed'));
+ assert.ok(s.includes("listMenu.setAttribute('aria-controls','collab-organization-list')"));
+ assert.ok(s.includes("listMenu.setAttribute('aria-expanded',String(listOpen))"));
+ assert.ok(s.includes("this.#button(security,'activateMfa'"));
+ assert.ok(s.includes("this.#t('mfaActiveMenu')"));
+ assert.ok(s.indexOf("this.#button(security,'activateMfa'")<s.indexOf("this.#button(sessions,'logoutAll'"));assert.ok(c.includes('.collab-top>.collab-account-open{grid-area:1/1'));assert.ok(c.includes('.collab-account-tabs>.btn{flex-direction:column'));
+ const mobile=c.slice(c.indexOf('/* Mobile collaboration: one compact account row'));
+ assert.ok(mobile.includes('grid-template-columns:minmax(0,1fr) 40px auto'));
+ assert.ok(mobile.includes('.collab-header-profile{display:flex'));
+ assert.ok(mobile.includes('.collab-security-label{display:none}'));
+ assert.ok(mobile.includes('grid-template-columns:minmax(0,1fr);justify-items:stretch'));
+ assert.ok(mobile.includes('width:100%;min-width:0;max-width:none;height:auto;min-height:42px'));
+ assert.ok(mobile.includes('overflow-wrap:normal;word-break:normal'));
+ assert.ok(mobile.includes('.is-list-collapsed>.collab-list-panel{display:none}'));
+ assert.ok(mobile.includes('.is-list-collapsed.has-selection .collab-org-detail-heading{display:flex}'));
+});
+
+
+test('compact organization details switch between invitations and members; service creation is modal and footer stays at bottom',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ const v=s.slice(s.indexOf('    #spaces(body){'),s.indexOf('    async #loadAccounts'));
+ assert.ok(v.includes("['members','membersInvitations','people']"));assert.ok(!v.includes("['invites','tabInvites'"));
+ assert.ok(v.includes("if(this.#directoryKind==='invitations')this.#invitationSection(pane,o);else this.#memberSection(pane,o)"));
+ assert.ok(v.includes("this.#switch('createService')"));assert.ok(!v.includes("'firstService'"));assert.ok(!v.includes('this.#quotaLine(serviceTitle'));
+ assert.ok(v.includes('q.services_created.toLocaleString'));assert.ok(v.includes('q.services_limit.toLocaleString'));
+ const create=s.slice(s.indexOf('    #createService(body){'),s.indexOf('    #createOrganization(body){'));
+ assert.ok(create.includes("this.#mutate('collab_create_service_described'"));assert.ok(create.includes("this.#button(actions,'cancelAction'"));assert.ok(create.includes("['owner','admin'].includes"));
+ assert.ok(s.includes("this.#button(headActions,'inviteCollaborator'"));assert.ok(s.includes("this.#inviteAttempt.create("));
+ assert.ok(s.includes("if(!this.#inviteOpen)await this.#loadInvitations(org,null)"));assert.ok(c.includes('main:has(#collaboration-page)>.compact-footer'));
+});
+
+
+test('organization member table and compact invitation form retain scoped actions and avoid exposing other accounts email',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ const m=s.slice(s.indexOf('    #memberSection(section,org){'),s.indexOf('    async #loadInvitations'));
+ assert.ok(m.includes("['memberIdentityColumn','memberRoleColumn','memberDestination','memberActionsColumn']"));assert.ok(m.includes("th.scope='col'"));assert.ok(m.includes("email=m.email||(own?this.#client.accountEmail:null)"));assert.ok(!m.includes("collab-member-filter"));assert.ok(m.includes("if(canEdit||canAssign)"));assert.ok(m.includes("this.#iconButton(actions,'manageMember','ellipsis'"));assert.ok(m.includes("canManageServiceAssignments(org.role,this.#client.state.accountId,m"));
+ const invite=s.slice(s.indexOf('    #invitationSection(section,org){'),s.indexOf('    #createService(body){'));
+ assert.ok(invite.includes("this.#info('inviteLost')"));assert.ok(!invite.includes("this.#p(area,this.#t('inviteLost')"));assert.ok(invite.includes("this.#inviteAttempt.create("));assert.ok(invite.includes("serviceSelect.disabled=select.value==='orgOnly'"));
+ assert.ok(c.includes('grid-template-columns:minmax(0,2.1fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) auto auto'));assert.ok(c.includes('@container collab-invite (min-width:800px)'));assert.ok(c.includes('.collab-invite-form>.collab-field[hidden]{display:none!important}'));
+});
+
+
+test('invitation actions share the header and responsive form row; mobile member text remains unbroken',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ const v=s.slice(s.indexOf('    #invitationSection(section,org){'),s.indexOf('    #createService(body){'));
+ assert.ok(v.indexOf("this.#button(headActions,'inviteCollaborator'")<v.indexOf("this.#iconButton(headActions,'refresh'"));
+ assert.ok(v.includes("!this.#inviteDelivery&&!this.#inviteAttempt.organization"));
+ assert.ok(v.includes("this.#form(area,'inviteShort'"));
+ assert.ok(v.includes("form.classList.toggle('has-service-role',!serviceSelect.disabled)"));
+ assert.ok(v.includes("serviceSelect.parentElement.hidden=serviceSelect.disabled"));
+ assert.ok(c.includes('.collab-invite-form>.collab-field{grid-column:1/-1}'));
+ assert.ok(c.includes('.collab-invite-form>.collab-submit{grid-column:1}'));
+ assert.ok(c.includes('.collab-invite-form>.collab-invite-cancel{grid-column:2}'));
+ assert.ok(c.includes('width:max-content;min-width:100%;table-layout:auto'));
+ assert.ok(c.includes('white-space:nowrap;overflow-wrap:normal;word-break:normal'));
+ assert.ok(s.includes("tableWrap.setAttribute('role','region')"));
+});
+
+
+test('invitation delivery masks temporarily, copies only confirmed codes, reports clipboard failure and shares manual MFA copy row',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ const v=s.slice(s.indexOf('    async #copySecretText(value)'),s.indexOf('    #createService(body){'));
+ assert.ok(v.includes('await navigator.clipboard.writeText(value);return true;}catch{return false;}'));
+ assert.ok(v.indexOf('this.#inviteAttempt.submit(')<v.indexOf('await this.#copySecretText(delivery.code)'));
+ assert.ok(v.includes("if(this.#inviteCopyState!=='copied'&&!await this.#confirm"));
+ assert.ok(v.includes("code.textContent=hidden?'••••••••••••••••':value"));
+ assert.ok(v.includes("if(!this.#inviteDelivery)this.#iconButton(headActions,'refresh'"));
+ assert.ok(v.includes('this.#secretCopyRow(area,delivery.code,{delivery})'));
+ assert.ok(s.includes('this.#secretCopyRow(manual,this.#enrollment.secret,{iconOnly:unified})'));
+ assert.ok(v.includes("this.#notifyInvitation(ok?'secretCopied':'secretCopyFailed',!ok)"));
+ assert.ok(v.includes("this.#notify(ok?'secretCopied':'secretCopyFailed',ok?'success':'error')"));
+ const b=read('src/js/workspace-bootstrap.js');
+ assert.ok(b.includes("message.setAttribute('role',item.kind==='error'?'alert':'status')"));
+ assert.ok(b.includes("message.setAttribute('aria-atomic','true')"));
+ assert.ok(c.includes('grid-template-columns:minmax(0,1fr) auto auto'));
+});
+
+
+test('received invitation and member directory responses are bounded and contain only admissible metadata',()=>{
+ const {safeMemberDirectory:D,safeInboxRows:I}=require('../../src/js/components/collaboration-account.js');
+ const org='81000000-0000-4000-8000-000000000001',svc='81000000-0000-4000-8000-000000000002',person='81000000-0000-4000-8000-000000000003',inv='81000000-0000-4000-8000-000000000004';
+ const member={user_id:person,display_name:'Synthetic',role:'member',status:'active',revision:1,email:'person@example.invalid',services:[{id:svc,name:'Synthetic service',role:'reader'}]};
+ assert.equal(D([member])[0].services[0].name,'Synthetic service');
+ assert.equal(D([{...member,status:'revoked',services:[]}])[0].email,member.email);
+ for(const v of [{...member,email:'invalid'},{...member,services:[...member.services,...member.services]},{...member,status:'revoked'},{...member,services:[{...member.services[0],role:'owner'}]}])assert.throws(()=>D([v]),{code:'invalid_response'});
+ const item={id:inv,organization_id:org,organization_name:'Synthetic org',service_id:svc,service_name:'Synthetic service',inviter_name:'Synthetic inviter',org_role:'member',service_role:'reader',expires_at:'2027-01-01T00:00:00Z'};
+ assert.equal(I([item])[0].orgName,'Synthetic org');assert.throws(()=>I([item],inv),{code:'invalid_response'});
+ for(const v of [{...item,token_hash:'secret'},{...item,service_name:null},{...item,org_role:'owner'}])assert.throws(()=>I([v]),{code:'invalid_response'});
+});
+
+
+test('per-member editor is scoped to revision-checked assignment pages and integrates clinical controls into the common modal',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');const m=s.slice(s.indexOf('    #memberSection(section,org){'),s.indexOf('    async #loadInvitations'));assert.ok(!m.includes('collab-member-filter'));assert.ok(m.includes("this.#switch('memberEdit')"));assert.ok(m.includes('collab_member_edit_assignment_page_v2'));assert.ok(m.includes('safeIntegratedAssignmentRows(rows,target.member.revision)'));assert.ok(m.includes('expected_org_revision:m.revision'));assert.ok(m.includes("collab_apply_member_edit"));assert.ok(m.includes('this.#inlineClinical(row,target,r)'));assert.ok(m.includes('clinical_changes'));assert.ok(m.includes("this.#button(actions,'cancel',()=>{if(!this.#busy&&this.#memberEditorCurrent(target))this.#switch('spaces');})"));assert.ok(s.includes("else if(this.#view==='memberEdit')this.#memberEditor(body)"));});
+test('invitation history partitions terminal or locally expired invitations without mutating source',()=>{const {partitionInvitations:p}=require('../../src/js/components/collaboration-account.js');const now=Date.parse('2026-12-08T00:00:00Z'),future='2026-12-09T00:00:00Z',past='2026-12-07T00:00:00Z';const rows=[{id:1,status:'pending',expiresAt:future},{id:2,status:'pending',expiresAt:past},{id:3,status:'accepted',expiresAt:future},{id:4,status:'revoked',expiresAt:future}];const g=p(rows,now);assert.deepEqual(g.pending.map(x=>x.id),[1]);assert.deepEqual(g.history.map(x=>x.status),['expired','accepted','revoked']);assert.equal(rows[1].status,'pending');});
+
+
+test('one member action opens administrative and multiple assignment forms without individual assignment editor',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');const m=s.slice(s.indexOf('    #memberSection(section,org){'),s.indexOf('    async #loadInvitations'));assert.ok(m.includes("this.#iconButton(actions,'manageMember','ellipsis'"));assert.ok(m.includes("tab('memberModification','admin'"));assert.ok(m.includes("tab('memberAssignments','services'"));assert.ok(!m.includes("'batchBack'"));assert.ok(!m.includes("'batchDetail'"));assert.ok(m.includes("collab_apply_member_edit"));assert.ok(s.includes("identity.append(memberName,email,organization);top.append(summary,identity)"));assert.ok(m.includes("this.#info(m.role==='owner'?'assignmentOwnerInfo':'assignmentInfo')"));assert.ok(m.includes('this.#inlineClinical(row,target,r)'));assert.ok(m.includes("expected_org_revision:m.revision"));assert.ok(!m.includes("this.#button(body,'offerOwner'"));});
+
+
+test('numbered admin pages validate exact size, last page and empty results',()=>{const {safeNumberedPage:P,numberedPageLinks:L}=require('../../src/js/components/collaboration-account.js'),parse=x=>x;assert.deepEqual(P({page:4,total:17,rows:[1,2]},99,parse),{page:4,total:17,rows:[1,2]});assert.deepEqual(P({page:1,total:0,rows:[]},5,parse).rows,[]);assert.throws(()=>P({page:2,total:6,rows:[1,2]},2,parse),{code:'invalid_response'});assert.throws(()=>P({page:1,total:6,rows:[1]},2,parse),{code:'invalid_response'});assert.deepEqual(L(1,20),[1,2,3,4]);assert.deepEqual(L(5,50),[1,null,4,5,6,null,10]);});
+
+
+test('metadata actions and scoped member filtering keep separate guarded dialogs and server paging',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("this.#client.rpc('collab_rename_organization'"));assert.ok(s.includes("expected_name:org.name"));assert.ok(s.includes("this.#client.rpc('collab_edit_service_metadata'"));assert.ok(s.includes("this.#mutate('collab_create_service_described'"));assert.ok(s.includes("this.#client.rpc('collab_update_my_display_name'"));assert.ok(s.includes("this.#adminRequest(org,'collab_member_management_page'"));assert.ok(s.includes("search_text:f?.search??''"));assert.ok(s.includes("filter_role:f?.role??null"));assert.ok(s.includes("filter_status:f?.status??null"));assert.ok(s.includes("filter_service:f?.service??null"));assert.ok(s.includes("this.#client.rpc('collab_decline_invitation'"));assert.ok(s.includes("await this.#confirm('declineConfirm')"));});
+
+
+test('service catalog and assignment matrix preserve bounded page and revision semantics',()=>{const {safeServiceCatalogPageRows:S,safeAssignmentMatrixRows:A}=require('../../src/js/components/collaboration-account.js'),id='81000000-0000-4000-8000-000000000001';assert.equal(S([{id,name:'Example',description:'',role:null,member_count:2}])[0].memberCount,2);assert.throws(()=>S([{id,name:'Example',description:'',role:null,member_count:-1}]),{code:'invalid_response'});assert.equal(A([{id,name:'Example',role:null,status:null,revision:0}])[0].revision,0);assert.throws(()=>A([{id,name:'Example',role:'reader',status:'active',revision:0}]),{code:'invalid_response'});});
+
+
+test('archived services cannot open workspaces or enter a batch and retain explicit reactivation',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("check.disabled=this.#busy||r.archived"));assert.ok(s.includes("if(s.role&&!s.archived){const open=this.#button(actions,'workspaceOpen'"));assert.ok(s.includes("this.#client.rpc('collab_set_service_archive'"));assert.ok(s.includes("service.archived?'reactivateServiceConfirm':'archiveServiceConfirm'"));});
+
+
+test('service picker pages preserve a selected service without retaining an unbounded catalogue',()=>{
+ const {servicePickerOptions:pick}=require('../../src/js/components/collaboration-account.js');
+ const rows=Array.from({length:5},(_,i)=>({id:String(26+i),name:'Service '+(26+i),archived:i===2})),selected={id:'1',name:'First',archived:false};
+ assert.deepEqual(pick(rows,selected,true).map(x=>x.id),['1','26','27','29','30']);
+ assert.deepEqual(pick(rows,selected,false).map(x=>x.id),['1','26','27','28','29','30']);
+ assert.equal(pick(rows,rows[0],true).length,4);
+ assert.equal(pick(rows,{id:'28',archived:false},true).some(x=>x.id==='28'),false);
+ assert.equal(pick(rows,{id:'2',archived:true},true).some(x=>x.id==='2'),false);
+});
+
+
+test('archived invitation destination requires explicit reselection rather than organization fallback',()=>{
+ const source=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ assert.ok(source.includes('select.required=activeOnly'));
+ assert.ok(source.includes("invalid.value='';invalid.disabled=true;select.append(invalid);select.value=''"));
+ assert.ok(source.includes("d.inviteScope==='orgOnly'?null:picker.getSelected()"));
+});
+
+
+test('invitation results are transient and service ellipsis opens the metadata editor directly',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("delivery.emailStatus=status;this.#notifyInvitation(mailKeys[status]"));assert.ok(!s.includes("if(mailStatus)this.#p"));assert.ok(s.includes("globalThis.ZScoreNotices?.push(this.#t(key)"));assert.ok(s.includes("this.#iconButton(actions,'editServiceMetadata','ellipsis'"));assert.ok(!s.includes("this.#el('details','','collab-service-menu')"));const editor=s.slice(s.indexOf('    #metadataEditor(body){'),s.indexOf('    #createService(body){'));assert.ok(editor.includes("collab_set_service_archive"));assert.ok(editor.includes("expected_archived:!!service.archived"));assert.ok(!editor.includes("'serviceMembers'"));});
+
+
+test('recent invitation history validates chronology across pages and rejects duplicates or pending rows',()=>{const {safeRecentInvitationHistory:read}=require('../../src/js/components/collaboration-account.js');const a={id:'81000000-0000-4000-8000-000000000001',recipient:'a@example.invalid',service_id:null,org_role:'member',service_role:null,status:'revoked',created_at:'2026-12-09T18:00:00Z',expires_at:'2026-12-11T18:00:00Z'},b={...a,id:'81000000-0000-4000-8000-000000000002',created_at:'2026-12-09T17:00:00Z'};assert.deepEqual(read([a,b],'owner').map(x=>x.id),[a.id,b.id]);assert.throws(()=>read([b,a],'owner'),{code:'invalid_response'});assert.throws(()=>read([a,a],'owner'),{code:'invalid_response'});assert.throws(()=>read([{...a,status:'pending'}],'owner'),{code:'invalid_response'});assert.deepEqual(read([{...b,created_at:a.created_at},a],'owner').map(x=>x.id),[b.id,a.id]);});
+test('invitation creation and copy display stacked transient notices without occupying row space',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("this.#notifyInvitation('inviteEmailShare',false,18000)"));assert.ok(s.includes("this.#notifyInvitation(ok?'secretCopied':'secretCopyFailed',!ok)"));assert.ok(!s.includes('collab-secret-copy-status'));assert.ok(s.includes("this.#button(deliveryHead,'inviteEmailSend'"));assert.ok(!s.includes("this.#p(area,this.#t('inviteEmailShare')"));assert.ok(require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/workspace-bootstrap.js'),'utf8').includes('this.items=this.items.slice(-3)'));});
+
+
+test('active authenticator management only exposes verified removal and cancel, with optional enrollment kept in the account menu',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');const manage=s.slice(s.indexOf('    #manageMfa(body){'),s.indexOf('    #mfa(body,state){'));assert.ok(manage.includes("this.#heading(body,'manageMfa');"));assert.ok(!manage.includes('mfaManageHelp'));assert.ok(!manage.includes('mfaAddFactor'));assert.ok(!manage.includes('enrollTotp'));assert.ok(manage.includes("this.#button(row,'mfaRemoveFactor'"));assert.ok(manage.includes('this.#client.removeVerifiedTotp(target,d.mfaProofFactor,d.totp)'));assert.ok(manage.includes("await this.#confirm('mfaRemoveConfirm')"));assert.ok(manage.includes("this.#button(body,'cancel'"));assert.ok(s.includes("else this.#button(security,'activateMfa'"));assert.ok(s.includes("this.#run(()=>this.#startOptionalMfa()"));});
+
+test('shared notice queue deduplicates, bounds, expires and clears scopes without persistence',()=>{
+ const {NoticeQueue}=require('../../src/js/workspace-bootstrap.js');let now=1000;const q=new NoticeQueue(()=>now);
+ const a=q.push('Copied',{kind:'success',scope:'invitation'});const b=q.push('Copied',{kind:'success',scope:'invitation'});
+ assert.notEqual(a,b);assert.equal(q.live().length,1);
+ q.push('Warning',{kind:'warning',scope:'invitation',duration:18000});const c=q.push('Saved',{scope:'app'});q.push('Failure',{kind:'error',scope:'collaboration'});
+ assert.equal(q.live().length,3);assert.ok(!q.live().some(n=>n.id===b));q.dismiss(c);assert.equal(q.live().length,2);
+ now+=10000;assert.deepEqual(q.live().map(n=>n.message),['Warning']);q.clear('invitation');assert.deepEqual(q.live(),[]);
+});
+test('service cards omit missing service role but keep authorization checks and actual descriptions',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("identity.append(name);if(s.description){const desc=this.#el('span',s.description"));assert.ok(s.includes("if(s.role)meta.append(this.#el('span',this.#t(s.role)"));assert.ok(s.includes("if(s.role&&!s.archived){const open=this.#button(actions,'workspaceOpen'"));});
+test('workspace and collaboration share notices without removing durable clinical recovery warnings',()=>{const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),w=read('src/js/workspace-app.js'),c=read('src/js/components/collaboration-account.js');assert.ok(w.includes("globalThis.ZScoreNotices?.push"));assert.ok(c.includes("globalThis.ZScoreNotices?.push"));assert.ok(c.includes("this.#p(body,this.#t('writeUnknown'),'notice')"));assert.ok(c.includes("this.#p(body,this.#t('transferUnknown'),'notice')"));assert.ok(w.includes('formError(prefix,key)'));assert.ok(w.includes('updateSaveStatus()'));});
+
+
+test('organization settings keep refresh in the heading and move explanations into existing accessible information controls',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');const v=s.slice(s.indexOf("else if(canManage&&this.#orgPane==='ownership')"),s.indexOf("else if(canManage&&this.#orgPane==='ownership')")+1200);assert.ok(v.includes("this.#iconButton(head,'refresh','refresh'"));assert.ok(v.includes("identity.append(this.#info('verificationNotAvailable'))"));assert.ok(!v.includes("this.#p(info,this.#t('verificationNotAvailable')"));const transfer=s.slice(s.indexOf('    #ownershipSection(section,org){'),s.indexOf('    async #openWorkspace'));assert.ok(transfer.includes("this.#info('ownerOfferHelp')"));assert.ok(!transfer.includes("this.#p(area,this.#t('ownerOfferHelp')"));assert.ok(transfer.indexOf('row.append(actions)')<transfer.indexOf("this.#p(row,this.#t('ownerFrom')"));assert.ok(transfer.indexOf("this.#p(row,this.#t('expires')")<transfer.indexOf("this.#p(row,this.#t('ownerWait')"));assert.ok(transfer.includes("this.#button(actions,'ownerCancel'"));assert.ok(transfer.includes("actor===offer.to&&org.role==='admin'"));assert.ok(transfer.includes("collab_resolve_ownership"));});
+
+
+test('service workspace removes redundant headings but preserves role and clinical gate',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),v=s.slice(s.indexOf('    #workspaceView(body,nav){'),s.indexOf('    #params(){'));assert.ok(v.includes("this.#info('workspaceSafetyInfo')"));assert.ok(!v.includes("this.#heading(body,'workspace','workspaceConnected')"));assert.ok(v.includes('else if(!canReadLots(ctx))'));assert.ok(v.includes('if(ctx.permissions.contribute)'));assert.ok(s.includes("dashboard=current.phase==='ready'&&(this.#view==='spaces'||serviceWorkspace)"));assert.ok(s.includes("this.#button(advanced,service.archived?'reactivateService':'archiveService'"));assert.ok(s.includes("expected_archived:!!service.archived"));});
+
+
+test('owner can manage own active service assignments without changing protected organization ownership',()=>{const {canManageServiceAssignments:can}=require('../../src/js/components/collaboration-account.js');const owner={id,role:'owner',status:'active'},other={id:'81000000-0000-4000-8000-000000000099',role:'member',status:'active'};assert.equal(memberEditOptions('owner',id,owner),null);assert.equal(can('owner',id,owner,true),true);assert.equal(can('owner',id,owner,false),false);assert.equal(can('owner',id,{...owner,status:'suspended'},true),false);assert.equal(can('admin',other.id,owner,true),false);assert.equal(can('admin',id,other,true),true);assert.equal(can('admin',id,{...other,id},true),false);assert.equal(can('member',id,other,true),false);assert.ok(serviceEditOptions('owner',id,{id,orgRole:'owner',orgStatus:'active',serviceRole:null,serviceStatus:null,revision:0}));});
+test('membership status styling and archived assignments keep actionable controls and explanations',()=>{const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');assert.ok(s.includes('row.dataset.status=m.status'));assert.ok(s.includes("r.dataset.status=s.archived?'archived':'active'"));assert.ok(s.includes("check.disabled=this.#busy||r.archived"));assert.ok(s.includes("this.#t('assignmentPageBlocked')"));assert.ok(s.includes("assignmentOwnerInfo"));assert.ok(c.includes('.collab-member-table-row[data-status=suspended]>td'));assert.ok(c.includes('.collab-member-table-row[data-status=revoked]>td'));assert.ok(c.includes('.collab-service-card[data-status=archived]'));assert.ok(c.includes('.collab-service-archive-action.is-reactivate{background:var(--accent)'));assert.ok(s.includes('await this.#refreshAssignmentServices(org);await this.#loadMembers(org,cursor)'));const member=s.slice(s.indexOf('    #memberSection(section,org){'),s.indexOf('    async #loadInvitations'));assert.ok(!member.includes('offerOwner'));assert.ok(s.slice(s.indexOf('    #ownershipSection(section,org){')).includes('collab_find_ownership_candidate'));});
+
+
+test('revoked membership retains verified email and explicit restore keeps the previous organizational role',()=>{const {safeMemberDirectory:D}=require('../../src/js/components/collaboration-account.js'),other='81000000-0000-4000-8000-000000000099';for(const status of ['suspended','revoked'])assert.equal(D([{user_id:other,display_name:'Synthetic',role:'member',status,revision:2,email:'person@example.invalid',services:[]}])[0].email,'person@example.invalid');assert.deepEqual(memberEditOptions('owner',id,{id:other,role:'member',status:'revoked'}),{roles:['member'],statuses:['active','suspended','revoked']});assert.equal(memberEditOptions('admin',id,{id:other,role:'admin',status:'revoked'}),null);});
+
+
+test('member draft counts organization and service changes together without counting reasons',()=>{const {memberDraftCount:C}=require('../../src/js/components/collaboration-account.js');const d={member:{role:'member',status:'revoked'},draftRole:'member',draftStatus:'revoked',changes:new Map()};assert.equal(C(d),0);d.draftStatus='active';d.changes.set('service',{});assert.equal(C(d),2);d.draftStatus='revoked';assert.equal(C(d),1);});
+test('history is separate and pending invitations hide zero pagination',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("['history','tabHistory','history']"));assert.ok(s.includes('if(this.#inviteTotal)this.#numberedPage'));assert.ok(s.includes("target.batchPages.get(page)??"));assert.ok(s.includes("collab_apply_member_edit"));assert.ok(s.includes("memberDraftCount(target)"));});
+
+
+test('collaboration warms only bounded administrative reads and does not clear member drafts on tab changes',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('if(this.#warmFlight)await this.#warmFlight;if(this.#aheadFlight)await this.#aheadFlight;this.#perf('));assert.ok(s.includes("this.#warmSteps.add(step='directory')"));assert.ok(s.includes("this.#warmSteps.add(step='history')"));assert.ok(s.includes('this.#client.state.accountId===account'));assert.ok(s.includes("target.mode=mode;target.service=null"));assert.ok(!s.includes("target.changes.clear();target.mode=mode"));assert.ok(s.includes('this.#client.emailContextSnapshot'));const read=s.slice(s.indexOf('    async #loadInvitations('),s.indexOf('    async #copySecretText'));assert.ok(!read.includes('collab_invitation_recent_history_page'));});
+
+
+test('integrated clinical permissions use projected ceilings and never silently restore stale grants',()=>{const {memberClinicalProjection:P,memberClinicalDraftValid:V,memberDraftCount:C,safeIntegratedAssignmentRows:R,memberClinicalEntries:E}=require('../../src/js/components/collaboration-account.js');const id='81000000-0000-4000-8000-000000000001',none={read_own:false,read_all:false,contribute:false,review:false,export:false,restore:false},raw={id,name:'Synthetic',role:'manager',status:'active',revision:2,archived:false,clinical_org_revision:1,clinical_revision:4,clinical_permissions:{...none,read_all:true,review:true},clinical_stale:false};const [row]=R([raw],1);const d={member:{role:'member',status:'active'},draftRole:'member',draftStatus:'active',changes:new Map(),clinicalRows:new Map([[id,row]]),clinicalChanges:new Map()};assert.equal(P(d,row).baseline.review,true);assert.equal(P(d,row).baseline.read_own,true);d.clinicalChanges.set(id,{read_own:true});assert.equal(E(d).length,0);d.changes.set(id,{service_id:id,role:'reader',status:'active',expected_revision:2});assert.deepEqual(P(d,row).baseline,none);assert.equal(P(d,row).ceilings.review,false);assert.equal(E(d)[0].permissions.review,false);assert.equal(E(d)[0].permissions.read_own,true);assert.equal(V(d),true);assert.equal(C(d),2);d.clinicalChanges.set(id,{read_all:true,review:true});assert.equal(V(d),false);d.clinicalChanges.set(id,{read_own:true});assert.equal(V(d),true);d.draftStatus='suspended';assert.equal(V(d),false);assert.throws(()=>R([raw],2),{code:'revision_conflict'});assert.throws(()=>R([{...raw,clinical_stale:true}],1),{code:'invalid_response'});});
+test('compact inline permission disclosure and resizable reasons are scoped to member editor',()=>{const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');assert.ok(s.includes("this.#el('div','','collab-inline-clinical')"));assert.ok(s.includes("summary.setAttribute('aria-expanded',String(open))"));assert.ok(s.includes('clinicalExpanded:new Set()'));assert.ok(s.includes('clinicalChanges:new Map()'));assert.ok(s.includes("this.#el('textarea','','collab-member-reason')"));assert.ok(s.includes("this.#mutate('collab_apply_member_edit_v2'"));assert.ok(c.includes('.collab-clinical-check>input[type=checkbox]{appearance:auto;width:18px;height:18px'));assert.ok(c.includes('resize:vertical'));assert.ok(c.includes('.collab-member-wide'));});
+
+
+test('return from workspace and confirmed membership mutations rewarm invalidated administrative snapshots without fetching unchanged histories',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("this.#dialog.querySelector('.collab-heading')?.focus({preventScroll:true});this.#scheduleWarm()"));assert.ok(s.includes("this.#historyPages.clear();this.#warmSteps.delete('history')"));assert.ok(s.includes("this.#orgActivity=null;this.#warmSteps.delete('activity')"));assert.ok(s.includes("['invitations','members','assignments'].filter(k=>!this.#historyPages.has(k))"));assert.ok(s.includes("this.#historyPages.delete('invitations');this.#warmSteps.delete('history')"));});
+
+
+test('transport explicitly permits both integrated member v2 RPCs but no arbitrary numbered endpoints',async()=>{
+    const origin='https://gvzblriartwetmjbrmid.supabase.co',calls=[];
+    const send=boundedFetch(async(url,init)=>{calls.push(url);assert.equal(init.credentials,'omit');return 'ok';});
+    for(const name of ['collab_member_edit_assignment_page_v2','collab_apply_member_edit_v2'])assert.equal(await send(origin+'/rest/v1/rpc/'+name,{method:'POST'}),'ok');
+    for(const name of ['collab_apply_member_edit_v3','unlisted_v2','collab_apply_member_edit_v2/extra'])await assert.rejects(send(origin+'/rest/v1/rpc/'+name),{code:'forbidden_endpoint'});
+    assert.equal(calls.length,2);
+});
+
+
+test('member editor uses scoped compact bilingual-direction layout, unique per-service info and reset actions outside disclosure',()=>{const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css'),i=s.slice(s.indexOf('    #inlineClinical('),s.indexOf('    #batchAssignments('));assert.ok(i.includes("this.#info('clinicalEditorInfo','info',r.id)"));assert.ok(i.includes('content.append(actions);details.append(content);section.append(details)'));assert.ok(i.includes("this.#button(actions,'clinicalDraftReset'"));assert.ok(i.includes('collab-clinical-footer-actions'));assert.ok(!i.includes("this.#t('clinicalClosed')"));assert.ok(i.includes("input.setAttribute('aria-label',this.#t(key))"));assert.ok(s.includes("target.draftStatus,'memberStatusLabel'"));assert.ok(s.includes("this.#t('assignmentStatusLabel'),'collab-batch-field'"));assert.ok(c.includes('width:min(1080px,calc(100% - 24px))'));assert.ok(c.includes('minmax(0,1fr) minmax(180px,26%)'));assert.ok(c.includes('flex-wrap:wrap;gap:0 12px'));assert.ok(c.includes('min-height:30px;gap:4px'));});
+
+test('organization role navigation, independent account quota and shared date formats',()=>{const {organizationPanes:p,accountCanCreateOrganization:c,collaborationDateFormat:f,collaborationDateDisplay:d,collaborationDateParse:v}=require('../../src/js/components/collaboration-account.js');assert.deepEqual(p('member'),['services','activity']);assert.deepEqual(p('manager'),[]);for(const r of ['owner','admin'])assert.deepEqual(p(r),['services','activity','members','ownership','history']);assert.equal(c({organizations_limit:2,organizations_created:1},'member'),false);assert.equal(c({organizations_limit:2,organizations_created:1},'admin'),true);assert.equal(c({organizations_limit:1,organizations_created:1},null),false);assert.equal(f('fr','auto'),'dmy');assert.equal(f('ar','mdy'),'mdy');assert.equal(d('2026-12-10','dmy'),'10/12/2026');assert.equal(v('10/12/2026','dmy'),'2026-12-10');assert.equal(v('12/10/2026','mdy'),'2026-12-10');assert.equal(v('١٠/١٢/٢٠٢٦','dmy'),'2026-12-10');assert.throws(()=>v('31/02/2026','dmy'));});
+test('professional panels compact filters, scoped member reads and normal page flow',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(p.join(__dirname,'../../src/css/workspace.css'),'utf8');const v=s.slice(s.indexOf('    async #loadMemberActivity('),s.indexOf('    async #loadOrganizationActivity('));assert.ok(v.includes("ctx.orgRole!=='member'"));assert.ok(v.includes("ctx.serviceRole==='manager'"));assert.ok(v.includes("'collab_service_activity'"));assert.ok(!v.includes('collab_organization_management_overview'));assert.ok(s.includes("!organizationPanes(org.role).includes(key)"));assert.ok(s.includes("collab-service-tabs"));assert.ok(s.includes("collab-service-activity-filter-fields"));assert.ok(s.includes("localStorage.getItem('zscore-ui-v2')"));assert.ok(c.includes('collab-dashboard.collab-professional[open]{height:auto'));});
+
+
+test('workspace keeps receipt identifiers and notification revisions, paginates trends locally and uses a compact lot modal',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('item.revision.toLocaleString(this.#lang)'));assert.ok(s.includes('row.request_key+\' · \'+row.receipt.backup_id'));assert.ok(s.includes("this.#localActivityTable(details"));assert.ok(s.includes("const size=6;let page=1"));assert.ok(s.includes("this.#el('dialog','','collab-lot-modal')"));assert.ok(s.includes("create.showModal()"));assert.ok(s.includes("this.#button(actions,'cancel',()=>{if(!this.#busy)create.close();})"));});
+
+test('functional role presets remain explicit drafts, respect user overrides and never restore or grant backups automatically',()=>{const {serviceRoleDefaults:D,applyServiceRoleDefaults:A,memberClinicalEntries:E,memberClinicalProjection:P,memberClinicalDraftValid:V}=require('../../src/js/components/collaboration-account.js');const id='81000000-0000-4000-8000-000000000001',none={read_own:false,read_all:false,contribute:false,review:false,export:false,restore:false};assert.deepEqual(D('reader'),{...none,read_own:true,read_all:true});assert.deepEqual(D('contributor'),{...none,read_own:true,contribute:true});assert.deepEqual(D('manager'),{...none,read_own:true,read_all:true,contribute:true,review:true});const r={id,role:null,status:null,revision:0,archived:false,clinicalPermissions:none,clinicalRevision:0,clinicalStale:false};const d={member:{role:'member',status:'active'},draftRole:'member',draftStatus:'active',changes:new Map(),clinicalRows:new Map([[id,r]]),clinicalChanges:new Map()};assert.equal(A(d,r),false);d.changes.set(id,{role:'reader',status:'active'});assert.equal(A(d,r),true);assert.deepEqual(E(d)[0].permissions,D('reader'));d.changes.set(id,{role:'contributor',status:'active'});A(d,r);assert.equal(E(d)[0].permissions.contribute,true);delete d.clinicalChanges.get(id).contribute;assert.equal(E(d)[0].permissions.contribute,false);assert.equal(V(d),true);d.changes.set(id,{role:'manager',status:'active'});A(d,r);assert.equal(E(d)[0].permissions.review,true);assert.equal(E(d)[0].permissions.export,false);d.changes.set(id,{role:'manager',status:'suspended'});assert.equal(A(d,r),false);assert.equal(E(d).length,0);const existing={...r,role:'manager',status:'active',revision:3,clinicalRevision:2,clinicalPermissions:{...none,read_own:true}};d.changes.clear();d.clinicalRows.set(id,existing);assert.equal(P(d,existing).baseline.contribute,false);assert.equal(E(d).length,0);A(d,existing,true);assert.equal(E(d)[0].permissions.contribute,true);d.clinicalChanges.clear();assert.equal(E(d).length,0);});
+test('organization activity keeps compact aggregate cards and a unified service table with distinct event and workload groups',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(p.join(__dirname,'../../src/css/workspace.css'),'utf8'),v=s.slice(s.indexOf('    #organizationActivityView(body,org){'),s.indexOf('    async #checkMyInvitations('));assert.ok(!v.includes('v.eligible_people'));assert.ok(!v.includes('v.zero_people'));assert.ok(v.includes('this.#dataTable(tableHost'));assert.ok(v.includes("const keys=[...activity,...workload]"));assert.ok(v.includes("['activityPeriodTitle',activity.length],['activityCurrent',workload.length]"));assert.ok(!v.includes('collab-org-activity-switch'));assert.ok(!v.includes('collab-list-row'));assert.ok(c.includes('collab-org-activity-dashboard>.collab-metric-grid'));assert.ok(s.includes("this.#info('serviceRoleDefaultsHelp','info',r.id)"));});
+
+test('effective permission dependencies and ceilings prevent contradictory states',()=>{const {serviceRoleDefaults:D,projectedClinicalCeilings:C,editClinicalPermission:E,clinicalDraftAgainstBaseline:B}=require('../../src/js/components/collaboration-account.js');const manager=C('member','manager'),reader=C('member','reader'),contributor=C('member','contributor');assert.equal(reader.contribute,false);assert.equal(contributor.read_all,false);assert.equal(manager.export,false);assert.equal(C('owner','manager').export,true);const m=D('manager'),off=E(m,'read_all',false,manager);assert.equal(off.read_own,true);assert.equal(off.review,false);assert.equal(E(off,'review',true,manager).read_all,true);assert.equal(E(m,'read_own',false,manager).read_all,false);assert.equal(E(D('contributor'),'review',true,contributor).review,false);assert.deepEqual(B(m,m),{});});
+test('service workspace uses the organization shell and hides permissions beyond ceilings',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(p.join(__dirname,'../../src/css/workspace.css'),'utf8');assert.ok(s.includes("if(serviceMode)this.#workspaceView(pane,tabs);else this.#renderOrgPane"));assert.ok(s.includes("else if(serviceWorkspace)this.#spaces(body)"));assert.ok(s.includes("label.hidden=!allowed"));assert.ok(s.includes("p.active&&p.ceilings[key]"));assert.ok(c.includes('.collab-clinical-check[hidden]'));});
+
+
+test('unified account retains the underlying view and keeps independent secured actions',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('this.#accountReturn=this.#view;'));assert.ok(s.includes('this.#view=target;this.#message=\'\';this.#render()'));assert.ok(s.includes("if(this.#busy||!this.#accountReturn"));assert.ok(s.includes("this.#emailConfirmed.clear();this.#resetPasswordCode()"));assert.ok(s.includes("this.#client.cancelEnrollment();this.#enrollment=null;this.#view='accountSecurity'"));assert.ok(s.includes("button.disabled=this.#busy;"));assert.ok(s.includes("await this.#client.cancelEnrollment();this.#enrollment=null;this.#prepareAccountTab(view)"));assert.ok(s.includes("this.#client.signOut({allDevices:true})"));assert.ok(s.includes("if(!this.#accountReturn)this.#switch('spaces');"));assert.ok(s.includes("this.#client.cancelEmailChange(ctx)"));assert.ok(!s.includes("if(this.#accountReturn)this.#alternate(body,null,'back',()=>this.#openAccountTab('editProfileName'))"));assert.ok(s.includes("this.#confirm('logoutConfirm')"));});
+
+
+test('account header uses a verified scoped profile or email fallback and MFA keeps two numbered steps with secured actions',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');assert.ok(s.includes("snapshot?.account===this.#client.state.accountId"));assert.ok(s.includes("if(name){const initials="));assert.ok(s.includes("this.#glyph('chevron')"));assert.ok(s.includes("heading(left,1,'accountMfaStep1')"));assert.ok(s.includes("heading(right,2,'accountMfaStep2')"));assert.ok(s.includes("this.#client.verifyTotp(this.#enrollment.id,d.totp)"));assert.ok(s.includes("this.#client.cancelEnrollment()"));assert.ok(c.includes("height:min(580px,calc(100dvh - 24px))"));assert.ok(c.includes("height:min(640px,calc(100dvh - 16px))"));});
+
+
+test('compact account email and MFA steps preserve submit ownership and real cancellation',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("rightColumn.append(actions)"));assert.ok(s.includes("submit.setAttribute('form',form.id)"));assert.ok(s.includes("(progressHeader||form).append(resendRow)"));assert.ok(s.includes("this.#iconButton(field,'secretCopy','clipboard'"));assert.ok(!s.includes("this.#p(left,this.#t('accountMfaScan')"));});
+
+test('shared confirmation localized keywords and monotonic countdown never accept early or incorrect input',()=>{
+ const {confirmationRequirements:r,confirmationReady:ready}=require('../../src/js/workspace-bootstrap.js');
+ for(const [lang,yes,del] of [['fr','OUI','SUPPRIMER'],['en','YES','DELETE'],['ar','نعم','حذف']]){
+  assert.equal(r(lang,{keyword:'yes',countdown:3}).word,yes);assert.equal(r(lang,{keyword:'delete',countdown:3}).word,del);
+  assert.equal(ready(del,del,2999,3000),false);assert.equal(ready(del,yes,3000,3000),false);assert.equal(ready(del,' '+del+' ',3000,3000),true);
+ }
+ assert.equal(ready('','',0,0),true);assert.equal(ready('','',NaN,0),false);assert.throws(()=>r('fr',{countdown:-1}));assert.throws(()=>r('fr',{keyword:'arbitrary'}));
+});
+test('all explicit application confirmations use the shared dialog, and history categories reuse cached server pages',()=>{
+ const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),c=read('src/js/components/collaboration-account.js'),a=read('src/js/workspace-app.js');
+ assert.doesNotMatch(c,/\bwindow\.confirm\(/);assert.doesNotMatch(a,/\bwindow\.confirm\(/);assert.ok(c.includes("this.#confirm('inviteCreateConfirm'"));assert.ok(c.includes("this.#confirm('inviteJoinConfirm'"));
+ assert.ok(c.includes("for(const kind of [this.#historyKind])"));assert.ok(c.includes("else this.#historyKind=kind;this.#closeHistoryMenu(true);this.#navigateOrgPane(directory?'members':'history',org)"));assert.ok(c.includes("trigger.setAttribute('aria-haspopup','menu')"));assert.ok(c.includes("option.setAttribute('role','menuitemradio')"));assert.doesNotMatch(c,/collab-history-tabs/);assert.ok(a.includes("keyword:'delete',countdown:3"));
+});
+
+test('R0.116 directory overlay and organization deselection preserve role gates and avoid server mutations',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');const close=s.slice(s.indexOf('    #closeOrganization(){'),s.indexOf('    async #canSwitchOrganization(){'));assert.ok(close.includes('this.#org=null'));assert.ok(close.includes('this.#clearWorkspace()'));assert.ok(!close.includes('.rpc('));assert.ok(s.includes('left.hidden=collapsed'));assert.ok(s.includes('collab-header-org-toggle'));assert.ok(s.includes('data-directory-kind'));assert.ok(s.includes('preserveHistory=false'));assert.ok(c.includes('.is-list-collapsed>.collab-list-panel[hidden]{display:none!important}'));assert.ok(c.includes('.collab-directory-filter-popover:popover-open{display:grid}'));});
+
+test('R0.117 directory toolbar uses responsive labels and two filter footer controls',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');assert.ok(s.includes("orgMembersShort:'Membres'"));assert.ok(s.includes("directoryTabShort:'Membres / invitations'"));assert.ok(s.includes("filterTrigger.setAttribute('aria-label',this.#t('memberFilterButton'))"));assert.ok(!s.includes("this.#button(filterActions,'cancelAction'"));assert.ok(s.includes("this.#button(filterHead,'close',()=>this.#closeHistoryMenu(true))"));assert.ok(c.includes('.collab-members-heading .collab-count-pill{flex:none'));assert.ok(c.includes('>.collab-history-chevron{grid-column:2;grid-row:2'));});
+
+test('R0.118 stable member editor, local draft discard and collapsed service advanced actions',()=>{const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');const actions=s.slice(s.indexOf('    #memberDraftActions('),s.indexOf('    async #saveMemberDraft('));assert.ok(actions.includes('body.after(actions)'));assert.ok(!actions.includes('memberDraftDiscard'));assert.ok(s.includes("top.append(summary,identity)"));assert.ok(s.includes("this.#el('details','','collab-service-advanced')"));assert.ok(s.includes('advanced.open=!!target.advancedOpen'));assert.ok(s.includes('submit.disabled=this.#busy||!name||!changed'));assert.ok(c.includes('height:min(580px,calc(100dvh - 24px))'));assert.ok(s.includes('this.#pageHost=null;this.#orgListCollapsed=false;this.#mobileOrgListCollapsed=false;'));});
+
+test('R0.119 authenticated dialogs have compact headers, fixed account footer and guarded invitation actions',()=>{const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');assert.ok(s.includes("key==='inviteCode'?'inviteCodeHint':'passwordHint'"));assert.ok(s.includes("top.append(h,identity)"));assert.ok(s.includes("this.#button(footer,'close',()=>this.#closeAccount())"));assert.ok(s.includes("this.#button(rowActions,'inviteAcceptShort'"));assert.ok(s.includes("this.#button(rowActions,'declineInvitation'"));assert.ok(s.includes("parseInvitationCode(d.inviteCode)"));assert.ok(c.includes('height:min(560px,calc(100dvh - 24px))'));});
+
+test('R0.121 compact organization creation and service context at inline end',()=>{const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');const f=s.slice(s.indexOf('    #createOrganization(body){'),s.indexOf('    #joinInvitation(body){'));assert.ok(!f.includes("this.#heading(body,'createOrg')"));assert.ok(f.includes("form.classList.add('collab-metadata-form')"));assert.ok(f.includes("this.#button(actions,'cancelAction'"));assert.ok(s.includes("context.append(org,status);top.append(summary,context)"));assert.ok(c.includes('text-align:end;justify-items:end'));});
+
+test('R0.122 scoped dashboard separates events, workload and context, and keeps received transfer detail guarded',()=>{const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');assert.ok(s.includes("this.#periodForm(section,period,p=>this.#loadOrganizationActivity(org,p,null),'org',null,head)"));assert.ok(s.includes("const keys=[...activity,...workload]"));assert.ok(s.includes("const states=[["));assert.ok(s.includes("this.#activityStatusBar(counts,tones)"));assert.ok(s.includes("collab-activity-unified"));assert.ok(s.includes("w.scope.accountId===this.#client.state.accountId"));assert.ok(s.includes("dialog.dataset.transferDetail='true'"));assert.ok(s.includes("this.#decideTransfer(box,row,accepted,reason.value)"));assert.ok(c.includes('.collab-transfer-detail-modal[open]'));});
+
+ test('R0.123 collaborative timestamps follow date and timezone preferences without changing instants',()=>{const {collaborationTimestamp:f}=require('../../src/js/components/collaboration-account.js');const v='2026-12-10T23:30:00Z';assert.equal(f(v,'fr','dmy','Africa/Niamey'),'11/12/2026 00:30 UTC+01:00');assert.equal(f(v,'en','mdy','America/New_York'),'12/10/2026 18:30 UTC-05:00');assert.equal(f(v,'ar','iso','Asia/Kolkata'),'2026-12-11 05:00 UTC+05:30');assert.equal(f(v,'fr','dmy','Africa/Niamey',false),'11/12/2026');assert.equal(f(null,'fr','dmy','UTC'),'—');});
+
+test('R0.126 stacked status proportions are exact, empty data stays empty and colors retain their status index',()=>{const {collaborationStatusSegments:f}=require('../../src/js/components/collaboration-account.js');assert.deepEqual(f([0,0,0,0,0]),[]);assert.deepEqual(f([0,0,12,0,0]),[{index:2,start:0,length:100}]);const segments=f([14,5,11,2,4]);assert.equal(segments.length,5);assert.equal(segments[0].start,0);assert.equal(segments.at(-1).start+segments.at(-1).length,100);assert.ok(segments.every((p,i)=>!i||p.start===segments[i-1].start+segments[i-1].length));assert.throws(()=>f([1,-1]),{code:'invalid_response'});});
+
+test('R0.125 activity context shares the current summary row and period heading remains accessible without a second visible title',()=>{const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css'),v=s.slice(s.indexOf('    #organizationActivityView(body,org){'),s.indexOf('    async #checkMyInvitations('));assert.ok(v.includes('current.append(metadata)'));assert.ok(v.includes("events.setAttribute('aria-label',this.#t('activityPeriodTitle'))"));assert.ok(!v.includes("this.#sectionTitle(section,'activityPeriodTitle')"));assert.ok(v.includes("['activityContextMembers',v.active_members]"));assert.ok(s.includes("activityContextMembers:'Membres actifs'"));assert.ok(c.includes('grid-template-columns:minmax(0,1.12fr) minmax(0,1fr) minmax(0,.9fr)'));});
+
+test('R0.126 organization context is always visible and contribution distribution uses a stacked bar without fetching additional data',()=>{const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css'),v=s.slice(s.indexOf('    #activityStatusBar(counts,tones){'),s.indexOf('    async #checkMyInvitations('));assert.ok(v.includes("this.#el('section','','collab-activity-context')"));assert.ok(v.includes("this.#sectionTitle(metadata,'activityOrgContext')"));assert.ok(!v.includes('summaryExpanded'));assert.ok(v.includes('collaborationStatusSegments(counts)'));assert.ok(v.includes('part.style.flexGrow=String(p.length)'));assert.ok(!v.includes('activityDonut'));assert.ok(c.includes('.collab-activity-status-chart .collab-activity-status-track{width:100%'));});
+
+test('R0.127 compact organization dashboard keeps status data and hides secondary administrative metrics only in presentation',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),v=s.slice(s.indexOf('    #organizationActivityView(body,org){'),s.indexOf('    async #checkMyInvitations('));assert.ok(!v.includes('eligible_people'));assert.ok(!v.includes('zero_people'));assert.ok(v.includes("this.#info('activityCoveredHelp')"));assert.ok(v.includes("['activityNonDraft','contributions']"));assert.ok(v.includes("['activityServiceSplit','distribution']"));assert.ok(v.includes("this.#el('button','','collab-service-status-detail collab-service-status-trigger')"));assert.ok(v.includes("statusDetail(row.metrics,service.name,row.service):fmt"));assert.ok(v.includes("row.metrics?"));assert.ok(s.includes("'eligible_people','zero_people','rows'"));});
+
+test('R0.128 status details use a floating dialog outside the table and information glyphs share a borderless style',()=>{const fs=require('node:fs'),p=require('node:path'),read=x=>fs.readFileSync(p.join(__dirname,'../../'+x),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css'),v=s.slice(s.indexOf('        const statusDetail=(m,name,id)=>{'),s.indexOf('        const byService='));assert.ok(v.includes("tableHost.append(panel)"));assert.ok(v.includes("panel.setAttribute('role','dialog')"));assert.ok(v.includes("trigger.setAttribute('aria-expanded','true')"));assert.ok(v.includes("this.#historyMenu={menu:panel,trigger,layered}"));assert.ok(v.includes("e.key==='Escape'"));assert.ok(!v.includes("this.#t('activityStatusDetail')"));assert.ok(!v.includes('this.#client.rpc'));assert.ok(s.includes("collab-icon-button collab-info-button"));assert.match(c,/collab-info>button\.collab-icon-button\.collab-info-button\{[^}]*border:0;[^}]*background:transparent/);assert.match(c,/collab-info>button\.collab-icon-button\.collab-info-button svg\{width:15px;height:15px\}/);});
+
+test('R0.129 native service disclosure, three-row local numbered paging and compact status header',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(p.join(__dirname,'../../src/css/workspace.css'),'utf8'),v=s.slice(s.indexOf('        const statusDetail=(m,name,id)=>{'),s.indexOf('    async #checkMyInvitations(')),{numberedPageLinks:L}=require('../../src/js/components/collaboration-account.js');assert.deepEqual(L(1,20,3),[1,2,3,4,5,6,7]);assert.deepEqual(L(7,20,3),[1,2,3,4,5,6,7]);assert.deepEqual(L(4,25,3),[1,null,3,4,5,null,9]);assert.ok(v.includes("this.#el('details','','collab-org-activity-services')"));assert.ok(v.includes("this.#el('summary',this.#t('activityTableTitle')"));assert.ok(v.includes('a.detailsOpen=byService.open'));assert.ok(v.includes('const size=3;'));assert.ok(v.includes("},size,true,null,'org-activity-services')"));assert.ok(v.includes('panel.focus({preventScroll:true})'));assert.ok(v.includes("this.#el('span',name,'collab-service-status-name')"));assert.ok(!v.includes("this.#button(top,'close'"));assert.ok(c.includes('display:list-item;list-style:revert'));});
+
+test('R0.130 service activity moves refresh and safety help into its dashboard and removes only duplicated desktop context',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(p.join(__dirname,'../../src/css/workspace.css'),'utf8'),v=s.slice(s.indexOf('    #workspaceView(body,nav){'),s.indexOf('    #params(){')),a=s.slice(s.indexOf('    #activityView(body){'),s.indexOf('    async #loadNotifications('));assert.ok(v.includes("head.classList.add('collab-activity-context-heading')"));assert.ok(v.includes("document.getElementById('collaboration-header-context')"));assert.ok(v.includes("if(!activityOnly&&!lotsOnly&&!contextInDestination)roles.append(this.#info('workspaceSafetyInfo'))"));assert.ok(a.includes("this.#sectionTitle(stats,'activity','serviceActivityIntro')"));assert.ok(a.includes('this.#loadActivity(a.period,a.offset,a.detail?.filters??null,a.rankPage)'));assert.ok(s.includes("labels[lang].activityIntro+' '+labels[lang].workspaceSafetyInfo"));assert.ok(c.includes('#collaboration-dialog.collab-page-mode .collab-activity-context-heading{display:none}'));});
+
+test('R0.131 professional activity shares a filtered event scope, real daily series and collective-only ranking',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),v=s.slice(s.indexOf('    async #loadActivity(period'),s.indexOf('    async #loadNotifications('));assert.ok(v.includes('this.#assignActivityDetail(a,selected,data,captions,prior?.detail)'));assert.ok(v.includes("if(a.report.scope!==(group?'service':'self'))throw coded('forbidden')"));assert.ok(v.includes('const source=a.detail?.report.metrics??r'));assert.ok(v.includes("key==='resubmissions'?m.submissions-m.first_submissions:m[key]"));assert.ok(v.includes("if(r.scope!=='service')return"));assert.ok(v.includes("const size=5,total=r.eligible"));assert.ok(v.includes("this.#localActivityTable(details"));assert.ok(v.includes("days.map((d,j)=>"));assert.ok(v.includes("'service-detail',form=>this.#serviceActivityFilters(form,a),heading"));});
+
+test('R0.132 professional activity places exact totals in trend legend and uses independent native disclosures',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(p.join(__dirname,'../../src/css/workspace.css'),'utf8'),v=s.slice(s.indexOf('    #serviceActivityTrend('),s.indexOf('    async #loadNotifications('));assert.ok(v.includes("fmt(value(source,key)),'collab-trend-total'"));assert.ok(v.includes("this.#el('details','','collab-service-activity-disclosure collab-service-activity-trend')"));assert.ok(v.includes("this.#el('details','','collab-service-activity-disclosure collab-service-daily')"));assert.ok(!v.includes("this.#metrics(stats"));assert.ok(v.includes('r.zero/r.eligible*100'));assert.ok(c.includes('@container (min-width:780px)'));assert.ok(c.includes('max-height:none;min-height:0;aspect-ratio:600/216'));});
+
+test('R0.133 service tabs update the professional pane, keep authorization reads and remove duplicate help',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),v=s.slice(s.indexOf('    #serviceActivityTrend('),s.indexOf('    async #loadNotifications('));assert.ok(!v.includes("legend.append(this.#info('activityDetailHelp'))"));assert.ok(!v.includes("this.#t('serviceNoEvents')"));assert.ok(v.includes("this.#info('serviceRankingHelp')"));assert.ok(s.includes("workspaceOnly&&!this.#message&&this.#updateProfessionalPane()"));assert.ok(s.includes("await this.#reloadWorkspaceLots();"));assert.ok(s.includes("const ctx=await this.#freshContext();"));assert.ok(s.includes("this.#sectionTitle(area,'sharedLots');title.title=this.#t('workspaceSafetyInfo')"));});
+
+test('R0.134 compact tooltip copy, intrinsic legend counters and asymmetric daily columns',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),c=fs.readFileSync(p.join(__dirname,'../../src/css/workspace.css'),'utf8');assert.ok(s.includes("caption.append(document.createTextNode(this.#t(label)+'\\u00a0'),total)"));const line=s.split('\n').find(l=>l.includes("serviceRankingHelp:"));assert.ok(line.includes("Object.assign(labels[lang],copy);"));assert.ok(!line.includes("workspaceSafetyInfo"));assert.ok(c.includes("grid-template-columns:minmax(0,55fr) minmax(0,45fr)"));assert.ok(c.includes(":nth-child(5){width:10%}"));});
+
+test('R0.135 volatile read-ahead deduplicates, expires, rejects scope changes and discards invalidated in-flight results',async()=>{const {NavigationReadAhead}=require('../../src/js/components/collaboration-account.js');let now=1000,allowed=true,calls=0;const a=new NavigationReadAhead(()=>now),current=()=>allowed,read=async()=>{calls++;return ['page'];};const x=a.start('org/member/2',current,read);assert.equal(a.find('org/member/2',current),x);assert.equal(a.start('org/member/2',current,read),x);assert.deepEqual(await x,['page']);assert.equal(calls,1);now+=12001;assert.equal(a.find('org/member/2',current),null);const y=a.start('org/member/2',current,read);await y;allowed=false;assert.equal(a.find('org/member/2',current),null);allowed=true;let release;const z=a.start('org/history/2',current,()=>new Promise(r=>{release=r;}));await Promise.resolve();a.clear();release([]);await assert.rejects(z,{code:'forbidden'});assert.equal(a.find('org/history/2',current),null);});
+test('R0.135 grouped professional activity and daily six-row pagination preserve scoped checks',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('const size=6;let page=1;'));assert.ok(s.includes('if(rows.length>size)this.#numberedPage'));assert.ok(s.includes('this.#readNavigation(this.#serviceReadRequest(scope,ctx,reads))'));assert.ok(s.includes('JSON.stringify(latest)!==JSON.stringify(ctx)'));assert.ok(s.includes('this.#loadActivityRank(a,offset,n)'));assert.ok(s.includes('if(!navigationRead)this.#invalidateNavigationAhead()'));assert.ok(s.includes('p=>this.#historyPageRequest(org,kind,p)'));assert.ok(s.includes('p=>this.#memberPageRequest(org,p)'));assert.ok(s.includes('p=>this.#invitationPageRequest(org,p)'));});
+
+test('R0.135 professional cursor navigation keeps the service shell and avoids rebuilding the initial context',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('()=>this.#reloadWorkspaceLots(after),{quiet:true,workspaceOnly:true,navigationRead:true,loadingHost:area,serviceTab:true}'));assert.ok(s.includes('this.#loadNotifications(n.days,after,after?f.only_unread:null)'));assert.ok(s.includes('this.#aheadFlight||!request.current()'));assert.ok(s.includes("await this.#openWorkspace(org,service,null,a.period)"));});
+
+test('R0.136 foreground drains speculative client reads before invoking the action and warm paths exclude each other',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');const run=s.slice(s.indexOf('    async #run(fn,'),s.indexOf('    async #afterAuth(){'));assert.ok(run.indexOf('this.#busy=true')<run.indexOf('if(this.#aheadFlight)await this.#aheadFlight;this.#perf('));assert.ok(run.includes('if(this.#warmFlight)await this.#warmFlight;if(this.#aheadFlight)await this.#aheadFlight;this.#perf('));assert.ok(s.includes("if(this.#busy||this.#warmFlight||this.#aheadFlight||document.hidden"));assert.ok(s.includes("this.#view!=='workspace'||this.#lot||this.#backup)return null;"));assert.ok(s.includes("navigationRead:!inLot&&key!=='backup'"));});
+
+test('R0.137 both adjacent pages and safe professional tabs are scheduled in sequence with a foreground epoch fence',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('adjacent=[page+1,page-1].filter'));assert.ok(s.includes('epoch===this.#aheadEpoch&&!this.#busy'));assert.ok(s.includes("for(const key of ['activity','notifications','lots'])"));assert.ok(s.includes('await this.#warmScheduledNavigation(request,current)'));assert.ok(s.includes('while(current()&&(this.#warmFlight||this.#aheadFlight))'));assert.ok(s.includes('const latest=prefetched?ctx:await this.#freshContext()'));assert.ok(s.includes('this.#navigationAhead.start(request.key,request.current,()=>value)'));assert.ok(s.includes('canApplyReleaseUpdate(){return !this.#busy&&!this.#leaveRisk()'));});
+
+test('R0.138 foreground read feedback preserves controls and all visible paginators have independent guarded schedules',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('const finishPending=silentPane?()=>{}:quiet||loadingHost?this.#pendingSurface(loadingHost,replacePane)'));assert.ok(s.includes('finally{finishPending();'));assert.ok(!s.includes('target.prepend(indicator)'));assert.ok(s.includes('target.append(indicator)'));assert.ok(s.includes('loadingHost:parent'));assert.ok(s.includes('this.#paginationTimers.add(timer)'));assert.ok(s.includes('this.#clearPaginationTimers();this.#aheadEpoch++'));assert.ok(s.includes("!connection?.saveData&&!['slow-2g','2g']"));assert.ok(s.includes('()=>[lotRaw]'));});
+
+test('R0.138 missing data is not advertised as an endless load and invalid lot responses are still rejected',()=>{const fs=require('node:fs'),p=require('node:path'),s=fs.readFileSync(p.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("this.#t('notLoadedYet'),'hint'"));assert.ok(s.includes('this.#lots=safeSharedLots(lotRaw,after)'));assert.ok(s.includes('if(this.#workspaceOpening)'));assert.ok(s.includes('if(!this.#canSpeculate()||this.#warmTimer'));});
+
+test('R0.139 cache evicts least recently used navigation without extending original freshness or crossing scope',async()=>{const {NavigationReadAhead}=require('../../src/js/components/collaboration-account.js');let now=0,calls=0,allowed=true;const a=new NavigationReadAhead(()=>now),current=()=>allowed;for(let i=0;i<6;i++)await a.start('p'+i,current,()=>++calls);const first=a.find('p0',current);assert.ok(first);await a.start('p6',current,()=>++calls);assert.equal(a.find('p1',current),null);assert.equal(a.find('p0',current),first);assert.equal(calls,7);now=12001;assert.equal(a.find('p0',current),null);await a.start('new',current,()=>++calls);allowed=false;assert.equal(a.find('new',current),null);});
+test('R0.139 table loading keeps original headers and restores original rows in cleanup',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('header.cells.length'));assert.ok(s.includes('body.getBoundingClientRect()'));assert.ok(s.includes("tableWrap?.classList.remove('zs-table-loading')"));assert.ok(s.includes('loadingHost:area'));assert.ok(s.includes('loadingHost:host'));});
+
+test('R0.140 foreground loading replaces a known pane or uses a geometry-neutral cue, with no visible duplicate status',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),css=read('src/css/workspace.css');assert.ok(s.includes('replacePane:!inLot'));assert.ok(s.includes("target.classList.add('zs-pane-loading');target.append(indicator)"));assert.ok(s.includes("target.classList.add('zs-inline-pending')"));assert.ok(!s.includes('target.prepend(indicator)'));assert.ok(s.includes("status.classList.toggle('zs-progress-sr',quiet||!!loadingHost)"));assert.match(css,/\.zs-pane-loading>\.zs-pane-skeleton\{position:absolute;inset:0/);assert.match(css,/\.collab-operation-progress\.zs-progress-sr\{position:absolute;width:1px;height:1px/);});
+
+test('R0.141 service navigation retains only scoped presentation preferences, fresh authorization and compact ordinary actions',()=>{const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('this.#servicePresentation={activity:null,notifications:null};this.#invalidateNavigationAhead()'));assert.ok(s.includes('this.#rememberServicePresentation()'));assert.ok(s.includes('await this.#loadActivity(a?.period'));assert.ok(s.includes('await this.#loadNotifications(this.#servicePresentation.notifications?.days??7)'));assert.ok(s.includes('if(last<=1)return'));assert.ok(s.includes('assignmentLoading'));assert.ok(s.includes('collab-contribution-actions'));assert.ok(s.includes('await Promise.all([this.#readDurableStatus'));});
+
+
+test('landing metadata groups the three authorized reads without changing response validation',async()=>{
+    const {readAccountLandingMetadata:read}=require('../../src/js/components/collaboration-account.js');
+    const calls=[],client={state:{phase:'ready',accountId:id},rpcReadGroup:async reads=>{calls.push(reads.map(r=>r[0]));return [0,[],null];},rpc:async()=>assert.fail('unexpected separate read')};
+    assert.deepEqual(await read(client,id),{inbox:{account:id,count:0,rows:[],cursor:null},profile:{account:id,name:''}});
+    assert.deepEqual(calls,[['collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_my_display_name']]);
+    client.rpcReadGroup=async()=>[-1,[],'Synthetic name'];
+    assert.deepEqual(await read(client,id),{inbox:null,profile:{account:id,name:'Synthetic name'}});
+    client.rpcReadGroup=async()=>[0,[],{}];
+    assert.deepEqual(await read(client,id),{inbox:{account:id,count:0,rows:[],cursor:null},profile:null});
+});
+test('landing metadata optional endpoint errors preserve independent authorized reads and reject identity changes',async()=>{
+    const {readAccountLandingMetadata:read}=require('../../src/js/components/collaboration-account.js');
+    const calls=[],error=code=>Object.assign(Error(code),{code});
+    const client={state:{phase:'ready',accountId:id},rpcReadGroup:async reads=>{calls.push(reads.length);if(reads.length===3)throw error('forbidden');return [0,[]];},rpc:async()=>{calls.push('profile');throw error('forbidden');}};
+    assert.deepEqual(await read(client,id),{inbox:{account:id,count:0,rows:[],cursor:null},profile:null});
+    assert.deepEqual(calls,[3,2,'profile']);
+    calls.length=0;client.rpcReadGroup=async()=>{calls.push('group');client.state={phase:'ready',accountId:'81000000-0000-4000-8000-000000000002'};return [0,[],'wrong account'];};
+    await assert.rejects(read(client,id),{code:'forbidden'});assert.deepEqual(calls,['group']);
+    client.state={phase:'ready',accountId:id};calls.length=0;client.rpcReadGroup=async()=>{calls.push('group');client.state={phase:'mfa_required',accountId:id};throw error('mfa_required');};
+    await assert.rejects(read(client,id),{code:'forbidden'});assert.deepEqual(calls,['group']);
+    client.state={phase:'ready',accountId:id};calls.length=0;client.rpcReadGroup=async()=>{calls.push('group');throw error('network_unavailable');};
+    await assert.rejects(read(client,id),{code:'network_unavailable'});assert.deepEqual(calls,['group']);
+});
+
+test('collaboration entry never offers sign-in while a stored session is being verified or already verified',()=>{
+    const {CollaborationAccountPanel:P}=require('../../src/js/components/collaboration-account.js');
+    const {WorkspaceApp:W}=require('../../src/js/workspace-app.js');
+    const before=globalThis.CollaborationAccountPanel;globalThis.CollaborationAccountPanel=P;
+    try{
+        for(const language of ['fr','en','ar']){
+            const copy=P.entryCopy(language,'restoring'),signed=P.entryCopy(language,'signed_out'),ready=P.entryCopy(language,'ready'),challenge=P.entryCopy(language,'continue');
+            assert.equal(copy.loading,true);assert.equal(copy.action,'');assert.ok(copy.message);assert.equal(signed.loading,false);assert.ok(signed.action);assert.notEqual(ready.action,signed.action);assert.notEqual(challenge.action,signed.action);
+            const render=status=>W.prototype.collaborationHTML.call({prefs:{language},accountPanel:{entryStatus:status},t:()=> 'Collaboration',esc:s=>String(s)});
+            const restoring=render('restoring');
+            assert.match(restoring,/aria-busy="true"/);assert.match(restoring,/hidden disabled/);assert.ok(restoring.includes(copy.message));assert.ok(!restoring.includes(signed.action));
+            assert.ok(render('ready').includes(ready.action));assert.ok(!render('ready').includes(signed.action));
+            assert.ok(render('continue').includes(challenge.action));assert.ok(render('signed_out').includes(signed.action));assert.doesNotMatch(render('signed_out'),/aria-busy="true"|hidden disabled/);
+        }
+    }finally{if(before===undefined)delete globalThis.CollaborationAccountPanel;else globalThis.CollaborationAccountPanel=before;}
+});
+test('session entry refreshes the current host and ignores obsolete navigation after restoration',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    assert.match(s,/if\(this\.#startup\|\|\(!this\.#restoreAttempted&&this\.#client\.state\.phase==='signed_out'&&this\.#client\.hasStoredSession\)\)/);
+    assert.match(s,/finally\{this\.#startup=null;this\.#syncPageEntry\(\);\}/);
+    assert.match(s,/if\(epoch!==this\.#openEpoch\|\|host&&!this\.#pageHost\?\.isConnected\)return/);
+    assert.match(s,/\+\+this\.#openEpoch;this\.#clearDesktopHeader/);
+    assert.match(s,/this\.#pageHost=host;this\.#lang=locale\(lang\);this\.#syncPageEntry\(\)/);
+});
+
+test('R0.148 long numbered pagination keeps seven ordered slots at every boundary',()=>{
+    const {numberedPageLinks:L}=require('../../src/js/components/collaboration-account.js');
+    for(const last of [8,9,10,25,100,1001])for(let page=1;page<=last;page++){
+        const links=L(page,last*5,5),nums=links.filter(n=>n!==null);
+        assert.equal(links.length,7);assert.equal(nums[0],1);assert.equal(nums.at(-1),last);
+        assert.ok(nums.includes(page));assert.deepEqual(nums,[...new Set(nums)].sort((a,b)=>a-b));
+        for(let i=0;i<links.length;i++)if(links[i]===null)assert.ok(links[i+1]-links[i-1]>1);
+    }
+});
+test('R0.148 single-page pagination is omitted before creating any footer; fixed slots and local focus are scoped',()=>{
+    const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),css=read('src/css/workspace.css');
+    const numbered=s.slice(s.indexOf('    #numberedPage(parent'),s.indexOf('    async #loadMembers(')),cursor=s.slice(s.indexOf('    #page(parent'),s.indexOf('    #quotaLine('));
+    assert.ok(numbered.indexOf('if(last<=1)return')<numbered.indexOf("this.#el('div'"));
+    assert.ok(cursor.indexOf('if(!cursor&&rows.length<PAGE)return')<cursor.indexOf("this.#el('div'"));
+    assert.match(numbered,/const focused=document.activeElement===origin,[\s\S]*?if\(local\)\{\s*const done=load\(n\);[\s\S]*?else if\(focused&&!bar.isConnected&&parent.isConnected\)/);
+    assert.match(css,/--collab-page-digits,1/);
+});
+
+test('R0.149 assignment pagination uses only already validated pages in the current open member editor',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const block=s.slice(s.indexOf('    #applyAssignmentPage('),s.indexOf('    #updateMemberDraft('));
+    assert.match(block,/#applyAssignmentPage\(target,data\)\{\s*if\(!this\.#memberEditorCurrent\(target\)\)throw coded\('forbidden'\)/);
+    assert.match(block,/if\(!cached\)\{void this\.#run\(\(\)=>this\.#loadAssignmentMatrix\(target,page\)/);
+    assert.match(block,/this\.#applyAssignmentPage\(target,cached\);this\.#render\(\)/);
+    assert.match(s,/#navigateAssignmentPage\(target,p,form\),ADMIN_PAGE_SIZE,true/);
+    assert.match(s,/batchPages:new Map\(\),changes:new Map\(\)/);
+    assert.match(block,/panel\.assignment-read/);assert.match(block,/panel\.assignment-local/);
+});
+test('R0.149 local daily pagination retains measured full-page table height only at matching width, without fake rows',()=>{
+    const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+    const block=s.slice(s.indexOf('    #localActivityTable('),s.indexOf('    #sectionTitle('));
+    assert.match(block,/const size=6;let page=1;let fullHeight=0,fullWidth=0/);
+    assert.match(block,/this\.#dataTable\(content,keys,visible\)/);
+    assert.match(block,/visible.length===size\)\{fullHeight=wrap.getBoundingClientRect\(\).height;fullWidth=width;/);
+    assert.match(block,/Math.abs\(width-fullWidth\)<=1\)\{wrap.style.minBlockSize=fullHeight\+'px'/);
+});
+
+test('R0.150 member editor retains a viewport-bounded compact fixed shell, scrollable body and visible footer',()=>{
+    const fs=require('node:fs'),path=require('node:path'),c=fs.readFileSync(path.join(__dirname,'../../src/css/workspace.css'),'utf8');
+    assert.match(c,/\.collab-member-wide\[open\]\{box-sizing:border-box;height:min\(580px,calc\(100dvh - 24px\)\);max-height:calc\(100dvh - 24px\)/);
+    assert.match(c,/\.collab-member-wide\[open\]\{height:min\(640px,calc\(100dvh - 16px\)\);max-height:calc\(100dvh - 16px\)/);
+    assert.match(c,/\.collab-member-wide>\.collab-body\{flex:1 1 0;min-height:0;overflow:auto;scrollbar-gutter:stable\}/);
+    assert.match(c,/\.collab-member-wide>\.collab-member-edit-actions\{position:static;flex:none/);
+});
+
+test('R0.151 foreground directory uses one bounded fresh identity group and validates both pages before publication',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const b=s.slice(s.indexOf('    async #loadInitialDirectory('),s.indexOf('    async #loadMembers('));
+ assert.match(b,/rpcReadGroup\(requests.map\(request=>request.rpc\)\)/);
+ assert.match(b,/\[this.#invitationPageRequest\(org,1\),this.#memberPageRequest\(org,1\)\]/);
+ assert.ok(b.indexOf('safeNumberedPage(rawMembers')<b.indexOf('this.#clearMembers()'));
+ assert.match(b,/this.#client.state.accountId!==account\|\|this.#memberFilters!==filters/);
+ assert.match(s,/if\(!this.#inviteOpen&&!this.#membersOpen\)await this.#loadInitialDirectory\(org\)/);
+});
+test('R0.151 compact contribution layout and foreground reads retain fresh scoped clinical checks',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ assert.match(s,/if\(inLot\)\{this.#clearLot\(\);this.#view='workspace';\}/);
+ assert.match(s,/catch\(e\)\{if\(inLot&&this.#workspace===w\)\{this.#clearWorkspace\(\);this.#view='spaces';\}throw e;/);
+ assert.ok(s.includes("this.#readButton(toolbar,'transferInbox',()=>this.#loadTransferInbox(),{loadingHost:body})"));
+ assert.ok(s.includes("this.#readButton(section,'transferRead',()=>this.#readTransferInbox(row),{loadingHost:section})"));
+ assert.ok(s.includes("trigger.setAttribute('aria-busy','true')"));
+ assert.ok(s.includes("trigger?.removeAttribute('aria-busy')"));
+ assert.ok(s.includes("collab-contribution-row-actions"));assert.ok(s.includes("collab-contribution-decision-actions"));
+ assert.ok(s.includes("collab-context-in-desktop-header"));
+ assert.ok(c.includes("data-collab-pending-label]::before"));
+ const transferRead=s.slice(s.indexOf('    async #readTransferInbox('),s.indexOf('    #transferInboxView('));
+ assert.ok(transferRead.includes('await this.#freshContext()'));assert.ok(transferRead.includes("await this.#client.rpc('collab_read_personal_transfer'"));assert.ok(transferRead.includes("await this.#client.rpc('collab_personal_transfer_receipt'"));
+});
+
+test('R0.152 progressive restore publishes only verified core and prevents competing actions until metadata completes',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const p=s.slice(s.indexOf('    #landingPreview(){'),s.indexOf('    attachPage('));
+ assert.match(p,/this.#startupOpenEpoch===this.#openEpoch/);assert.match(p,/this.#pageHost\?\.isConnected/);assert.match(p,/this.#client.state.phase==='ready'&&this.#loaded/);
+ assert.ok(p.includes('await startup;'));assert.ok(p.includes('epoch!==this.#openEpoch'));
+ assert.ok(s.includes('this.#loaded=true;this.#paintRestoringLanding();'));
+ assert.ok(s.includes('if(this.#busy||this.#landingPreview())return;'));
+ assert.ok(s.includes("d.toggleAttribute('data-landing-preview',landingPreview)"));assert.ok(s.includes('control.disabled=true;'));
+ assert.ok(s.includes("else if(this.#landingPreview())this.#p(inviteActions,this.#t('loadingSection'),'hint')"));
+});
+test('R0.152 safety help follows every compact professional destination and assignment placeholders reflect bounded rows',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ assert.ok(s.includes("labels[lang].backupIntro+' '+labels[lang].servicePaneSafetyInfo"));assert.ok(s.includes("labels[lang].notificationsSafetyHelp=labels[lang].notificationsHelp"));
+ assert.ok(s.includes("title.append(this.#info('workspaceSafetyInfo','info','contributions'))"));
+ assert.ok(s.includes('(activityOnly||lotsOnly||contextInDestination)&&this.#pageHost?.isConnected'));
+ assert.ok(s.includes("loading.setAttribute('aria-busy','true')"));assert.ok(s.includes('Math.min(ADMIN_PAGE_SIZE,this.#servicePageData?.total??ADMIN_PAGE_SIZE)'));
+});
+
+test('R0.153 numbered geometry is scoped, only reserves a short final page and releases on resize',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const block=s.slice(s.indexOf('    #restoreNumberedLayout('),s.indexOf('    async #loadInitialDirectory('));
+ assert.match(block,/this.#client.state.accountId!==account\|\|this.#org!==org\|\|this.#workspace!==workspace/);
+ assert.ok(block.includes("page*size<=total&&last*size>total&&n===last"));
+ assert.ok(block.includes("dataset.pageControl!==String(requested)"));
+ assert.ok(block.includes("wrap.style.minBlockSize=height+'px'"));
+ assert.ok(block.includes("Math.abs(host.clientWidth-width)>1"));assert.ok(block.includes("observer.disconnect()"));
+ assert.ok(block.includes("focus({preventScroll:true})"));
+ for(const k of ["'members'","'invitations'","'history-'+kind","'service-ranking'","'org-activity-services'"])assert.ok(s.includes(k));
+});
+test('R0.153 retains the daily page only as scoped presentation and clamps it to verified data',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const b=s.slice(s.indexOf('    #localActivityTable('),s.indexOf('    #sectionTitle('));
+ assert.ok(b.includes('presentation.dailyPage??1'));assert.ok(b.includes('Math.ceil(rows.length/size)'));assert.ok(b.includes('presentation.dailyPage=page'));
+ assert.ok(s.includes('dailyPage:a.dailyPage'));assert.ok(s.includes("['trendOpen','dailyOpen','dailyPage','rankingOpen']"));assert.ok(s.includes("prior.period.from===period.from&&prior.period.to===period.to"));
+ assert.ok(s.includes("a.dailyPage=1;"));assert.ok(s.includes("panel.backup-ready"));assert.ok(s.includes("panel.notifications-ready"));
+});
+
+test('R0.153 short cursor pages omit empty bars, and administrative table loading keeps the real header',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ assert.ok(s.includes("if(after||rows.length===PAGE)section.append(pager)"));
+ assert.ok(s.includes("if(this.#lotCursor||this.#lots.length===PAGE)area.append(pager)"));
+ assert.ok(s.includes("table?.closest('.collab-workspace-table-wrap,.collab-member-table-wrap,.collab-history-wrap')"));
+ assert.ok(s.includes("Math.abs(content.clientWidth-width)>1"));
+ assert.ok(c.includes(" .collab-detail-host{scrollbar-gutter:stable}"));
+ assert.ok(c.includes("[data-numbered-layout] > [data-numbered-rows]{box-sizing:border-box}"));
+});
+
+
+test('R0.155 service pane memory follows workspace lifetime without expiry and excludes clinical and backup payloads',()=>{
+ const {ServicePaneMemory}=require('../../src/js/components/collaboration-account.js');
+ const cache=new ServicePaneMemory(),workspace={},other={},ctx={synthetic:true,permissions:{read_own:true}},value={rows:[]};
+ cache.put('lots',workspace,ctx,value);assert.equal(cache.get('lots',workspace,ctx),value);
+ const realNow=Date.now;try{const start=realNow();Date.now=()=>start+86400000;assert.equal(cache.get('lots',workspace,ctx),value);}finally{Date.now=realNow;}
+ cache.drop('lots');assert.equal(cache.get('lots',workspace,ctx),null);
+ cache.put('activity',workspace,ctx,value);assert.equal(cache.get('activity',other,ctx),null);
+ cache.put('notifications',workspace,ctx,value);assert.equal(cache.get('notifications',workspace,{...ctx,permissions:{read_own:false}}),null);
+ cache.put('contributions',workspace,ctx,value);assert.equal(cache.get('contributions',workspace,ctx),null);
+ cache.put('backup',workspace,ctx,{archive:'not allowed'});assert.equal(cache.get('backup',workspace,ctx),null);
+ cache.put('backup',workspace,ctx,true);assert.equal(cache.get('backup',workspace,ctx),true);cache.clear();assert.equal(cache.get('backup',workspace,ctx),null);
+});
+test('R0.155 warm professional tab rendering avoids remote navigation and preserves cold action checks',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const start=s.indexOf('const open=async (key,trigger)=>{'),end=s.indexOf('// Each professional destination',start),b=s.slice(start,end);
+ assert.ok(b.includes("const cached=!inLot?this.#servicePane(key):null"));
+ assert.ok(b.includes("if(cached&&key!=='backup')"));
+ assert.ok(b.indexOf('this.#updateProfessionalPane()')<b.indexOf('void this.#run('));
+ assert.ok(b.includes("serviceTab:!inLot,silentPane:key==='backup'&&!inLot"));
+ assert.ok(s.includes("if(!serviceTab)this.#servicePaneMemory.clear()"));
+ assert.ok(s.includes("if(this.#servicePane(key))return null"));
+ assert.ok(s.includes("this.#servicePaneMemory.clear();this.#servicePresentation="));
+ assert.ok(!s.includes("document.addEventListener('visibilitychange',()=>{if(document.hidden)this.#servicePaneMemory.clear();})"));
+ assert.ok(s.includes("const ctx=reused?this.#workspaceContext:await this.#freshContext();"));
+ assert.ok(s.includes("SegmentedPublicationJournal.run(scope"));
+ const memory=s.slice(s.indexOf('class ServicePaneMemory'),s.indexOf('class CollaborationAccountPanel'));assert.doesNotMatch(memory,/Date\.now|30000|setTimeout|expires/);
+ assert.ok(s.includes("workspaceOnly:kind==='service-detail'||kind==='service-notifications',serviceTab:kind==='service-detail'||kind==='service-notifications'"));
+});
+test('R0.155 notification and backup presentation retains meaningful help and separates restore formats',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),c=read('src/css/workspace.css');
+ const n=s.slice(s.indexOf('    #notificationsView(body){'),s.indexOf('    #updateProfessionalPane(){'));
+ const b=s.slice(s.indexOf('    #backupView(body){'),s.indexOf('    #serviceReadRequest('));
+ assert.ok(n.includes("'service-notifications'"));assert.ok(n.includes("this.#iconButton(heading.querySelector('.collab-activity-head-actions'),'refresh','refresh'"));assert.ok(!n.includes("this.#info('notificationPaging')"));
+ assert.ok(b.includes("collab-backup-formats"));assert.ok(b.includes("backupStandardHelp"));assert.ok(!b.includes("this.#info('backupV2Unsupported')"));
+ assert.ok(b.includes("this.#segmentedRestoreView(formats,b)"));assert.ok(s.includes('Pour les présentations, utilisez uniquement des dossiers fictifs.'));assert.ok(s.includes("servicePaneSafetyInfo:'Connexion requise. Les dossiers personnels restent séparés.'"));
+ assert.ok(c.includes("grid-template-columns:repeat(2,minmax(0,1fr))"));
+});
+
+test('R0.157 notification period uses shared popover and backup retains local safety checks',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes('collab_service_notification_range'));assert.ok(s.includes('notificationUnknownRead'));assert.ok(s.includes("typeof item.read==='boolean'"));assert.ok(s.includes("collab-backup-columns"));assert.ok(s.includes("this.#compactRestoreFile(form,'collab-standard-restore-file','backupInspect')"));assert.ok(s.includes("SegmentedPublicationJournal.run(scope"));assert.ok(s.includes("this.#backupCountsView(exportArea,b.exportFile.counts)"));});
