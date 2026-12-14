@@ -986,7 +986,7 @@ test('R0.151 foreground directory uses one bounded fresh identity group and vali
  const b=s.slice(s.indexOf('    async #loadInitialDirectory('),s.indexOf('    async #loadMembers('));
  assert.match(b,/rpcReadGroup\(requests.map\(request=>request.rpc\)\)/);
  assert.match(b,/\[this.#invitationPageRequest\(org,1\),this.#memberPageRequest\(org,1\)\]/);
- assert.ok(b.indexOf('safeNumberedPage(rawMembers')<b.indexOf('this.#clearMembers()'));
+ assert.ok(b.indexOf('this.#memberDisplayRequest(org,1,size).read(undefined,rawMembers)')<b.indexOf('this.#clearMembers()'));
  assert.match(b,/this.#client.state.accountId!==account\|\|this.#memberFilters!==filters/);
  assert.match(s,/if\(!this.#inviteOpen&&!this.#membersOpen\)await this.#loadInitialDirectory\(org\)/);
 });
@@ -1160,3 +1160,23 @@ test('Organization and service tree preserves role gates and the original global
 });
 
 test('collaboration tree keeps counts in detail, consistent disclosure and distinct invitation destination',()=>{const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'../../'+p),'utf8'),s=read('src/js/components/collaboration-account.js'),a=read('src/js/workspace-app.js'),c=read('src/css/workspace.css');const tree=s.slice(s.indexOf('    #syncHistoryMenu(){'),s.indexOf('    #historyView(')),spaces=s.slice(s.indexOf('    #spaces(body){'),s.indexOf('    #renderOrgPane('));assert.doesNotMatch(tree,/collab-count-pill/);assert.ok(spaces.includes('if(!selected)info.append(details)'));assert.ok(spaces.includes("row.setAttribute('aria-expanded'"));assert.ok(spaces.includes("if(this.#treeInbox)left.hidden=true"));assert.ok(spaces.includes("!serviceMode&&!this.#treeInbox"));assert.ok(s.includes("orgsAndInvitations:'Mes organisations'"));assert.ok(s.includes('head.append(disclose)'));assert.ok(a.includes('collab-global-chevron'));assert.ok(a.includes('collab-mobile-roots'));assert.ok(c.includes('.is-inbox-destination>.collab-list-panel{display:none!important}'));});
+
+test('adaptive administrative pages preserve fixed five-row RPC validation and exact ranges',async()=>{
+ const {readAdminDisplayPage:P,adminDisplaySize:S}=require('../../src/js/components/collaboration-account.js');
+ assert.equal(S(400,true),7);assert.equal(S(750,true),8);assert.equal(S(1100,true),9);assert.equal(S(1100,false),10);
+ for(const total of [0,1,5,6,7,8,9,10,11,17,19,21,49,101])for(const size of [7,8,9,10]){
+  const all=Array.from({length:total},(_,i)=>({id:i+1})),calls=[];
+  const rpc=async p=>{calls.push(p);const page=Math.min(p,Math.max(1,Math.ceil(total/5)));return {page,total,rows:all.slice((page-1)*5,page*5)};};
+  const actual=[];
+  for(let p=1;p<=Math.max(1,Math.ceil(total/size));p++){const result=await P(rpc,p,size,x=>x);assert.equal(result.page,p);assert.equal(result.size,size);assert.equal(result.total,total);assert.deepEqual(result.rows,all.slice((p-1)*size,p*size));actual.push(...result.rows);}
+  assert.deepEqual(actual,all);
+  const before=calls.length,clamped=await P(rpc,999,size,x=>x);assert.equal(clamped.page,Math.max(1,Math.ceil(total/size)));assert.ok(calls.length-before<=4);
+  const seed=await rpc(1),start=calls.length;assert.deepEqual((await P(rpc,1,size,x=>x,seed)).rows,all.slice(0,size));assert.ok(calls.length-start<=2);
+ }
+ await assert.rejects(()=>P(async p=>({page:p,total:p===1?12:13,rows:Array.from({length:5},(_,i)=>({id:p*5+i}))}),1,9,x=>x),{code:'invalid_response'});
+ await assert.rejects(()=>P(async p=>({page:p,total:10,rows:Array.from({length:5},(_,i)=>({id:i}))}),1,9,x=>x),{code:'invalid_response'});
+});
+test('invitation code remains native password by default and compact actions preserve explicit reveal and service scope',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');const join=s.slice(s.indexOf('    #joinInvitation(body){'),s.indexOf('    async #loadOwnership'));
+ assert.ok(join.includes("['inviteCode','password'"));assert.ok(join.includes("submit.textContent=this.#t('inviteAcceptShort')"));assert.ok(!join.includes("this.#p(body,this.#t('inviteJoinHelp')"));assert.ok(s.includes("summary.append(this.#info('inviteJoinHelp'))"));assert.ok(s.includes("revealed.remove();revealed=null;input.hidden=false"));assert.ok(s.includes("actions.prepend(access)"));assert.ok(s.includes("()=>void this.#treeOpenService(o,s,access)"));
+});
