@@ -1271,3 +1271,12 @@ test('bounded pagination prepares all six-page tables, prioritizes neighbors for
  const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
  assert.ok(s.includes('retainTable:!!prefetch'));assert.ok(s.includes('const table=!retainTable&&host?.isConnected?'));assert.ok(s.includes('this.#rememberNavigation(this.#invitationDisplayRequest(org,1,size),invitations)'));assert.ok(s.includes('this.#rememberNavigation(this.#historyDisplayRequest(org,k,1,size),value)'));assert.ok(s.includes('},80);this.#paginationTimers.add(timer)'));
 });
+
+
+test('service pagination retains a matching speculative request and existing rows without bypassing fresh context',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const rank=s.slice(s.indexOf('    #serviceActivityRanking('),s.indexOf('    #activityView(')),notes=s.slice(s.indexOf('    #notificationsView('),s.indexOf('    #updateProfessionalPane(')),lots=s.slice(s.indexOf('    #workspaceView('),s.indexOf('    #params(){'));
+ assert.ok(rank.includes('navigationRequest:request(n)'));assert.ok(notes.includes('navigationRequest:request(after)'));assert.ok(notes.includes('warm(previous,-1);warm(next,1)'));assert.ok(lots.includes('navigationRequest:request()'));for(const block of [rank,notes,lots])assert.ok(block.includes('retainTable:true'));
+ assert.ok(s.includes('if(!navigationRead||!navigationRequest||this.#aheadKey!==navigationRequest.key)this.#aheadAbort?.abort()'));
+ for(const [from,to] of [['async #loadActivityRank(','#serviceActivityFilters('],['async #loadNotifications(','async #changeNotificationRead('],['async #reloadWorkspaceLots(','#workspaceView(']]){const body=s.slice(s.indexOf(from),s.indexOf(to,s.indexOf(from)));assert.ok(body.includes('await this.#freshContext()'));assert.ok(body.includes('prefetched'));}
+});
