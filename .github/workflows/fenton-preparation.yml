@@ -1,0 +1,52 @@
+name: Dormant Fenton source qualification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/fenton-preparation/**'
+      - '.github/workflows/fenton-preparation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/fenton-preparation/**'
+      - '.github/workflows/fenton-preparation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fenton-dormant-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 24]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Confirm hard-disabled runtime and source-only boundary
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict'),fs=require('node:fs');
+          const gateway=require('./tools/fenton-preparation/gateway.cjs');
+          const {GrowthProfile}=require('./src/js/services/growth-profile.js');
+          assert.equal(gateway.PUBLIC_ENABLED,false);
+          assert.throws(()=>GrowthProfile.read({growthProfile:'fenton'}),/growthProfileInvalid/);
+          assert.throws(()=>GrowthProfile.read({growthProfile:'fenton-unavailable'}),/growthProfileInvalid/);
+          const list=JSON.parse(fs.readFileSync('tools/git-sync-allowlist.json','utf8')).files;
+          assert.ok(!list.some(p=>p.startsWith('tools/fenton-preparation/')||p==='.github/workflows/fenton-preparation.yml'));
+          assert.ok(!fs.readFileSync('src/index.html','utf8').includes('fenton-preparation'));
+          assert.ok(!fs.readFileSync('src/sw.js','utf8').includes('fenton-preparation'));
+          (async()=>{await assert.rejects(()=>gateway.publicGateway(),/fentonDisabled/);})().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+      - name: Native synthetic tests (no provider, no hosted database)
+        run: node --test --test-reporter=tap tools/fenton-preparation/*.test.cjs
+      - name: Confirm unchanged distribution
+        run: npm run check:release

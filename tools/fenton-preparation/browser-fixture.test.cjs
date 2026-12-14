@@ -1,0 +1,3 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),{page}=require('./browser-fixture.cjs');
+test('actual existing formHTML can be used in isolated fixture in three languages and both panels',()=>{for(const lang of ['fr','en','ar'])for(const panel of ['single','batch']){const s=page(lang,panel);assert.match(s,new RegExp('id="'+panel+'-form"'));assert.match(s,/name="growthProfile"/);assert.match(s,/name="caseId"/);assert.match(s,/name="weight"/);assert.match(s,/name="height"/);assert.match(s,/name="careProtocol"/);assert.match(s,/id="fixture-consent"/);assert.doesNotMatch(s,/supabase\.co/);}});
