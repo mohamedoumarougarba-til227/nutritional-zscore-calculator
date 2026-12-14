@@ -986,7 +986,7 @@ test('R0.151 foreground directory uses one bounded fresh identity group and vali
  const b=s.slice(s.indexOf('    async #loadInitialDirectory('),s.indexOf('    async #loadMembers('));
  assert.match(b,/rpcReadGroup\(requests.map\(request=>request.rpc\)\)/);
  assert.match(b,/\[this.#invitationPageRequest\(org,1\),this.#memberPageRequest\(org,1\)\]/);
- assert.ok(b.indexOf('this.#memberDisplayRequest(org,1,size).read(undefined,rawMembers)')<b.indexOf('this.#clearMembers()'));
+ assert.ok(b.indexOf('this.#memberDisplayRequest(org,1,size).read(undefined,rawMembers)')<b.indexOf('this.#clearMembers()'));assert.ok(!b.includes('Promise.all(['));
  assert.match(b,/this.#client.state.accountId!==account\|\|this.#memberFilters!==filters/);
  assert.match(s,/if\(!this.#inviteOpen&&!this.#membersOpen\)await this.#loadInitialDirectory\(org\)/);
 });
@@ -1187,4 +1187,19 @@ test('organization heading groups count and labeled controls while breadcrumb om
  assert.doesNotMatch(header,/collab-header-org-role/);assert.ok(header.includes('meta.append(org)'));assert.ok(header.includes('service.append(name)'));
  assert.ok(v.includes("this.#t('orgsAndInvitations')+(this.#loaded?"));assert.ok(v.includes("listToolbar.prepend(refresh)"));assert.ok(v.includes("this.#t(collapsed?'treeExpand':'treeCollapse'),'collab-list-toggle-label'"));
  assert.ok(v.includes("info.append(details)"));assert.doesNotMatch(v,/if\(!selected\)info.append\(details\)/);assert.ok(c.includes('.collab-list-heading .collab-list-toggle-label{display:inline'));assert.ok(c.includes('[data-page=collaboration] .nav-text{white-space:nowrap'));
+});
+
+test('adaptive pagination serializes exclusive reads and uses bounded identity-checked groups',async()=>{
+ const {readAdminDisplayPage:P}=require('../../src/js/components/collaboration-account.js');
+ const all=Array.from({length:49},(_,i)=>({id:i+1}));let busy=false;const batches=[];
+ const group=async pages=>{assert.equal(busy,false,'overlapping exclusive client calls');busy=true;try{batches.push(pages);await Promise.resolve();return pages.map(n=>{const page=Math.min(n,10);return {page,total:49,rows:all.slice((page-1)*5,page*5)};});}finally{busy=false;}};
+ const read=async n=>(await group([n]))[0];assert.deepEqual((await P(read,2,9,x=>x)).rows,all.slice(9,18));
+ batches.length=0;assert.deepEqual((await P(read,2,9,x=>x,null,group)).rows,all.slice(9,18));assert.deepEqual(batches,[[2],[3,4]]);
+});
+test('history and directory never overlap exclusive client calls; startup and service warm presentations remain scoped',()=>{
+ const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const history=s.slice(s.indexOf('    async #loadHistory('),s.indexOf('    #closeHistoryMenu(')),directory=s.slice(s.indexOf('    async #loadInitialDirectory('),s.indexOf('    async #loadMembers('));
+ assert.ok(history.includes('for(const k of order)'));assert.ok(history.includes('current();this.#historyPages.set(k,value)'));assert.doesNotMatch(history,/Promise\.all/);assert.doesNotMatch(directory,/Promise\.all/);
+ assert.ok(s.includes('this.#historyPages.has(this.#historyKind)'));assert.ok(s.includes('this.#scheduleLandingCatalog()'));assert.ok(s.includes('cached?.account===account&&cached.org===org'));assert.ok(s.includes('performance.now()-cached.at<=12000'));
+ assert.ok(s.includes('this.#materializeProfessionalAhead(key,w,ctx,values)'));assert.ok(s.includes('this.#workspace!==w||!this.#servicePaneCurrent()'));assert.ok(s.includes("this.#rememberServicePane(key,{scope,days,feed"));
 });
