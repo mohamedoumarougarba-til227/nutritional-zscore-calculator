@@ -110,7 +110,16 @@ class WorkspaceApp {
     }
     date(value) { const date = new Date(value); return Number.isFinite(date.getTime()) ? DateUI.exportTimestamp(date,this.prefs.language,this.prefs?.timeZone,this.prefs?.dateFormat) : this.t('unknown'); }
     calendarDate(value) { try { ClinicalEngine.dateDays(value); return DateUI.detailedDate(value,this.prefs.language,this.prefs.dateFormat); } catch (_) { return this.t('unknown'); } }
-    number(value, digits = 2) { return value===null||value===undefined||value===''||!Number.isFinite(Number(value))?'—':Number(value).toLocaleString(this.prefs.language, { minimumFractionDigits: digits, maximumFractionDigits: digits }); }
+    // Only cache formatter metadata, never the values being formatted.
+    static numberFormats=new Map();
+    number(value, digits = 2) {
+        if(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))return '—';
+        const language=this.prefs.language,options={minimumFractionDigits:digits,maximumFractionDigits:digits};
+        if(!['fr','en','ar'].includes(language)||!Number.isInteger(digits)||digits<0||digits>6)return Number(value).toLocaleString(language,options);
+        const key=language+':'+digits,formats=WorkspaceApp.numberFormats;
+        if(!formats.has(key))formats.set(key,new Intl.NumberFormat(language,options));
+        return formats.get(key).format(Number(value));
+    }
     async init() {
         try {
             const paths=['data/interface-translations.json','data/who-manifest.json','data/who-official.json','data/who-2007-manifest.json','data/who-2007.json','data/who-additional-manifest.json','data/who-additional.json','data/cdc-growth-manifest.json','data/cdc-growth.json'];
