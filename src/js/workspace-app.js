@@ -1149,19 +1149,27 @@ class WorkspaceApp {
     }
     lotModels(){
         if(!this.engine?.older)return [LotAnalysis.build(this.state.batch,this.engine?.data.referenceVersion)];
-        const family=e=>e.result?.referenceFamily||ProfileUI.family(e.child);
-        return [['WHO2006',this.engine.data.referenceVersion],['WHO2007',this.engine.older.data.referenceVersion],...(this.engine.cdc?[['CDC2000',this.engine.cdc.data.referenceVersion]]:[]),['INTERGROWTH2015','INTERGROWTH2015-postnatal-gigs-fb58fe6596d4']].flatMap(([key,reference])=>{const entries=this.state.batch.filter(e=>family(e)===key);return entries.length?[LotAnalysis.build(entries,reference,{family:key,additionalReference:this.engine.additional?.data.referenceVersion})]:[];});
+        const families=[['WHO2006',this.engine.data.referenceVersion],['WHO2007',this.engine.older.data.referenceVersion],...(this.engine.cdc?[['CDC2000',this.engine.cdc.data.referenceVersion]]:[]),['INTERGROWTH2015','INTERGROWTH2015-postnatal-gigs-fb58fe6596d4']];
+        const groups=new Map(families.map(([key])=>[key,[]]));
+        for(const entry of this.state.batch)groups.get(entry.result?.referenceFamily||ProfileUI.family(entry.child))?.push(entry);
+        return families.flatMap(([key,reference])=>{const entries=groups.get(key);return entries.length?[LotAnalysis.build(entries,reference,{family:key,additionalReference:this.engine.additional?.data.referenceVersion})]:[];});
     }
     lotSummaryHTML(options={}){return this.lotModels().map(model=>LotAnalysis.html(model,this,options)).join('');}
     batchDisplayView(){
-        const query=this.historySearchKey(this.batchSearch||''),filter=this.batchFilter||'all',size=8;
+        const query=this.historySearchKey(this.batchSearch||''),filter=this.batchFilter||'all',size=8,batch=this.state.batch;
         const signalled=filter==='quality'?new Set(this.qualityReport().rows.filter(r=>r.codes.length).map(r=>r.index-1)):null;
-        const rows=this.state.batch.map((entry,index)=>({entry,index})).filter(({entry,index})=>{
-            const {child,result}=entry;
-            return (!query||this.historySearchKey([child.name,child.caseId,child.measurementDate].filter(Boolean).join(' ')).includes(query))&&(filter==='all'||(filter==='quality'?signalled.has(index):filter==='pending'?!result:filter==='unclassified'?!!result&&!result.nutrition?.category:result?.nutrition?.category===filter));
-        });
-        const total=rows.length,pages=Math.max(1,Math.ceil(total/size)),current=Math.min(pages-1,Math.max(0,this.batchPage||0)),start=current*size,shown=rows.slice(start,start+size);
-        return {total,pages,current,start,from:total?start+1:0,to:Math.min(total,start+size),entries:shown.map(r=>r.entry),indices:shown.map(r=>r.index)};
+        // The unfiltered table only needs its visible page. For filters, retain indices
+        // instead of allocating a wrapper for every clinical entry; reject categories first.
+        const matching=filter==='all'&&!query?null:[];
+        if(matching)for(let index=0;index<batch.length;index++){
+            const {child,result}=batch[index];
+            if(!(filter==='all'||(filter==='quality'?signalled.has(index):filter==='pending'?!result:filter==='unclassified'?!!result&&!result.nutrition?.category:result?.nutrition?.category===filter)))continue;
+            if(query&&!this.historySearchKey([child.name,child.caseId,child.measurementDate].filter(Boolean).join(' ')).includes(query))continue;
+            matching.push(index);
+        }
+        const total=matching?matching.length:batch.length,pages=Math.max(1,Math.ceil(total/size)),current=Math.min(pages-1,Math.max(0,this.batchPage||0)),start=current*size;
+        const indices=matching?matching.slice(start,start+size):Array.from({length:Math.max(0,Math.min(total,Math.trunc(start+size))-Math.trunc(start))},(_,i)=>Math.trunc(start)+i);
+        return {total,pages,current,start,from:total?start+1:0,to:Math.min(total,start+size),entries:indices.map(index=>batch[index]),indices};
     }
     batchUnit(key,child){
         const chosen=child&&this.batchUnitsByVisit?.get(child.visitId||child.id)?.[key];

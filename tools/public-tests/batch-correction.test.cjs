@@ -373,3 +373,45 @@ test('mobile profile and protocol rerenders preserve the clinical disclosure wit
   }
  }finally{if(oldDoc===undefined)delete global.document;else global.document=oldDoc;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;}
 });
+
+test('local batch pagination reads only the visible eight records and preserves original indices across combined filters',()=>{
+ const entries=Array.from({length:101},(_,i)=>({child:{id:'synthetic-'+i,name:['Élodie','علي','José'][i%3],caseId:'TEST-'+i,measurementDate:'2026-12-14'},result:i%5===0?null:{nutrition:i%7===0?{}:{category:i%2?'nutritionSevere':'nutritionNoCriteria'}}}));
+ let reads=0;const batch=new Proxy(entries,{get(target,key,receiver){if(/^\\d+$/.test(String(key)))reads++;return Reflect.get(target,key,receiver);}});
+ const app=Object.assign(Object.create(WorkspaceApp.prototype),{state:workspace(batch),prefs:{language:'fr'},translations,batchPage:3});
+ const unfiltered=app.batchDisplayView();assert.equal(reads,8);assert.equal(unfiltered.total,101);assert.deepEqual(unfiltered.indices,[24,25,26,27,28,29,30,31]);
+ const signs=new Set([1,5,25,78,100]);app.qualityReport=()=>({rows:entries.map((e,i)=>({index:i+1,codes:signs.has(i)?['synthetic']:[]}))});
+ for(const language of ['fr','en','ar'])for(const filter of ['all','quality','pending','unclassified','nutritionSevere','nutritionNoCriteria'])for(const query of ['','elodie','علي','no match'])for(const page of [0,1,99]){
+  Object.assign(app,{batchFilter:filter,batchSearch:query,batchPage:page});app.prefs.language=language;
+  const matches=entries.map((entry,index)=>({entry,index})).filter(({entry,index})=>{
+   const {child,result}=entry;
+   return (!query||app.historySearchKey([child.name,child.caseId,child.measurementDate].filter(Boolean).join(' ')).includes(app.historySearchKey(query)))&&(filter==='all'||(filter==='quality'?signs.has(index):filter==='pending'?!result:filter==='unclassified'?!!result&&!result.nutrition?.category:result?.nutrition?.category===filter));
+  });
+  const actual=app.batchDisplayView(),current=Math.min(page,Math.max(0,Math.ceil(matches.length/8)-1)),shown=matches.slice(current*8,(current+1)*8);
+  assert.equal(actual.total,matches.length);assert.equal(actual.current,current);assert.deepEqual(actual.indices,shown.map(r=>r.index));assert.deepEqual(actual.entries,shown.map(r=>r.entry));
+  actual.entries.forEach((entry,i)=>assert.equal(entry,entries[actual.indices[i]]));
+ }
+});
+
+test('lot grouping preserves reference order, entry identity, pending-family fallback and optional CDC',()=>{
+ const {GrowthProfile}=require('../../src/js/services/growth-profile.js'),old=global.LotAnalysis;
+ const base=engine.calculate(input()),entries=['INTERGROWTH2015','WHO2007','CDC2000','WHO2006','WHO2007'].map((family,i)=>({child:{...base.child,caseId:'S-'+i},result:{referenceFamily:family}}));entries.push({child:base.child,result:null});
+ const pendingFamily=GrowthProfile.family(base.child);
+ global.LotAnalysis={build:(rows,reference,options)=>({rows,reference,options})};
+ try{
+  for(const cdc of [false,true]){
+   const fake={data:{referenceVersion:'w6'},older:{data:{referenceVersion:'w7'}},additional:{data:{referenceVersion:'extra'}},...(cdc?{cdc:{data:{referenceVersion:'cdc'}}}:{})};
+   const app=Object.assign(Object.create(WorkspaceApp.prototype),{state:workspace(entries),engine:fake});
+   const families=[['WHO2006','w6'],['WHO2007','w7'],...(cdc?[['CDC2000','cdc']]:[]),['INTERGROWTH2015','INTERGROWTH2015-postnatal-gigs-fb58fe6596d4']];
+   const expected=families.flatMap(([family,reference])=>{const rows=entries.filter(e=>(e.result?.referenceFamily||pendingFamily)===family);return rows.length?[{rows,reference,options:{family,additionalReference:'extra'}}]:[];});
+   const actual=app.lotModels();assert.deepEqual(actual,expected);actual.forEach((model,i)=>model.rows.forEach((row,j)=>assert.equal(row,expected[i].rows[j])));
+  }
+ }finally{if(old===undefined)delete global.LotAnalysis;else global.LotAnalysis=old;}
+});
+
+test('history summary retains exact order, deduplication, search text and origin for mixed local versions',()=>{
+ const w={mode:'batch',draft:{name:'Élodie',caseId:'D'},batchDraft:{caseId:'B'},batch:[{child:{id:'a',name:'علي',caseId:'S'},result:{}},{child:{id:'a',name:'José',caseId:'S'},result:null},{child:{id:'b',name:'',caseId:''},result:{}}],single:{child:{id:'c',name:'Ana',caseId:'T'},result:{}}};
+ const origin={kind:'journal',order:7},session={id:'test',createdAt:'2026-12-14',metadata:{kind:'workspace-v2',reason:'automatic',workspace:w}},before=JSON.stringify(session);
+ const actual=HistoryManager.summary(session,origin),entries=[...w.batch,w.single],people=[w.draft,w.batchDraft,...entries.map(e=>e.child)];
+ const searchText=(' '+people.map(c=>(c?.name||'')+' '+(c?.caseId||'')).join(' ')+' '+session.createdAt).toLocaleLowerCase();
+ assert.deepEqual(actual.summary,{mode:'batch',records:4,calculated:3,count:3,caseIds:['S','T'],searchText});assert.equal(actual.name,'Élodie');assert.equal(actual.origin,origin);assert.equal(JSON.stringify(session),before);
+});
