@@ -376,7 +376,7 @@ test('mobile profile and protocol rerenders preserve the clinical disclosure wit
 
 test('local batch pagination reads only the visible eight records and preserves original indices across combined filters',()=>{
  const entries=Array.from({length:101},(_,i)=>({child:{id:'synthetic-'+i,name:['Élodie','علي','José'][i%3],caseId:'TEST-'+i,measurementDate:'2026-12-14'},result:i%5===0?null:{nutrition:i%7===0?{}:{category:i%2?'nutritionSevere':'nutritionNoCriteria'}}}));
- let reads=0;const batch=new Proxy(entries,{get(target,key,receiver){if(/^\\d+$/.test(String(key)))reads++;return Reflect.get(target,key,receiver);}});
+ let reads=0;const batch=new Proxy(entries,{get(target,key,receiver){if(/^[0-9]+$/.test(String(key)))reads++;return Reflect.get(target,key,receiver);}});
  const app=Object.assign(Object.create(WorkspaceApp.prototype),{state:workspace(batch),prefs:{language:'fr'},translations,batchPage:3});
  const unfiltered=app.batchDisplayView();assert.equal(reads,8);assert.equal(unfiltered.total,101);assert.deepEqual(unfiltered.indices,[24,25,26,27,28,29,30,31]);
  const signs=new Set([1,5,25,78,100]);app.qualityReport=()=>({rows:entries.map((e,i)=>({index:i+1,codes:signs.has(i)?['synthetic']:[]}))});
