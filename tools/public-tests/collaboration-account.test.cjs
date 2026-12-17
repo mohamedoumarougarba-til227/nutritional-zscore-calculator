@@ -1211,10 +1211,10 @@ test('early verified startup overlaps local storage and backup options precede r
  const backup=s.slice(s.indexOf('    async #openBackup('),s.indexOf('    #stopAutomaticBackup('));assert.ok(backup.indexOf('SegmentedPublicationJournal.run')<backup.indexOf('if(this.#busy&&!this.#updateProfessionalPane())'));assert.ok(backup.indexOf('if(this.#busy&&!this.#updateProfessionalPane())')<backup.indexOf('await this.#loadReceiptPresentation()'));assert.ok(backup.includes('!b.v2Journal&&!b.v2JournalUnavailable'));
 });
 
-test('history prepares every missing category before exposing a completed first navigation and batches physical tails under the RPC gate',()=>{
+test('history selects the visible category before deferring other categories and batches physical tails under the RPC gate',()=>{
  const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
  const select=s.slice(s.indexOf('    async #selectOrgPane('),s.indexOf('    async #mutate(')),history=s.slice(s.indexOf('    async #loadHistory('),s.indexOf('    #closeHistoryMenu('));
- assert.ok(select.includes("if(key==='history'&&!this.#paneLoaded(key))await this.#loadHistory(org);"));
+ assert.ok(select.includes("if(key==='history'&&!this.#paneLoaded(key))await this.#loadHistory(org,this.#historyKind);"));
  assert.ok(history.includes("needed.map(k=>['collab_organization_history_page',{target_org:org.id,history_kind:k,requested_page:2}])"));
  assert.ok(history.includes('const value=tails.has(k)?await readAdminDisplayPage'));
  assert.ok(history.includes('current();this.#historyPages.set(k,value)'));
@@ -1285,7 +1285,7 @@ test('service pagination retains a matching speculative request and existing row
 
 test('selected member editor prepares only revision-scoped assignment pages and retains the matching read on navigation',()=>{
  const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
- const b=s.slice(s.indexOf('    #assignmentReadRequest('),s.indexOf('    #updateMemberDraft('));assert.ok(b.includes('this.#memberEditorCurrent(target)'));assert.ok(b.includes('canManageServiceAssignments('));assert.ok(b.includes('target.member.id,target.member.revision,page'));assert.ok(b.includes('safeIntegratedAssignmentRows(rows,target.member.revision)'));assert.ok(b.includes('this.#client.rpcReadGroup([[name,args]],{signal})'));assert.ok(b.includes('target.batchPages.has(page)'));assert.ok(b.includes('body.isConnected'));assert.ok(b.includes('navigationRequest:this.#assignmentReadRequest(target,page)'));assert.ok(s.includes('if(canAssign)this.#scheduleAssignmentAhead(target,body)'));
+ const b=s.slice(s.indexOf('    #assignmentReadRequest('),s.indexOf('    #updateMemberDraft('));assert.ok(b.includes('this.#memberEditorCurrent(target)'));assert.ok(b.includes('canManageServiceAssignments('));assert.ok(b.includes('target.member.id,target.member.revision,page'));assert.ok(b.includes('safeIntegratedAssignmentRows(rows,target.member.revision)'));assert.ok(b.includes('this.#client.rpcReadGroup([[name,args]],{signal,leaseOnly:true})'));assert.ok(b.includes('target.batchPages.has(page)'));assert.ok(b.includes('body.isConnected'));assert.ok(b.includes('navigationRequest:this.#assignmentReadRequest(target,page)'));assert.ok(s.includes('if(canAssign)this.#scheduleAssignmentAhead(target,body)'));
 });
 test('unified MFA cancellation withdraws the secret immediately and restores setup on failed cleanup while the exclusive gate remains held',()=>{
  const fs=require('node:fs'),path=require('node:path'),s=fs.readFileSync(path.join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');const b=s.slice(s.indexOf('    #cancelAccountEnrollment('),s.indexOf('    #paintAccountIdentity('));
@@ -1369,3 +1369,15 @@ test('a fresh filtered member directory probes one physical page and fetches onl
 
 test('paged service selectors use the shared foreground gate and update only their own form surface',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),p=s.slice(s.indexOf('    #pagedServicePicker('),s.indexOf('    #memberSection('));assert.ok(p.includes('await this.#run(async()=>'));assert.ok(p.includes('await this.#readNavigation(request)'));assert.ok(p.includes('localSurface:()=>current()&&field.isConnected'));assert.ok(p.includes('this.#org===org'));assert.ok(p.includes('this.#client.state.accountId===account'));assert.ok(p.includes('this.#warmNavigation(this.#catalogPageRequest(org,page.page+delta))'));assert.ok(p.includes('dataset.pickerDirection'));assert.doesNotMatch(p,/this\.#client\.rpc\(/);assert.ok(s.includes('localSurface&&!this.#message&&localSurface()'));});
 test('member activity anticipates catalog metadata while transfer detail closes without rebuilding the list',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8'),m=s.slice(s.indexOf('    #memberActivityView('),s.indexOf('    #organizationActivityRequest(')),v=s.slice(s.indexOf('    #transferInboxView('),s.indexOf('    async #openTransferPreview('));assert.equal(m.split('ADMIN_PAGE_SIZE,false,p=>this.#catalogPageRequest(org,p)').length,3);assert.ok(v.includes('box.detail=null;this.#hideInfo();dialog.close();dialog.remove()'));assert.ok(v.includes('this.#transferInbox!==box||box.detail?.row!==row'));assert.ok(v.includes('focus({preventScroll:true})'));});
+
+
+test('background navigation is lease-only and secondary histories wait for the visible category',()=>{
+ const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');
+ const warm=s.slice(s.indexOf('    #scheduleWarm(){'),s.indexOf('    #paneLoaded(')),ahead=s.slice(s.indexOf('    #warmNavigation('),s.indexOf('    async #warmScheduledNavigation('));
+ assert.ok(warm.includes("if(!this.#client.canReadAhead)return;"));
+ assert.ok(warm.includes("!this.#warmSteps.has('history')&&this.#orgPane==='history'&&this.#historyPages.has(this.#historyKind)"));
+ assert.ok(warm.includes("(this.#orgPane!=='history'||!this.#historyPages.has(this.#historyKind)))return;"));
+ assert.ok(ahead.includes('!this.#client.canReadAhead'));
+ assert.ok(s.includes('rpcReadGroup(pages.map(n=>requestAt(n).rpc),{signal,leaseOnly:!!signal})'));
+ assert.ok(s.includes('read:signal=>this.#client.rpcReadGroup(reads,{signal,leaseOnly:!!signal})'));
+});

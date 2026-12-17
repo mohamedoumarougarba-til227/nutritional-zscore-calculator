@@ -1283,11 +1283,19 @@ class CollaborationClient {
             return session.access_token;
         }catch(_){return null;}
     }
-    async #readIdentity(forceFresh=false){
+    // Scheduling hint only: the bearer and server authorization are still
+    // checked by the exclusive read gate. Background work never renews the lease.
+    get canReadAhead(){
+        const lease=this.#readVerification,now=this.#readClock();
+        return !!(this.#reuseVerifiedReads&&lease&&lease.sdk===this.#sdk&&lease.state===this.#state&&this.#state.phase==='ready'&&now>=lease.at&&now-lease.at<VERIFIED_READ_WINDOW_MS);
+    }
+    async #readIdentity(forceFresh=false,leaseOnly=false){
+        if(leaseOnly&&!this.canReadAhead)throw fail('speculation_deferred');
         const before=await this.#readBinding(),lease=this.#readVerification,now=this.#readClock();
         if(!forceFresh&&before&&lease&&lease.sdk===this.#sdk&&lease.state===this.#state&&lease.token===before&&this.#state.phase==='ready'&&now>=lease.at&&now-lease.at<VERIFIED_READ_WINDOW_MS)return {state:this.#state,binding:before};
+        if(leaseOnly)throw fail('speculation_deferred');
         this.#readVerification=null;
-        const state=await this.#inspect(),after=await this.#readBinding();
+        const state=await this.#inspect({freshReadFactors:!!before&&!forceFresh}),after=await this.#readBinding();
         if(before&&before!==after)throw fail('unverified_session');
         if(before&&after&&state.phase==='ready'){this.#readVerification={sdk:this.#sdk,state,token:after,at:this.#readClock()};return {state,binding:after};}
         return {state,binding:null};
@@ -1307,7 +1315,7 @@ class CollaborationClient {
         return all.some(f=>f?.status==='verified');
     }
     async #timed(label,fn){const start=globalThis.ZScorePerformanceAudit===true?performance.now():null;try{return await fn();}finally{if(start!==null)try{console.debug('[ZScore perf]',label,Math.round(performance.now()-start));}catch(_){}}}
-    async #inspect(){
+    async #inspect({freshReadFactors=false}={}){
         this.#readVerification=null;
         const sdk=this.#client();
         try{
@@ -1316,7 +1324,14 @@ class CollaborationClient {
             assert(!this.#state.accountId||this.#state.accountId===user.id,'unverified_session');
             const aal=await this.#timed('auth.assurance',()=>this.#authResult(sdk.auth.mfa.getAuthenticatorAssuranceLevel()));
             assert(['aal1','aal2'].includes(aal?.currentLevel),'unverified_session');
-            const needsFactor=aal.currentLevel==='aal1'&&await this.#timed('auth.factors',()=>this.#hasVerifiedFactor(sdk));
+            // In the pinned SDK 2.120.0 listFactors() calls getUser() again
+            // and classifies user.factors. Only an eligible bearer-bound read
+            // can use that same freshly authenticated, well-formed factor list.
+            // Missing/malformed data, mixed groups, writes and MFA flows keep
+            // the existing independent factor query. The read gate checks the
+            // bearer again and every authorized RPC still enforces session_ok.
+            const factors=freshReadFactors&&Array.isArray(user.factors)&&user.factors.every(f=>f&&['verified','unverified'].includes(f.status))?user.factors:null;
+            const needsFactor=aal.currentLevel==='aal1'&&(factors!==null?factors.some(f=>f.status==='verified'):await this.#timed('auth.factors',()=>this.#hasVerifiedFactor(sdk)));
             this.#accountEmail=emailValue(user.email)?user.email:null;
             const pending=typeof user.new_email==='string'&&user.new_email!==''?user.new_email:null;
             this.#emailSnapshot=this.#accountEmail&&(pending===null||emailValue(pending))?Object.freeze({accountId:user.id,current:this.#accountEmail,pending}):null;
@@ -1554,16 +1569,17 @@ class CollaborationClient {
             finally{this.#clearSavedSession();this.#discard({reuseConfirmed:confirmed});}
         });
     }
-    async rpcReadGroup(reads,{signal}={}){
+    async rpcReadGroup(reads,{signal,leaseOnly=false}={}){
         // Only dashboard metadata, scoped event aggregates and revision-checked member assignment settings, never patient records, backup or writes. Shared bounded identity verification for explicitly eligible reads.
         // Each RPC still independently enforces session, role and organization authorization in PostgreSQL.
         const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page','collab_member_management_page','collab_member_edit_assignment_page_v2','collab_list_ownership_offers','collab_organization_management_overview','collab_my_display_name','collab_service_activity','collab_service_activity_detail','collab_service_notification_page','collab_service_notification_range','collab_list_shared_lots','collab_service_workspace_context']);
         assert(Array.isArray(reads)&&reads.length>0&&reads.length<=3&&reads.every(r=>Array.isArray(r)&&r.length===2&&allowed.has(r[0])),'unsupported_operation');
         const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]),share=this.#reuseVerifiedReads,reuse=share&&requests.every(([name])=>verifiedReadNames.has(name));
+        assert(!leaseOnly||(signal&&reuse),'unsupported_operation');
         return this.#exclusive(async()=>{
             signal?.throwIfAborted();
             assert(this.#state.phase==='ready','mfa_required');
-            const account=this.#state.accountId,{state,binding}=share?await this.#readIdentity(!reuse):{state:await this.#inspect(),binding:null};
+            const account=this.#state.accountId,{state,binding}=share?await this.#readIdentity(!reuse,leaseOnly):{state:await this.#inspect(),binding:null};
             assert(state.accountId===account&&state.phase==='ready','mfa_required');
             signal?.throwIfAborted();
             const sdk=this.#client();

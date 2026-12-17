@@ -1092,3 +1092,43 @@ test('mixed startup group remains freshly verified and seeds subsequent eligible
 
 
 test('selected service metadata grouping includes its independently authorized workspace context, not clinical records',async()=>{const {client,calls}=fixture({aal:'aal2'});await client.signIn('test@example.invalid','test-password');const params={target_org:id,target_service:factor};assert.deepEqual(await client.rpcReadGroup([['collab_service_workspace_context',params],['collab_list_shared_lots',{...params,after_id:null,page_size:25}]]),[{success:true},{success:true}]);await assert.rejects(client.rpcReadGroup([['collab_list_shared_contributions',{}]]),{code:'unsupported_operation'});assert.equal(calls.filter(c=>c[0]==='rpc').length,2);});
+
+
+test('speculative eligible reads never start a new Auth inspection or extend the verified lease',async()=>{
+ let now=0,token='synthetic-one',users=0,factors=0,requests=0;
+ const {client,sdk}=fixture({aal:'aal1',reuseVerifiedReads:true,readClock:()=>now});
+ const getUser=sdk.auth.getUser;sdk.auth.getUser=async()=>{users++;return getUser();};
+ sdk.auth.mfa.listFactors=async()=>{factors++;return ok({all:[]});};
+ sdk.auth.getSession=async()=>ok({session:{user:{id},access_token:token,expires_at:Math.floor(Date.now()/1000)+3600}});
+ sdk.rpc=()=>{requests++;const response=Promise.resolve(ok(true));response.abortSignal=()=>response;return response;};
+ const signal=new AbortController().signal,reads=[['collab_list_my_organizations',{after_id:null,page_size:25}]];
+ await client.signIn('test@example.invalid','test-password');assert.equal(client.canReadAhead,false);
+ await assert.rejects(client.rpcReadGroup(reads,{signal,leaseOnly:true}),{code:'speculation_deferred'});assert.deepEqual([users,factors,requests],[1,1,0]);
+ await client.rpcReadGroup(reads);assert.deepEqual([users,factors,requests],[2,2,1]);assert.equal(client.canReadAhead,true);now=14999;
+ await client.rpcReadGroup(reads,{signal,leaseOnly:true});assert.deepEqual([users,factors,requests],[2,2,2]);now=15000;assert.equal(client.canReadAhead,false);
+ await assert.rejects(client.rpcReadGroup(reads,{signal,leaseOnly:true}),{code:'speculation_deferred'});assert.deepEqual([users,factors,requests],[2,2,2]);
+ await client.rpcReadGroup(reads);assert.deepEqual([users,factors,requests],[3,3,3]);token='synthetic-two';
+ await assert.rejects(client.rpcReadGroup(reads,{signal,leaseOnly:true}),{code:'speculation_deferred'});assert.deepEqual([users,factors,requests],[3,3,3]);
+ await client.rpcReadGroup(reads);assert.deepEqual([users,factors,requests],[4,4,4]);
+ await assert.rejects(client.rpcReadGroup([['collab_platform_is_admin',{}]],{signal,leaseOnly:true}),{code:'unsupported_operation'});assert.deepEqual([users,factors,requests],[4,4,4]);
+ const pending=new AbortController();pending.abort();await assert.rejects(client.rpcReadGroup(reads,{signal:pending.signal,leaseOnly:true}),{name:'AbortError'});assert.deepEqual([users,factors,requests],[4,4,4]);assert.equal(client.state.phase,'ready');
+});
+
+test('fresh bearer-bound eligible reads reuse the authenticated factor list, never mixed or sensitive checks',async()=>{
+ let now=0,users=0,factorReads=0,requests=0,factors=[],token='synthetic-token',rotate=false;
+ const {client,sdk}=fixture({aal:'aal1',reuseVerifiedReads:true,readClock:()=>now});
+ sdk.auth.getUser=async()=>{users++;if(rotate)token='synthetic-rotated';return ok({user:{id,email_confirmed_at:'now',is_anonymous:false,...(factors===undefined?{}:{factors})}});};
+ sdk.auth.mfa.listFactors=async()=>{factorReads++;return ok({all:[]});};
+ sdk.auth.getSession=async()=>ok({session:{user:{id},access_token:token,expires_at:Math.floor(Date.now()/1000)+3600}});
+ sdk.rpc=async()=>{requests++;return ok(true);};
+ const reads=[['collab_list_my_organizations',{after_id:null,page_size:25}]];
+ await client.signIn('test@example.invalid','test-password');assert.deepEqual([users,factorReads,requests],[1,1,0]);
+ await client.rpcReadGroup(reads);assert.deepEqual([users,factorReads,requests],[2,1,1]);
+ now=15000;factors=[{id:factor,status:'unverified'}];await client.rpcReadGroup(reads);assert.deepEqual([users,factorReads,requests],[3,1,2]);
+ now=30000;factors=undefined;await client.rpcReadGroup(reads);assert.deepEqual([users,factorReads,requests],[4,2,3]);
+ now=45000;factors=[{status:'unknown'}];await client.rpcReadGroup(reads);assert.deepEqual([users,factorReads,requests],[5,3,4]);
+ factors=[];await client.rpcReadGroup([['collab_platform_is_admin',{}],...reads]);assert.deepEqual([users,factorReads,requests],[6,4,6]);
+ await client.rpc('collab_platform_is_admin');assert.deepEqual([users,factorReads,requests],[7,5,7]);
+ rotate=true;await assert.rejects(client.rpcReadGroup(reads),{code:'unverified_session'});assert.equal(requests,7);rotate=false;
+ factors=[{id:factor,status:'verified'}];await assert.rejects(client.rpcReadGroup(reads),{code:'mfa_required'});assert.equal(requests,7);assert.equal(client.state.phase,'mfa_required');
+});
