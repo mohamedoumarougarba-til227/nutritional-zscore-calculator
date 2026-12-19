@@ -1223,6 +1223,18 @@ class DurableClinicalQueue {
 // Read-only endpoints whose deployed SQL enforces session_ok(true) and scope.
 const verifiedReadNames=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page','collab_member_management_page','collab_list_ownership_offers','collab_organization_management_overview','collab_my_display_name','collab_service_activity','collab_service_activity_detail','collab_service_notification_page','collab_service_notification_range','collab_list_shared_lots','collab_service_workspace_context','collab_member_edit_assignment_page_v2']);
 const VERIFIED_READ_WINDOW_MS=15000;
+// Abandon only an explicitly lease-only read. The SDK may settle later even
+// after abortSignal(); its result is never consumed and cannot modify client
+// state. Auth inspections, mutations and uncertain receipts cannot use this.
+function abortableSpeculativeRead(work,signal){
+    if(!signal)return work();
+    signal.throwIfAborted();
+    return new Promise((resolve,reject)=>{
+        const abort=()=>reject(signal.reason);
+        signal.addEventListener('abort',abort,{once:true});
+        Promise.resolve().then(()=>{signal.throwIfAborted();return work();}).then(resolve,reject).finally(()=>signal.removeEventListener('abort',abort));
+    });
+}
 class CollaborationClient {
     #factory;#key;#sdk=null;#state=Object.freeze({phase:'signed_out',accountId:null,aal:null});#busy=false;#recovery=false;#enrollment=null;#accountEmail=null;#emailSnapshot=null;#storage=null;#authStore=null;#idleSdk=null;#idleStore=null;#readVerification=null;#reuseVerifiedReads;#readClock;
     constructor({createClient,publishableKey,authStorage=null,reuseVerifiedReads=false,readClock=()=>performance.now()}={}){
@@ -1289,9 +1301,9 @@ class CollaborationClient {
         const lease=this.#readVerification,now=this.#readClock();
         return !!(this.#reuseVerifiedReads&&lease&&lease.sdk===this.#sdk&&lease.state===this.#state&&this.#state.phase==='ready'&&now>=lease.at&&now-lease.at<VERIFIED_READ_WINDOW_MS);
     }
-    async #readIdentity(forceFresh=false,leaseOnly=false){
+    async #readIdentity(forceFresh=false,leaseOnly=false,signal=null){
         if(leaseOnly&&!this.canReadAhead)throw fail('speculation_deferred');
-        const before=await this.#readBinding(),lease=this.#readVerification,now=this.#readClock();
+        const before=await abortableSpeculativeRead(()=>this.#readBinding(),leaseOnly?signal:null),lease=this.#readVerification,now=this.#readClock();
         if(!forceFresh&&before&&lease&&lease.sdk===this.#sdk&&lease.state===this.#state&&lease.token===before&&this.#state.phase==='ready'&&now>=lease.at&&now-lease.at<VERIFIED_READ_WINDOW_MS)return {state:this.#state,binding:before};
         if(leaseOnly)throw fail('speculation_deferred');
         this.#readVerification=null;
@@ -1572,18 +1584,23 @@ class CollaborationClient {
     async rpcReadGroup(reads,{signal,leaseOnly=false}={}){
         // Only dashboard metadata, scoped event aggregates and revision-checked member assignment settings, never patient records, backup or writes. Shared bounded identity verification for explicitly eligible reads.
         // Each RPC still independently enforces session, role and organization authorization in PostgreSQL.
-        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page','collab_member_management_page','collab_member_edit_assignment_page_v2','collab_list_ownership_offers','collab_organization_management_overview','collab_my_display_name','collab_service_activity','collab_service_activity_detail','collab_service_notification_page','collab_service_notification_range','collab_list_shared_lots','collab_service_workspace_context']);
+        const allowed=new Set(['collab_list_my_organizations','collab_list_my_services','collab_service_catalog','collab_service_catalog_page','collab_my_quota_summary','collab_platform_is_admin','collab_my_pending_invitation_count','collab_my_pending_invitation_details','collab_invitation_numbered_page','collab_invitation_recent_history_page','collab_organization_history_page','collab_member_management_page','collab_member_edit_assignment_page_v2','collab_list_ownership_offers','collab_organization_management_overview','collab_my_display_name','collab_service_activity','collab_service_activity_detail','collab_service_notification_page','collab_service_notification_range','collab_list_shared_lots','collab_service_workspace_context','collab_service_restore_receipts']);
         assert(Array.isArray(reads)&&reads.length>0&&reads.length<=3&&reads.every(r=>Array.isArray(r)&&r.length===2&&allowed.has(r[0])),'unsupported_operation');
         const requests=reads.map(([name,args])=>[name,validatedRpc(name,args)]),share=this.#reuseVerifiedReads,reuse=share&&requests.every(([name])=>verifiedReadNames.has(name));
         assert(!leaseOnly||(signal&&reuse),'unsupported_operation');
+        const receipt=requests.find(([name])=>name==='collab_service_restore_receipts');
+        if(receipt){
+            const context=requests.find(([name])=>name==='collab_service_workspace_context');
+            assert(!signal&&!leaseOnly&&requests.length===2&&context&&receipt[1].target_request===null&&receipt[1].target_org===context[1].target_org&&receipt[1].target_service===context[1].target_service,'unsupported_operation');
+        }
         return this.#exclusive(async()=>{
             signal?.throwIfAborted();
             assert(this.#state.phase==='ready','mfa_required');
-            const account=this.#state.accountId,{state,binding}=share?await this.#readIdentity(!reuse,leaseOnly):{state:await this.#inspect(),binding:null};
+            const account=this.#state.accountId,{state,binding}=share?await this.#readIdentity(!reuse,leaseOnly,signal):{state:await this.#inspect(),binding:null};
             assert(state.accountId===account&&state.phase==='ready','mfa_required');
             signal?.throwIfAborted();
             const sdk=this.#client();
-            const results=await Promise.allSettled(requests.map(async([name,payload])=>{
+            const results=await abortableSpeculativeRead(()=>Promise.allSettled(requests.map(async([name,payload])=>{
                 let result;
                 try{
                     result=await this.#timed('rpc.'+name,()=>{
@@ -1593,10 +1610,11 @@ class CollaborationClient {
                 }catch{signal?.throwIfAborted();throw fail('request_failed');}
                 if(result?.error)throw rpcError(result.error);
                 assert(result&&Object.hasOwn(result,'data'),'request_failed');return result.data;
-            }));
+            })),leaseOnly?signal:null);
             signal?.throwIfAborted();
             const rejected=results.find(r=>r.status==='rejected');if(rejected)throw rejected.reason;
-            await this.#confirmReadBinding(binding);
+            await abortableSpeculativeRead(()=>this.#confirmReadBinding(binding),leaseOnly?signal:null);
+            signal?.throwIfAborted();
             assert(this.#state.accountId===account&&this.#state.phase==='ready','mfa_required');
             // A mixed read group still requires fresh identity. Its successful verification seeds subsequent eligible reads.
             return results.map(r=>r.value);

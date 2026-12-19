@@ -1132,3 +1132,45 @@ test('fresh bearer-bound eligible reads reuse the authenticated factor list, nev
  rotate=true;await assert.rejects(client.rpcReadGroup(reads),{code:'unverified_session'});assert.equal(requests,7);rotate=false;
  factors=[{id:factor,status:'verified'}];await assert.rejects(client.rpcReadGroup(reads),{code:'mfa_required'});assert.equal(requests,7);assert.equal(client.state.phase,'mfa_required');
 });
+
+test('R0.178 abandoned lease-only transport cannot block foreground or publish a late result',async()=>{
+ const {client,sdk}=fixture({aal:'aal2',reuseVerifiedReads:true});
+ let users=0,started,finish;
+ const original=sdk.auth.getUser;sdk.auth.getUser=async()=>{users++;return original();};
+ sdk.auth.getSession=async()=>ok({session:{user:{id},access_token:'synthetic',expires_at:Math.floor(Date.now()/1000)+3600}});
+ await client.signIn('test@example.invalid','test-password');
+ const reads=[['collab_list_my_organizations',{after_id:null,page_size:25}]];
+ await client.rpcReadGroup(reads);assert.equal(client.canReadAhead,true);
+ const entered=new Promise(resolve=>{started=resolve;});
+ const slow=new Promise(resolve=>{finish=resolve;});slow.abortSignal=()=>{started();return slow;};
+ sdk.rpc=()=>slow;
+ const controller=new AbortController(),abandoned=client.rpcReadGroup(reads,{signal:controller.signal,leaseOnly:true}),observed=assert.rejects(abandoned,{name:'AbortError'});
+ await entered;controller.abort();await observed;
+ sdk.rpc=async()=>ok('foreground');assert.equal(await client.rpc('collab_platform_is_admin'),'foreground');
+ assert.equal(users,3);finish(ok('late'));await slow;assert.equal(client.state.phase,'ready');
+});
+test('R0.178 cancellation during lease-only bearer check dispatches no background RPC',async()=>{
+ const {client,sdk,calls}=fixture({aal:'aal2',reuseVerifiedReads:true});
+ const session=()=>ok({session:{user:{id},access_token:'synthetic',expires_at:Math.floor(Date.now()/1000)+3600}});
+ sdk.auth.getSession=async()=>session();await client.signIn('test@example.invalid','test-password');
+ const reads=[['collab_list_my_organizations',{after_id:null,page_size:25}]];await client.rpcReadGroup(reads);
+ let start,finish;const entered=new Promise(r=>{start=r;});sdk.auth.getSession=()=>{start();return new Promise(r=>{finish=r;});};
+ const c=new AbortController(),pending=client.rpcReadGroup(reads,{signal:c.signal,leaseOnly:true}),observed=assert.rejects(pending,{name:'AbortError'});await entered;c.abort();await observed;
+ sdk.auth.getSession=async()=>session();assert.deepEqual(await client.rpc('collab_platform_is_admin'),{success:true});
+ finish(session());await new Promise(r=>setImmediate(r));
+ assert.deepEqual(calls.filter(c=>c[0]==='rpc').map(c=>c[1]),['collab_list_my_organizations','collab_platform_is_admin']);
+});
+test('R0.178 grouped ordinary restore receipts require fresh identity and the exact context, never the lease or uncertain lookup',async()=>{
+ const {client,sdk,calls}=fixture({aal:'aal2',reuseVerifiedReads:true});let users=0;
+ const original=sdk.auth.getUser;sdk.auth.getUser=async()=>{users++;return original();};
+ sdk.auth.getSession=async()=>ok({session:{user:{id},access_token:'synthetic',expires_at:Math.floor(Date.now()/1000)+3600}});
+ await client.signIn('test@example.invalid','test-password');
+ const params={target_org:factor,target_service:challenge},p={...params,target_request:null,after_request:null,page_size:20},ctx=['collab_service_workspace_context',params],receipt=['collab_service_restore_receipts',p];
+ await client.rpcReadGroup([ctx]);assert.equal(users,2);
+ await client.rpcReadGroup([ctx,receipt]);assert.equal(users,3);
+ await assert.rejects(client.rpcReadGroup([receipt]),{code:'unsupported_operation'});
+ await assert.rejects(client.rpcReadGroup([ctx,['collab_service_restore_receipts',{...p,target_request:id}]]),{code:'unsupported_operation'});
+ await assert.rejects(client.rpcReadGroup([ctx,['collab_service_restore_receipts',{...p,target_service:id}]]),{code:'unsupported_operation'});
+ await assert.rejects(client.rpcReadGroup([ctx,receipt],{signal:new AbortController().signal}),{code:'unsupported_operation'});
+ assert.equal(users,3);assert.equal(calls.filter(c=>c[0]==='rpc').length,3);
+});
