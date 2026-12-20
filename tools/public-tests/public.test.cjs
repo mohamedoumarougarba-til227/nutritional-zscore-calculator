@@ -980,3 +980,24 @@ test('R0.139 local history reads coalesce only while pending in the same history
 test('R0.139 loading shapes are distinct and never advertise synthetic clinical values',()=>{const app=Object.assign(Object.create(WorkspaceApp.prototype),{translations,prefs:{language:'fr'}});assert.match(app.loadingSkeletonHTML('table'),/zs-skeleton-table-local/);assert.match(app.loadingSkeletonHTML('chart'),/zs-skeleton-chart/);assert.match(app.loadingSkeletonHTML(),/zs-skeleton-lines/);});
 
 test('Fenton visit picker is informative only and cannot enter calculations or preferences',()=>{const {GrowthProfile}=require('../../src/js/services/growth-profile.js'),a=Object.assign(Object.create(WorkspaceApp.prototype),{activeChoice:{selectId:'single-growthProfile'},prefs:{growthProfile:'who'},state:{draft:{growthProfile:'who'},batchDraft:{growthProfile:'intergrowth'}},closeChoice(focus){assert.equal(focus,true);this.closed=true;},toast(key){this.notice=key;}});const before=JSON.stringify(a.state);a.chooseValue('fenton-unavailable');assert.equal(a.notice,'fentonNotActivated');assert.equal(a.closed,true);assert.equal(JSON.stringify(a.state),before);assert.equal(a.prefs.growthProfile,'who');a.activeChoice={selectId:'batch-growthProfile'};a.chooseValue('fenton-unavailable');assert.equal(JSON.stringify(a.state),before);assert.throws(()=>GrowthProfile.read({growthProfile:'fenton'}),/growthProfileInvalid/);assert.throws(()=>GrowthProfile.read({growthProfile:'fenton-unavailable'}),/growthProfileInvalid/);const text=fs.readFileSync(path.join(__dirname,'../../src/js/workspace-app.js'),'utf8');assert.ok(text.includes("options.push({value:'fenton-unavailable'"));const translations=json('src/data/interface-translations.json');for(const lang of ['fr','en','ar'])assert.ok(translations[lang].fentonNotActivated&&translations[lang].profileFentonUnavailable);});
+
+test('bounded numeric formatting preserves FR EN AR output, fallback precision and invalid values',()=>{
+    const app=Object.create(WorkspaceApp.prototype);
+    for(const language of ['fr','en','ar','en-US'])for(const digits of [0,1,2,3,4,5,6,7]){
+        app.prefs={language};
+        const options={minimumFractionDigits:digits,maximumFractionDigits:digits};
+        for(const value of [0,-0,0.005,-0.005,1234.5678,-99999.9999,1e20,1e-9,Number.MAX_SAFE_INTEGER,NaN,Infinity,-Infinity,null,undefined,'','42.125','bad',false,true]){
+            const expected=value===null||value===undefined||value===''||!Number.isFinite(Number(value))?'—':Number(value).toLocaleString(language,options);
+            assert.equal(app.number(value,digits),expected);
+            if(Number.isFinite(value))for(const flexible of [false,true]){
+                const formatOptions=flexible?{maximumFractionDigits:digits}:options;
+                assert.equal(PDFManager.numberFormatter(language,digits,flexible).format(value),new Intl.NumberFormat(language,formatOptions).format(value));
+            }
+        }
+    }
+    assert.equal(PDFManager.numberFormatter('ar',2),PDFManager.numberFormatter('ar',2));
+    assert.ok(PDFManager.numberFormats.size<=42);
+    assert.ok(WorkspaceApp.numberFormats.size<=21);
+    assert.throws(()=>app.number(1,-1),RangeError);
+    assert.throws(()=>PDFManager.numberFormatter('fr',-1),RangeError);
+});

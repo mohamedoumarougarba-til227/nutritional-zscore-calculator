@@ -110,7 +110,16 @@ class WorkspaceApp {
     }
     date(value) { const date = new Date(value); return Number.isFinite(date.getTime()) ? DateUI.exportTimestamp(date,this.prefs.language,this.prefs?.timeZone,this.prefs?.dateFormat) : this.t('unknown'); }
     calendarDate(value) { try { ClinicalEngine.dateDays(value); return DateUI.detailedDate(value,this.prefs.language,this.prefs.dateFormat); } catch (_) { return this.t('unknown'); } }
-    number(value, digits = 2) { return value===null||value===undefined||value===''||!Number.isFinite(Number(value))?'—':Number(value).toLocaleString(this.prefs.language, { minimumFractionDigits: digits, maximumFractionDigits: digits }); }
+    // Only cache formatter metadata, never the values being formatted.
+    static numberFormats=new Map();
+    number(value, digits = 2) {
+        if(value===null||value===undefined||value===''||!Number.isFinite(Number(value)))return '—';
+        const language=this.prefs.language,options={minimumFractionDigits:digits,maximumFractionDigits:digits};
+        if(!['fr','en','ar'].includes(language)||!Number.isInteger(digits)||digits<0||digits>6)return Number(value).toLocaleString(language,options);
+        const key=language+':'+digits,formats=WorkspaceApp.numberFormats;
+        if(!formats.has(key))formats.set(key,new Intl.NumberFormat(language,options));
+        return formats.get(key).format(Number(value));
+    }
     async init() {
         try {
             const paths=['data/interface-translations.json','data/who-manifest.json','data/who-official.json','data/who-2007-manifest.json','data/who-2007.json','data/who-additional-manifest.json','data/who-additional.json','data/cdc-growth-manifest.json','data/cdc-growth.json'];
@@ -124,6 +133,7 @@ class WorkspaceApp {
             const cdcManifest=JSON.parse(texts[7]);if(hashes[8]!==cdcManifest.sha256)throw Error('referenceInvalid');
             this.engine = new GrowthEngine(JSON.parse(text),JSON.parse(texts[4]),JSON.parse(texts[6]),JSON.parse(texts[8])); this.manifest = manifest;this.olderManifest=olderManifest;this.cdcManifest=cdcManifest;
             this.collaborationReferenceHashes=Object.freeze(Object.fromEntries(paths.map((path,i)=>[path,hashes[i]])));
+            if(!ReleaseGuard.failed)void this.ensureCollaborationPanel()?.prepare(this.prefs.language);
             await this.storage.initialize(); this.sessions = await this.history.catalog();
             if(ReleaseGuard.failed)throw new Error('releaseInvalid');
             this.restorePendingUpdate();this.applyPreferences(); this.render(); this.events();
@@ -263,7 +273,7 @@ class WorkspaceApp {
     mobileNavigationHTML(){
         const workPage=['single','batch'].includes(this.page);
         const workActions=workPage?this.toolButton('newWork','new','new',{showLabel:true})+this.toolButton('resumeWork','history','page',{showLabel:true,attrs:'data-page="history" data-history-pane="versions"'}):'';
-        return `<div class="dialog-top"><h2 id="header-dialog-title" class="sr-only">${this.esc(this.t('menu'))}</h2><div class="mobile-menu-status">${workPage?'<span class="save-state" data-save-state aria-live="polite"></span>':''}<span id="menu-connection" class="connection-badge" role="status"></span></div><div class="mobile-menu-work-actions">${workActions}</div></div><div class="dialog-body header-options">${['single','batch','history','references','collaboration','settings'].map(value=>`<button type="button" class="header-choice" data-action="header-page" data-value="${value}" ${this.page===value?'aria-current="page"':''}>${this.icon(value)}<span class="choice-label">${this.esc(this.t(value))}</span>${this.page===value?this.icon('check'):''}</button>`).join('')}</div>`;
+        return `<div class="dialog-top"><h2 id="header-dialog-title" class="sr-only">${this.esc(this.t('menu'))}</h2><div class="mobile-menu-status">${workPage?'<span class="save-state" data-save-state aria-live="polite"></span>':''}<span id="menu-connection" class="connection-badge" role="status"></span></div><div class="mobile-menu-work-actions">${workActions}</div></div><div class="dialog-body header-options">${['single','batch','history','references','collaboration','settings'].map(value=>`<button type="button" class="header-choice" data-action="header-page" data-value="${value}" ${this.page===value?'aria-current="page"':''}>${this.icon(value)}<span class="choice-label">${this.esc(this.t(value))}</span>${this.page===value?this.icon('check'):''}</button>`+(value==='collaboration'&&this.page==='collaboration'?`<div class="collab-mobile-roots">${['orgs','inbox'].map(kind=>`<button type="button" class="header-choice" data-action="collaboration-root" data-kind="${kind}">${this.esc(globalThis.CollaborationAccountPanel?.navigationLabel(this.prefs.language,kind)||this.t('collaboration'))}</button>`).join('')}</div>`:'')).join('')}</div>`;
     }
     openHeaderPanel(kind) {
         if (!['language','theme','growthProfile','careProtocol','menu'].includes(kind)) return;
@@ -425,7 +435,7 @@ class WorkspaceApp {
             <a class="skip" href="#main">${this.t('skip')}</a>
             <header class="topbar workspace-topbar"><div class="brand-group"><button id="sidebar-button" class="brand-mark brand-toggle" data-action="toggle-sidebar" aria-controls="main-nav" aria-expanded="${!this.prefs.navCollapsed}" title="${this.esc(this.t(this.prefs.navCollapsed?'expandMenu':'collapseMenu'))}" aria-label="${this.esc(this.t('brand')+' · '+this.t(this.prefs.navCollapsed?'expandMenu':'collapseMenu'))}">Z</button><div class="workspace-context"><div class="page-title-group"><h1>${this.t(this.page)}</h1></div><div class="workspace-status-line">${['single','batch'].includes(this.page)?'<span class="save-state" data-save-state aria-live="polite"></span>':''}<span id="connection" class="connection-badge" role="status"></span></div></div></div>${this.page==='collaboration'?'<div id="collaboration-header-context" class="collab-header-context" hidden></div>':''}<div class="workspace-heading-actions">${this.page==='collaboration'?'<div id="collaboration-header-account" class="collab-header-account"></div>':this.accountButtonHTML()}${['single','batch'].includes(this.page)?`${this.toolButton('resumeWork','history','page',{showLabel:true,attrs:'data-page="history" data-history-pane="versions"'})}${this.toolButton('newWork','new','new',{showLabel:true})}`:''}</div></header>
             <button id="menu-button" class="brand-mark mobile-menu-button mobile-floating-menu" data-action="header-panel" data-kind="menu" aria-haspopup="dialog" aria-controls="header-dialog" aria-expanded="false" aria-label="${this.esc(this.t('brand')+' · '+this.t('menu'))}" title="${this.esc(this.t('floatingMenuHelp'))}">Z</button>
-            <div class="shell"><aside class="sidebar"><nav id="main-nav" class="nav" aria-label="${this.t('brand')}">${['single','batch','history','references','collaboration','settings'].map(p => `<button data-action="page" data-page="${p}" title="${this.esc(this.t(p))}" aria-label="${this.esc(this.t(p))}" ${this.page === p ? 'aria-current="page"' : ''}>${this.icon(p)}<span class="nav-text">${this.t(p)}</span></button>`).join('')}</nav></aside>
+            <div class="shell"><aside class="sidebar"><nav id="main-nav" class="nav" aria-label="${this.t('brand')}">${['single','batch','history','references','collaboration','settings'].map(p => `<button data-action="page" data-page="${p}" title="${this.esc(this.t(p))}" aria-label="${this.esc(this.t(p))}" ${this.page === p ? 'aria-current="page"' : ''}${p==='collaboration'?` aria-expanded="${this.page===p&&!this.collabNavCollapsed}"${this.page===p?' aria-controls="collab-global-subnav"':''}`:''}>${this.icon(p)}<span class="nav-text">${this.t(p)}</span>${p==='collaboration'?'<svg class="collab-global-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' :''}</button>`+(p==='collaboration'&&this.page==='collaboration'?`<div class="collab-global-subnav" id="collab-global-subnav"${this.collabNavCollapsed?' hidden':''}>${['orgs','inbox'].map(kind=>`<button type="button" data-action="collaboration-root" data-kind="${kind}">${this.esc(globalThis.CollaborationAccountPanel?.navigationLabel(this.prefs.language,kind)||this.t('collaboration'))}</button>`).join('')}</div>`:'')).join('')}</nav></aside>
             <main id="main" tabindex="-1"><h1 class="mobile-page-heading sr-only">${this.esc(this.t(this.page))}</h1><div class="print-header"><h2>${this.t('brand')}</h2><p>${this.t('appUsageNotice')}</p></div>
               <div id="update-notice">${this.updateHTML()}</div>
               <div id="page-content">${this.page === 'single' ? this.singleHTML() : this.page === 'batch' ? this.batchHTML() : this.page === 'history' ? this.historyHTML() : this.page === 'settings' ? this.settingsHTML() : this.page === 'collaboration' ? this.collaborationHTML() : this.referencesHTML()}</div>
@@ -1148,19 +1158,27 @@ class WorkspaceApp {
     }
     lotModels(){
         if(!this.engine?.older)return [LotAnalysis.build(this.state.batch,this.engine?.data.referenceVersion)];
-        const family=e=>e.result?.referenceFamily||ProfileUI.family(e.child);
-        return [['WHO2006',this.engine.data.referenceVersion],['WHO2007',this.engine.older.data.referenceVersion],...(this.engine.cdc?[['CDC2000',this.engine.cdc.data.referenceVersion]]:[]),['INTERGROWTH2015','INTERGROWTH2015-postnatal-gigs-fb58fe6596d4']].flatMap(([key,reference])=>{const entries=this.state.batch.filter(e=>family(e)===key);return entries.length?[LotAnalysis.build(entries,reference,{family:key,additionalReference:this.engine.additional?.data.referenceVersion})]:[];});
+        const families=[['WHO2006',this.engine.data.referenceVersion],['WHO2007',this.engine.older.data.referenceVersion],...(this.engine.cdc?[['CDC2000',this.engine.cdc.data.referenceVersion]]:[]),['INTERGROWTH2015','INTERGROWTH2015-postnatal-gigs-fb58fe6596d4']];
+        const groups=new Map(families.map(([key])=>[key,[]]));
+        for(const entry of this.state.batch)groups.get(entry.result?.referenceFamily||ProfileUI.family(entry.child))?.push(entry);
+        return families.flatMap(([key,reference])=>{const entries=groups.get(key);return entries.length?[LotAnalysis.build(entries,reference,{family:key,additionalReference:this.engine.additional?.data.referenceVersion})]:[];});
     }
     lotSummaryHTML(options={}){return this.lotModels().map(model=>LotAnalysis.html(model,this,options)).join('');}
     batchDisplayView(){
-        const query=this.historySearchKey(this.batchSearch||''),filter=this.batchFilter||'all',size=8;
+        const query=this.historySearchKey(this.batchSearch||''),filter=this.batchFilter||'all',size=8,batch=this.state.batch;
         const signalled=filter==='quality'?new Set(this.qualityReport().rows.filter(r=>r.codes.length).map(r=>r.index-1)):null;
-        const rows=this.state.batch.map((entry,index)=>({entry,index})).filter(({entry,index})=>{
-            const {child,result}=entry;
-            return (!query||this.historySearchKey([child.name,child.caseId,child.measurementDate].filter(Boolean).join(' ')).includes(query))&&(filter==='all'||(filter==='quality'?signalled.has(index):filter==='pending'?!result:filter==='unclassified'?!!result&&!result.nutrition?.category:result?.nutrition?.category===filter));
-        });
-        const total=rows.length,pages=Math.max(1,Math.ceil(total/size)),current=Math.min(pages-1,Math.max(0,this.batchPage||0)),start=current*size,shown=rows.slice(start,start+size);
-        return {total,pages,current,start,from:total?start+1:0,to:Math.min(total,start+size),entries:shown.map(r=>r.entry),indices:shown.map(r=>r.index)};
+        // The unfiltered table only needs its visible page. For filters, retain indices
+        // instead of allocating a wrapper for every clinical entry; reject categories first.
+        const matching=filter==='all'&&!query?null:[];
+        if(matching)for(let index=0;index<batch.length;index++){
+            const {child,result}=batch[index];
+            if(!(filter==='all'||(filter==='quality'?signalled.has(index):filter==='pending'?!result:filter==='unclassified'?!!result&&!result.nutrition?.category:result?.nutrition?.category===filter)))continue;
+            if(query&&!this.historySearchKey([child.name,child.caseId,child.measurementDate].filter(Boolean).join(' ')).includes(query))continue;
+            matching.push(index);
+        }
+        const total=matching?matching.length:batch.length,pages=Math.max(1,Math.ceil(total/size)),current=Math.min(pages-1,Math.max(0,this.batchPage||0)),start=current*size;
+        const indices=matching?matching.slice(start,start+size):Array.from({length:Math.max(0,Math.min(total,Math.trunc(start+size))-Math.trunc(start))},(_,i)=>Math.trunc(start)+i);
+        return {total,pages,current,start,from:total?start+1:0,to:Math.min(total,start+size),entries:indices.map(index=>batch[index]),indices};
     }
     batchUnit(key,child){
         const chosen=child&&this.batchUnitsByVisit?.get(child.visitId||child.id)?.[key];
@@ -1538,15 +1556,24 @@ class WorkspaceApp {
             }).join('')}</tr>`;
         }).join('')}</tbody></table>`;
     }
-    static historyMatches(session,filter){
-        const w=session.metadata?.workspace,entries=w?[...(w.single?[w.single]:[]),...(w.batch||[])]:[];
-        const mode=session.summary?.mode||w?.mode,records=session.summary?.records??entries.length,calculated=session.summary?.calculated??entries.filter(e=>!!e.result).length;
-        return filter==='all'||filter===mode||filter==='imported'&&!!session.metadata?.importedAt||filter==='draft'&&!records||filter==='pending'&&records>0&&!calculated||filter==='complete'&&records>0&&calculated===records||filter==='mixed'&&calculated>0&&calculated<records;
+    static historyClassification(session){
+        const w=session.metadata?.workspace,summary=session.summary;
+        const mode=summary?.mode||w?.mode,records=summary?.records??((w?.single?1:0)+(w?.batch?.length||0)),calculated=summary?.calculated??((w?.single?.result?1:0)+(w?.batch||[]).reduce((n,e)=>n+Number(!!e.result),0));
+        return {mode,records,calculated,imported:!!session.metadata?.importedAt};
+    }
+    static historyClassMatches({mode,records,calculated,imported},filter){
+        return filter==='all'||filter===mode||filter==='imported'&&imported||filter==='draft'&&!records||filter==='pending'&&records>0&&!calculated||filter==='complete'&&records>0&&calculated===records||filter==='mixed'&&calculated>0&&calculated<records;
+    }
+    static historyMatches(session,filter){return WorkspaceApp.historyClassMatches(WorkspaceApp.historyClassification(session),filter);}
+    static historyCounts(sessions,keys){
+        const counts=Object.fromEntries(keys.map(key=>[key,0]));
+        for(const session of sessions){const classified=WorkspaceApp.historyClassification(session);for(const key of keys)if(WorkspaceApp.historyClassMatches(classified,key))counts[key]++;}
+        return counts;
     }
     historyKpisHTML(){
         const active=this.historyFilter||'all',labels={all:'historyAll',draft:'historyDrafts',imported:'imported',batch:'batch',single:'single',complete:'historyComplete',pending:'notCalculated',mixed:'historyMixed'};
-        const sessions=this.sessions||[];
-        return Object.entries(labels).map(([key,label])=>'<button type="button" class="history-kpi" data-action="history-kpi" data-value="'+key+'" aria-pressed="'+(active===key)+'"><span>'+this.esc(this.t(label))+'</span><strong>'+this.esc(this.number(sessions.filter(s=>WorkspaceApp.historyMatches(s,key)).length,0))+'</strong></button>').join('');
+        const sessions=this.sessions||[],counts=WorkspaceApp.historyCounts(sessions,Object.keys(labels));
+        return Object.entries(labels).map(([key,label])=>'<button type="button" class="history-kpi" data-action="history-kpi" data-value="'+key+'" aria-pressed="'+(active===key)+'"><span>'+this.esc(this.t(label))+'</span><strong>'+this.esc(this.number(counts[key],0))+'</strong></button>').join('');
     }
     historyHTML() {
         const active=this.historyPane==='versions'?'versions':'backup';
@@ -1585,8 +1612,11 @@ class WorkspaceApp {
             const people = [w?.draft, w?.batchDraft, w?.single?.child, ...(w?.batch || []).map(e => e.child)];
             this.historySearchIndex.set(session, `${session.name || ''} ${people.map(c => `${c?.name || ''} ${c?.caseId || ''}`).join(' ')} ${session.createdAt || ''}`.toLocaleLowerCase());
         }
-        const name=this.historyName(session),aliases=name===this.t('draft')?this.t('draftSearchAliases'):'';
-        return this.historySearchKey(`${session.summary?.searchText || this.historySearchIndex.get(session) || ''} ${name} ${aliases}`);
+        const name=this.historyName(session),aliases=name===this.t('draft')?this.t('draftSearchAliases'):'',language=this.prefs.language;
+        const raw=session.summary?.searchText||this.historySearchIndex.get(session)||'';
+        this.historyNormalizedSearch||=new WeakMap();const cached=this.historyNormalizedSearch.get(session);
+        if(cached?.language===language&&cached.name===name&&cached.aliases===aliases&&cached.raw===raw)return cached.value;
+        const value=this.historySearchKey(`${raw} ${name} ${aliases}`);this.historyNormalizedSearch.set(session,{language,name,aliases,raw,value});return value;
     }
     loadingSkeletonHTML(kind='list'){
         const shape=kind==='chart'?'<div class="zs-skeleton-chart" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>':kind==='table'?'<div class="zs-skeleton-table-grid zs-skeleton-table-local" aria-hidden="true">'+ '<span></span>'.repeat(18)+'</div>':'<div class="zs-skeleton-lines" aria-hidden="true"><span></span><span></span><span></span></div>';
@@ -1612,7 +1642,7 @@ class WorkspaceApp {
         if(this.historyCatalogError){const list=document.getElementById('history-list'),pages=document.getElementById('history-pages');if(list)list.innerHTML='<p class="notice warn">'+this.esc(this.t('historyReadFailed'))+'</p><button class="btn" data-action="history-retry">'+this.esc(this.t('updateRetry'))+'</button>';if(pages)pages.innerHTML='';return;}
         const query = this.historySearchKey(this.search);
         const filter=this.historyFilter||'all';
-        const filtered=this.sessions.filter(s=>(!query||this.historySearchText(s).includes(query))&&WorkspaceApp.historyMatches(s,filter));
+        const filtered=this.sessions.filter(s=>(filter==='all'||WorkspaceApp.historyMatches(s,filter))&&(!query||this.historySearchText(s).includes(query)));
         const kpis=document.getElementById('history-kpis');if(kpis)kpis.innerHTML=this.historyKpisHTML();
         const mobile=document.getElementById('history-filter');if(mobile)mobile.value=filter;
         const pages = Math.max(1, Math.ceil(filtered.length / 8)); this.historyPage = Math.max(0, Math.min(Number.isFinite(this.historyPage) ? this.historyPage : 0,pages-1));
@@ -1949,6 +1979,8 @@ class WorkspaceApp {
         if(this.batchInlineEdit&&this.batchInlineEdit.workspace===this.state&&this.batchInlineEdit.entry===this.state.batch[this.batchInlineEdit.index]){this.toast('batchInlineFinish',true);return;}
         if(action==='batch-kpi-filter'){if(!button.disabled)this.setBatchKpiFilter(button.dataset.value);return;}
         this.readForms();
+        if(action==='collaboration-root'){if(this.page==='collaboration'&&this.ensureCollaborationPanel()&&await this.accountPanel.selectNavigationRoot(button.dataset.kind))button.closest('dialog')?.close();return;}
+        if(action==='page'&&button.dataset.page==='collaboration'&&this.page==='collaboration'&&this.accountPanel?.sessionStatus==='ready'&&!this.prefs.navCollapsed){const sub=document.getElementById('collab-global-subnav');if(sub){this.collabNavCollapsed=!sub.hidden;sub.hidden=this.collabNavCollapsed;button.setAttribute('aria-expanded',String(!sub.hidden));return;}}
         if(action==='collaboration-account'||action==='page'&&button.dataset.page==='collaboration'||action==='header-page'&&button.dataset.value==='collaboration'){
             this.openCollaborationPage(button);return;
         }
@@ -2612,41 +2644,82 @@ class WorkspaceApp {
             this.updateUpdateStatus();
         }finally{clearTimeout(timer);}
     }
+    acceptReleaseProgress(event){
+        const worker=this.offlineRegistration?.installing, data=event.data;
+        if(!worker||event.source!==worker||data?.type!=='RELEASE_INSTALL_PROGRESS'||! /^[a-f0-9]{64}$/.test(data.revision||'')||!['downloading','committing'].includes(data.phase)||!Number.isSafeInteger(data.total)||data.total<1||data.total>10000||!Number.isSafeInteger(data.done)||data.done<0||data.done>data.total||data.phase==='committing'&&data.done!==data.total)return false;
+        const prior=this.updateProgress;
+        if(prior?.worker===worker&&(prior.revision!==data.revision||prior.total!==data.total||prior.done>data.done||prior.phase==='committing'&&data.phase!=='committing'))return false;
+        this.updateProgress={worker,revision:data.revision,phase:data.phase,done:data.done,total:data.total};
+        this.paintUpdateProgress();return true;
+    }
+    updateProgressState(){
+        const worker=this.offlineRegistration?.installing,p=this.updateProgress;
+        if(worker&&p?.worker===worker){
+            if(p.phase==='committing')return {label:this.t('updateFinalizing'),total:null,done:null};
+            return {label:this.t('updateVerifiedFiles').replace('{done}',this.number(p.done,0)).replace('{total}',this.number(p.total,0)),total:p.total,done:p.done};
+        }
+        return {label:this.t('updatePreparing'),total:null,done:null};
+    }
+    updateProgressHTML(){
+        const p=this.updateProgressState();
+        return `<div class="release-progress" data-release-progress data-indeterminate="${p.total===null}"><div class="release-progress-track"><progress aria-label="${this.esc(this.t('updateDownloading'))}" ${p.total===null?'':`max="${p.total}" value="${p.done}"`}></progress></div><span class="release-progress-label" aria-live="off">${this.esc(p.label)}</span></div>`;
+    }
+    paintUpdateProgress(){
+        const p=this.updateProgressState();
+        for(const host of document.querySelectorAll('[data-release-progress]')){
+            host.dataset.indeterminate=String(p.total===null);const bar=host.querySelector('progress'),label=host.querySelector('.release-progress-label');
+            if(bar){if(p.total===null){bar.removeAttribute('value');bar.removeAttribute('max');}else{bar.max=p.total;bar.value=p.done;}}
+            if(label&&label.textContent!==p.label)label.textContent=p.label;
+        }
+    }
+    cancelUpdateRetry(){if(this.updateRetryTimer!=null)clearTimeout(this.updateRetryTimer);this.updateRetryTimer=null;}
+    scheduleDetectedUpdate(){
+        if(this.updateRetryTimer!=null||!this.pendingUpdate||this.reloadAvailable||this.offlineRegistration?.waiting||this.offlineRegistration?.installing||this.updateApplying||this.updateError||navigator.onLine===false||!('serviceWorker' in navigator))return;
+        const target=this.pendingUpdate.target??'unknown';if(this.updateRetryTarget!==target){this.updateRetryTarget=target;this.updateRetryCount=0;}
+        const count=this.updateRetryCount||0;
+        if(count>=2){this.updateError='updateFailedHelp';return;}
+        this.updateRetryCount=count+1;
+        this.updateRetryTimer=setTimeout(()=>{this.updateRetryTimer=null;if(this.pendingUpdate&&!this.reloadAvailable&&!this.offlineRegistration?.waiting&&!this.offlineRegistration?.installing&&navigator.onLine!==false)void this.checkUpdate(false);else this.updateUpdateStatus();},count===0?4000:12000);
+    }
     updateNoticeState(){
         const available=!!this.offlineRegistration?.waiting||!!this.reloadAvailable,installing=!!this.offlineRegistration?.active&&this.offlineRegistration?.installing?.state==='installing';
         const detected=!!this.pendingUpdate||installing||available,error=this.updateError||'';
-        const stage=this.updateApplying?'applying':detected&&!available&&globalThis.navigator?.onLine===false?'offline':error?'failed':available?'ready':installing?'downloading':detected?'detected':'';
+        const stage=this.updateApplying?'applying':detected&&!available&&globalThis.navigator?.onLine===false?'offline':error?'failed':available?'ready':installing||detected&&(this.updateChecking||this.updateRetryTimer!=null)?'downloading':detected?'detected':'';
         const title={applying:'updateSaving',failed:'updateFailed',ready:'updateReady',offline:'updateWaitingConnection',downloading:'updateDownloading',detected:'updateDetected'}[stage];
         const help={applying:'updateHelp',failed:'updateFailedHelp',ready:'updateHelp',offline:'updateWaitingHelp',downloading:'updateDownloadingHelp',detected:'updateDetectedHelp'}[stage];
-        return {available,error,stage,title,help,severity:this.pendingUpdate?.severity??'normal',busy:!!this.updateApplying||!!this.updateChecking||installing,key:stage?JSON.stringify([stage,error,this.pendingUpdate?.target,this.updateAssetError||'']):''};
+        return {available,error,stage,title,help,severity:this.pendingUpdate?.severity??'normal',busy:!!this.updateApplying||!!this.updateChecking||installing||this.updateRetryTimer!=null,key:stage?JSON.stringify([stage,error,this.pendingUpdate?.target,this.updateAssetError||'']):''};
     }
     updateHTML(){
         const {available,error,stage,title,help,severity,busy}=this.updateNoticeState();if(!stage)return '';
         const warning=error||stage==='offline'||severity!=='normal',action=available?'apply-update':'check-update';
         const button=this.updateApplying?'updateSaving':available?'updateApply':stage==='downloading'?'updateDownloading':'updateRetry';
-        return `<div class="notice update-toast ${warning?'warn':'recovery'}" role="${error||severity==='critical'?'alert':'status'}"><div class="update-toast-heading"><strong>${this.t(title)}</strong></div><p>${this.t(help)}</p>${severity!=='normal'?`<p>${this.t(severity==='critical'?'updateCriticalNotice':'updateImportantNotice')}</p>`:''}${error&&error!=='updateFailedHelp'?`<p>${this.esc(this.t(error))}</p>`:''}<button class="btn" data-action="${action}" ${busy?'disabled':''}>${this.t(button)}</button></div>`;
+        return `<div class="notice update-toast ${warning?'warn':'recovery'}" role="${error||severity==='critical'?'alert':'status'}"><div class="update-toast-heading"><strong>${this.t(title)}</strong></div><p>${this.t(help)}</p>${stage==='downloading'?this.updateProgressHTML():''}${severity!=='normal'?`<p>${this.t(severity==='critical'?'updateCriticalNotice':'updateImportantNotice')}</p>`:''}${error&&error!=='updateFailedHelp'?`<p>${this.esc(this.t(error))}</p>`:''}<button class="btn" data-action="${action}" ${busy?'disabled':''}>${this.t(button)}</button></div>`;
     }
     updateSettingsHTML(){
         const {available,error,stage,title,help,severity,busy}=this.updateNoticeState();
-        return `${stage?`<div class="settings-update-state ${error||severity!=='normal'?'update-state-warning':''}" role="status"><strong>${this.t(title)}</strong><details><summary>${this.t('updateDetailsTitle')}</summary><p>${this.t(help)}</p>${severity!=='normal'?`<p>${this.t(severity==='critical'?'updateCriticalNotice':'updateImportantNotice')}</p>`:''}${error&&error!=='updateFailedHelp'?`<p>${this.esc(this.t(error))}</p>`:''}${error&&this.updateAssetError?`<p><bdi>${this.esc(this.updateAssetError)}</bdi></p>`:''}</details></div>`:''}<div class="toolbar settings-update-actions"><button class="btn" data-action="check-update" ${busy?'disabled':''}>${this.t(this.updateChecking?'settingsChecking':'updateCheck')}</button>${available?`<button class="btn primary" data-action="apply-update" ${busy?'disabled':''}>${this.t(this.updateApplying?'updateSaving':'updateApply')}</button>`:''}</div>`;
+        return `${stage?`<div class="settings-update-state ${error||severity!=='normal'?'update-state-warning':''}" role="status"><strong>${this.t(title)}</strong>${stage==='downloading'?this.updateProgressHTML():''}<details><summary>${this.t('updateDetailsTitle')}</summary><p>${this.t(help)}</p>${severity!=='normal'?`<p>${this.t(severity==='critical'?'updateCriticalNotice':'updateImportantNotice')}</p>`:''}${error&&error!=='updateFailedHelp'?`<p>${this.esc(this.t(error))}</p>`:''}${error&&this.updateAssetError?`<p><bdi>${this.esc(this.updateAssetError)}</bdi></p>`:''}</details></div>`:''}<div class="toolbar settings-update-actions"><button class="btn" data-action="check-update" ${busy?'disabled':''}>${this.t(this.updateChecking?'settingsChecking':'updateCheck')}</button>${available?`<button class="btn primary" data-action="apply-update" ${busy?'disabled':''}>${this.t(this.updateApplying?'updateSaving':'updateApply')}</button>`:''}</div>`;
     }
     updateUpdateStatus(){
-        const el=document.getElementById('update-notice');if(el)el.innerHTML=this.updateHTML();
-        const settings=document.getElementById('settings-update-status');if(settings)settings.innerHTML=this.updateSettingsHTML();
+        // Retain the open update-details disclosure and avoid replacing identical controls.
+        this.updateSurfaceMarkup||=new WeakMap();
+        const paint=(el,html)=>{if(!el||this.updateSurfaceMarkup.get(el)===html)return;const open=el.querySelector('details')?.open;el.innerHTML=html;const details=el.querySelector('details');if(open&&details)details.open=true;this.updateSurfaceMarkup.set(el,html);};
+        paint(document.getElementById('update-notice'),this.updateHTML());
+        paint(document.getElementById('settings-update-status'),this.updateSettingsHTML());
     }
     startUpdateMonitoring(){
         if(this.updateMonitoring)return;this.updateMonitoring=true;
         const check=(force=false)=>{if(document.visibilityState==='hidden'||navigator.onLine===false)return;if(!force&&Date.now()-(this.lastUpdateCheck||0)<30000)return;void this.checkUpdate(false);};
-        window.addEventListener('online',()=>{this.updateUpdateStatus();check(true);});
-        window.addEventListener('offline',()=>this.updateUpdateStatus());
+        window.addEventListener('online',()=>{this.cancelUpdateRetry();this.updateRetryCount=0;this.updateUpdateStatus();check(true);});
+        window.addEventListener('offline',()=>{this.cancelUpdateRetry();this.updateUpdateStatus();});
         window.addEventListener('focus',()=>check());window.addEventListener('pageshow',()=>check());
         document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});
-        window.addEventListener('storage',event=>{if(event.key==='zscore-pending-release-v1'){if(event.newValue)this.restorePendingUpdate();else check(true);this.updateUpdateStatus();}});
+        window.addEventListener('storage',event=>{if(event.key==='zscore-pending-release-v1'){if(event.newValue)this.restorePendingUpdate();check(true);this.updateUpdateStatus();}});
         this.updateMonitorTimer=setInterval(()=>check(),900000);check(true);
     }
     async checkUpdate(manual=true){
         if(this.updateChecking||this.updateApplying)return;
         if(navigator.onLine===false){this.updateUpdateStatus();if(manual&&!this.pendingUpdate)this.toast('settingsUpdateOffline',true);return;}
+        this.cancelUpdateRetry();if(manual)this.updateRetryCount=0;
         this.lastUpdateCheck=Date.now();this.updateChecking=true;
         if(manual||this.pendingUpdate){this.updateError=null;this.updateAssetError='';}this.updateUpdateStatus();
         let failed=false;
@@ -2657,7 +2730,7 @@ class WorkspaceApp {
         }catch(_){failed=true;}
         finally{
             if(failed&&(manual||this.pendingUpdate)&&!this.offlineRegistration?.waiting&&!this.offlineRegistration?.installing)this.updateError='updateFailedHelp';
-            this.updateChecking=false;this.updateUpdateStatus();
+            this.updateChecking=false;if(!failed)this.scheduleDetectedUpdate();this.updateUpdateStatus();
             if(manual&&!failed&&!this.updateError&&!this.pendingUpdate&&!this.offlineRegistration?.waiting)this.toast('updateChecked');
         }
     }
@@ -2687,7 +2760,13 @@ class WorkspaceApp {
         }catch(error){this.updateError=error.message;this.toast(error.message,true);}
         finally{root.inert=false;this.updateApplying=false;this.updateUpdateStatus();}
     }
-    async registerOffline(){
+    registerOffline(){
+        if(this.offlineRegistration)return Promise.resolve();
+        if(this.offlineRegisterFlight)return this.offlineRegisterFlight;
+        const flight=Promise.resolve().then(()=>this.setupOffline()).finally(()=>{if(this.offlineRegisterFlight===flight)this.offlineRegisterFlight=null;});
+        this.offlineRegisterFlight=flight;return flight;
+    }
+    async setupOffline(){
         if(!('serviceWorker' in navigator)){this.offlineState='offlineFailed';this.updateOfflineStatus();return;}
         try{
             const registration=await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
@@ -2696,8 +2775,9 @@ class WorkspaceApp {
             if(!this.offlineListeners){
                 this.offlineListeners=true;
                 navigator.serviceWorker.addEventListener('message',event=>{
+                    if(event.data?.type==='RELEASE_INSTALL_PROGRESS'){this.acceptReleaseProgress(event);return;}
                     if(event.data?.type!=='RELEASE_INSTALL_FAILED')return;
-                    const asset=String(event.data.asset||'');
+                    this.cancelUpdateRetry();const asset=String(event.data.asset||'');
                     this.updateAssetError=/^[a-zA-Z0-9_./-]{1,200}$/.test(asset)?asset:'';
                     this.updateError='updateFailedHelp';this.updateUpdateStatus();
                 });
@@ -2707,17 +2787,18 @@ class WorkspaceApp {
                 if(registration.active){this.offlineState='offlineReady';this.updateOfflineStatus();}
                 this.updateUpdateStatus();
             };
+            const watchedWorkers=new WeakSet();
             const watch=worker=>{
-                if(!worker)return;
+                if(!worker||watchedWorkers.has(worker))return;watchedWorkers.add(worker);
                 const isUpdate=!!registration.active;
-                if(isUpdate){this.rememberPendingUpdate();this.updateError=null;this.updateUpdateStatus();}
+                if(isUpdate){this.cancelUpdateRetry();this.updateProgress=null;this.rememberPendingUpdate();this.updateError=null;this.updateUpdateStatus();try{worker.postMessage({type:'RELEASE_PROGRESS_REQUEST'});}catch(_){}}
                 let installed=['installed','activating','activated'].includes(worker.state);
                 worker.addEventListener('statechange',()=>{
                     // A successfully installed worker becoming obsolete is normal replacement,
                     // not a failed download. An uncontrolled first-load tab may see an update
                     // activate immediately, so it must still offer the saved-work reload.
-                    if(['installed','activating','activated'].includes(worker.state)){installed=true;this.updateError=null;this.updateAssetError='';}
-                    if(worker.state==='redundant'&&!installed){if(!registration.active)this.offlineState='offlineFailed';this.updateError='updateFailedHelp';this.updateOfflineStatus();}
+                    if(['installed','activating','activated'].includes(worker.state)){installed=true;this.cancelUpdateRetry();this.updateProgress=null;this.updateError=null;this.updateAssetError='';}
+                    if(worker.state==='redundant'&&!installed){this.cancelUpdateRetry();this.updateProgress=null;if(!registration.active)this.offlineState='offlineFailed';this.updateError='updateFailedHelp';this.updateOfflineStatus();}
                     if(worker.state==='activated'){
                         if(isUpdate)this.reloadAvailable=true;
                         else if(!controlled)this.reloadAvailable=false;

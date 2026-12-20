@@ -130,10 +130,13 @@ class HistoryManager {
         return archive.sessions.slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
     }
     static summary(session,origin) {
-        const w=session.metadata?.workspace||{},entries=[...(w.batch||[]),...(w.single?[w.single]:[])],people=[w.draft,w.batchDraft,...entries.map(e=>e.child)];
+        const w=session.metadata?.workspace||{},person=c=>`${c?.name||''} ${c?.caseId||''}`,people=[person(w.draft),person(w.batchDraft)],ids=new Set(),caseIds=new Set();
+        let records=0,calculated=0;
+        const add=e=>{const child=e.child;records++;if(e.result)calculated++;ids.add(child.id);if(child.caseId)caseIds.add(child.caseId);people.push(person(child));};
+        for(const entry of w.batch||[])add(entry);if(w.single)add(w.single);
         const name=session.name||w.draft?.name||w.draft?.caseId||w.batchDraft?.name||w.batchDraft?.caseId||w.single?.child?.caseId||'';
         return {id:session.id,name,createdAt:session.createdAt,metadata:{kind:session.metadata?.kind,reason:session.metadata?.reason,importedAt:session.metadata?.importedAt},
-            summary:{mode:w.mode==='batch'?'batch':'single',records:entries.length,calculated:entries.filter(e=>!!e.result).length,count:new Set(entries.map(e=>e.child.id)).size,caseIds:[...new Set(entries.map(e=>e.child.caseId).filter(Boolean))],searchText:`${session.name||''} ${people.map(c=>`${c?.name||''} ${c?.caseId||''}`).join(' ')} ${session.createdAt||''}`.toLocaleLowerCase()},origin};
+            summary:{mode:w.mode==='batch'?'batch':'single',records,calculated,count:ids.size,caseIds:[...caseIds],searchText:`${session.name||''} ${people.join(' ')} ${session.createdAt||''}`.toLocaleLowerCase()},origin};
     }
     async catalog() {
         if(typeof this.storage.scanHistory!=='function')return (await this.list()).map(s=>HistoryManager.summary(s,{kind:'memory',record:s}));

@@ -248,10 +248,19 @@ class PDFManager {
         }[language];
         return {header:labels.stored+(hasPercentiles?' '+labels.percentiles:''),notice:labels.notice};
     }
+    // Fixed, bounded locale/precision cache. No patient values are retained.
+    static numberFormats=new Map();
+    static numberFormatter(language,digits,flexible=false){
+        const options=flexible?{maximumFractionDigits:digits}:{minimumFractionDigits:digits,maximumFractionDigits:digits};
+        if(!['fr','en','ar'].includes(language)||!Number.isInteger(digits)||digits<0||digits>6)return new Intl.NumberFormat(language,options);
+        const key=language+':'+digits+':'+Number(flexible);
+        if(!this.numberFormats.has(key))this.numberFormats.set(key,new Intl.NumberFormat(language,options));
+        return this.numberFormats.get(key);
+    }
     static detailedRow(entry,row,model) {
         const {language,t}=model,{child:c,result:r}=entry,l=this.detailedLabels(language);
-        const n=(v,d=0)=>Number.isFinite(v)?new Intl.NumberFormat(language,{minimumFractionDigits:d,maximumFractionDigits:d}).format(v):t('unknown');
-        const flexible=v=>Number.isFinite(v)?new Intl.NumberFormat(language,{maximumFractionDigits:3}).format(v):t('unknown');
+        const n=(v,d=0)=>Number.isFinite(v)?this.numberFormatter(language,d).format(v):t('unknown');
+        const flexible=v=>Number.isFinite(v)?this.numberFormatter(language,3,true).format(v):t('unknown');
         const u=(v,d,unit)=>Number.isFinite(v)?n(v,d)+' '+unit:t('unknown');
         const f=(label,value)=>label+': '+this.clean(value??t('unknown'));
         const short=key=>t(key).replace(/\s*\([^()]*\)\s*$/u,'');
@@ -363,11 +372,14 @@ class PDFManager {
             .sort((a,b)=>a.child.measurementDate.localeCompare(b.child.measurementDate));
         const sections=Object.fromEntries(this.reportSections.slice(1).map(key=>[key,[]]));
         const references=new Set(entries.flatMap(e=>[e.result?.referenceVersion,e.result?.additionalGrowth?.referenceVersion]).filter(Boolean));
+        // These indexes are independent of the selected reference.
+        const indexes=new Map(entries.map((entry,index)=>[entry,index]));
+        const dateCounts=new Map();
+        for(const {child} of entries)dateCounts.set(child.measurementDate,(dateCounts.get(child.measurementDate)||0)+1);
         for(const reference of references){
             const supplementary=key=>Object.hasOwn(SupplementaryPDF.definitions,key);
             const engine=engines.find(candidate=>candidate.data.referenceVersion===reference);
             const relevant=entries.filter(e=>e.result?.referenceVersion===reference||e.result?.additionalGrowth?.referenceVersion===reference);
-            const indexes=new Map(entries.map((entry,index)=>[entry,index]));
             const observations=panel=>panel.points.map(point=>({...point,index:indexes.get(relevant[point.index])}));
             const group=(point,key)=>{
                 const {child,result}=entries[point.index];
@@ -375,8 +387,6 @@ class PDFManager {
                 return JSON.stringify([child.gender,result?.engineVersion,chart.indicator(result,key)?.method,
                     positionSensitive&&reference.startsWith('WHO-2006-')?child.ageDays<731:null,positionSensitive?child.position:null]);
             };
-            const dateCounts=new Map();
-            for(const {child} of entries)dateCounts.set(child.measurementDate,(dateCounts.get(child.measurementDate)||0)+1);
             const series=(points,key)=>points.slice(1).map((point,i)=>[points[i],point]).filter(([a,b])=>
                 b.index===a.index+1&&b.date>a.date&&b.day>a.day&&dateCounts.get(a.date)===1&&dateCounts.get(b.date)===1&&group(a,key)===group(b,key));
             if(engine){
@@ -418,7 +428,7 @@ class PDFManager {
         const date=value=>this.detailedDate(value,language,model.dateFormat);
         const timestamp=value=>value&&Number.isFinite(Date.parse(value))?this.exportTimestamp(new Date(value),language,model.timeZone,model.dateFormat):value;
         const centile=value=>language==='fr'?String(value??'—').replace(/(\d)\.(\d)/g,'$1,$2'):String(value??'—');
-        const number=(value,digits=0)=>Number.isFinite(value)?new Intl.NumberFormat(language,{minimumFractionDigits:digits,maximumFractionDigits:digits}).format(value):'—';
+        const number=(value,digits=0)=>Number.isFinite(value)?this.numberFormatter(language,digits).format(value):'—';
         const field=(key,value)=>t(key)+': '+(value||t('unknown'));
         const unit=(value,digits,label)=>Number.isFinite(value)?number(value,digits)+' '+label:'—';
         const place=(value,x,y,{size=10,bold=false,align=rtl?'right':'left',fieldLabel=false}={})=>{
@@ -536,7 +546,7 @@ class PDFManager {
         const years=Number(child.ageYears),months=Number(child.ageMonths),totalMonths=Number(child.totalAgeMonths??child.ageTotalMonths);
         const ageText=child.ageMode==='months'&&child.ageYears!==undefined&&child.ageMonths!==undefined&&Number.isFinite(years)&&Number.isFinite(months)?
             [years?number(years)+' '+(years===1?labels.year:labels.years):'',months||!years?number(months)+' '+labels.month:''].filter(Boolean).join(' ')+' ('+ageDays+')':
-            child.ageMode==='totalMonths'&&Number.isFinite(totalMonths)?new Intl.NumberFormat(language,{maximumFractionDigits:3}).format(totalMonths)+' '+labels.month+' ('+ageDays+')':ageDays;
+            child.ageMode==='totalMonths'&&Number.isFinite(totalMonths)?this.numberFormatter(language,3,true).format(totalMonths)+' '+labels.month+' ('+ageDays+')':ageDays;
         const identity=()=>{
             fields([[t('pdfNameShort'),child.name?.trim()],[t('pdfCaseShort'),child.caseId?.trim()]],[1,1]);
             fields([[t(estimated?'referenceEstimated':'pdfAgeShort'),ageText],[t('gender'),t(child.gender==='M'?'male':child.gender==='F'?'female':'unknown')],[t('measurementDate'),date(child.measurementDate)]],[1.35,.8,1]);
