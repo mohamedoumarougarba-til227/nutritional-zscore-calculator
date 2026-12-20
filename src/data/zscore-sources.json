@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 13626433,
-  "sha256": "17d72d0859b8fae96dbd6ec5168580960a2de51cd0edfb81af3aed32568d9056",
+  "bytes": 13811687,
+  "sha256": "7ab7091b7928c7fa3ea563b7d711bb64d12815e48c140ad193387193f0b0616a",
   "files": [
     {
       "file": ".gitattributes",
@@ -28,8 +28,8 @@
     },
     {
       "file": ".github/qualification/collaboration-r0101-browser.mjs",
-      "bytes": 104324,
-      "sha256": "0ed8388eb2ce942d009488195e6a8d1b8b417ac1b98ab74f9236615acc7526a6"
+      "bytes": 110816,
+      "sha256": "2e554a8a472558fbf41660ca3975895b93cf441fbe8d8d41f983c5001f5c744a"
     },
     {
       "file": ".github/workflows/collab-clinical-qualification.yml",
@@ -363,8 +363,8 @@
     },
     {
       "file": "src/css/workspace.css",
-      "bytes": 408625,
-      "sha256": "a2fcf985853cc6fcb2f759db8135c85f5715ac42370294da8cf77cd63a882332"
+      "bytes": 433353,
+      "sha256": "73664313a7c677e00487ea7336d4f4c14ad8168bd9ad0c9e8821a87b0d5e63c4"
     },
     {
       "file": "src/data/LICENSE-TIL.txt",
@@ -393,8 +393,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 289899,
-      "sha256": "d88a849539f0a510258d464e2593644a517a178a72e8e01a66db55bb6211ff76"
+      "bytes": 290550,
+      "sha256": "0ef2f269769ccf11aed2813acb11edb2b4691a6b08988649672e6d36af5aa603"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -433,8 +433,8 @@
     },
     {
       "file": "src/js/components/collaboration-account.js",
-      "bytes": 608390,
-      "sha256": "7d9824f9fcfb58a4373cdbb51526d672508f7d046052804fe52d97745512cccd"
+      "bytes": 673615,
+      "sha256": "42b373cd41b90ffc70522c5521a0af19320e9b0bdbab98f4b5c275e46fada038"
     },
     {
       "file": "src/js/components/growth-chart.js",
@@ -458,8 +458,8 @@
     },
     {
       "file": "src/js/services/collaboration-client.js",
-      "bytes": 133663,
-      "sha256": "aa4b2711eced8e1b65a265eb2e7f7c2d3f9864409678f95c1ad40ae2058e5ac7"
+      "bytes": 139798,
+      "sha256": "f75bc327a95179bb7f05dd0dff3d5a70f456b718ff7301de73dfadab463955b1"
     },
     {
       "file": "src/js/services/csv-manager.js",
@@ -483,8 +483,8 @@
     },
     {
       "file": "src/js/services/history-manager.js",
-      "bytes": 23478,
-      "sha256": "114bec81bbfd16dbba60567cc6b5a3684de9d0c75896c70b5f703b2e5b5d3a80"
+      "bytes": 23594,
+      "sha256": "159b6fe88b1346ab5b0d068767f4b7c479e4aaf5a0727df3290ce2fd78a1db2e"
     },
     {
       "file": "src/js/services/intergrowth-result.js",
@@ -518,8 +518,8 @@
     },
     {
       "file": "src/js/services/pdf-manager.js",
-      "bytes": 92345,
-      "sha256": "f9b1e9d262eddb315b096c0bd9c28500022553a98e6139ef410a990ca2a3f92b"
+      "bytes": 92917,
+      "sha256": "7c8cb42b42c3629a521c98571ea387c739a728d2cdd1791dcbc5e5e67699d2d9"
     },
     {
       "file": "src/js/services/percentile-display.js",
@@ -563,8 +563,8 @@
     },
     {
       "file": "src/js/workspace-app.js",
-      "bytes": 314385,
-      "sha256": "9ac883a6a39c1d61abc1ba79100b7ec56fbfa84c1fd84950aae3913886207c44"
+      "bytes": 323231,
+      "sha256": "a27b86e3344fb75af1177679600a9822e158310cd1894871c3610dbfeac5e40c"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
@@ -1123,8 +1123,8 @@
     },
     {
       "file": "supabase/tests/shared_contributions.sql",
-      "bytes": 14691,
-      "sha256": "f60e212238cfd7573165ed7dc9d057315d5c3bdfb70272905ecb2c6ecf17a502"
+      "bytes": 19312,
+      "sha256": "0bf788af840bbc3fa189bc5c473262a3526c54fd50e85afe33e8fc24302ebf1b"
     },
     {
       "file": "supabase/tests/shared_lots.sql",
@@ -1143,8 +1143,8 @@
     },
     {
       "file": "tools/public-tests/batch-correction.test.cjs",
-      "bytes": 34975,
-      "sha256": "7170dbd18ce07e63599295c0db453b59e69d78db88f463cb4683cbefdd894ceb"
+      "bytes": 39813,
+      "sha256": "569979c210beb08fa42776dff7fd8495bd342c6c581302bb2a083a547fa3146e"
     },
     {
       "file": "tools/public-tests/cdc.test.cjs",
@@ -1153,13 +1153,13 @@
     },
     {
       "file": "tools/public-tests/collaboration-account.test.cjs",
-      "bytes": 163703,
-      "sha256": "b567a9a952923d1b0ef303c52143a0c1bbef1d32aafb526f99a6af19acc5d4e5"
+      "bytes": 211972,
+      "sha256": "299177c5f35d38e7b2dace72ad182e2d3d5b3d8f045ef683e76ab0e41233cd8a"
     },
     {
       "file": "tools/public-tests/collaboration-client.test.cjs",
-      "bytes": 115323,
-      "sha256": "21b365a93943b8d2cf85f54b577462f0488c8ec1d72f982c938aa3f78097df50"
+      "bytes": 127605,
+      "sha256": "3bd1d57f45337dfbe768ceeca2d7a244dc058ad857c46806321a841f06ab16d3"
     },
     {
       "file": "tools/public-tests/collaboration-invitation-email.test.cjs",
@@ -1213,8 +1213,8 @@
     },
     {
       "file": "tools/public-tests/public.test.cjs",
-      "bytes": 85839,
-      "sha256": "bb7888612d0146cfebf83dd98a5d9e94d53dd6d4d1e3b75e6e047c27682679ee"
+      "bytes": 87259,
+      "sha256": "158b68de220d8d91904c7de87ef6cee2cf0884cc9b599e0fb3c0403c53f84f44"
     },
     {
       "file": "tools/public-tests/reporting.test.cjs",
@@ -1718,8 +1718,8 @@
     },
     {
       "file": "tools/scripts/service-worker.template.js",
-      "bytes": 5060,
-      "sha256": "8b6262842f9adbfc4b419f983e8c079bf66f643ac084638e8978a02fe0f2f118"
+      "bytes": 6119,
+      "sha256": "c3772557650e1c554eb8a1597cc44a4a8dddb82336bdeae19284e8008cdef233"
     },
     {
       "file": "tools/scripts/test-public.cjs",
