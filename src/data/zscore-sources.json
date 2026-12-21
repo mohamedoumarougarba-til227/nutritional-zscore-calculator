@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 13881574,
-  "sha256": "b32b67c0c4e059f7b17f21742d79eb5184d5e3caa5760ccdf9f816835c61d1ec",
+  "bytes": 13893178,
+  "sha256": "eb7410a3281ff873115f4703fae7bcc31213a6eae21ecf799f176398e92dd430",
   "files": [
     {
       "file": ".gitattributes",
@@ -558,8 +558,8 @@
     },
     {
       "file": "src/js/services/reporting-export.js",
-      "bytes": 5686,
-      "sha256": "a3bfc5687930f4bef5ac9e6f1eb5721c718551fc44e99c5199eca35a06bf11d1"
+      "bytes": 13725,
+      "sha256": "58d9fed6ad2028fff3d243341b40735345f21b6fe93094810ee3d8fdf019a854"
     },
     {
       "file": "src/js/services/storage-manager.js",
@@ -1238,8 +1238,8 @@
     },
     {
       "file": "tools/public-tests/reporting.test.cjs",
-      "bytes": 4782,
-      "sha256": "4372ea80055bdc81f8b988f0ac74da48a7c5207ca2f84e00172f173e756e58ee"
+      "bytes": 8347,
+      "sha256": "93160ebffc3bfb2d511a294047bee56d1afbb5fcff6b8da77693925b908aa2ef"
     },
     {
       "file": "tools/public-tests/rescue-export.test.cjs",
