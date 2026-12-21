@@ -368,8 +368,15 @@ class WorkspaceApp {
         if(!select&&!['language','theme','growthProfile','careProtocol'].includes(kind))return;
         const names={fr:'Français',en:'English',ar:'العربية'};
         const options=select?[...select.options].map(o=>({value:o.value,label:o.textContent,disabled:o.disabled})):(kind==='language'?['fr','en','ar']:kind==='growthProfile'?['who','us','intergrowth']:kind==='careProtocol'?['','niger2025','niger2023']:['system','light','dark']).map(value=>({value,label:kind==='language'?names[value]:this.t(kind==='growthProfile'?value==='intergrowth'?'profileINTERGROWTH':value==='us'?'profileUS':'profileWHO':kind==='careProtocol'?value==='niger2025'?'careNiger2025':value==='niger2023'?'careNiger2023':'careWHO':value),disabled:kind==='careProtocol'&&!!value&&this.prefs.growthProfile!=='who'}));
-        // Fenton is a UI placeholder only: never a native form value or growth profile.
-        if(select&&['single-growthProfile','batch-growthProfile'].includes(select.id))options.push({value:'fenton-unavailable',label:this.t('profileFentonUnavailable'),disabled:false});
+        // Fenton is gate-controlled: inactive UI placeholder while FentonClient.PUBLIC_ENABLED === false.
+        if(select&&['single-growthProfile','batch-growthProfile'].includes(select.id)){
+            if(globalThis.FentonClient?.PUBLIC_ENABLED===true){
+                options.push({value:'fenton-growth',label:this.t('profileFentonGrowth'),disabled:false});
+                options.push({value:'fenton-birthsize',label:this.t('profileFentonBirthsize'),disabled:false});
+            }else{
+                options.push({value:'fenton-unavailable',label:this.t('profileFentonUnavailable'),disabled:false});
+            }
+        }
         const current=select?select.value:this.prefs[kind],popup=this.choicePopup();
         popup.dir=document.documentElement.dir||'ltr';popup.setAttribute('aria-label',select?(document.getElementById(select.id+'-label')?.textContent||''):this.t(kind==='careProtocol'?'careProtocolDefault':kind==='growthProfile'?'growthProfileDefault':kind));
         popup.innerHTML=options.map(o=>`<button type="button" role="option" aria-selected="${o.value===current}" tabindex="${o.value===current?'0':'-1'}" data-action="choice-value" data-value="${this.esc(o.value)}" ${o.disabled?'disabled':''}>${kind==='theme'?this.icon(o.value):''}<span${kind==='language'?` lang="${o.value}" dir="auto"`:''}>${this.esc(o.label)}</span>${o.value===current?this.icon('check'):''}</button>`).join('');

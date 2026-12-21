@@ -1,14 +1,17 @@
 'use strict';
 /** Explicit per-visit reference policy. Language/country/IP never select it. */
 class GrowthProfile {
-    static read(raw) {
+    static read(raw, { allowFenton = false } = {}) {
         const profile = raw?.growthProfile ?? 'who';
+        if (allowFenton && ['fenton-growth', 'fenton-birthsize'].includes(profile)) return profile;
         if (!['who', 'us', 'intergrowth'].includes(profile)) throw Error('growthProfileInvalid');
         return profile;
     }
-    static family(child) {
-        if(this.read(child)==='intergrowth')return 'INTERGROWTH2015';
-        if (this.read(child) === 'us' && child.totalAgeMonths >= 24) return 'CDC2000';
+    static family(child, opts) {
+        const p = this.read(child, opts);
+        if (p === 'fenton-growth' || p === 'fenton-birthsize') return 'FENTON2025';
+        if (p === 'intergrowth') return 'INTERGROWTH2015';
+        if (p === 'us' && child.totalAgeMonths >= 24) return 'CDC2000';
         return child.totalAgeMonths < 60 ? 'WHO2006' : 'WHO2007';
     }
     static agePrecision(child){return ['months','totalMonths'].includes(child.ageMode)&&Number.isInteger(child.totalAgeMonths)?'completedMonths':'exact';}

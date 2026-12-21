@@ -68,6 +68,8 @@
   "js/services/reference-intergrowth.js",
   "js/services/intergrowth-visit.js",
   "js/services/intergrowth-result.js",
+  "js/services/fenton-wire.js",
+  "js/services/fenton-client.js",
   "js/services/lot-quality.js",
   "js/services/pcima-niger.js",
   "vendor/supabase/supabase-2.120.0.umd.js",

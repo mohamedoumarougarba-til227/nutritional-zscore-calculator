@@ -364,6 +364,10 @@
     "tools/verification/who-additional-decimal.json",
     "tools/verification/who2006-fixtures.json",
     "tools/verification/who2007-oracle.csv",
-    "vercel.json"
+    "vercel.json",
+    "api/fenton-gateway.js",
+    "src/js/services/fenton-wire.js",
+    "src/js/services/fenton-client.js",
+    "tools/public-tests/fenton-integration.test.cjs"
   ]
 }
