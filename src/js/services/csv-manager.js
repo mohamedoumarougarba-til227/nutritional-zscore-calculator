@@ -612,5 +612,13 @@ class MassCSVArchive {
         return store.finishRestore(meta,tag);
     }
 }
+CSVManager.resultsWithFenton = function(entries, lang = 'fr', t = k => k) {
+    const Fenton = typeof module !== 'undefined' && module.exports ? require('./fenton-client.js') : globalThis.FentonClient;
+    const localEntries = entries.filter(e => (e?.result?.referenceFamily || e?.output?.referenceFamily) !== 'FENTON2025');
+    const fentonEntries = entries.filter(e => (e?.result?.referenceFamily || e?.output?.referenceFamily) === 'FENTON2025');
+    const localCsv = localEntries.length ? CSVManager.results(localEntries, lang, t) : '';
+    const fentonCsv = fentonEntries.length && Fenton ? [Fenton.csvHeader, ...fentonEntries.map(e => Fenton.csvRow(e))].join('\r\n') + '\r\n' : '';
+    return { localCsv, fentonCsv, localCount: localEntries.length, fentonCount: fentonEntries.length };
+};
 if (typeof module !== 'undefined' && module.exports) module.exports = { CSVManager, PersonalCSVStage, MassCSVArchive };
 else {window.CSVManager = CSVManager;window.PersonalCSVStage=PersonalCSVStage;window.MassCSVArchive=MassCSVArchive;}

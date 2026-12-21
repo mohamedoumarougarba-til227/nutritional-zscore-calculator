@@ -1099,7 +1099,17 @@
     "releaseRevisionLabel": "Révision de publication",
     "updatePreparing": "Préparation du téléchargement…",
     "updateVerifiedFiles": "Fichiers vérifiés : {done} / {total}",
-    "updateFinalizing": "Finalisation de la mise à jour hors ligne…"
+    "updateFinalizing": "Finalisation de la mise à jour hors ligne…",
+    "profileFentonGrowth": "Fenton 2025 — Suivi de croissance (en ligne)",
+    "profileFentonBirthsize": "Fenton 2025 — Taille à la naissance (en ligne)",
+    "fentonOnlineNotice": "Le calcul Fenton 2025 interroge l'API officielle FentonGrowth.ca via notre passerelle sécurisée, sans nom ni date de naissance.",
+    "fentonOfflineNotice": "Connexion Internet requise pour Fenton 2025. Aucun score Fenton n'est simulé hors ligne ; les référentiels locaux restent disponibles.",
+    "fentonPartialNotice": "Lot mixte partiel : les scores locaux sont conservés ; certains résultats Fenton 2025 n'ont pas pu être obtenus.",
+    "fentonUncertainNotice": "Statut Fenton 2025 incertain suite à une interruption réseau. Vérifiez avant toute nouvelle tentative.",
+    "fentonRateLimitedNotice": "Limite de requêtes Fenton 2025 atteinte. Patientez une minute avant de réessayer.",
+    "fentonChartPdf": "Courbe officielle Fenton 2025 (PDF)",
+    "fentonChartJpg": "Courbe officielle Fenton 2025 (JPG)",
+    "fentonAttribution": "Référence Fenton 2025 (Dr Tanis R. Fenton, University of Calgary — FentonGrowth.ca). Résultats retournés sans redistribution des tables."
   },
   "en": {
     "pdfOedemaSuspended": "Withheld (oedema)",
@@ -2201,7 +2211,17 @@
     "releaseRevisionLabel": "Release revision",
     "updatePreparing": "Preparing download…",
     "updateVerifiedFiles": "Verified files: {done} / {total}",
-    "updateFinalizing": "Finalizing the offline update…"
+    "updateFinalizing": "Finalizing the offline update…",
+    "profileFentonGrowth": "Fenton 2025 — Growth Monitoring (online)",
+    "profileFentonBirthsize": "Fenton 2025 — Birth Size (online)",
+    "fentonOnlineNotice": "Fenton 2025 calculation uses the official FentonGrowth.ca API through our secure server gateway, without names or dates of birth.",
+    "fentonOfflineNotice": "Internet connection is required for Fenton 2025. No Fenton score is simulated offline; local references remain available.",
+    "fentonPartialNotice": "Partial mixed batch: local scores are preserved; some Fenton 2025 results could not be retrieved.",
+    "fentonUncertainNotice": "Fenton 2025 status is uncertain after a network interruption. Review before retrying.",
+    "fentonRateLimitedNotice": "Fenton 2025 rate limit reached. Please wait one minute before retrying.",
+    "fentonChartPdf": "Official Fenton 2025 Chart (PDF)",
+    "fentonChartJpg": "Official Fenton 2025 Chart (JPG)",
+    "fentonAttribution": "Fenton 2025 reference (Dr Tanis R. Fenton, University of Calgary — FentonGrowth.ca). Results returned without redistributing reference tables."
   },
   "ar": {
     "pdfOedemaSuspended": "معلّق (الوذمة)",
@@ -3303,6 +3323,16 @@
     "releaseRevisionLabel": "معرّف الإصدار",
     "updatePreparing": "جارٍ التحضير للتنزيل…",
     "updateVerifiedFiles": "الملفات المتحقق منها: {done} / {total}",
-    "updateFinalizing": "جارٍ إكمال التحديث للعمل دون اتصال…"
+    "updateFinalizing": "جارٍ إكمال التحديث للعمل دون اتصال…",
+    "profileFentonGrowth": "فنتون 2025 — متابعة النمو (عبر الإنترنت)",
+    "profileFentonBirthsize": "فنتون 2025 — القياسات عند الولادة (عبر الإنترنت)",
+    "fentonOnlineNotice": "يعتمد حساب فنتون 2025 على واجهة FentonGrowth.ca الرسمية عبر بوابتنا الخادمية الآمنة، دون إرسال الاسم أو تاريخ الميلاد.",
+    "fentonOfflineNotice": "يلزم الاتصال بالإنترنت لحساب فنتون 2025. لا يتم محاكاة أي نتيجة دون اتصال؛ وتظل المراجع المحلية متاحة.",
+    "fentonPartialNotice": "دفعة مختلطة جزئية: تم حفظ النتائج المحلية؛ وتعذر جلب بعض نتائج فنتون 2025.",
+    "fentonUncertainNotice": "حالة طلب فنتون 2025 غير مؤكدة بعد انقطاع الشبكة. يُرجى التحقق قبل إعادة المحاولة.",
+    "fentonRateLimitedNotice": "تم بلوغ حد الطلبات لواجهة فنتون 2025. يُرجى الانتظار دقيقة قبل إعادة المحاولة.",
+    "fentonChartPdf": "منحنى فنتون 2025 الرسمي (PDF)",
+    "fentonChartJpg": "منحنى فنتون 2025 الرسمي (JPG)",
+    "fentonAttribution": "مرجع فنتون 2025 (د. تانيس فنتون، جامعة كالغاري — FentonGrowth.ca). تُعرض النتائج دون إعادة توزيع الجداول المرجعية."
   }
 }
