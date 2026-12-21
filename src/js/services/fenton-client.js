@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Z-Score Niger — Fenton 2025 Client Orchestrator (F12).
+ * Z-Score Niger — Fenton 2025 Client Orchestrator (F12 — R0.186).
  *
  * Governance & safety invariants:
  * - PUBLIC_ENABLED = false by default (hard-closed public gate until explicit owner activation).
@@ -8,6 +8,7 @@
  * - Offline / network error NEVER simulates Fenton scores or silently substitutes WHO.
  * - Uncertain outcomes block blind automatic replay.
  * - Mixed batches partition per observation: local engines (WHO/CDC/INTERGROWTH) remain 100% independent.
+ * - Chart binaries (PDF/JPG) are consumed directly as raw binary (no base64 bloat, fits Vercel Free 4.5 MB).
  */
 (function (root, factory) {
     if (typeof module !== 'undefined' && module.exports) {
@@ -37,6 +38,12 @@
         fail('fentonProfileInvalid', String(profile));
     }
 
+    function isLoopbackOrNode() {
+        if (typeof window === 'undefined') return true;
+        const host = window.location?.hostname || '';
+        return host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
+    }
+
     function isOnline(navigatorObj) {
         const nav = navigatorObj || (typeof navigator !== 'undefined' ? navigator : null);
         return !nav || nav.onLine !== false;
@@ -44,28 +51,115 @@
 
     function toWeightGrams(weight, weightUnit = 'kg') {
         if (weight === undefined || weight === null || weight === '') return '';
-        const n = Number(weight);
+        const s = String(weight).trim().replace(',', '.');
+        const n = Number(s);
         if (!Number.isFinite(n) || n <= 0) fail('fentonWeightInvalid', String(weight));
         return weightUnit === 'g' ? String(Math.round(n * 100) / 100) : String(Math.round(n * 1000 * 100) / 100);
     }
 
     function toLengthCm(height, heightUnit = 'cm') {
         if (height === undefined || height === null || height === '') return '';
-        const n = Number(height);
+        const s = String(height).trim().replace(',', '.');
+        const n = Number(s);
         if (!Number.isFinite(n) || n <= 0) fail('fentonHeightInvalid', String(height));
         return heightUnit === 'm' ? String(Math.round(n * 100 * 100) / 100) : String(n);
     }
 
+    function toHeadCm(head) {
+        if (head === undefined || head === null || head === '') return '';
+        const s = String(head).trim().replace(',', '.');
+        const n = Number(s);
+        if (!Number.isFinite(n) || n <= 0) fail('fentonHeadInvalid', String(head));
+        return String(n);
+    }
+
     function computeGaDays(visit) {
-        if (Number.isSafeInteger(visit?.postmenstrualDays)) return visit.postmenstrualDays;
+        if (Number.isSafeInteger(visit?.postmenstrualDays) && visit.postmenstrualDays >= 154 && visit.postmenstrualDays <= 350) {
+            return visit.postmenstrualDays;
+        }
+        if (visit?.postmenstrualDays !== undefined && visit?.postmenstrualDays !== null && visit?.postmenstrualDays !== '') {
+            const pma = Number(visit.postmenstrualDays);
+            if (Number.isSafeInteger(pma)) return pma;
+        }
         if (Number.isSafeInteger(visit?.fentonGaDays)) return visit.fentonGaDays;
-        const w = Number(visit?.gestationalAgeWeeks);
-        const d = Number(visit?.gestationalAgeDays || 0);
-        if (Number.isInteger(w) && Number.isInteger(d) && d >= 0 && d <= 6) return w * 7 + d;
+        if (visit?.gestationalAgeWeeks !== undefined && visit?.gestationalAgeWeeks !== null && visit?.gestationalAgeWeeks !== '') {
+            const w = Number(visit.gestationalAgeWeeks);
+            const d = Number(visit.gestationalAgeDays || 0);
+            if (Number.isInteger(w) && Number.isInteger(d) && d >= 0 && d <= 6) return w * 7 + d;
+        }
         fail('fentonGaMissing');
     }
 
-    function buildResultRecord(visit, parsedRow, { mode, appVersion = '5.15.0', apiVersion = '2.1.3.0', language = 'fr' }) {
+    function uuid() {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+        return 'fen_' + Math.random().toString(36).slice(2, 12) + '_' + Date.now().toString(36);
+    }
+
+    function todayIso() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function buildHeaders(previewToken) {
+        const headers = { 'Content-Type': 'application/json' };
+        const token = typeof previewToken === 'string' && previewToken.trim()
+            ? previewToken.trim()
+            : (typeof globalThis.__ZSCORE_FENTON_PREVIEW_TOKEN__ === 'string' ? globalThis.__ZSCORE_FENTON_PREVIEW_TOKEN__.trim() : '');
+        if (token) headers['X-Fenton-Preview-Token'] = token;
+        return headers;
+    }
+
+    function bytesToBase64(uint8) {
+        if (typeof Buffer !== 'undefined') return Buffer.from(uint8).toString('base64');
+        let bin = '';
+        for (let i = 0; i < uint8.length; i += 8192) {
+            bin += String.fromCharCode(...uint8.subarray(i, i + 8192));
+        }
+        return btoa(bin);
+    }
+
+    function mapIndicatorToLegacy(metric, referenceVersion) {
+        if (!metric || metric.status === 'missing') {
+            return { zscore: null, zscoreRaw: null, zText: null, percentile: null, percentileText: null, deltaZ: null, status: 'missing', marker: null, classification: null, flagged: false, error: 'measureMissing', reference: referenceVersion };
+        }
+        if (metric.status === 'ok' && metric.z !== null) {
+            const raw = Number(metric.z);
+            const rounded = Math.round(raw * 100) / 100;
+            const pNum = metric.percentile !== null && metric.percentile !== '' ? Number(metric.percentile) : null;
+            return {
+                zscore: rounded,
+                zscoreRaw: raw,
+                zText: metric.z,
+                percentile: Number.isFinite(pNum) ? pNum : null,
+                percentileText: metric.percentile ?? null,
+                percentileStatus: Number.isFinite(pNum) ? 'ok' : 'percentileUnavailable',
+                deltaZ: metric.deltaZ ?? null,
+                status: 'ok',
+                marker: null,
+                classification: 'fentonDescriptive',
+                flagged: Math.abs(raw) > 5,
+                error: null,
+                reference: referenceVersion
+            };
+        }
+        return {
+            zscore: null,
+            zscoreRaw: null,
+            zText: null,
+            percentile: null,
+            percentileText: null,
+            percentileStatus: 'percentileUnavailable',
+            deltaZ: null,
+            status: metric.status || 'unavailable',
+            marker: metric.marker || '~',
+            classification: null,
+            flagged: false,
+            error: metric.status === 'aboveRange' ? 'fentonAboveRange' : metric.status === 'belowRange' ? 'fentonBelowRange' : 'fentonUnavailable',
+            reference: referenceVersion
+        };
+    }
+
+    function buildResultRecord(visit, parsedRow, { mode, appVersion = '5.15.0', apiVersion = '2.1.3.0', language = 'fr', series = null }) {
         const status = parsedRow.gaOutOfRange ? 'out_of_range' : 'complete';
         return Object.freeze({
             referenceFamily: 'FENTON2025',
@@ -91,7 +185,9 @@
                 hcfa: parsedRow.head,
                 lhfa: parsedRow.length
             },
-            nutrition: null // Fenton never infers MUAC/PCIMA clinical diagnoses
+            series: Array.isArray(series) ? series : null,
+            nutrition: null, // Fenton never infers MUAC/PCIMA clinical diagnoses
+            recalculateLocally: false
         });
     }
 
@@ -110,7 +206,8 @@
             observationId: visit?.observationId || visit?.id || null,
             visitId: visit?.visitId || visit?.id || null,
             indicators: { wfa: null, hcfa: null, lhfa: null },
-            nutrition: null
+            nutrition: null,
+            recalculateLocally: false
         });
     }
 
@@ -122,7 +219,165 @@
 
         static isEnabled({ enabledOverride } = {}) {
             if (typeof enabledOverride === 'boolean') return enabledOverride;
-            return PUBLIC_ENABLED;
+            if (PUBLIC_ENABLED === true) return true;
+            if (globalThis.__ZSCORE_FENTON_TEST_ENABLED__ === true && isLoopbackOrNode()) return true;
+            return false;
+        }
+
+        /**
+         * Normalize a Fenton draft/row into a canonical stored child record compatible with
+         * HistoryManager, TransferManager, EncryptedBackup, PDFManager, and CSVManager.
+         * Never stores weightUnit/heightUnit (canonical grams & cm).
+         */
+        static normalizeChild(raw) {
+            if (!raw || typeof raw !== 'object') fail('importInvalid');
+            const profile = raw.growthProfile;
+            if (!isFentonProfile(profile)) fail('fentonProfileInvalid', String(profile));
+            if (!['M', 'F'].includes(raw.gender)) fail('fentonSexInvalid', String(raw.gender));
+
+            const gaDays = computeGaDays(raw);
+            FentonWire.formatGaWeeksDays(gaDays); // Validates 154..350 inclusive
+
+            const weightG = raw.weight !== undefined && raw.weight !== null && raw.weight !== ''
+                ? Number(toWeightGrams(raw.weight, raw.weightUnit || 'g'))
+                : null;
+            const lengthCm = raw.height !== undefined && raw.height !== null && raw.height !== ''
+                ? Number(toLengthCm(raw.height, raw.heightUnit || 'cm'))
+                : null;
+            const headCm = raw.headCircumference !== undefined && raw.headCircumference !== null && raw.headCircumference !== ''
+                ? Number(toHeadCm(raw.headCircumference))
+                : null;
+
+            if (weightG === null && lengthCm === null && headCm === null) {
+                fail('fentonMeasuresMissing');
+            }
+            if (weightG !== null && (weightG < 100 || weightG > 15000)) fail('fentonMeasureOutOfRange', 'weight');
+            if (lengthCm !== null && (lengthCm < 15 || lengthCm > 100)) fail('fentonMeasureOutOfRange', 'height');
+            if (headCm !== null && (headCm < 10 || headCm > 70)) fail('fentonMeasureOutOfRange', 'headCircumference');
+
+            const birthGa = Number.isSafeInteger(raw.birthGestationalDays) ? raw.birthGestationalDays : gaDays;
+            const gaWeeks = Math.floor(gaDays / 7);
+            const gaRemDays = gaDays % 7;
+            const date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.measurementDate || '')) ? String(raw.measurementDate) : todayIso();
+            const id = typeof raw.id === 'string' && raw.id ? raw.id : 'child_' + uuid();
+            const visitId = typeof raw.visitId === 'string' && raw.visitId ? raw.visitId : 'visit_' + uuid();
+
+            return {
+                id,
+                visitId,
+                observationId: typeof raw.observationId === 'string' && raw.observationId ? raw.observationId : visitId,
+                name: String(raw.name || '').trim().slice(0, 100),
+                caseId: String(raw.caseId || '').trim().slice(0, 100),
+                measurementDate: date,
+                gender: raw.gender,
+                growthProfile: profile,
+                ageMode: 'pma',
+                ageDomainVersion: 4,
+                postmenstrualDays: gaDays,
+                gestationalAgeWeeks: gaWeeks,
+                gestationalAgeDays: gaRemDays,
+                birthGestationalDays: birthGa,
+                ageDays: gaDays,
+                weight: weightG,
+                height: lengthCm,
+                headCircumference: headCm,
+                position: 'L',
+                oedema: ''
+            };
+        }
+
+        /**
+         * Convert a Fenton API result record into a full schemaVersion 4 workspace result
+         * compatible with HistoryManager, PDFManager, CSVManager, and WorkspaceApp.
+         */
+        static toEntryResult(child, fentonRec) {
+            const refVer = fentonRec.referenceVersion || 'Fenton 2025';
+            const apiVer = fentonRec.apiVersion || '2.1.3.0';
+            const ind = fentonRec.indicators || {};
+            const wfa = mapIndicatorToLegacy(ind.wfa, refVer);
+            const lhfa = mapIndicatorToLegacy(ind.lhfa, refVer);
+            const hcfa = mapIndicatorToLegacy(ind.hcfa, refVer);
+            const warnings = [];
+            if (fentonRec.gaOutOfRange) warnings.push('fentonGaOutOfRange');
+            if (fentonRec.status === 'offline') warnings.push('fentonOfflineNotice');
+            else if (fentonRec.status === 'uncertain') warnings.push('fentonUncertainNotice');
+            else if (fentonRec.status === 'failed' && fentonRec.errorCode) warnings.push(fentonRec.errorCode);
+
+            return {
+                id: 'result_' + uuid(),
+                childId: child.id,
+                visitId: child.visitId || child.id,
+                observationId: fentonRec.observationId || child.observationId || child.id,
+                calculatedAt: new Date().toISOString(),
+                schemaVersion: 4,
+                percentileVersion: 1,
+                referenceFamily: 'FENTON2025',
+                referenceVersion: refVer,
+                engineVersion: 'Fenton-API-' + apiVer,
+                apiVersion: apiVer,
+                fentonMode: fentonRec.fentonMode || modeFromProfile(child.growthProfile),
+                source: 'fenton-official-api',
+                recalculateLocally: false,
+                language: fentonRec.language || 'fr',
+                status: fentonRec.status || 'complete',
+                errorCode: fentonRec.errorCode || null,
+                gaWeeksRaw: fentonRec.gaWeeksRaw || FentonWire.formatGaWeeksDays(computeGaDays(child)),
+                gaDays: fentonRec.gaDays ?? computeGaDays(child),
+                gaOutOfRange: Boolean(fentonRec.gaOutOfRange),
+                applicableIndicators: ['weightForAge', 'heightForAge'],
+                weightForAge: wfa,
+                heightForAge: lhfa,
+                headCircumferenceForAge: hcfa,
+                indicators: {
+                    wfa: ind.wfa || null,
+                    hcfa: ind.hcfa || null,
+                    lhfa: ind.lhfa || null
+                },
+                series: fentonRec.series || null,
+                profileContext: fentonRec.profileContext || {
+                    version: 1,
+                    profile: child.growthProfile,
+                    gaDays: computeGaDays(child)
+                },
+                nutrition: null,
+                bmi: null,
+                warnings
+            };
+        }
+
+        /**
+         * Validate stored Fenton child / result / pair for HistoryManager & EncryptedBackup.
+         */
+        static checkChild(child) {
+            if (!child || typeof child !== 'object') fail('importInvalid');
+            if (!isFentonProfile(child.growthProfile)) fail('importInvalid');
+            if (!['M', 'F'].includes(child.gender)) fail('importInvalid');
+            if (Object.hasOwn(child, 'weightUnit') || Object.hasOwn(child, 'heightUnit')) fail('importInvalid');
+            const ga = computeGaDays(child);
+            if (!Number.isSafeInteger(ga) || ga < 154 || ga > 350) fail('importInvalid');
+            const hasMeasure = [child.weight, child.height, child.headCircumference].some(v => typeof v === 'number' && Number.isFinite(v) && v > 0);
+            if (!hasMeasure) fail('importInvalid');
+            return true;
+        }
+
+        static checkResult(result) {
+            if (!result || typeof result !== 'object') fail('importInvalid');
+            if (result.schemaVersion !== 4) fail('importVersion');
+            if (result.referenceFamily !== 'FENTON2025' || result.source !== 'fenton-official-api' || result.recalculateLocally !== false || result.nutrition !== null) {
+                fail('importInvalid');
+            }
+            if (!['growth', 'birthsize'].includes(result.fentonMode)) fail('importInvalid');
+            if (!['complete', 'out_of_range', 'offline', 'uncertain', 'failed'].includes(result.status)) fail('importInvalid');
+            if (!result.indicators || typeof result.indicators !== 'object') fail('importInvalid');
+            return true;
+        }
+
+        static checkPair(child, result) {
+            this.checkChild(child);
+            if (!result) return true;
+            this.checkResult(result);
+            if (result.fentonMode !== modeFromProfile(child.growthProfile)) fail('importInvalid');
+            return true;
         }
 
         /**
@@ -135,7 +390,7 @@
             const fentonBirthsize = [];
             items.forEach((item, index) => {
                 const profile = item?.growthProfile || item?.child?.growthProfile || 'who';
-                const wrapped = { index, item, observationId: item?.observationId || item?.id || `ROW_${index + 1}` };
+                const wrapped = { index, item, observationId: item?.observationId || item?.child?.observationId || item?.id || item?.child?.id || `ROW_${index + 1}` };
                 if (profile === 'fenton-growth') fentonGrowth.push(wrapped);
                 else if (profile === 'fenton-birthsize') fentonBirthsize.push(wrapped);
                 else local.push(wrapped);
@@ -150,6 +405,7 @@
             navigatorObj,
             gatewayUrl = GATEWAY_PATH,
             enabledOverride,
+            previewToken,
             signal,
             appVersion = '5.15.0'
         } = {}) {
@@ -169,8 +425,8 @@
                 observations: [{
                     observationId: visit.observationId || visit.id || 'OBS_1',
                     ageDays: gaDays,
-                    weightG: toWeightGrams(visit.weight, visit.weightUnit || 'kg'),
-                    headCm: visit.headCircumference ? String(visit.headCircumference) : '',
+                    weightG: toWeightGrams(visit.weight, visit.weightUnit || (visit.ageDomainVersion === 4 ? 'g' : 'kg')),
+                    headCm: toHeadCm(visit.headCircumference),
                     lengthCm: toLengthCm(visit.height, visit.heightUnit || 'cm')
                 }]
             };
@@ -179,7 +435,7 @@
             try {
                 res = await fetchImpl(gatewayUrl, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: buildHeaders(previewToken),
                     body: JSON.stringify(payload),
                     signal
                 });
@@ -196,9 +452,77 @@
         }
 
         /**
+         * Longitudinal calculation for a single infant (2+ visits ordered by GA) so the official
+         * Fenton API computes exact W_changeZ, H_changeZ, and L_changeZ.
+         */
+        static async calculateLongitudinal(visits, {
+            language = 'fr',
+            explicit = false,
+            fetchImpl = globalThis.fetch,
+            navigatorObj,
+            gatewayUrl = GATEWAY_PATH,
+            enabledOverride,
+            previewToken,
+            signal,
+            appVersion = '5.15.0'
+        } = {}) {
+            if (!this.isEnabled({ enabledOverride })) fail('fentonDisabled');
+            if (explicit !== true) fail('fentonExplicitConfirmationRequired');
+            if (!Array.isArray(visits) || !visits.length) fail('fentonObservationsEmpty');
+            if (visits.length === 1) {
+                return this.calculateSingle(visits[0], { language, explicit, fetchImpl, navigatorObj, gatewayUrl, enabledOverride, previewToken, signal, appVersion });
+            }
+            if (!isOnline(navigatorObj)) fail('fentonOffline');
+
+            const ordered = [...visits].sort((a, b) => computeGaDays(a) - computeGaDays(b));
+            const currentVisit = ordered[ordered.length - 1];
+            const mode = modeFromProfile(currentVisit.growthProfile || 'fenton-growth');
+            const sex = currentVisit.gender;
+            const birthGa = Number.isSafeInteger(ordered[0].birthGestationalDays)
+                ? ordered[0].birthGestationalDays
+                : computeGaDays(ordered[0]);
+
+            const payload = {
+                action: 'calculate',
+                kind: 'single',
+                mode,
+                language,
+                sex,
+                birthGestationalDays: birthGa,
+                observations: ordered.map((v, idx) => ({
+                    observationId: v.observationId || v.id || `OBS_${idx + 1}`,
+                    ageDays: computeGaDays(v),
+                    weightG: toWeightGrams(v.weight, v.weightUnit || 'g'),
+                    headCm: toHeadCm(v.headCircumference),
+                    lengthCm: toLengthCm(v.height, v.heightUnit || 'cm')
+                }))
+            };
+
+            let res;
+            try {
+                res = await fetchImpl(gatewayUrl, {
+                    method: 'POST',
+                    headers: buildHeaders(previewToken),
+                    body: JSON.stringify(payload),
+                    signal
+                });
+            } catch (err) {
+                if (err?.name === 'AbortError') fail('fentonUncertain');
+                fail('fentonNetworkError');
+            }
+            let data;
+            try { data = await res.json(); } catch (_) { fail('fentonUncertain'); }
+            if (!res.ok || !data?.ok || !Array.isArray(data.parsed?.rows) || data.parsed.rows.length < ordered.length) {
+                fail(data?.error || (res.status === 429 ? 'rateLimited' : 'fentonUpstreamFailed'));
+            }
+            const lastRow = data.parsed.rows[data.parsed.rows.length - 1];
+            return buildResultRecord(currentVisit, lastRow, { mode, appVersion, language, series: data.parsed.rows });
+        }
+
+        /**
          * Process a mixed batch:
          * 1. Computes ALL local rows immediately using localCalculator (100% offline-capable).
-         * 2. Sends Fenton Growth and Fenton BirthSize packets (<= 1 MB each) to /api/fenton-gateway.
+         * 2. Sends Fenton Growth and Fenton BirthSize packets (<= 950 KB each) to /api/fenton-gateway.
          * 3. Never fabricates Fenton results when offline or on error/rate-limit/uncertainty;
          *    preserves all local results and already-completed Fenton packets.
          */
@@ -210,6 +534,7 @@
             navigatorObj,
             gatewayUrl = GATEWAY_PATH,
             enabledOverride,
+            previewToken,
             signal,
             appVersion = '5.15.0'
         } = {}) {
@@ -264,21 +589,24 @@
                     return;
                 }
 
-                const infants = group.map(g => ({
-                    infantId: g.observationId,
-                    sex: g.item.gender,
-                    observations: [{
-                        visitId: g.item.visitId || g.observationId,
-                        observationId: g.observationId,
-                        ageDays: computeGaDays(g.item),
-                        weightG: toWeightGrams(g.item.weight, g.item.weightUnit || 'kg'),
-                        headCm: g.item.headCircumference ? String(g.item.headCircumference) : '',
-                        lengthCm: toLengthCm(g.item.height, g.item.heightUnit || 'cm')
-                    }]
-                }));
+                const infants = group.map(g => {
+                    const src = g.item?.child || g.item;
+                    return {
+                        infantId: g.observationId,
+                        sex: src.gender,
+                        observations: [{
+                            visitId: src.visitId || g.observationId,
+                            observationId: g.observationId,
+                            ageDays: computeGaDays(src),
+                            weightG: toWeightGrams(src.weight, src.weightUnit || (g.item?.child ? 'g' : 'kg')),
+                            headCm: toHeadCm(src.headCircumference),
+                            lengthCm: toLengthCm(src.height, src.heightUnit || 'cm')
+                        }]
+                    };
+                });
 
                 const packets = FentonWire.serializeBulkPackets({ mode, language, infants });
-                const byPseudo = new Map(group.map(g => [String(g.observationId).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48), g]));
+                const byPseudo = new Map(group.map((g, idx) => [FentonWire.sanitizePseudoId(g.observationId, idx), g]));
 
                 let abortedOrUncertain = false;
                 for (const pkt of packets) {
@@ -295,7 +623,7 @@
                     try {
                         const res = await fetchImpl(gatewayUrl, {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
+                            headers: buildHeaders(previewToken),
                             body: JSON.stringify({
                                 action: 'calculate',
                                 kind: 'bulk',
@@ -303,15 +631,16 @@
                                 language,
                                 infants: pkt.meta.map(m => {
                                     const orig = byPseudo.get(m.pseudoId);
+                                    const src = orig.item?.child || orig.item;
                                     return {
                                         infantId: m.pseudoId,
                                         sex: m.sex,
                                         observations: [{
                                             observationId: m.pseudoId,
                                             ageDays: m.ageDays,
-                                            weightG: toWeightGrams(orig.item.weight, orig.item.weightUnit || 'kg'),
-                                            headCm: orig.item.headCircumference ? String(orig.item.headCircumference) : '',
-                                            lengthCm: toLengthCm(orig.item.height, orig.item.heightUnit || 'cm')
+                                            weightG: toWeightGrams(src.weight, src.weightUnit || (orig.item?.child ? 'g' : 'kg')),
+                                            headCm: toHeadCm(src.headCircumference),
+                                            lengthCm: toLengthCm(src.height, src.heightUnit || 'cm')
                                         }]
                                     };
                                 })
@@ -336,11 +665,12 @@
                             const orig = byPseudo.get(m.pseudoId);
                             const row = rowById.get(m.pseudoId);
                             if (orig && row) {
+                                const src = orig.item?.child || orig.item;
                                 merged[orig.index] = {
                                     index: orig.index,
                                     observationId: orig.observationId,
                                     kind: 'fenton',
-                                    output: buildResultRecord(orig.item, row, { mode, appVersion, language })
+                                    output: buildResultRecord(src, row, { mode, appVersion, language })
                                 };
                                 summary.fentonCompleted++;
                             } else if (orig) {
@@ -372,7 +702,11 @@
             return { entries: merged, summary };
         }
 
-        static async fetchOfficialChart(visit, {
+        /**
+         * Fetch official Fenton 2025 PDF or JPG chart via direct binary streaming from /api/fenton-gateway.
+         * Supports single or longitudinal observation arrays.
+         */
+        static async fetchOfficialChart(visitOrVisits, {
             format = 'pdf',
             language = 'fr',
             explicit = false,
@@ -380,42 +714,86 @@
             navigatorObj,
             gatewayUrl = GATEWAY_PATH,
             enabledOverride,
+            previewToken,
             signal
         } = {}) {
             if (!this.isEnabled({ enabledOverride })) fail('fentonDisabled');
             if (explicit !== true) fail('fentonExplicitConfirmationRequired');
             if (!isOnline(navigatorObj)) fail('fentonOffline');
-            const mode = modeFromProfile(visit?.growthProfile || 'fenton-growth');
-            const gaDays = computeGaDays(visit);
-            const res = await fetchImpl(gatewayUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'chart',
-                    kind: 'single',
-                    mode,
-                    format: format === 'jpg' ? 'jpg' : 'pdf',
-                    language,
-                    sex: visit.gender,
-                    birthGestationalDays: Number.isSafeInteger(visit.birthGestationalDays) ? visit.birthGestationalDays : gaDays,
-                    observations: [{
-                        observationId: visit.observationId || visit.id || 'OBS_1',
-                        ageDays: gaDays,
-                        weightG: toWeightGrams(visit.weight, visit.weightUnit || 'kg'),
-                        headCm: visit.headCircumference ? String(visit.headCircumference) : '',
-                        lengthCm: toLengthCm(visit.height, visit.heightUnit || 'cm')
-                    }]
-                }),
-                signal
-            });
+
+            const visits = Array.isArray(visitOrVisits) ? visitOrVisits : [visitOrVisits];
+            if (!visits.length) fail('fentonObservationsEmpty');
+            const ordered = [...visits].sort((a, b) => computeGaDays(a) - computeGaDays(b));
+            const first = ordered[0];
+            const mode = modeFromProfile(first?.growthProfile || 'fenton-growth');
+            const runMode = format === 'jpg' ? 'jpg' : 'pdf';
+
+            let res;
+            try {
+                res = await fetchImpl(gatewayUrl, {
+                    method: 'POST',
+                    headers: buildHeaders(previewToken),
+                    body: JSON.stringify({
+                        action: 'chart',
+                        kind: 'single',
+                        mode,
+                        format: runMode,
+                        language,
+                        sex: first.gender,
+                        birthGestationalDays: Number.isSafeInteger(first.birthGestationalDays) ? first.birthGestationalDays : computeGaDays(first),
+                        observations: ordered.map((v, idx) => ({
+                            observationId: v.observationId || v.id || `OBS_${idx + 1}`,
+                            ageDays: computeGaDays(v),
+                            weightG: toWeightGrams(v.weight, v.weightUnit || 'g'),
+                            headCm: toHeadCm(v.headCircumference),
+                            lengthCm: toLengthCm(v.height, v.heightUnit || 'cm')
+                        }))
+                    }),
+                    signal
+                });
+            } catch (err) {
+                if (err?.name === 'AbortError') fail('fentonUncertain');
+                fail('fentonNetworkError');
+            }
+
+            const ct = String(res.headers?.get?.('content-type') || '').toLowerCase();
+            if (!res.ok) {
+                let errCode = res.status === 429 ? 'rateLimited' : 'fentonChartFailed';
+                if (ct.includes('application/json')) {
+                    try { const j = await res.json(); if (j?.error) errCode = j.error; } catch (_) {}
+                }
+                fail(errCode);
+            }
+
+            // Direct binary streaming response (R0.186 Vercel Free Tier optimization)
+            if (ct.includes('application/pdf') || ct.includes('image/jpeg')) {
+                const buf = await res.arrayBuffer();
+                const uint8 = new Uint8Array(buf);
+                if (!uint8.length) fail('fentonChartFailed');
+                const mimeType = ct.includes('application/pdf') ? 'application/pdf' : 'image/jpeg';
+                const filename = res.headers?.get?.('x-fenton-filename') || `fenton-2025-chart.${runMode}`;
+                const referenceVersion = res.headers?.get?.('x-fenton-reference') || 'Fenton 2025';
+                return {
+                    format: runMode,
+                    mimeType,
+                    filename,
+                    bytes: uint8.byteLength,
+                    arrayBuffer: buf,
+                    blob: typeof Blob !== 'undefined' ? new Blob([uint8], { type: mimeType }) : null,
+                    dataBase64: bytesToBase64(uint8),
+                    referenceVersion
+                };
+            }
+
+            // Fallback compatibility if a mock returns JSON
             const data = await res.json();
-            if (!res.ok || !data?.ok || !data.dataBase64) {
+            if (!data?.ok || !data.dataBase64) {
                 fail(data?.error || 'fentonChartFailed');
             }
             return {
-                format: data.format,
-                mimeType: data.mimeType,
-                filename: data.filename,
+                format: data.format || runMode,
+                mimeType: data.mimeType || (runMode === 'pdf' ? 'application/pdf' : 'image/jpeg'),
+                filename: data.filename || `fenton-2025-chart.${runMode}`,
                 bytes: data.bytes,
                 dataBase64: data.dataBase64,
                 referenceVersion: data.referenceVersion || 'Fenton 2025'
@@ -434,7 +812,7 @@
             const r = entry?.result || entry?.output || entry || {};
             const ind = r.indicators || {};
             return [
-                safe(r.observationId || ''),
+                safe(r.observationId || entry?.child?.caseId || entry?.child?.id || ''),
                 safe(r.referenceFamily || 'FENTON2025'),
                 safe(r.referenceVersion || 'Fenton 2025'),
                 safe(r.fentonMode || ''),
@@ -473,9 +851,9 @@
                 gaWeeks: r.gaWeeksRaw || '--',
                 language: lang,
                 rows: [
-                    { key: 'wfa', value: ind.wfa?.value ?? '--', summary: fmt(ind.wfa) },
-                    { key: 'hcfa', value: ind.hcfa?.value ?? '--', summary: fmt(ind.hcfa) },
-                    { key: 'lhfa', value: ind.lhfa?.value ?? '--', summary: fmt(ind.lhfa) }
+                    { key: 'wfa', labelKey: 'weightForAge', value: ind.wfa?.value ?? '--', summary: fmt(ind.wfa), metric: ind.wfa || null },
+                    { key: 'hcfa', labelKey: 'headCircumferenceForAge', value: ind.hcfa?.value ?? '--', summary: fmt(ind.hcfa), metric: ind.hcfa || null },
+                    { key: 'lhfa', labelKey: 'heightForAge', value: ind.lhfa?.value ?? '--', summary: fmt(ind.lhfa), metric: ind.lhfa || null }
                 ],
                 attribution: t('fentonAttribution'),
                 offlineNotice: r.status === 'offline' ? t('fentonOfflineNotice') : null,
@@ -488,13 +866,14 @@
          */
         static renderSummaryHTML(result, t = k => k, esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))) {
             const m = this.pdfModel(result, result?.language || 'fr', t);
-            const rowsHtml = m.rows.map(r => `<div class="fenton-metric" data-metric="${esc(r.key)}"><strong>${esc(r.key.toUpperCase())}</strong>: <span>${esc(r.summary)}</span></div>`).join('');
-            return `<section class="fenton-result" data-reference="FENTON2025" data-status="${esc(m.status)}"><p class="fenton-meta">${esc(m.referenceVersion)} · ${esc(m.fentonMode)} · API ${esc(m.apiVersion)}</p>${m.offlineNotice ? `<p class="fenton-offline">${esc(m.offlineNotice)}</p>` : rowsHtml}<p class="fenton-attribution">${esc(m.attribution)}</p></section>`;
+            const rowsHtml = m.rows.map(r => `<div class="fenton-metric" data-metric="${esc(r.key)}"><strong>${esc(t(r.labelKey) !== r.labelKey ? t(r.labelKey) : r.key.toUpperCase())}</strong>: <span><bdi dir="ltr">${esc(r.summary)}</bdi></span></div>`).join('');
+            return `<section class="fenton-result" data-reference="FENTON2025" data-status="${esc(m.status)}"><p class="fenton-meta">${esc(m.referenceVersion)} · ${esc(m.fentonMode)} · GA ${esc(m.gaWeeks)} · API ${esc(m.apiVersion)}</p>${m.offlineNotice ? `<p class="fenton-offline notice warn">${esc(m.offlineNotice)}</p>` : rowsHtml}<p class="fenton-attribution hint">${esc(m.attribution)}</p></section>`;
         }
 
         static renderChartSectionHTML(result, t = k => k, esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))) {
             const disabled = result?.status !== 'complete' ? ' disabled' : '';
-            return `<div class="fenton-charts" data-reference="FENTON2025"><button type="button" data-action="fenton-chart" data-format="pdf"${disabled}>${esc(t('fentonChartPdf'))}</button><button type="button" data-action="fenton-chart" data-format="jpg"${disabled}>${esc(t('fentonChartJpg'))}</button><p class="fenton-attribution">${esc(t('fentonAttribution'))}</p></div>`;
+            const mode = result?.fentonMode || 'growth';
+            return `<div class="fenton-charts" data-reference="FENTON2025" data-fenton-mode="${esc(mode)}"><div class="toolbar"><button type="button" class="btn primary" data-action="fenton-chart" data-format="jpg"${disabled}>${esc(t('fentonChartJpg'))}</button><button type="button" class="btn" data-action="fenton-chart" data-format="pdf"${disabled}>${esc(t('fentonChartPdf'))}</button></div><div data-fenton-chart-preview class="fenton-chart-preview" aria-live="polite"></div><p class="fenton-attribution hint">${esc(t('fentonAttribution'))}</p></div>`;
         }
 
         /**

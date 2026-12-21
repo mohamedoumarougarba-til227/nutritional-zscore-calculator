@@ -2,6 +2,11 @@
 /**
  * Official Fenton 2025 API wire codec (qualified F11 on https://FentonGrowth.ca).
  * Pure UMD/CJS module: zero network calls, zero secrets, zero patient identifiers.
+ *
+ * Qualified F11 official domain notes (R0.185 + R0.186):
+ * - Growth GA: valid from 22 6/7 (160d) through 50 0/7 (350d); Length curve starts >23 0/7 (returns ↓ below).
+ * - BirthSize GA: valid from 22 6/7 (160d) through 42 1/7 (295d) for Weight; Head/Length return ↑ at >=41 6/7.
+ * - Out-of-range GA returns `GA_weeks` suffixed with `?` and `~` for all indicators.
  */
 (function (root, factory) {
     if (typeof module !== 'undefined' && module.exports) module.exports = factory();
@@ -9,15 +14,46 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     const MAX_PACKAGE_BYTES = 1048576; // Confirmed by Dr. Tanis Fenton (7 Dec 2026): 1 MByte package cap
     const SAFE_PACKET_BYTES = 950000;  // Headroom for multipart framing
+    const MAX_SINGLE_OBSERVATIONS = 200;
+    const MAX_BULK_INFANTS = 5000;
     const MODES = Object.freeze({ growth: 'Growth', birthsize: 'BirthSize' });
     const LANGUAGES = Object.freeze({ fr: 'French', en: 'English', ar: 'Arabic' });
     const SPECIAL_MARKERS = Object.freeze(['~', '↑', '↓']);
     const DECIMAL_RE = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
+    const PSEUDO_ID_RE = /^[A-Za-z0-9_-]{1,48}$/;
+
+    const PII_KEYS = new Set([
+        'name', 'fullname', 'firstname', 'lastname', 'patientname', 'childname',
+        'birthdate', 'dob', 'dateofbirth', 'title', 'number', 'caseid', 'patientid',
+        'phone', 'telephone', 'email', 'address', 'notes', 'comment', 'comments'
+    ]);
+    const SINGLE_OBS_KEYS = new Set(['ageDays', 'weightG', 'headCm', 'lengthCm', 'observationId', 'visitId']);
+    const BULK_INFANT_KEYS = new Set(['infantId', 'sex', 'observations']);
+
+    const MEASURE_BOUNDS = Object.freeze({
+        weightG: Object.freeze({ min: 100, max: 15000 }),
+        headCm: Object.freeze({ min: 10, max: 70 }),
+        lengthCm: Object.freeze({ min: 15, max: 100 })
+    });
 
     function fail(code, detail) {
         const err = new Error(detail ? `${code}: ${detail}` : code);
         err.code = code;
         throw err;
+    }
+
+    function assertSafeObject(obj, allowedKeys, context) {
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+            fail('fentonInputInvalid', context || 'object');
+        }
+        for (const key of Object.keys(obj)) {
+            if (PII_KEYS.has(key.toLowerCase())) {
+                fail('fentonPiiRejected', key);
+            }
+            if (allowedKeys && !allowedKeys.has(key)) {
+                fail('fentonFieldInvalid', key);
+            }
+        }
     }
 
     function utf8Bytes(text) {
@@ -44,18 +80,28 @@
         return null;
     }
 
-    function normalizeNumberText(value, { positive = true } = {}) {
+    function normalizeNumberText(value, fieldName) {
         if (value === undefined || value === null || value === '') return '';
         const s = String(value).trim();
         if (!s) return '';
-        if (!DECIMAL_RE.test(s) || !Number.isFinite(Number(s))) fail('fentonMeasureInvalid', s);
-        if (positive && !(Number(s) > 0)) fail('fentonMeasureInvalid', s);
+        if (s.length > 16 || !DECIMAL_RE.test(s)) fail('fentonMeasureInvalid', s);
+        const num = Number(s);
+        if (!Number.isFinite(num) || !(num > 0)) fail('fentonMeasureInvalid', s);
+        const bounds = fieldName ? MEASURE_BOUNDS[fieldName] : null;
+        if (bounds && (num < bounds.min || num > bounds.max)) {
+            fail('fentonMeasureOutOfRange', `${fieldName}:${s}`);
+        }
         return s;
     }
 
     function sanitizePseudoId(id, fallbackIndex) {
-        const clean = String(id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48);
-        return clean || `OBS_${fallbackIndex + 1}`;
+        if (id !== undefined && id !== null && id !== '') {
+            const raw = String(id).trim();
+            if (PSEUDO_ID_RE.test(raw)) return raw;
+            const clean = raw.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48);
+            if (clean) return clean;
+        }
+        return `OBS_${fallbackIndex + 1}`;
     }
 
     function mapLanguage(lang) {
@@ -72,13 +118,16 @@
      * Build official Fenton CSV payload for a single infant (1 or more longitudinal rows).
      * Omits Title, Number, and Date of birth to preserve strict privacy minimization.
      */
-    function serializeSingleCsv({ mode = 'growth', sex, birthGestationalDays, language = 'en', observations }) {
+    function serializeSingleCsv(input) {
+        assertSafeObject(input, new Set(['mode', 'sex', 'birthGestationalDays', 'language', 'observations']), 'single');
+        const { mode = 'growth', sex, birthGestationalDays, language = 'en', observations } = input;
         const normMode = normalizeMode(mode);
         if (!['M', 'F'].includes(sex)) fail('fentonSexInvalid', String(sex));
         if (!Array.isArray(observations) || !observations.length) fail('fentonObservationsEmpty');
+        if (observations.length > MAX_SINGLE_OBSERVATIONS) fail('fentonObservationsTooMany');
         const gaBirth = Number.isSafeInteger(birthGestationalDays)
             ? birthGestationalDays
-            : observations[0].ageDays;
+            : observations[0]?.ageDays;
         const lines = [
             `GA at birth:,${formatGaWeeksDays(gaBirth)},,`,
             `Sex:,${sex},,`,
@@ -87,15 +136,16 @@
             'GA (weeks),Weight (g),Head (cm),Length (cm)'
         ];
         for (const obs of observations) {
+            assertSafeObject(obs, SINGLE_OBS_KEYS, 'observation');
             const ga = formatGaWeeksDays(obs.ageDays);
-            const w = normalizeNumberText(obs.weightG);
-            const h = normalizeNumberText(obs.headCm);
-            const l = normalizeNumberText(obs.lengthCm);
+            const w = normalizeNumberText(obs.weightG, 'weightG');
+            const h = normalizeNumberText(obs.headCm, 'headCm');
+            const l = normalizeNumberText(obs.lengthCm, 'lengthCm');
             if (!w && !h && !l) fail('fentonMeasuresMissing');
             lines.push(`${ga},${w},${h},${l}`);
         }
         const csv = lines.join('\r\n') + '\r\n';
-        if (utf8Bytes(csv) > MAX_PACKAGE_BYTES) fail('fentonPayloadTooLarge');
+        if (utf8Bytes(csv) > SAFE_PACKET_BYTES) fail('fentonPayloadTooLarge');
         return csv;
     }
 
@@ -103,9 +153,12 @@
      * Build official Fenton multi-infant Bulk CSV packets (<= SAFE_PACKET_BYTES each, split by whole infant).
      * Each row carries a stable pseudonymous observationId so correlation never depends on row index alone.
      */
-    function serializeBulkPackets({ mode = 'growth', language = 'en', infants }) {
+    function serializeBulkPackets(input) {
+        assertSafeObject(input, new Set(['mode', 'language', 'infants']), 'bulk');
+        const { mode = 'growth', language = 'en', infants } = input;
         const normMode = normalizeMode(mode);
         if (!Array.isArray(infants) || !infants.length) fail('fentonInfantsEmpty');
+        if (infants.length > MAX_BULK_INFANTS) fail('fentonInfantsTooMany');
         const headerLines = [
             `Language,${mapLanguage(language)},,,`,
             `Data Type ,${MODES[normMode]},,,`,
@@ -121,17 +174,20 @@
 
         for (let i = 0; i < infants.length; i++) {
             const inf = infants[i];
+            assertSafeObject(inf, BULK_INFANT_KEYS, 'infant');
             if (!['M', 'F'].includes(inf.sex)) fail('fentonSexInvalid', String(inf.sex));
             if (!Array.isArray(inf.observations) || !inf.observations.length) fail('fentonObservationsEmpty');
+            if (inf.observations.length > MAX_SINGLE_OBSERVATIONS) fail('fentonObservationsTooMany');
             const infantRows = [];
             const infantMeta = [];
             for (let j = 0; j < inf.observations.length; j++) {
                 const obs = inf.observations[j];
+                assertSafeObject(obs, SINGLE_OBS_KEYS, 'observation');
                 const pseudoId = sanitizePseudoId(obs.observationId || inf.infantId, i * 1000 + j);
                 const ga = formatGaWeeksDays(obs.ageDays);
-                const w = normalizeNumberText(obs.weightG);
-                const h = normalizeNumberText(obs.headCm);
-                const l = normalizeNumberText(obs.lengthCm);
+                const w = normalizeNumberText(obs.weightG, 'weightG');
+                const h = normalizeNumberText(obs.headCm, 'headCm');
+                const l = normalizeNumberText(obs.lengthCm, 'lengthCm');
                 if (!w && !h && !l) fail('fentonMeasuresMissing');
                 infantRows.push(`${pseudoId},${inf.sex},${ga},${w},${h},${l}`);
                 infantMeta.push({
@@ -263,11 +319,15 @@
     return {
         MAX_PACKAGE_BYTES,
         SAFE_PACKET_BYTES,
+        MAX_SINGLE_OBSERVATIONS,
+        MAX_BULK_INFANTS,
         MODES,
         LANGUAGES,
         SPECIAL_MARKERS,
+        MEASURE_BOUNDS,
         formatGaWeeksDays,
         parseGaToDays,
+        sanitizePseudoId,
         serializeSingleCsv,
         serializeBulkPackets,
         parseOfficialCsv

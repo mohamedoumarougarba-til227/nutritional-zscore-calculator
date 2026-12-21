@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 13881574,
-  "sha256": "b32b67c0c4e059f7b17f21742d79eb5184d5e3caa5760ccdf9f816835c61d1ec",
+  "bytes": 13943116,
+  "sha256": "be376836fb1dc3d3096c4c59e049b7192ebe613d1951b39867e7e7d806d19d44",
   "files": [
     {
       "file": ".gitattributes",
@@ -78,8 +78,8 @@
     },
     {
       "file": "api/fenton-gateway.js",
-      "bytes": 10147,
-      "sha256": "9a53debbe48aa4bb2c43ec99d9cc8b5c40fb70f3d9cff7ec2e270a172f94f528"
+      "bytes": 19808,
+      "sha256": "95a6c45c50a25550e0e96edf73103a9a516a0b9d891e329cab03472b34391cc0"
     },
     {
       "file": "docs/README.md",
@@ -368,8 +368,8 @@
     },
     {
       "file": "src/css/workspace.css",
-      "bytes": 433353,
-      "sha256": "73664313a7c677e00487ea7336d4f4c14ad8168bd9ad0c9e8821a87b0d5e63c4"
+      "bytes": 433517,
+      "sha256": "8b0c5c920afa636d4e5254afb3e55cf4ba18e31d10d3e5f8c041c1ed7e9237ff"
     },
     {
       "file": "src/data/LICENSE-TIL.txt",
@@ -398,8 +398,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 294356,
-      "sha256": "72b90fa310c53f76eb889f1321ad1ee68dc2fb4a2f2802daa72b9924c20f629a"
+      "bytes": 302047,
+      "sha256": "069b3051c96865563d9fc6851656598b5d788fed5730db121de7f040e6839ef0"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -468,8 +468,8 @@
     },
     {
       "file": "src/js/services/csv-manager.js",
-      "bytes": 52619,
-      "sha256": "0af8463997ab3c314b7502aac3efab121c3bf22001726295538a50050325a27e"
+      "bytes": 52835,
+      "sha256": "2d82525fdb928d7cefc09a39fcd24938502be8491e46e2b58d181b7719cc4792"
     },
     {
       "file": "src/js/services/encrypted-backup.js",
@@ -478,13 +478,13 @@
     },
     {
       "file": "src/js/services/fenton-client.js",
-      "bytes": 26882,
-      "sha256": "a8be5b73b8cf66011f426dd3a5e915bb6b160dfe4f2ea665037af2c395387e9a"
+      "bytes": 46087,
+      "sha256": "9efb6927218872e67ae91faa3c83f8946c834022d3268da79dc885aa01d82bc6"
     },
     {
       "file": "src/js/services/fenton-wire.js",
-      "bytes": 12123,
-      "sha256": "efcc143105359bc72f6b0256d256eeaa31456ddb548dafd588419089d49dba1b"
+      "bytes": 15122,
+      "sha256": "4af16c9ef8b5f8edb4eeac4af2f5db72231ac5d7d1722c926a4c983f361a4bb9"
     },
     {
       "file": "src/js/services/growth-engine.js",
@@ -498,8 +498,8 @@
     },
     {
       "file": "src/js/services/history-manager.js",
-      "bytes": 23594,
-      "sha256": "159b6fe88b1346ab5b0d068767f4b7c479e4aaf5a0727df3290ce2fd78a1db2e"
+      "bytes": 24062,
+      "sha256": "9e20f41ba65fcaa74b4310eea92f83d38be5484d709fcc93dd9c720fef6eca92"
     },
     {
       "file": "src/js/services/intergrowth-result.js",
@@ -513,8 +513,8 @@
     },
     {
       "file": "src/js/services/lot-quality.js",
-      "bytes": 9880,
-      "sha256": "7b043a0449a7850b9fd2690d3b3020028c63ea06ecc5c824c94c5a572d8bcea7"
+      "bytes": 10041,
+      "sha256": "497cb93706f5835b88604e6374bdcda14e3cb6d88ad8387672574a943ca56f53"
     },
     {
       "file": "src/js/services/nutrition-assessment.js",
@@ -533,8 +533,8 @@
     },
     {
       "file": "src/js/services/pdf-manager.js",
-      "bytes": 92917,
-      "sha256": "7c8cb42b42c3629a521c98571ea387c739a728d2cdd1791dcbc5e5e67699d2d9"
+      "bytes": 96192,
+      "sha256": "e531bd8524d680560106b1b179d1dc0d005db763dfdc54ee58a56f36e7ae2a29"
     },
     {
       "file": "src/js/services/percentile-display.js",
@@ -578,8 +578,8 @@
     },
     {
       "file": "src/js/workspace-app.js",
-      "bytes": 323592,
-      "sha256": "1fb5991aad79a79e7ab4b45ed4e1dfbbafa645029ec88969c9c5779ad58eb637"
+      "bytes": 336229,
+      "sha256": "7e180c0eed4b2cda2403de42780415309ed70938f443179273b8e34e307a15a0"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
@@ -1183,8 +1183,8 @@
     },
     {
       "file": "tools/public-tests/fenton-integration.test.cjs",
-      "bytes": 14589,
-      "sha256": "69167a858fda98aa9fd9c2764953b9e834eff0a5c13ea0d454b3b3cbb1e27359"
+      "bytes": 19654,
+      "sha256": "75e60aca0bb7420b9c29a783f1d900530d090411486ba237609f660ef68e6235"
     },
     {
       "file": "tools/public-tests/individual-report.test.cjs",

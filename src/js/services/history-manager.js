@@ -4,6 +4,7 @@ const SupplementaryHistory=typeof module!=='undefined'&&module.exports?require('
 const ProfileHistory=typeof module!=='undefined'&&module.exports?require('./growth-profile.js').GrowthProfile:GrowthProfile;
 const IGHistory=typeof module!=='undefined'&&module.exports?require('./intergrowth-result.js').IntergrowthResult:IntergrowthResult;
 const CDCHistory=typeof module!=='undefined'&&module.exports?require('./cdc-result-validation.js').CDCResultValidation:CDCResultValidation;
+const FentonHistory=typeof module!=='undefined'&&module.exports?require('./fenton-client.js'):globalThis.FentonClient;
 class HistoryManager {
     constructor(storage) {
         this.storage = storage;
@@ -215,6 +216,7 @@ class HistoryManager {
         if (!child || typeof child.id !== 'string' || !child.id || child.id.length > 200 || typeof child.name !== 'string' || child.name.length > 100) throw new Error('importInvalid');
         if(Object.hasOwn(child,'weightUnit')||Object.hasOwn(child,'heightUnit'))throw Error('importInvalid');
         if(child.growthProfile==='intergrowth'){IGHistory.checkChild(child);return;}
+        if(FentonHistory?.isFentonProfile(child.growthProfile)){FentonHistory.checkChild(child);return;}
         if(child.ageDomainVersion!==(ProfileHistory.read(child)==='us'?3:2))throw new Error('importVersion');
         const extended=true;
         NutritionHistory.normalize(child);SupplementaryHistory.normalize(child);
@@ -227,6 +229,7 @@ class HistoryManager {
     }
     static checkPair(child,result){
         if(child.growthProfile==='intergrowth'||result?.referenceFamily==='INTERGROWTH2015'){IGHistory.checkPair(child,result);return;}
+        if(FentonHistory?.isFentonProfile(child.growthProfile)||result?.referenceFamily==='FENTON2025'){FentonHistory.checkPair(child,result);return;}
         if(result)NutritionHistory.check(child,result);
         if(!result)return;
         SupplementaryHistory.check(child,result.additionalGrowth,ClinicalEngine);
@@ -245,6 +248,7 @@ class HistoryManager {
         if (result.warnings !== undefined && (!Array.isArray(result.warnings) || result.warnings.length > 50 || result.warnings.some(w => typeof w !== 'string' || w.length > 200))) throw new Error('importInvalid');
         if(result.schemaVersion!==4)throw new Error('importVersion');
         if(result.referenceFamily==='INTERGROWTH2015'){IGHistory.check(result);return;}
+        if(result.referenceFamily==='FENTON2025'){FentonHistory.checkResult(result);return;}
         if(!result.nutrition||result.nutrition.version!==1)throw new Error('importInvalid');
         ProfileHistory.checkContext(result);
         if(result.referenceFamily==='CDC2000'){CDCHistory.check(result);return;}
