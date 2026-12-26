@@ -113,99 +113,8 @@
         return `F${String(index + 1).padStart(4, '0')}`;
     }
 
-    function checkNumericEcho(field, sentVal, metricObj) {
-        const sentEmpty = sentVal === '' || sentVal === null || sentVal === undefined;
-        if (sentEmpty) {
-            if (metricObj && metricObj.status !== 'missing' && (metricObj.value !== null || metricObj.z !== null || metricObj.percentile !== null)) {
-                fail('fentonResponseCoherenceError', 'unexpected:' + field);
-            }
-            return;
-        }
-        if (!metricObj) fail('fentonResponseCoherenceError', 'missing:' + field);
-        if (metricObj.value !== null && metricObj.value !== undefined && metricObj.value !== '') {
-            const actual = Number(metricObj.value);
-            const expected = Number(sentVal);
-            if (!Number.isFinite(actual) || !Number.isFinite(expected) || Math.abs(actual - expected) > 0.05) {
-                fail('fentonResponseCoherenceError', `echo:${field}:${actual}!=${expected}`);
-            }
-        }
-        if (metricObj.status === 'ok') {
-            const zNum = Number(metricObj.z);
-            if (!Number.isFinite(zNum) || Math.abs(zNum) > 25) fail('fentonResponseCoherenceError', 'z:' + field);
-            if (metricObj.percentile !== null && metricObj.percentile !== undefined && metricObj.percentile !== '') {
-                const pNum = Number(metricObj.percentile);
-                if (!Number.isFinite(pNum) || pNum < 0 || pNum > 100) fail('fentonResponseCoherenceError', 'percentile:' + field);
-            }
-            if (metricObj.deltaZ !== null && metricObj.deltaZ !== undefined && metricObj.deltaZ !== '') {
-                const dNum = Number(metricObj.deltaZ);
-                if (!Number.isFinite(dNum) || Math.abs(dNum) > 30) fail('fentonResponseCoherenceError', 'deltaZ:' + field);
-            }
-        } else if (metricObj.status === 'aboveRange' || metricObj.status === 'belowRange' || metricObj.status === 'unavailable') {
-            if (metricObj.marker && !['~', '↑', '↓'].includes(metricObj.marker)) fail('fentonResponseCoherenceError', 'marker:' + field);
-        }
-    }
-
-    function assertResponseCoherence({ parsed, expectedLayout, expectedMode, expectedSex = null, expectedRows }) {
-        if (!parsed || !Array.isArray(parsed.rows)) fail('fentonResponseCoherenceError', 'missingRows');
-        if (parsed.layout && parsed.layout !== expectedLayout) fail('fentonResponseCoherenceError', 'layout');
-        if (parsed.dataType !== null && parsed.dataType !== undefined && parsed.dataType !== '') {
-            let normType;
-            try { normType = FentonWire.normalizeMode(parsed.dataType); } catch (_) { fail('fentonResponseCoherenceError', 'dataType'); }
-            if (normType !== expectedMode) fail('fentonResponseCoherenceError', `mode:${normType}!=${expectedMode}`);
-        }
-        if (parsed.rows.length !== expectedRows.length) {
-            fail('fentonResponseCoherenceError', `cardinality:${parsed.rows.length}!=${expectedRows.length}`);
-        }
-        if (expectedLayout === 'single') {
-            if (parsed.sex && expectedSex && String(parsed.sex).trim().toUpperCase() !== expectedSex) {
-                fail('fentonResponseCoherenceError', `sex:${parsed.sex}!=${expectedSex}`);
-            }
-            const pairs = [];
-            for (let i = 0; i < expectedRows.length; i++) {
-                const row = parsed.rows[i];
-                const exp = expectedRows[i];
-                if (row.gaDays !== null && row.gaDays !== exp.ageDays) {
-                    fail('fentonResponseCoherenceError', `ga:${row.gaDays}!=${exp.ageDays}`);
-                }
-                if (!row.gaOutOfRange && row.gaDays !== exp.ageDays) {
-                    fail('fentonResponseCoherenceError', `gaMissing:${exp.ageDays}`);
-                }
-                checkNumericEcho('weight', exp.weightG, row.weight);
-                checkNumericEcho('head', exp.headCm, row.head);
-                checkNumericEcho('length', exp.lengthCm, row.length);
-                pairs.push({ row, exp });
-            }
-            return pairs;
-        }
-        // Bulk layout: strict bijective 1-to-1 match on opaque per-request IDs
-        const expectedById = new Map(expectedRows.map(r => [r.opaqueId, r]));
-        const seen = new Set();
-        const rowById = new Map();
-        for (const row of parsed.rows) {
-            const rid = typeof row.id === 'string' ? row.id.trim() : '';
-            if (!rid || !expectedById.has(rid) || seen.has(rid)) {
-                fail('fentonResponseCoherenceError', 'bulkId:' + rid);
-            }
-            const exp = expectedById.get(rid);
-            if (!row.sex || String(row.sex).trim().toUpperCase() !== exp.sex) {
-                fail('fentonResponseCoherenceError', `sex:${rid}`);
-            }
-            if (row.gaDays !== null && row.gaDays !== exp.ageDays) {
-                fail('fentonResponseCoherenceError', `ga:${rid}:${row.gaDays}!=${exp.ageDays}`);
-            }
-            if (!row.gaOutOfRange && row.gaDays !== exp.ageDays) {
-                fail('fentonResponseCoherenceError', `gaMissing:${rid}`);
-            }
-            checkNumericEcho('weight', exp.weightG, row.weight);
-            checkNumericEcho('head', exp.headCm, row.head);
-            checkNumericEcho('length', exp.lengthCm, row.length);
-            seen.add(rid);
-            rowById.set(rid, row);
-        }
-        if (seen.size !== expectedRows.length) {
-            fail('fentonResponseCoherenceError', `bulkCount:${seen.size}!=${expectedRows.length}`);
-        }
-        return rowById;
+    function assertResponseCoherence(args) {
+        return FentonWire.assertResponseCoherence(args);
     }
 
     function validateStoredIndicator(metric) {
@@ -526,6 +435,21 @@
             if (!result) return true;
             this.checkResult(result);
             if (result.fentonMode !== modeFromProfile(child.growthProfile)) fail('importInvalid');
+            if (result.childId && child.id && result.childId !== child.id) fail('importInvalid');
+            if (result.visitId && child.visitId && result.visitId !== child.visitId) fail('importInvalid');
+            if (result.observationId && child.observationId && result.observationId !== child.observationId) fail('importInvalid');
+            const gaDays = computeGaDays(child);
+            if (result.gaDays !== gaDays) fail('importInvalid');
+            if (result.status === 'complete' && result.indicators) {
+                const checkEcho = (val, metric) => {
+                    if (val === null || val === undefined || metric?.value === null || metric?.value === undefined || metric?.value === '') return;
+                    const actual = Number(metric.value);
+                    if (!Number.isFinite(actual) || Math.abs(actual - Number(val)) > 0.05) fail('importInvalid');
+                };
+                checkEcho(child.weight, result.indicators.wfa);
+                checkEcho(child.headCircumference, result.indicators.hcfa);
+                checkEcho(child.height, result.indicators.lhfa);
+            }
             return true;
         }
 
@@ -639,7 +563,8 @@
             }
             if (!isOnline(navigatorObj)) fail('fentonOffline');
 
-            const requestedTarget = targetVisitId || visitIdentity(visits[visits.length - 1]);
+            const explicitTarget = targetVisitId !== null && targetVisitId !== undefined && targetVisitId !== '';
+            const requestedTarget = explicitTarget ? String(targetVisitId) : visitIdentity(visits[visits.length - 1]);
             const ordered = visits
                 .map((visit, origIdx) => ({ visit, origIdx, gaDays: computeGaDays(visit) }))
                 .sort((a, b) => a.gaDays - b.gaDays || a.origIdx - b.origIdx);
@@ -652,7 +577,16 @@
             }
             let targetOrderedIdx = -1;
             if (requestedTarget) {
-                targetOrderedIdx = ordered.findIndex(item => visitIdentity(item.visit) === requestedTarget);
+                const matches = [];
+                ordered.forEach((item, idx) => {
+                    if (visitIdentity(item.visit) === requestedTarget) matches.push(idx);
+                });
+                if (explicitTarget) {
+                    if (matches.length === 0) fail('fentonTargetVisitNotFound', requestedTarget);
+                    if (matches.length > 1) fail('fentonTargetVisitAmbiguous', requestedTarget);
+                }
+                if (matches.length > 1) fail('fentonTargetVisitAmbiguous', requestedTarget);
+                if (matches.length === 1) targetOrderedIdx = matches[0];
             }
             if (targetOrderedIdx < 0) targetOrderedIdx = ordered.length - 1;
             const targetVisit = ordered[targetOrderedIdx].visit;

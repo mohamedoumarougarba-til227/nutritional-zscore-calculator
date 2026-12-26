@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14016845,
-  "sha256": "e5bea807d9c392c8aebcc43628f8e4e9f72cb15a4abd6c866e3efabf9c7f2ac4",
+  "bytes": 14041664,
+  "sha256": "920e0b707d85538251bba9acd24367d090031220140ed851816542fed5714aec",
   "files": [
     {
       "file": ".gitattributes",
@@ -78,8 +78,8 @@
     },
     {
       "file": "api/fenton-gateway.js",
-      "bytes": 37052,
-      "sha256": "d40a7f0b8ac1e3ae3125acda7f20fff7f127d6fbf7bd815e5b793804d3259abb"
+      "bytes": 45219,
+      "sha256": "53ae5624ced8006a567b4e2f15047472865ecf679783bd8eb13f8c82825b42ed"
     },
     {
       "file": "docs/README.md",
@@ -398,8 +398,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 306735,
-      "sha256": "146cf3f283c19fbfcefcabf9d9c66f56fd7993d426c2c6bb485e665c69c3ac59"
+      "bytes": 308417,
+      "sha256": "cd1e98260a070ba8dbb5e2632fb8f6f4c02be954718e431ce6881ededc59c654"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -478,13 +478,13 @@
     },
     {
       "file": "src/js/services/fenton-client.js",
-      "bytes": 57816,
-      "sha256": "3a25cddd10cd2c8b4a459ee51e70dc8b7fe58a777e4c2d6a52e863d3ea0e7758"
+      "bytes": 54158,
+      "sha256": "b6b8a635b10fafa51be95a8f7c39d1100753ac1cd626f137ffd4b4c9a929e604"
     },
     {
       "file": "src/js/services/fenton-wire.js",
-      "bytes": 18586,
-      "sha256": "ccd125483a7282877e42b4993215e2bc30397fd9094b9ac35dec34b20f01e1dc"
+      "bytes": 25029,
+      "sha256": "fa867a8a5a1285482b3f97a316b5e2381045a2c81d1143fc223527b565c50229"
     },
     {
       "file": "src/js/services/growth-engine.js",
@@ -1183,8 +1183,8 @@
     },
     {
       "file": "tools/public-tests/fenton-integration.test.cjs",
-      "bytes": 49475,
-      "sha256": "b043f9ec7be4fbaf3b25b54d24315804fe712a5f3271f9ffd01b3b19b3911741"
+      "bytes": 61660,
+      "sha256": "27c49bb6321d02991ccd9968b79f834f5953383b38f921ad9d70836dad7929cf"
     },
     {
       "file": "tools/public-tests/individual-report.test.cjs",

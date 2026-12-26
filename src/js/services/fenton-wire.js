@@ -379,6 +379,115 @@
         };
     }
 
+    function checkNumericEcho(field, sentVal, metricObj, gaOutOfRange) {
+        if (gaOutOfRange) {
+            if (metricObj && metricObj.status === 'ok') {
+                fail('fentonResponseCoherenceError', 'okOnOutOfRange:' + field);
+            }
+            if (metricObj && metricObj.value !== null && metricObj.value !== undefined && metricObj.value !== '') {
+                const actual = Number(metricObj.value);
+                const expected = Number(sentVal);
+                if (sentVal !== '' && sentVal !== null && sentVal !== undefined && (!Number.isFinite(actual) || !Number.isFinite(expected) || Math.abs(actual - expected) > 0.05)) {
+                    fail('fentonResponseCoherenceError', `echo:${field}:${actual}!=${expected}`);
+                }
+            }
+            return;
+        }
+        const sentEmpty = sentVal === '' || sentVal === null || sentVal === undefined;
+        if (sentEmpty) {
+            if (metricObj && metricObj.status !== 'missing' && (metricObj.value !== null || metricObj.z !== null || metricObj.percentile !== null)) {
+                fail('fentonResponseCoherenceError', 'unexpected:' + field);
+            }
+            return;
+        }
+        if (!metricObj) fail('fentonResponseCoherenceError', 'missing:' + field);
+        if (metricObj.value === null || metricObj.value === undefined || metricObj.value === '') {
+            fail('fentonResponseCoherenceError', 'missingEcho:' + field);
+        }
+        const actual = Number(metricObj.value);
+        const expected = Number(sentVal);
+        if (!Number.isFinite(actual) || !Number.isFinite(expected) || Math.abs(actual - expected) > 0.05) {
+            fail('fentonResponseCoherenceError', `echo:${field}:${actual}!=${expected}`);
+        }
+        if (metricObj.status === 'ok') {
+            const zNum = Number(metricObj.z);
+            if (!Number.isFinite(zNum) || Math.abs(zNum) > 25) fail('fentonResponseCoherenceError', 'z:' + field);
+            if (metricObj.percentile !== null && metricObj.percentile !== undefined && metricObj.percentile !== '') {
+                const pNum = Number(metricObj.percentile);
+                if (!Number.isFinite(pNum) || pNum < 0 || pNum > 100) fail('fentonResponseCoherenceError', 'percentile:' + field);
+            }
+            if (metricObj.deltaZ !== null && metricObj.deltaZ !== undefined && metricObj.deltaZ !== '') {
+                const dNum = Number(metricObj.deltaZ);
+                if (!Number.isFinite(dNum) || Math.abs(dNum) > 30) fail('fentonResponseCoherenceError', 'deltaZ:' + field);
+            }
+        } else if (metricObj.status === 'aboveRange' || metricObj.status === 'belowRange' || metricObj.status === 'unavailable') {
+            if (metricObj.marker && !ALLOWED_MARKERS.has(metricObj.marker)) fail('fentonResponseCoherenceError', 'marker:' + field);
+        }
+    }
+
+    function assertResponseCoherence({ parsed, expectedLayout, expectedMode, expectedSex = null, expectedRows }) {
+        if (!parsed || !Array.isArray(parsed.rows)) fail('fentonResponseCoherenceError', 'missingRows');
+        if (parsed.layout !== expectedLayout) fail('fentonResponseCoherenceError', 'layout');
+        if (parsed.dataType !== null && parsed.dataType !== undefined && parsed.dataType !== '') {
+            let normType;
+            try { normType = normalizeMode(parsed.dataType); } catch (_) { fail('fentonResponseCoherenceError', 'dataType'); }
+            if (normType !== expectedMode) fail('fentonResponseCoherenceError', `mode:${normType}!=${expectedMode}`);
+        }
+        if (parsed.rows.length !== expectedRows.length) {
+            fail('fentonResponseCoherenceError', `cardinality:${parsed.rows.length}!=${expectedRows.length}`);
+        }
+        if (expectedLayout === 'single') {
+            if (parsed.sex && expectedSex && String(parsed.sex).trim().toUpperCase() !== expectedSex) {
+                fail('fentonResponseCoherenceError', `sex:${parsed.sex}!=${expectedSex}`);
+            }
+            const pairs = [];
+            for (let i = 0; i < expectedRows.length; i++) {
+                const row = parsed.rows[i];
+                const exp = expectedRows[i];
+                if (row.gaDays !== null && row.gaDays !== exp.ageDays) {
+                    fail('fentonResponseCoherenceError', `ga:${row.gaDays}!=${exp.ageDays}`);
+                }
+                if (!row.gaOutOfRange && row.gaDays !== exp.ageDays) {
+                    fail('fentonResponseCoherenceError', `gaMissing:${exp.ageDays}`);
+                }
+                checkNumericEcho('weight', exp.weightG, row.weight, row.gaOutOfRange);
+                checkNumericEcho('head', exp.headCm, row.head, row.gaOutOfRange);
+                checkNumericEcho('length', exp.lengthCm, row.length, row.gaOutOfRange);
+                pairs.push({ row, exp });
+            }
+            return pairs;
+        }
+        // Bulk layout: strict bijective 1-to-1 match on opaque IDs
+        const expectedById = new Map(expectedRows.map(r => [r.opaqueId, r]));
+        const seen = new Set();
+        const rowById = new Map();
+        for (const row of parsed.rows) {
+            const rid = typeof row.id === 'string' ? row.id.trim() : '';
+            if (!rid || !expectedById.has(rid) || seen.has(rid)) {
+                fail('fentonResponseCoherenceError', 'bulkId:' + rid);
+            }
+            const exp = expectedById.get(rid);
+            if (!row.sex || String(row.sex).trim().toUpperCase() !== exp.sex) {
+                fail('fentonResponseCoherenceError', `sex:${rid}`);
+            }
+            if (row.gaDays !== null && row.gaDays !== exp.ageDays) {
+                fail('fentonResponseCoherenceError', `ga:${rid}:${row.gaDays}!=${exp.ageDays}`);
+            }
+            if (!row.gaOutOfRange && row.gaDays !== exp.ageDays) {
+                fail('fentonResponseCoherenceError', `gaMissing:${rid}`);
+            }
+            checkNumericEcho('weight', exp.weightG, row.weight, row.gaOutOfRange);
+            checkNumericEcho('head', exp.headCm, row.head, row.gaOutOfRange);
+            checkNumericEcho('length', exp.lengthCm, row.length, row.gaOutOfRange);
+            seen.add(rid);
+            rowById.set(rid, row);
+        }
+        if (seen.size !== expectedRows.length) {
+            fail('fentonResponseCoherenceError', `bulkCount:${seen.size}!=${expectedRows.length}`);
+        }
+        return rowById;
+    }
+
     return {
         MAX_PACKAGE_BYTES,
         SAFE_PACKET_BYTES,
@@ -394,6 +503,7 @@
         sanitizePseudoId,
         serializeSingleCsv,
         serializeBulkPackets,
-        parseOfficialCsv
+        parseOfficialCsv,
+        assertResponseCoherence
     };
 });

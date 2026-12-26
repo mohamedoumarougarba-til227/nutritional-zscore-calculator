@@ -228,7 +228,7 @@ test('4. Hardened gateway enforces preview token, origin/CSRF, Content-Type, PII
     assert.equal(rPii.json().error, 'fentonPiiRejected');
 
     const rBulkChart = mockRes();
-    await handler({ method: 'POST', headers: { host: 'preview.example', 'x-fenton-preview-token': PREVIEW_TOKEN }, body: { action: 'chart', kind: 'bulk', mode: 'growth', infants: [] } }, rBulkChart);
+    await handler({ method: 'POST', headers: { host: 'preview.example', 'x-fenton-preview-token': PREVIEW_TOKEN }, body: { action: 'chart', kind: 'bulk', mode: 'growth', format: 'pdf', infants: [] } }, rBulkChart);
     assert.equal(rBulkChart.statusCode, 400);
     assert.equal(rBulkChart.json().error, 'chartBulkNotSupported');
 });
@@ -583,7 +583,9 @@ test('11. FR / EN / AR translations contain symmetric Fenton 2025 keys and FR/EN
         'fentonGaConflict', 'fentonDistributedQuotaRequired', 'fentonQuotaStoreUnavailable',
         'upstreamAuthError', 'upstreamInvalidResponse', 'fenton_shared_unsupported',
         'fentonResponseCoherenceError', 'fentonResponseInvalid', 'fentonChartFormatMismatch',
-        'dailyQuotaExceeded', 'upstreamResponseTooLarge'
+        'dailyQuotaExceeded', 'upstreamResponseTooLarge',
+        'invalidKind', 'invalidMode', 'invalidFormat', 'duplicateObservationId',
+        'fentonTargetVisitNotFound', 'fentonTargetVisitAmbiguous'
     ];
     for (const k of requiredKeys) {
         assert.ok(tr.fr[k] && tr.en[k] && tr.ar[k], `Missing trilingual key: ${k}`);
@@ -862,4 +864,204 @@ test('16. [F05] Progressive bounded streaming rejects oversized chunks, structur
     assert.equal(projected.provenance.recalculateLocally, false);
     assert.equal(projected.provenance.nutrition, null);
     assert.throws(() => projectSharedFentonObservation(fChild, { ...fRes, recalculateLocally: true }, core), /invalid_fenton_result/);
+});
+
+test('17. [C01] Gateway strictly validates kind/mode/format, enforces server-side coherence, and enforces out-of-domain GA contract', async () => {
+    const h = createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_C01_KEY' },
+        limits: { rateMaxPerIp: 20, rateMaxGlobal: 40 },
+        fetchImpl: async () => ({ ok: true, status: 200, text: async () => F11_SINGLE_GROWTH_CSV })
+    });
+
+    // Missing/invalid kind, mode, format
+    for (const [badBody, expectedErr] of [
+        [{ ...VALID_BODY, kind: undefined }, 'invalidKind'],
+        [{ ...VALID_BODY, kind: 'multi' }, 'invalidKind'],
+        [{ ...VALID_BODY, mode: undefined }, 'invalidMode'],
+        [{ ...VALID_BODY, mode: 'who' }, 'invalidMode'],
+        [{ ...VALID_BODY, format: 'pdf' }, 'invalidFormat'],
+        [{ ...VALID_BODY, action: 'chart', format: 'png' }, 'invalidFormat'],
+        [{ ...VALID_BODY, action: 'chart', format: undefined }, 'invalidFormat']
+    ]) {
+        const r = mockRes();
+        await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.1' }, body: badBody }, r);
+        assert.equal(r.statusCode, 400);
+        assert.equal(r.json().error, expectedErr);
+    }
+
+    // Server-side coherence rejects mismatched upstream mode, sex, or missing echoed value on in-domain GA
+    const hBadMode = createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_C01_KEY' },
+        fetchImpl: async () => ({ ok: true, status: 200, text: async () => F11_SINGLE_GROWTH_CSV.replace('Data type: Growth', 'Data type: BirthSize') })
+    });
+    const rBadMode = mockRes();
+    await hBadMode({ method: 'POST', headers: {}, body: VALID_BODY }, rBadMode);
+    assert.equal(rBadMode.statusCode, 502);
+    assert.equal(rBadMode.json().error, 'upstreamInvalidResponse');
+
+    const hMissingEcho = createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_C01_KEY' },
+        fetchImpl: async () => ({ ok: true, status: 200, text: async () => F11_SINGLE_GROWTH_CSV.replace(',1350,', ',,') })
+    });
+    const rMiss = mockRes();
+    await hMissingEcho({ method: 'POST', headers: {}, body: VALID_BODY }, rMiss);
+    assert.equal(rMiss.statusCode, 502);
+    assert.equal(rMiss.json().error, 'upstreamInvalidResponse');
+
+    // Out-of-domain GA (`22 0/7 ?`) rejects fake ok Z-score
+    const parsedFakeOor = FentonWire.parseOfficialCsv(F11_BOUNDS_CSV.replace('22 0/7 ?,,~,,', '22 0/7 ?,500,0.123,55,'));
+    assert.throws(() => FentonWire.assertResponseCoherence({
+        parsed: parsedFakeOor,
+        expectedLayout: 'bulk',
+        expectedMode: 'growth',
+        expectedRows: [
+            { opaqueId: 'BND_LOW', sex: 'F', ageDays: 154, weightG: '500', headCm: '', lengthCm: '' },
+            { opaqueId: 'BND_22_6', sex: 'F', ageDays: 160, weightG: '520', headCm: '20.5', lengthCm: '29' },
+            { opaqueId: 'BND_HIGH', sex: 'M', ageDays: 350, weightG: '5600', headCm: '39.5', lengthCm: '58' }
+        ]
+    }), err => err.code === 'fentonResponseCoherenceError');
+});
+
+test('18. [C02] Gateway regenerates server-side opaque IDs (G0001..), never forwards caller free-form IDs, maps back bijectively, and rejects duplicates', async () => {
+    let capturedUpstreamCsv = '';
+    const h = createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_C02_KEY' },
+        limits: { rateMaxPerIp: 10, rateMaxGlobal: 20 },
+        fetchImpl: async (_url, init) => {
+            capturedUpstreamCsv = await init.body.get('file').text();
+            return {
+                ok: true, status: 200,
+                text: async () => F11_BULK_GROWTH_CSV.replace('FEN_1', 'G0001').replace('FEN_2', 'G0002')
+            };
+        }
+    });
+
+    const bulkBody = {
+        action: 'calculate', kind: 'bulk', mode: 'growth', language: 'fr',
+        infants: [
+            { infantId: 'DOSSIER_PATIENT_42', sex: 'F', observations: [{ observationId: 'DOSSIER_PATIENT_42', ageDays: 213, weightG: '1350', headCm: '27', lengthCm: '39' }] },
+            { infantId: 'DOSSIER_PATIENT_99', sex: 'M', observations: [{ observationId: 'DOSSIER_PATIENT_99', ageDays: 200, weightG: '1100', headCm: '25.5', lengthCm: '36.5' }] }
+        ]
+    };
+    const rOk = mockRes();
+    await h({ method: 'POST', headers: {}, body: bulkBody }, rOk);
+    assert.equal(rOk.statusCode, 200);
+    assert.ok(capturedUpstreamCsv.includes('G0001,F,30 3/7'));
+    assert.ok(capturedUpstreamCsv.includes('G0002,M,28 4/7'));
+    assert.ok(!capturedUpstreamCsv.includes('DOSSIER_PATIENT_42'));
+    assert.ok(!capturedUpstreamCsv.includes('DOSSIER_PATIENT_99'));
+    assert.equal(rOk.json().parsed.rows[0].id, 'DOSSIER_PATIENT_42');
+    assert.equal(rOk.json().parsed.rows[1].id, 'DOSSIER_PATIENT_99');
+
+    // Duplicate caller ID rejected 400 duplicateObservationId
+    const rDup = mockRes();
+    await h({
+        method: 'POST', headers: {},
+        body: {
+            action: 'calculate', kind: 'bulk', mode: 'growth', language: 'fr',
+            infants: [
+                { infantId: 'SAME_ID', sex: 'F', observations: [{ observationId: 'SAME_ID', ageDays: 213, weightG: '1350' }] },
+                { infantId: 'SAME_ID', sex: 'M', observations: [{ observationId: 'SAME_ID', ageDays: 200, weightG: '1100' }] }
+            ]
+        }
+    }, rDup);
+    assert.equal(rDup.statusCode, 400);
+    assert.equal(rDup.json().error, 'duplicateObservationId');
+});
+
+test('19. [C03] Strict longitudinal targetVisitId rejects nonexistent/ambiguous targets and checkPair rejects mismatched child/result associations', async () => {
+    const v1 = FentonClient.normalizeChild({
+        id: 'CHILD_1', visitId: 'VIS_1', observationId: 'OBS_1', growthProfile: 'fenton-growth',
+        gender: 'F', gestationalAgeWeeks: 30, gestationalAgeDays: 3,
+        weight: '1350', weightUnit: 'g', height: '39', heightUnit: 'cm', headCircumference: '27', measurementDate: '2026-12-01'
+    });
+    const v2 = FentonClient.normalizeChild({
+        id: 'CHILD_1', visitId: 'VIS_2', observationId: 'OBS_2', growthProfile: 'fenton-growth',
+        gender: 'F', gestationalAgeWeeks: 32, gestationalAgeDays: 3,
+        weight: '1750', weightUnit: 'g', height: '41.5', heightUnit: 'cm', headCircumference: '29', measurementDate: '2026-12-15'
+    });
+    const v2Dup = { ...v2, postmenstrualDays: 227 };
+
+    await assert.rejects(() => FentonClient.calculateLongitudinal([v1, v2], {
+        targetVisitId: 'VIS_DOES_NOT_EXIST',
+        explicit: true, enabledOverride: true, navigatorObj: { onLine: true },
+        fetchImpl: async () => { throw new Error('Should not fetch'); }
+    }), err => err.code === 'fentonTargetVisitNotFound');
+
+    await assert.rejects(() => FentonClient.calculateLongitudinal([v1, v2, v2Dup], {
+        targetVisitId: 'VIS_2',
+        explicit: true, enabledOverride: true, navigatorObj: { onLine: true },
+        fetchImpl: async () => { throw new Error('Should not fetch'); }
+    }), err => err.code === 'fentonTargetVisitAmbiguous');
+
+    const goodRec = {
+        referenceFamily: 'FENTON2025', referenceVersion: 'Fenton 2025', fentonMode: 'growth',
+        apiVersion: '2.1.3.0', source: 'fenton-official-api', status: 'complete',
+        gaWeeksRaw: '30.4286', gaDays: 213, observationId: 'OBS_1', visitId: 'VIS_1',
+        indicators: {
+            wfa: { status: 'ok', value: '1350', z: '-0.415', percentile: '34', deltaZ: '0.000' },
+            hcfa: { status: 'ok', value: '27.00', z: '-0.467', percentile: '32', deltaZ: '0.000' },
+            lhfa: { status: 'ok', value: '39.00', z: '-0.170', percentile: '43', deltaZ: '0.000' }
+        },
+        nutrition: null, recalculateLocally: false
+    };
+    const entryRes = FentonClient.toEntryResult(v1, goodRec);
+    assert.equal(FentonClient.checkPair(v1, entryRes), true);
+    assert.throws(() => FentonClient.checkPair(v1, { ...entryRes, childId: 'OTHER_CHILD' }), /importInvalid/);
+    assert.throws(() => FentonClient.checkPair(v1, { ...entryRes, visitId: 'OTHER_VISIT' }), /importInvalid/);
+    assert.throws(() => FentonClient.checkPair(v1, { ...entryRes, gaDays: 227 }), /importInvalid/);
+    assert.throws(() => FentonClient.checkPair(v1, {
+        ...entryRes,
+        indicators: { ...entryRes.indicators, wfa: { ...entryRes.indicators.wfa, value: '2000' } }
+    }), /importInvalid/);
+});
+
+test('20. [C04] Shared Preview/Prod Redis coordination, Redis outage backoff (0 extra calls), cooldown short-circuit, and warm-instance IP flood filter', async () => {
+    // A. Shared prefix coordinates cooldown/conc/global/daily while IP buckets stay env-isolated
+    const prodCalls = [];
+    const prevCalls = [];
+    const mkStore = (envPrefix, sink) => createUpstashRestStore({
+        url: 'https://redis.example.test', token: 'tok', keyPrefix: envPrefix, sharedPrefix: 'zscore:fenton:shared:v2',
+        fetchImpl: async (_u, init) => { sink.push(JSON.parse(init.body)); return { ok: true, status: 200, json: async () => ({ result: ['ALLOW', 'ok', 0] }) }; }
+    });
+    await mkStore('zscore:fenton:prod:v2', prodCalls).acquire('1.1.1.1', Date.now(), { rateMaxPerIp: 4, rateMaxGlobal: 8, maxConcurrent: 2, windowMs: 60000 });
+    await mkStore('zscore:fenton:preview:v2', prevCalls).acquire('1.1.1.1', Date.now(), { rateMaxPerIp: 4, rateMaxGlobal: 8, maxConcurrent: 2, windowMs: 60000 });
+    assert.equal(prodCalls[0][3], 'zscore:fenton:shared:v2:cooldown');
+    assert.equal(prevCalls[0][3], 'zscore:fenton:shared:v2:cooldown');
+    assert.equal(prodCalls[0][5], 'zscore:fenton:shared:v2:global');
+    assert.equal(prevCalls[0][5], 'zscore:fenton:shared:v2:global');
+    assert.ok(prodCalls[0][6].startsWith('zscore:fenton:prod:v2:ip:'));
+    assert.ok(prevCalls[0][6].startsWith('zscore:fenton:preview:v2:ip:'));
+
+    // B. Redis outage triggers backoff: 2nd request returns 503 with 0 Redis calls
+    let acqAttempts = 0;
+    let fakeNow = 100000;
+    const hOutage = createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_C04', VERCEL_ENV: 'production' },
+        now: () => fakeNow,
+        limits: { redisBackoffMs: 5000 },
+        quotaStore: { scope: 'distributed', async acquire() { acqAttempts++; throw new Error('redis down'); }, async release() {}, async setCooldown() {} }
+    });
+    const rOut1 = mockRes(); await hOutage({ method: 'POST', headers: { 'x-vercel-forwarded-for': '203.0.113.1' }, body: VALID_BODY }, rOut1);
+    const rOut2 = mockRes(); await hOutage({ method: 'POST', headers: { 'x-vercel-forwarded-for': '203.0.113.2' }, body: VALID_BODY }, rOut2);
+    assert.equal(rOut1.statusCode, 503);
+    assert.equal(rOut2.statusCode, 503);
+    assert.equal(acqAttempts, 1, 'Backoff must prevent hammering degraded Redis');
+
+    // C. Warm-instance local IP flood filter + cooldown short-circuit consume 0 Redis commands
+    let acqOk = 0;
+    const hFlood = createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_C04', VERCEL_ENV: 'production' },
+        now: () => fakeNow,
+        limits: { rateMaxPerIp: 2, rateMaxGlobal: 10, maxConcurrent: 5 },
+        quotaStore: { scope: 'distributed', async acquire() { acqOk++; return { allowed: true, leaseId: 'L' + acqOk }; }, async release() {}, async setCooldown() {} },
+        fetchImpl: async () => ({ ok: true, status: 200, text: async () => F11_SINGLE_GROWTH_CSV })
+    });
+    await hFlood({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.55' }, body: VALID_BODY }, mockRes());
+    await hFlood({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.55' }, body: VALID_BODY }, mockRes());
+    const rFlood3 = mockRes();
+    await hFlood({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.55' }, body: VALID_BODY }, rFlood3);
+    assert.equal(rFlood3.statusCode, 429);
+    assert.equal(rFlood3.json().error, 'rateLimited');
+    assert.equal(acqOk, 2, '3rd request blocked by warm-instance pre-filter with 0 Redis calls');
 });

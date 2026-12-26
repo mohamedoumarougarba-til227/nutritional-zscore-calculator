@@ -1,14 +1,18 @@
 -- CANDIDATE MIGRATION ONLY (NOT in supabase/migrations/ — DO NOT APPLY TO PRODUCTION WITHOUT EXPLICIT AUTHORIZATION)
--- Z-Score Niger R0.188 — Collaborative Fenton 2025 Support
+-- Z-Score Niger R0.189 (C06) — Complete Collaborative Fenton 2025 Support
 --
--- Extends zscore_private.validate_shared_observation(jsonb) to validate Fenton 2025
--- ('fenton-growth', 'fenton-birthsize') observations with strict ageMode='pma' (154..350d),
--- canonical anthropometric bounds (weight g, height cm, headCircumference cm), empty careProtocol,
--- and zero clinical nutrition inference.
--- Adds zscore_private.validate_fenton_provenance(jsonb) and a companion table
--- zscore_private.shared_fenton_results (default-deny RLS, tied to shared_contributions)
--- to persist official Fenton API results with provenance, version, markers, and
--- recalculateLocally = false without altering WHO/CDC/INTERGROWTH records.
+-- 1. Extends zscore_private.validate_shared_observation(jsonb) for 'fenton-growth' / 'fenton-birthsize'
+--    (ageMode='pma', 154..350d, canonical g/cm bounds, zero clinical protocol/MUAC/skinfolds/oedema).
+-- 2. Adds zscore_private.validate_fenton_provenance(jsonb, jsonb) enforcing cross-coherence between
+--    observation and API result provenance (mode, GA, bounded indicators, recalculateLocally=false, nutrition=null).
+-- 3. Adds zscore_private.shared_fenton_results with composite FK directly to
+--    zscore_private.shared_contribution_events(organization_id, service_id, contribution_id, revision)
+--    so cross-organization / cross-service / orphan-revision inserts are physically impossible.
+-- 4. Adds security-definer RPCs mirroring 20261203192742_collaboration_scientific_evidence.sql:
+--    - public.collab_write_fenton_observation
+--    - public.collab_read_fenton_result
+--    - public.collab_export_fenton_lot_results
+-- 5. Keeps default-deny RLS on zscore_private.shared_fenton_results (no direct table access).
 
 create or replace function zscore_private.validate_shared_observation(v jsonb) returns void
 language plpgsql stable set search_path='' as $$
@@ -63,7 +67,6 @@ begin
  if v->>'oedema'='n' and (coalesce(v->>'oedemaGrade','')<>'' or v->>'mixedMalnutrition'='y') then raise exception 'invalid_observation' using errcode='22023';end if;
  if profile<>'who' and coalesce(v->>'careProtocol','') in ('niger2023','niger2025') then raise exception 'invalid_observation' using errcode='22023';end if;
  if profile in ('fenton-growth','fenton-birthsize') then
-  -- Strict Fenton 2025 isolation: pma only, 154..350d, canonical g/cm bounds, no clinical protocol/skinfolds/MUAC.
   if mode<>'pma' or not(v?'postmenstrualDays') then raise exception 'invalid_observation' using errcode='22023';end if;
   if coalesce(v->>'careProtocol','')<>'' or v ?| array['birthDate','ageYears','ageMonths','ageDays','ageTotalMonths','muac','tricepsSkinfold','subscapularSkinfold','oedemaGrade','appetite'] then
    raise exception 'invalid_observation' using errcode='22023';
@@ -100,8 +103,9 @@ begin
 end$$;
 revoke execute on function zscore_private.validate_shared_observation(jsonb) from public,anon,authenticated,service_role;
 
-create or replace function zscore_private.validate_fenton_provenance(p jsonb) returns void
+create or replace function zscore_private.validate_fenton_provenance(p jsonb, obs jsonb default null) returns void
 language plpgsql immutable set search_path='' as $$
+declare ind jsonb; k text; m jsonb; st text; zv numeric; pv numeric; expected_mode text;
 begin
  if p is null or jsonb_typeof(p)<>'object' or pg_column_size(p)>8192 then raise exception 'invalid_fenton_result' using errcode='22023';end if;
  if p->>'referenceFamily'<>'FENTON2025' or p->>'source'<>'fenton-official-api' then raise exception 'invalid_fenton_result' using errcode='22023';end if;
@@ -110,15 +114,42 @@ begin
  if (p->'recalculateLocally') is distinct from 'false'::jsonb then raise exception 'invalid_fenton_result' using errcode='22023';end if;
  if p ? 'nutrition' and jsonb_typeof(p->'nutrition')<>'null' then raise exception 'invalid_fenton_result' using errcode='22023';end if;
  if coalesce(p->>'apiVersion','') !~ '^[0-9]{1,3}(\.[0-9]{1,4}){1,4}$' then raise exception 'invalid_fenton_result' using errcode='22023';end if;
- if jsonb_typeof(p->'indicators') is distinct from 'object' then raise exception 'invalid_fenton_result' using errcode='22023';end if;
+ ind:=p->'indicators';
+ if jsonb_typeof(ind) is distinct from 'object' then raise exception 'invalid_fenton_result' using errcode='22023';end if;
+ for k in select jsonb_object_keys(ind) loop
+  if k not in ('wfa','hcfa','lhfa') then raise exception 'invalid_fenton_result' using errcode='22023';end if;
+  m:=ind->k;
+  if jsonb_typeof(m)='null' then continue;end if;
+  if jsonb_typeof(m)<>'object' then raise exception 'invalid_fenton_result' using errcode='22023';end if;
+  st:=m->>'status';
+  if st not in ('ok','missing','aboveRange','belowRange','unavailable') then raise exception 'invalid_fenton_result' using errcode='22023';end if;
+  if st='ok' then
+   if coalesce(m->>'z','') !~ '^-?(0|[1-9][0-9]*)(\.[0-9]+)?$' then raise exception 'invalid_fenton_result' using errcode='22023';end if;
+   zv:=(m->>'z')::numeric;
+   if abs(zv)>25 then raise exception 'invalid_fenton_result' using errcode='22023';end if;
+   if m ? 'percentile' and jsonb_typeof(m->'percentile')<>'null' and coalesce(m->>'percentile','')<>'' then
+    if (m->>'percentile') !~ '^-?(0|[1-9][0-9]*)(\.[0-9]+)?$' then raise exception 'invalid_fenton_result' using errcode='22023';end if;
+    pv:=(m->>'percentile')::numeric;
+    if pv<0 or pv>100 then raise exception 'invalid_fenton_result' using errcode='22023';end if;
+   end if;
+  elsif m ? 'marker' and jsonb_typeof(m->'marker')<>'null' and m->>'marker' not in ('~','↑','↓') then
+   raise exception 'invalid_fenton_result' using errcode='22023';
+  end if;
+ end loop;
+ if obs is not null then
+  expected_mode:=case when obs->>'growthProfile'='fenton-birthsize' then 'birthsize' else 'growth' end;
+  if obs->>'growthProfile' not in ('fenton-growth','fenton-birthsize') then raise exception 'invalid_fenton_result' using errcode='22023';end if;
+  if p->>'fentonMode'<>expected_mode then raise exception 'invalid_fenton_result' using errcode='22023';end if;
+  if p ? 'gaDays' and (p->>'gaDays')::numeric <> (obs->>'postmenstrualDays')::numeric then raise exception 'invalid_fenton_result' using errcode='22023';end if;
+ end if;
 end$$;
-revoke execute on function zscore_private.validate_fenton_provenance(jsonb) from public,anon,authenticated,service_role;
+revoke execute on function zscore_private.validate_fenton_provenance(jsonb,jsonb) from public,anon,authenticated,service_role;
 
 create table if not exists zscore_private.shared_fenton_results(
  id uuid primary key default gen_random_uuid(),
  organization_id uuid not null,
  service_id uuid not null,
- contribution_id uuid not null references zscore_private.shared_contributions(id) on delete cascade,
+ contribution_id uuid not null,
  contribution_revision bigint not null check(contribution_revision>0),
  fenton_mode text not null check(fenton_mode in ('growth','birthsize')),
  reference_family text not null default 'FENTON2025' check(reference_family='FENTON2025'),
@@ -127,17 +158,152 @@ create table if not exists zscore_private.shared_fenton_results(
  source text not null default 'fenton-official-api' check(source='fenton-official-api'),
  status text not null check(status in ('complete','out_of_range','offline','uncertain','failed')),
  ga_days integer not null check(ga_days between 154 and 350),
- result_payload jsonb not null,
+ result_payload jsonb not null check(jsonb_typeof(result_payload)='object' and pg_column_size(result_payload)<=8192),
+ result_digest text not null check(result_digest ~ '^[0-9a-f]{64}$'),
  created_by uuid not null references auth.users(id) on delete restrict,
  created_at timestamptz not null default now(),
  recalculate_locally boolean not null default false check(recalculate_locally=false),
- unique(contribution_id, contribution_revision)
+ foreign key(organization_id,service_id,contribution_id,contribution_revision)
+  references zscore_private.shared_contribution_events(organization_id,service_id,contribution_id,revision) on delete restrict,
+ unique(organization_id,service_id,contribution_id,contribution_revision)
 );
-
+create index if not exists shared_fenton_results_actor_idx on zscore_private.shared_fenton_results(created_by);
 alter table zscore_private.shared_fenton_results enable row level security;
-revoke all on table zscore_private.shared_fenton_results from public, anon, authenticated, service_role;
-
--- Service-scoped RLS policy placeholder (default-deny until RPC surface is explicitly authorized):
 drop policy if exists shared_fenton_results_deny_all on zscore_private.shared_fenton_results;
-create policy shared_fenton_results_deny_all on zscore_private.shared_fenton_results
- as restrictive for all to public using (false) with check (false);
+create policy shared_fenton_results_deny_all on zscore_private.shared_fenton_results for all to authenticated using(false) with check(false);
+revoke all on table zscore_private.shared_fenton_results from public,anon,authenticated,service_role;
+
+create or replace function zscore_private.write_fenton_observation(
+ target_org uuid,target_service uuid,target_lot uuid,target_contribution uuid,
+ subject_key uuid,visit_key uuid,observation jsonb,expected_revision bigint,
+ reason text,fenton_result jsonb,request_key uuid
+) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid();prior zscore_private.shared_contribution_events%rowtype;
+ existing_res zscore_private.shared_fenton_results%rowtype;
+ result jsonb;cid uuid;rev bigint;digest text;ga integer;
+begin
+ if actor is null or not zscore_private.session_ok(true) then raise exception 'forbidden' using errcode='42501';end if;
+ if target_org is null or target_service is null or target_lot is null or expected_revision is null or request_key is null then raise exception 'invalid_input' using errcode='22023';end if;
+ if target_contribution is null then
+  if expected_revision<>0 or subject_key is null or visit_key is null or reason is not null then raise exception 'invalid_input' using errcode='22023';end if;
+ else
+  if expected_revision<1 or subject_key is not null or visit_key is not null or reason is null then raise exception 'invalid_input' using errcode='22023';end if;
+ end if;
+ if not(zscore_private.clinical_allowed(target_org,target_service,'contribute') and zscore_private.clinical_allowed(target_org,target_service,'read_own')) then raise exception 'forbidden' using errcode='42501';end if;
+ perform zscore_private.validate_shared_observation(observation);
+ perform zscore_private.validate_fenton_provenance(fenton_result, observation);
+ digest:=encode(extensions.digest(convert_to(fenton_result::text,'UTF8'),'sha256'),'hex');
+ ga:=(observation->>'postmenstrualDays')::integer;
+ perform pg_advisory_xact_lock(hashtextextended('zscore-members:'||target_org::text,0));
+ if not(zscore_private.clinical_allowed(target_org,target_service,'contribute') and zscore_private.clinical_allowed(target_org,target_service,'read_own')) then raise exception 'forbidden' using errcode='42501';end if;
+ if target_contribution is not null and not exists(select 1 from zscore_private.shared_contributions c where c.organization_id=target_org and c.service_id=target_service and c.lot_id=target_lot and c.id=target_contribution and c.created_by=actor) then raise exception 'forbidden' using errcode='42501';end if;
+ select * into prior from zscore_private.shared_contribution_events e where e.organization_id=target_org and e.actor_id=actor and e.request_id=request_key;
+ if found then
+  select * into existing_res from zscore_private.shared_fenton_results r where r.organization_id=prior.organization_id and r.service_id=prior.service_id and r.contribution_id=prior.contribution_id and r.contribution_revision=prior.revision;
+  if existing_res.id is null or existing_res.result_digest<>digest then raise exception 'request_conflict' using errcode='23505';end if;
+  return jsonb_build_object('id',prior.contribution_id,'revision',prior.revision,'status',prior.status,'result_digest',existing_res.result_digest,'idempotent',true);
+ end if;
+ if target_contribution is null then
+  result:=zscore_private.create_shared_contribution(target_org,target_service,target_lot,subject_key,visit_key,observation,request_key);
+ else
+  result:=zscore_private.change_shared_contribution(target_org,target_service,target_contribution,'edit',expected_revision,observation,reason,request_key);
+ end if;
+ cid:=(result->>'id')::uuid;rev:=(result->>'revision')::bigint;
+ if not exists(select 1 from zscore_private.shared_contributions c where c.organization_id=target_org and c.service_id=target_service and c.lot_id=target_lot and c.id=cid and c.created_by=actor) then raise exception 'forbidden' using errcode='42501';end if;
+ insert into zscore_private.shared_fenton_results(
+  organization_id,service_id,contribution_id,contribution_revision,fenton_mode,
+  reference_version,api_version,status,ga_days,result_payload,result_digest,created_by
+ ) values (
+  target_org,target_service,cid,rev,fenton_result->>'fentonMode',
+  coalesce(nullif(left(fenton_result->>'referenceVersion',80),''),'Fenton 2025'),
+  fenton_result->>'apiVersion',fenton_result->>'status',ga,fenton_result,digest,actor
+ );
+ return result||jsonb_build_object('result_digest',digest,'reference_family','FENTON2025','recalculate_locally',false);
+end$$;
+
+create or replace function zscore_private.read_fenton_result(
+ target_org uuid,target_service uuid,target_lot uuid,target_contribution uuid,target_revision bigint
+) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare actor uuid:=auth.uid();c zscore_private.shared_contributions%rowtype;r zscore_private.shared_fenton_results%rowtype;
+begin
+ if actor is null or not zscore_private.session_ok(true) then raise exception 'forbidden' using errcode='42501';end if;
+ if target_org is null or target_service is null or target_lot is null or target_contribution is null or target_revision is null or target_revision<1 then raise exception 'invalid_input' using errcode='22023';end if;
+ select * into c from zscore_private.shared_contributions t where t.organization_id=target_org and t.service_id=target_service and t.lot_id=target_lot and t.id=target_contribution;
+ if c.id is null or not ((c.created_by=actor and zscore_private.clinical_allowed(target_org,target_service,'read_own')) or (c.status<>'draft' and zscore_private.clinical_allowed(target_org,target_service,'read_all'))) then raise exception 'forbidden' using errcode='42501';end if;
+ select * into r from zscore_private.shared_fenton_results t where t.organization_id=target_org and t.service_id=target_service and t.contribution_id=target_contribution and t.contribution_revision=target_revision;
+ if r.id is null then return null;end if;
+ return jsonb_build_object(
+  'contribution_id',r.contribution_id,'revision',r.contribution_revision,'fenton_mode',r.fenton_mode,
+  'reference_family',r.reference_family,'reference_version',r.reference_version,'api_version',r.api_version,
+  'source',r.source,'status',r.status,'ga_days',r.ga_days,'result_payload',r.result_payload,
+  'result_digest',r.result_digest,'recalculate_locally',false,'created_by',r.created_by,'created_at',r.created_at
+ );
+end$$;
+
+create or replace function zscore_private.export_fenton_lot_results(
+ target_org uuid,target_service uuid,target_lot uuid
+) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare actor uuid:=auth.uid();rows_json jsonb;
+begin
+ if actor is null or not zscore_private.session_ok(true) then raise exception 'forbidden' using errcode='42501';end if;
+ if target_org is null or target_service is null or target_lot is null then raise exception 'invalid_input' using errcode='22023';end if;
+ if not zscore_private.clinical_allowed(target_org,target_service,'export') then raise exception 'forbidden' using errcode='42501';end if;
+ select coalesce(jsonb_agg(jsonb_build_object(
+  'contribution_id',latest.contribution_id,'contribution_revision',latest.contrib_rev,'result_revision',latest.result_rev,
+  'status',latest.status,'observation',latest.observation,'fenton_result',latest.result_payload,
+  'result_digest',latest.result_digest,'reference_family','FENTON2025','recalculate_locally',false
+ ) order by latest.contribution_id),'[]'::jsonb)
+ into rows_json
+ from (
+  select distinct on (r.contribution_id)
+   r.contribution_id, c.revision as contrib_rev, r.contribution_revision as result_rev,
+   c.status, c.observation, r.result_payload, r.result_digest
+  from zscore_private.shared_fenton_results r
+  join zscore_private.shared_contributions c
+    on c.organization_id=r.organization_id and c.service_id=r.service_id and c.id=r.contribution_id
+  where r.organization_id=target_org and r.service_id=target_service and c.lot_id=target_lot
+    and r.contribution_revision<=c.revision
+    and (c.created_by=actor or c.status<>'draft')
+  order by r.contribution_id, r.contribution_revision desc
+ ) latest;
+ return jsonb_build_object('schema','zscore-fenton-lot-export-v1','referenceFamily','FENTON2025','recalculateLocally',false,'items',rows_json);
+end$$;
+
+create or replace function public.collab_write_fenton_observation(
+ target_org uuid,target_service uuid,target_lot uuid,target_contribution uuid,
+ subject_key uuid,visit_key uuid,observation jsonb,expected_revision bigint,
+ reason text,fenton_result jsonb,request_key uuid
+) returns jsonb language sql security invoker set search_path='' as $$
+ select zscore_private.write_fenton_observation(target_org,target_service,target_lot,target_contribution,subject_key,visit_key,observation,expected_revision,reason,fenton_result,request_key)
+$$;
+create or replace function public.collab_read_fenton_result(
+ target_org uuid,target_service uuid,target_lot uuid,target_contribution uuid,target_revision bigint
+) returns jsonb language sql stable security invoker set search_path='' as $$
+ select zscore_private.read_fenton_result(target_org,target_service,target_lot,target_contribution,target_revision)
+$$;
+create or replace function public.collab_export_fenton_lot_results(
+ target_org uuid,target_service uuid,target_lot uuid
+) returns jsonb language sql stable security invoker set search_path='' as $$
+ select zscore_private.export_fenton_lot_results(target_org,target_service,target_lot)
+$$;
+
+revoke execute on function
+ zscore_private.write_fenton_observation(uuid,uuid,uuid,uuid,uuid,uuid,jsonb,bigint,text,jsonb,uuid),
+ zscore_private.read_fenton_result(uuid,uuid,uuid,uuid,bigint),
+ zscore_private.export_fenton_lot_results(uuid,uuid,uuid),
+ public.collab_write_fenton_observation(uuid,uuid,uuid,uuid,uuid,uuid,jsonb,bigint,text,jsonb,uuid),
+ public.collab_read_fenton_result(uuid,uuid,uuid,uuid,bigint),
+ public.collab_export_fenton_lot_results(uuid,uuid,uuid)
+from public,anon,authenticated,service_role;
+
+grant execute on function
+ zscore_private.write_fenton_observation(uuid,uuid,uuid,uuid,uuid,uuid,jsonb,bigint,text,jsonb,uuid),
+ zscore_private.read_fenton_result(uuid,uuid,uuid,uuid,bigint),
+ zscore_private.export_fenton_lot_results(uuid,uuid,uuid),
+ public.collab_write_fenton_observation(uuid,uuid,uuid,uuid,uuid,uuid,jsonb,bigint,text,jsonb,uuid),
+ public.collab_read_fenton_result(uuid,uuid,uuid,uuid,bigint),
+ public.collab_export_fenton_lot_results(uuid,uuid,uuid)
+to authenticated;

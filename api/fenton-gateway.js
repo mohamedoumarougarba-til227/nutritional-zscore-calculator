@@ -212,10 +212,24 @@ function createMemoryStore() {
     };
 }
 
-function createUpstashRestStore({ url, token, fetchImpl = globalThis.fetch, keyPrefix = 'zscore:fenton:v2' } = {}) {
+function resolveSharedRedisPrefix(env) {
+    const explicit = typeof env?.FENTON_REDIS_SHARED_PREFIX === 'string' ? env.FENTON_REDIS_SHARED_PREFIX.trim() : '';
+    if (explicit && /^[A-Za-z0-9:_-]{3,64}$/.test(explicit)) return explicit;
+    return 'zscore:fenton:shared:v2';
+}
+
+function makeServerOpaqueId(index) {
+    return `G${String(index + 1).padStart(4, '0')}`;
+}
+
+const VALID_REQUEST_MODES = new Set(['growth', 'Growth', 'fenton-growth', 'birthsize', 'BirthSize', 'Birthsize', 'fenton-birthsize']);
+const REDIS_FAILURE_BACKOFF_MS = 5000;
+
+function createUpstashRestStore({ url, token, fetchImpl = globalThis.fetch, keyPrefix = 'zscore:fenton:v2', sharedPrefix = null } = {}) {
     const endpoint = String(url || '').replace(/\/+$/, '');
     const authToken = String(token || '').trim();
     if (!endpoint || !authToken) throw new Error('upstashConfigInvalid');
+    const coordPrefix = sharedPrefix || keyPrefix;
 
     async function redisCommand(args) {
         const res = await fetchImpl(endpoint, {
@@ -234,14 +248,16 @@ function createUpstashRestStore({ url, token, fetchImpl = globalThis.fetch, keyP
         return data?.result;
     }
 
-    const cdKey = `${keyPrefix}:cooldown`;
-    const concKey = `${keyPrefix}:conc`;
-    const globalKey = `${keyPrefix}:global`;
-    const dailyKey = `${keyPrefix}:daily`;
+    // Shared API-key coordination keys across Preview & Production; IP buckets stay env-isolated.
+    const cdKey = `${coordPrefix}:cooldown`;
+    const concKey = `${coordPrefix}:conc`;
+    const globalKey = `${coordPrefix}:global`;
+    const dailyKey = `${coordPrefix}:daily`;
 
     return {
         scope: 'distributed',
         keyPrefix,
+        sharedPrefix: coordPrefix,
         async acquire(ip, _t, { rateMaxPerIp, rateMaxGlobal, maxConcurrent, maxDaily = MAX_DAILY_GLOBAL, windowMs, leaseMs = CONCURRENCY_LEASE_MS }) {
             const ipKey = `${keyPrefix}:ip:${hashIp(ip)}`;
             const leaseId = makeLeaseId();
@@ -270,7 +286,7 @@ function createUpstashRestStore({ url, token, fetchImpl = globalThis.fetch, keyP
             try {
                 await redisCommand(['SET', cdKey, '1', 'PX', String(cooldownMs)]);
             } catch (_) {
-                // Best-effort distributed cooldown signal; upstream 429 is still returned to caller.
+                // Best-effort distributed cooldown signal; instance localCooldownUntil still protects warm workers.
             }
         }
     };
@@ -507,7 +523,13 @@ function resolveQuotaStore({ quotaStore, env, fetchImpl }) {
     const restUrl = (env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL || '').trim();
     const restToken = (env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN || '').trim();
     if (restUrl && restToken) {
-        return createUpstashRestStore({ url: restUrl, token: restToken, fetchImpl, keyPrefix: resolveRedisPrefix(env) });
+        return createUpstashRestStore({
+            url: restUrl,
+            token: restToken,
+            fetchImpl,
+            keyPrefix: resolveRedisPrefix(env),
+            sharedPrefix: resolveSharedRedisPrefix(env)
+        });
     }
     return createMemoryStore();
 }
@@ -528,7 +550,33 @@ function createFentonGatewayHandler({
     const maxCsvBytes = Number.isInteger(limits.maxCsvBytes) ? limits.maxCsvBytes : MAX_UPSTREAM_CSV_BYTES;
     const maxJsonBytes = Number.isInteger(limits.maxJsonBytes) ? limits.maxJsonBytes : MAX_UPSTREAM_JSON_BYTES;
     const cooldownMs = Number.isInteger(limits.cooldownMs) ? limits.cooldownMs : UPSTREAM_429_COOLDOWN_MS;
+    const redisBackoffMs = Number.isInteger(limits.redisBackoffMs) ? limits.redisBackoffMs : REDIS_FAILURE_BACKOFF_MS;
     const store = resolveQuotaStore({ quotaStore, env, fetchImpl });
+
+    // Warm-instance defensive guards (0 Redis commands when active)
+    let localCooldownUntil = 0;
+    let redisBackoffUntil = 0;
+    const localIpHits = new Map();
+
+    function checkLocalIpPrefilter(ipHash, t) {
+        const list = (localIpHits.get(ipHash) || []).filter(ts => t - ts < RATE_WINDOW_MS);
+        if (list.length >= rateMaxPerIp) {
+            localIpHits.set(ipHash, list);
+            return Math.max(1, Math.ceil((RATE_WINDOW_MS - (t - list[0])) / 1000));
+        }
+        localIpHits.set(ipHash, list);
+        return 0;
+    }
+    function recordLocalIpHit(ipHash, t) {
+        const list = (localIpHits.get(ipHash) || []).filter(ts => t - ts < RATE_WINDOW_MS);
+        list.push(t);
+        localIpHits.set(ipHash, list);
+        if (localIpHits.size > 1000) {
+            for (const [k, v] of localIpHits) {
+                if (!v.some(ts => t - ts < RATE_WINDOW_MS)) localIpHits.delete(k);
+            }
+        }
+    }
 
     return async function handler(req, res) {
         if (req.method !== 'POST') {
@@ -596,37 +644,122 @@ function createFentonGatewayHandler({
         if (!['calculate', 'chart'].includes(action)) {
             return sendJson(res, 400, { ok: false, error: 'invalidAction' });
         }
+        if (body.kind !== 'single' && body.kind !== 'bulk') {
+            return sendJson(res, 400, { ok: false, error: 'invalidKind' });
+        }
+        if (typeof body.mode !== 'string' || !VALID_REQUEST_MODES.has(body.mode)) {
+            return sendJson(res, 400, { ok: false, error: 'invalidMode' });
+        }
+        if (action === 'chart') {
+            if (body.format !== 'pdf' && body.format !== 'jpg') {
+                return sendJson(res, 400, { ok: false, error: 'invalidFormat' });
+            }
+        } else if (body.format !== undefined && body.format !== null && body.format !== '') {
+            return sendJson(res, 400, { ok: false, error: 'invalidFormat' });
+        }
 
         let csvText;
         let normMode;
-        let expectedRowCount = 0;
-        let expectedLayout = 'single';
+        let expectedLayout = body.kind;
+        let expectedSex = null;
+        let expectedRows = [];
+        let opaqueToCallerId = null;
         try {
-            normMode = body.mode === 'birthsize' || body.mode === 'fenton-birthsize' ? 'birthsize' : 'growth';
+            normMode = FentonWire.normalizeMode(body.mode);
             if (body.kind === 'bulk') {
-                expectedLayout = 'bulk';
                 if (action === 'chart') {
                     return sendJson(res, 400, { ok: false, error: 'chartBulkNotSupported' });
+                }
+                if (!Array.isArray(body.infants) || !body.infants.length) {
+                    return sendJson(res, 400, { ok: false, error: 'fentonInfantsEmpty' });
+                }
+                // C02: Regenerate server-side opaque IDs (never forward caller free-form IDs upstream)
+                const seenCallerIds = new Set();
+                opaqueToCallerId = new Map();
+                const sanitizedInfants = [];
+                let seq = 0;
+                for (let i = 0; i < body.infants.length; i++) {
+                    const inf = body.infants[i];
+                    if (!inf || typeof inf !== 'object' || Array.isArray(inf)) {
+                        return sendJson(res, 400, { ok: false, error: 'fentonInputInvalid' });
+                    }
+                    if (!Array.isArray(inf.observations) || !inf.observations.length) {
+                        return sendJson(res, 400, { ok: false, error: 'fentonObservationsEmpty' });
+                    }
+                    const serverInfId = makeServerOpaqueId(seq);
+                    const sanitizedObs = [];
+                    for (let j = 0; j < inf.observations.length; j++) {
+                        const obs = inf.observations[j];
+                        if (!obs || typeof obs !== 'object' || Array.isArray(obs)) {
+                            return sendJson(res, 400, { ok: false, error: 'fentonInputInvalid' });
+                        }
+                        const callerId = String(obs.observationId || inf.infantId || `ROW_${seq + 1}`).trim();
+                        if (!callerId || seenCallerIds.has(callerId)) {
+                            return sendJson(res, 400, { ok: false, error: 'duplicateObservationId' });
+                        }
+                        seenCallerIds.add(callerId);
+                        const opaqueId = makeServerOpaqueId(seq++);
+                        opaqueToCallerId.set(opaqueId, callerId);
+                        sanitizedObs.push({
+                            observationId: opaqueId,
+                            ageDays: obs.ageDays,
+                            weightG: obs.weightG,
+                            headCm: obs.headCm,
+                            lengthCm: obs.lengthCm
+                        });
+                        expectedRows.push({
+                            opaqueId,
+                            sex: inf.sex,
+                            ageDays: obs.ageDays,
+                            weightG: obs.weightG,
+                            headCm: obs.headCm,
+                            lengthCm: obs.lengthCm
+                        });
+                    }
+                    sanitizedInfants.push({ infantId: serverInfId, sex: inf.sex, observations: sanitizedObs });
                 }
                 const packets = FentonWire.serializeBulkPackets({
                     mode: normMode,
                     language: body.language || 'en',
-                    infants: body.infants
+                    infants: sanitizedInfants
                 });
                 if (packets.length !== 1) {
                     return sendJson(res, 413, { ok: false, error: 'packetSplitRequired' });
                 }
                 csvText = packets[0].csv;
-                expectedRowCount = packets[0].meta.length;
             } else {
+                if (!Array.isArray(body.observations) || !body.observations.length) {
+                    return sendJson(res, 400, { ok: false, error: 'fentonObservationsEmpty' });
+                }
+                expectedSex = body.sex;
+                const sanitizedObs = body.observations.map((obs, idx) => {
+                    if (!obs || typeof obs !== 'object' || Array.isArray(obs)) {
+                        throw Object.assign(new Error('fentonInputInvalid'), { code: 'fentonInputInvalid' });
+                    }
+                    const opaqueId = makeServerOpaqueId(idx);
+                    expectedRows.push({
+                        opaqueId,
+                        sex: body.sex,
+                        ageDays: obs.ageDays,
+                        weightG: obs.weightG,
+                        headCm: obs.headCm,
+                        lengthCm: obs.lengthCm
+                    });
+                    return {
+                        observationId: opaqueId,
+                        ageDays: obs.ageDays,
+                        weightG: obs.weightG,
+                        headCm: obs.headCm,
+                        lengthCm: obs.lengthCm
+                    };
+                });
                 csvText = FentonWire.serializeSingleCsv({
                     mode: normMode,
                     sex: body.sex,
                     birthGestationalDays: body.birthGestationalDays,
                     language: body.language || 'en',
-                    observations: body.observations
+                    observations: sanitizedObs
                 });
-                expectedRowCount = body.observations.length;
             }
         } catch (err) {
             return sendJson(res, 400, { ok: false, error: err.code || 'invalidInput' });
@@ -638,11 +771,26 @@ function createFentonGatewayHandler({
         }
         const baseUrl = baseUrlObj.origin;
 
-        // 7. Distributed / instance sliding-window quota, individual lease, daily cap & circuit-breaker
+        // 7. Warm-instance circuit-breaker / Redis backoff / IP flood pre-filter (0 Redis commands)
+        const tsNow = now();
+        if (tsNow < localCooldownUntil) {
+            const retryAfter = Math.max(1, Math.ceil((localCooldownUntil - tsNow) / 1000));
+            return sendJson(res, 429, { ok: false, error: 'upstreamCooldown' }, { 'Retry-After': String(retryAfter) });
+        }
+        if (tsNow < redisBackoffUntil) {
+            return sendJson(res, 503, { ok: false, error: 'fentonQuotaStoreUnavailable' });
+        }
         const clientIp = resolveClientIp(req);
+        const ipHash = hashIp(clientIp);
+        const localRetry = checkLocalIpPrefilter(ipHash, tsNow);
+        if (localRetry > 0) {
+            return sendJson(res, 429, { ok: false, error: 'rateLimited' }, { 'Retry-After': String(localRetry) });
+        }
+
+        // 8. Distributed / instance sliding-window quota, individual lease, daily cap & circuit-breaker
         let quota;
         try {
-            quota = await store.acquire(clientIp, now(), {
+            quota = await store.acquire(clientIp, tsNow, {
                 rateMaxPerIp,
                 rateMaxGlobal,
                 maxConcurrent,
@@ -651,11 +799,16 @@ function createFentonGatewayHandler({
                 leaseMs
             });
         } catch (_) {
+            redisBackoffUntil = Math.max(redisBackoffUntil, tsNow + redisBackoffMs);
             return sendJson(res, 503, { ok: false, error: 'fentonQuotaStoreUnavailable' });
         }
         if (!quota.allowed) {
+            if (quota.code === 'upstreamCooldown') {
+                localCooldownUntil = Math.max(localCooldownUntil, tsNow + (Number(quota.retryAfter) || 3) * 1000);
+            }
             return sendJson(res, 429, { ok: false, error: quota.code }, { 'Retry-After': String(quota.retryAfter || 3) });
         }
+        recordLocalIpHit(ipHash, tsNow);
 
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
@@ -672,7 +825,9 @@ function createFentonGatewayHandler({
                     signal: controller.signal
                 });
                 if (upstream.status === 429) {
-                    await store.setCooldown(now(), cooldownMs);
+                    const tCd = now();
+                    localCooldownUntil = Math.max(localCooldownUntil, tCd + cooldownMs);
+                    await store.setCooldown(tCd, cooldownMs);
                     return sendJson(res, 429, { ok: false, error: 'upstreamRateLimited' }, { 'Retry-After': String(Math.ceil(cooldownMs / 1000)) });
                 }
                 if (upstream.status === 401 || upstream.status === 403) {
@@ -691,8 +846,18 @@ function createFentonGatewayHandler({
                 let parsed;
                 try {
                     parsed = FentonWire.parseOfficialCsv(rawCsvBuf.toString('utf8'));
-                    if (parsed.layout !== expectedLayout || parsed.rows.length !== expectedRowCount) {
-                        return sendJson(res, 502, { ok: false, error: 'upstreamInvalidResponse' });
+                    FentonWire.assertResponseCoherence({
+                        parsed,
+                        expectedLayout,
+                        expectedMode: normMode,
+                        expectedSex,
+                        expectedRows
+                    });
+                    if (opaqueToCallerId) {
+                        parsed.rows = parsed.rows.map(r => ({
+                            ...r,
+                            id: opaqueToCallerId.get(r.id)
+                        }));
                     }
                 } catch (_) {
                     return sendJson(res, 502, { ok: false, error: 'upstreamInvalidResponse' });
@@ -707,7 +872,7 @@ function createFentonGatewayHandler({
             }
 
             // action === 'chart'
-            const runMode = body.format === 'jpg' ? 'jpg' : 'pdf';
+            const runMode = body.format;
             const fd = new FormData();
             fd.append('file', new Blob([csvText], { type: 'text/csv' }), 'zscore_fenton.csv');
             fd.append('runMode', runMode);
@@ -719,7 +884,9 @@ function createFentonGatewayHandler({
                 signal: controller.signal
             });
             if (upstream.status === 429) {
-                await store.setCooldown(now(), cooldownMs);
+                const tCd = now();
+                localCooldownUntil = Math.max(localCooldownUntil, tCd + cooldownMs);
+                await store.setCooldown(tCd, cooldownMs);
                 return sendJson(res, 429, { ok: false, error: 'upstreamRateLimited' }, { 'Retry-After': String(Math.ceil(cooldownMs / 1000)) });
             }
             if (upstream.status === 401 || upstream.status === 403) {
@@ -818,6 +985,7 @@ module.exports.isValidPdfBuffer = isValidPdfBuffer;
 module.exports.isValidJpegBuffer = isValidJpegBuffer;
 module.exports.resolveClientIp = resolveClientIp;
 module.exports.resolveRedisPrefix = resolveRedisPrefix;
+module.exports.resolveSharedRedisPrefix = resolveSharedRedisPrefix;
 module.exports.UPSTASH_ACQUIRE_LUA = UPSTASH_ACQUIRE_LUA;
 module.exports.MAX_CHART_BYTES = MAX_CHART_BYTES;
 module.exports.MAX_BODY_BYTES = MAX_BODY_BYTES;
