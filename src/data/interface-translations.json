@@ -1139,7 +1139,12 @@
     "fentonQuotaStoreUnavailable": "Service de quota distribué Fenton temporairement indisponible. Réessayez dans quelques instants.",
     "upstreamAuthError": "Authentification amont Fenton refusée côté serveur. Contactez l’administrateur.",
     "upstreamInvalidResponse": "Réponse invalide reçue de l’API Fenton 2025. Aucun score n’a été simulé.",
-    "fenton_shared_unsupported": "Les fiches Fenton 2025 ne sont pas encore prises en charge dans les lots partagés collaboratifs ; elles restent conservées dans votre historique et vos sauvegardes personnelles."
+    "fenton_shared_unsupported": "Les fiches Fenton 2025 ne sont pas encore prises en charge dans les lots partagés collaboratifs ; elles restent conservées dans votre historique et vos sauvegardes personnelles.",
+    "fentonResponseCoherenceError": "La réponse Fenton 2025 est incohérente avec la demande envoyée ; aucun résultat n'a été enregistré.",
+    "fentonResponseInvalid": "La réponse Fenton 2025 contient des valeurs ou des colonnes invalides.",
+    "fentonChartFormatMismatch": "La courbe Fenton 2025 reçue est incomplète ou dans un format invalide.",
+    "dailyQuotaExceeded": "Le plafond quotidien préventif du service Fenton 2025 est atteint. Les moteurs OMS, CDC et INTERGROWTH restent pleinement disponibles.",
+    "upstreamResponseTooLarge": "La réponse du service Fenton 2025 dépasse la taille maximale autorisée."
   },
   "en": {
     "pdfOedemaSuspended": "Withheld (oedema)",
@@ -2281,7 +2286,12 @@
     "fentonQuotaStoreUnavailable": "Fenton distributed quota service temporarily unavailable. Please retry shortly.",
     "upstreamAuthError": "Upstream Fenton server authentication failed. Contact the administrator.",
     "upstreamInvalidResponse": "Invalid response received from the Fenton 2025 API. No score was simulated.",
-    "fenton_shared_unsupported": "Fenton 2025 records are not yet supported in shared collaborative lots; they remain preserved in your personal history and backups."
+    "fenton_shared_unsupported": "Fenton 2025 records are not yet supported in shared collaborative lots; they remain preserved in your personal history and backups.",
+    "fentonResponseCoherenceError": "The Fenton 2025 response does not match the submitted request; no result was saved.",
+    "fentonResponseInvalid": "The Fenton 2025 response contains invalid values or columns.",
+    "fentonChartFormatMismatch": "The received Fenton 2025 chart is incomplete or in an invalid format.",
+    "dailyQuotaExceeded": "The preventive daily Fenton 2025 quota has been reached. WHO, CDC, and INTERGROWTH engines remain fully available.",
+    "upstreamResponseTooLarge": "The Fenton 2025 service response exceeds the maximum allowed size."
   },
   "ar": {
     "pdfOedemaSuspended": "معلّق (الوذمة)",
@@ -3423,6 +3433,11 @@
     "fentonQuotaStoreUnavailable": "خدمة الحصص الموزعة لفينتون غير متاحة مؤقتًا. يرجى إعادة المحاولة لاحقًا.",
     "upstreamAuthError": "فشلت مصادقة خادم فينتون الرسمي. يرجى التواصل مع المسؤول.",
     "upstreamInvalidResponse": "تم استلام استجابة غير صالحة من واجهة فينتون 2025. لم يتم توليد أي درجة بديلة.",
-    "fenton_shared_unsupported": "سجلات فينتون 2025 غير مدعومة بعد في الدفعات التعاونية المشتركة؛ وتبقى محفوظة في سجلك ونسخك الاحتياطية الشخصية."
+    "fenton_shared_unsupported": "سجلات فينتون 2025 غير مدعومة بعد في الدفعات التعاونية المشتركة؛ وتبقى محفوظة في سجلك ونسخك الاحتياطية الشخصية.",
+    "fentonResponseCoherenceError": "لا تطابق استجابة فينتون 2025 الطلب المرسل؛ لم يتم حفظ أي نتيجة.",
+    "fentonResponseInvalid": "تحتوي استجابة فينتون 2025 على قيم أو أعمدة غير صالحة.",
+    "fentonChartFormatMismatch": "مخطط فينتون 2025 المستلم غير مكتمل أو بتنسيق غير صالح.",
+    "dailyQuotaExceeded": "تم بلوغ الحد اليومي الوقائي لخدمة فينتون 2025. تبقى محركات منظمة الصحة العالمية وCDC وINTERGROWTH متاحة بالكامل.",
+    "upstreamResponseTooLarge": "تتجاوز استجابة خدمة فينتون 2025 الحجم الأقصى المسموح به."
   }
 }

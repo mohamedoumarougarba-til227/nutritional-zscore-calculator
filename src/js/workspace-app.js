@@ -2724,25 +2724,29 @@ class WorkspaceApp {
         this.fentonAbortController?.abort();
         const controller=new AbortController();
         this.fentonAbortController=controller;
+        const seq=this.fentonSingleSeq=(this.fentonSingleSeq||0)+1;
         this.setFentonBusy('single',true);
         try{
             const rec=visits.length>1
-                ?await FentonUI.calculateLongitudinal(visits,{language:this.prefs.language,explicit:true,signal:controller.signal})
+                ?await FentonUI.calculateLongitudinal(visits,{targetVisitId:child.visitId,language:this.prefs.language,explicit:true,signal:controller.signal})
                 :await FentonUI.calculateSingle(child,{language:this.prefs.language,explicit:true,signal:controller.signal});
+            if(this.fentonSingleSeq!==seq||controller.signal.aborted)return;
             const result=FentonUI.toEntryResult(child,rec);
             this.state.single={child,result};
             this.state.draft.visitId=child.visitId;
             this.state.stale=false;
             this.lastFentonChartJpg=null;
             await this.saveImmediate('calculated');
+            if(this.fentonSingleSeq!==seq||controller.signal.aborted)return;
             this.singleEditing=false;this.singleView='summary';
             this.render('results-title');
         }catch(error){
+            if(this.fentonSingleSeq!==seq)return;
             const code=error?.code||error?.message||'fentonUpstreamFailed';
             this.formError('single',code);
         }finally{
             if(this.fentonAbortController===controller)this.fentonAbortController=null;
-            this.setFentonBusy('single',false);
+            if(this.fentonSingleSeq===seq)this.setFentonBusy('single',false);
         }
     }
     async calculateMixedBatch(workspace, button) {
@@ -2750,6 +2754,7 @@ class WorkspaceApp {
         this.fentonAbortController?.abort();
         const controller=new AbortController();
         this.fentonAbortController=controller;
+        const seq=this.fentonBatchSeq=(this.fentonBatchSeq||0)+1;
         try{
             const hasFenton=workspace.batch.some(e=>FentonUI?.isFentonProfile(e.child?.growthProfile));
             let explicit=false;
@@ -2762,7 +2767,7 @@ class WorkspaceApp {
                 explicit,
                 signal:controller.signal
             });
-            if(this.state!==workspace||this.page!=='batch')return;
+            if(this.fentonBatchSeq!==seq||controller.signal.aborted||this.state!==workspace||this.page!=='batch')return;
             workspace.batch=res.entries.map((item,idx)=>{
                 if(item.kind==='local')return item.output;
                 const orig=workspace.batch[idx];
@@ -2770,12 +2775,13 @@ class WorkspaceApp {
             });
             this.batchPane='results';
             await this.saveImmediate('calculated');
+            if(this.fentonBatchSeq!==seq||controller.signal.aborted||this.state!==workspace||this.page!=='batch')return;
             this.render('batch-results-title');
             if(res.summary.fentonStatus==='partial')this.toast('fentonPartialNotice',true);
             else if(res.summary.fentonStatus==='failed'&&res.summary.fentonRequested>0)this.toast(typeof navigator!=='undefined'&&navigator.onLine===false?'fentonOfflineNotice':'fentonUpstreamFailed',true);
         }finally{
             if(this.fentonAbortController===controller)this.fentonAbortController=null;
-            this.batchComputing=false;button.disabled=false;
+            if(this.fentonBatchSeq===seq){this.batchComputing=false;button.disabled=false;}
         }
     }
     async handleFentonChart(format, button) {
@@ -2783,6 +2789,12 @@ class WorkspaceApp {
         if(!entry||entry.result?.referenceFamily!=='FENTON2025')return;
         if(!FentonUI?.isEnabled()){this.toast('fentonNotActivated',true);return;}
         if(typeof navigator!=='undefined'&&navigator.onLine===false){this.toast('fentonOfflineNotice',true);return;}
+        const confirmed=await this.confirmAction(this.t('fentonConfirmOnline'));
+        if(!confirmed){this.toast('fentonCancelledNotice');return;}
+        this.fentonChartAbortController?.abort();
+        const controller=new AbortController();
+        this.fentonChartAbortController=controller;
+        const seq=this.fentonChartSeq=(this.fentonChartSeq||0)+1;
         button.disabled=true;
         const preview=document.querySelector('[data-fenton-chart-preview]');
         if(preview)preview.innerHTML=`<p class="notice" role="status">${this.esc(this.t('fentonLoading'))}</p>`;
@@ -2797,7 +2809,8 @@ class WorkspaceApp {
                     if(matching.length>1)visits=matching;
                 }catch(_){}
             }
-            const chart=await FentonUI.fetchOfficialChart(visits,{format,language:this.prefs.language,explicit:true});
+            const chart=await FentonUI.fetchOfficialChart(visits,{format,language:this.prefs.language,explicit:true,signal:controller.signal});
+            if(this.fentonChartSeq!==seq||controller.signal.aborted||this.state.single!==entry)return;
             if(format==='pdf'){
                 this.download(chart.arrayBuffer||chart.blob,chart.filename,'application/pdf');
                 if(preview)preview.innerHTML=`<p class="notice">${this.esc(this.t('pdfReady'))} · ${this.esc(chart.filename)}</p>`;
@@ -2808,10 +2821,14 @@ class WorkspaceApp {
                 if(preview)preview.innerHTML=`<figure class="fenton-chart-figure"><img class="fenton-chart-img" src="${dataUrl}" alt="${this.esc(this.t('fentonChartJpg'))} (${this.esc(chart.referenceVersion)})"><figcaption class="hint">${this.esc(chart.referenceVersion)} · ${this.esc(chart.filename)}</figcaption></figure>`;
             }
         }catch(error){
+            if(this.fentonChartSeq!==seq||controller.signal.aborted)return;
             const code=error?.code||error?.message||'fentonChartFailed';
             if(preview)preview.innerHTML=`<p class="notice error" role="alert">${this.esc(this.t(code))}</p>`;
             this.toast(code,true);
-        }finally{button.disabled=false;}
+        }finally{
+            if(this.fentonChartAbortController===controller)this.fentonChartAbortController=null;
+            if(this.fentonChartSeq===seq)button.disabled=false;
+        }
     }
     updateOfflineStatus(){document.querySelectorAll('[data-offline-status]').forEach(el=>{el.textContent=this.t(this.offlineState);});document.querySelectorAll('[data-mobile-offline-status]').forEach(el=>{el.textContent=this.t(this.offlineState==='offlineFailed'?'mobileOfflineFailed':this.offlineState);});this.updateInstallStatus();}
     releaseRevision(){const value=globalThis.document?.querySelector?.('meta[name="zscore-release-revision"]')?.content;return typeof value==='string'&&/^[a-f0-9]{64}$/.test(value)?value:null;}

@@ -29,14 +29,18 @@ const FentonWire = require('../src/js/services/fenton-wire.js');
 
 const DEFAULT_BASE_URL = 'https://FentonGrowth.ca';
 const MAX_BODY_BYTES = 950000;          // < 1 MB upstream & Vercel headroom
+const MAX_UPSTREAM_CSV_BYTES = 2097152; // 2 MB cap on upstream CSV text
+const MAX_UPSTREAM_JSON_BYTES = 65536;  // 64 KB cap on chart metadata JSON
 const MAX_CHART_BYTES = 3670016;        // 3.5 MB cap (safely under Vercel Free 4.5 MB limit)
 const UPSTREAM_TIMEOUT_MS = 25000;
 const RATE_WINDOW_MS = 60000;
 const RATE_MAX_PER_IP = 4;              // Conservative per-IP budget
 const RATE_MAX_GLOBAL = 8;              // Protects shared ~10 req/min API key quota
 const MAX_CONCURRENT = 2;               // Prevents thundering herd on shared key
-const CONCURRENCY_LEASE_MS = 30000;     // Auto-expiring lease in distributed store
+const MAX_DAILY_GLOBAL = 500;           // Preventive daily cap for Upstash Free & Fenton API
+const CONCURRENCY_LEASE_MS = 30000;     // Auto-expiring individual lease in distributed store
 const UPSTREAM_429_COOLDOWN_MS = 60000; // Circuit breaker after upstream 429
+const DAILY_WINDOW_SEC = 86400;
 
 const ALLOWED_TOP_KEYS = new Set([
     'action', 'kind', 'mode', 'format', 'language',
@@ -48,102 +52,159 @@ const PII_TOP_KEYS = new Set([
 ]);
 
 const UPSTASH_ACQUIRE_LUA = `
-local cdKey, concKey, globalKey, ipKey = KEYS[1], KEYS[2], KEYS[3], KEYS[4]
+local cdKey, concKey, globalKey, ipKey, dailyKey = KEYS[1], KEYS[2], KEYS[3], KEYS[4], KEYS[5]
 local maxConc = tonumber(ARGV[1])
 local maxGlobal = tonumber(ARGV[2])
 local maxIp = tonumber(ARGV[3])
 local windowMs = tonumber(ARGV[4])
 local leaseMs = tonumber(ARGV[5])
+local maxDaily = tonumber(ARGV[6])
+local reqId = ARGV[7]
+
+if redis.replicate_commands then
+  pcall(redis.replicate_commands)
+end
+
+local t = redis.call('TIME')
+local nowMs = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
 
 local cdTtl = redis.call('PTTL', cdKey)
 if cdTtl and cdTtl > 0 then
   return {'DENY', 'upstreamCooldown', math.max(1, math.ceil(cdTtl / 1000))}
 end
 
-local curConc = tonumber(redis.call('GET', concKey) or '0')
+redis.call('ZREMRANGEBYSCORE', concKey, '-inf', nowMs)
+local curConc = tonumber(redis.call('ZCARD', concKey) or '0')
 if curConc >= maxConc then
   return {'DENY', 'busyRetryLater', 3}
 end
 
-local curGlobal = tonumber(redis.call('GET', globalKey) or '0')
+if maxDaily and maxDaily > 0 then
+  local curDaily = tonumber(redis.call('GET', dailyKey) or '0')
+  if curDaily >= maxDaily then
+    local dTtl = tonumber(redis.call('TTL', dailyKey) or '3600')
+    return {'DENY', 'dailyQuotaExceeded', math.max(60, dTtl)}
+  end
+end
+
+local winStart = nowMs - windowMs
+redis.call('ZREMRANGEBYSCORE', globalKey, '-inf', winStart)
+local curGlobal = tonumber(redis.call('ZCARD', globalKey) or '0')
 if curGlobal >= maxGlobal then
-  local gTtl = redis.call('PTTL', globalKey)
-  return {'DENY', 'globalRateLimited', math.max(1, math.ceil((gTtl > 0 and gTtl or windowMs) / 1000))}
+  local oldest = redis.call('ZRANGE', globalKey, 0, 0, 'WITHSCORES')
+  local waitMs = windowMs
+  if oldest and oldest[2] then
+    waitMs = math.max(1000, windowMs - (nowMs - tonumber(oldest[2])))
+  end
+  return {'DENY', 'globalRateLimited', math.max(1, math.ceil(waitMs / 1000))}
 end
 
-local curIp = tonumber(redis.call('GET', ipKey) or '0')
+redis.call('ZREMRANGEBYSCORE', ipKey, '-inf', winStart)
+local curIp = tonumber(redis.call('ZCARD', ipKey) or '0')
 if curIp >= maxIp then
-  local iTtl = redis.call('PTTL', ipKey)
-  return {'DENY', 'rateLimited', math.max(1, math.ceil((iTtl > 0 and iTtl or windowMs) / 1000))}
+  local oldest = redis.call('ZRANGE', ipKey, 0, 0, 'WITHSCORES')
+  local waitMs = windowMs
+  if oldest and oldest[2] then
+    waitMs = math.max(1000, windowMs - (nowMs - tonumber(oldest[2])))
+  end
+  return {'DENY', 'rateLimited', math.max(1, math.ceil(waitMs / 1000))}
 end
 
-local newGlobal = redis.call('INCR', globalKey)
-if newGlobal == 1 then redis.call('PEXPIRE', globalKey, windowMs) end
-local newIp = redis.call('INCR', ipKey)
-if newIp == 1 then redis.call('PEXPIRE', ipKey, windowMs) end
-redis.call('INCR', concKey)
-redis.call('PEXPIRE', concKey, leaseMs)
+redis.call('ZADD', globalKey, nowMs, reqId)
+redis.call('PEXPIRE', globalKey, windowMs + 2000)
+redis.call('ZADD', ipKey, nowMs, reqId)
+redis.call('PEXPIRE', ipKey, windowMs + 2000)
+redis.call('ZADD', concKey, nowMs + leaseMs, reqId)
+redis.call('PEXPIRE', concKey, leaseMs + 5000)
+if maxDaily and maxDaily > 0 then
+  local newDaily = redis.call('INCR', dailyKey)
+  if newDaily == 1 then redis.call('EXPIRE', dailyKey, 86400) end
+end
 return {'ALLOW', 'ok', 0}
-`;
-
-const UPSTASH_RELEASE_LUA = `
-local concKey = KEYS[1]
-local cur = tonumber(redis.call('GET', concKey) or '0')
-if cur > 1 then
-  redis.call('DECR', concKey)
-else
-  redis.call('DEL', concKey)
-end
-return 1
 `;
 
 function hashIp(ip) {
     return crypto.createHash('sha256').update(String(ip || 'unknown').slice(0, 128)).digest('hex').slice(0, 24);
 }
 
+function makeLeaseId() {
+    return crypto.randomBytes(12).toString('hex');
+}
+
+function resolveClientIp(req) {
+    const vercelFwd = getHeader(req, 'x-vercel-forwarded-for').split(',')[0].trim();
+    if (vercelFwd) return vercelFwd;
+    const realIp = getHeader(req, 'x-real-ip').trim();
+    if (realIp) return realIp;
+    const xff = getHeader(req, 'x-forwarded-for').split(',').map(s => s.trim()).filter(Boolean);
+    if (xff.length) return xff[xff.length - 1];
+    return req.socket?.remoteAddress || 'unknown';
+}
+
+function resolveRedisPrefix(env) {
+    const explicit = typeof env?.FENTON_REDIS_PREFIX === 'string' ? env.FENTON_REDIS_PREFIX.trim() : '';
+    if (explicit && /^[A-Za-z0-9:_-]{3,64}$/.test(explicit)) return explicit;
+    if (env?.VERCEL_ENV === 'production') return 'zscore:fenton:prod:v2';
+    if (env?.VERCEL_ENV === 'preview') return 'zscore:fenton:preview:v2';
+    return 'zscore:fenton:dev:v2';
+}
+
 function createMemoryStore() {
     const rateBuckets = new Map();
     let globalTimestamps = [];
-    let activeRequests = 0;
+    const activeLeases = new Map(); // leaseId -> expiresAtMs
+    let dailyTimestamps = [];
     let upstreamCooldownUntil = 0;
 
     function pruneWindow(list, t, windowMs) {
         return list.filter(ts => t - ts < windowMs);
     }
+    function pruneLeases(t) {
+        for (const [id, exp] of activeLeases) {
+            if (exp <= t) activeLeases.delete(id);
+        }
+    }
 
     return {
         scope: 'instance-memory',
-        async acquire(ip, t, { rateMaxPerIp, rateMaxGlobal, maxConcurrent, windowMs }) {
+        async acquire(ip, t, { rateMaxPerIp, rateMaxGlobal, maxConcurrent, maxDaily = MAX_DAILY_GLOBAL, windowMs, leaseMs = CONCURRENCY_LEASE_MS }) {
+            pruneLeases(t);
             if (t < upstreamCooldownUntil) {
                 return { allowed: false, code: 'upstreamCooldown', retryAfter: Math.max(1, Math.ceil((upstreamCooldownUntil - t) / 1000)) };
             }
-            if (activeRequests >= maxConcurrent) {
+            if (activeLeases.size >= maxConcurrent) {
                 return { allowed: false, code: 'busyRetryLater', retryAfter: 3 };
+            }
+            dailyTimestamps = pruneWindow(dailyTimestamps, t, DAILY_WINDOW_SEC * 1000);
+            if (maxDaily > 0 && dailyTimestamps.length >= maxDaily) {
+                return { allowed: false, code: 'dailyQuotaExceeded', retryAfter: 3600 };
             }
             globalTimestamps = pruneWindow(globalTimestamps, t, windowMs);
             if (globalTimestamps.length >= rateMaxGlobal) {
                 const retryAfter = Math.max(1, Math.ceil((windowMs - (t - globalTimestamps[0])) / 1000));
                 return { allowed: false, code: 'globalRateLimited', retryAfter };
             }
-            const key = String(ip || 'unknown').slice(0, 64);
+            const key = hashIp(ip);
             const list = pruneWindow(rateBuckets.get(key) || [], t, windowMs);
             if (list.length >= rateMaxPerIp) {
                 const retryAfter = Math.max(1, Math.ceil((windowMs - (t - list[0])) / 1000));
                 return { allowed: false, code: 'rateLimited', retryAfter };
             }
+            const leaseId = makeLeaseId();
             list.push(t);
             rateBuckets.set(key, list);
             globalTimestamps.push(t);
-            activeRequests++;
+            dailyTimestamps.push(t);
+            activeLeases.set(leaseId, t + leaseMs);
             if (rateBuckets.size > 2000) {
                 for (const [k, v] of rateBuckets) {
                     if (!v.some(ts => t - ts < windowMs)) rateBuckets.delete(k);
                 }
             }
-            return { allowed: true };
+            return { allowed: true, leaseId };
         },
-        async release() {
-            activeRequests = Math.max(0, activeRequests - 1);
+        async release(leaseId) {
+            if (leaseId) activeLeases.delete(leaseId);
         },
         async setCooldown(t, cooldownMs) {
             upstreamCooldownUntil = Math.max(upstreamCooldownUntil, t + cooldownMs);
@@ -151,7 +212,7 @@ function createMemoryStore() {
     };
 }
 
-function createUpstashRestStore({ url, token, fetchImpl = globalThis.fetch, keyPrefix = 'zscore:fenton:v1' } = {}) {
+function createUpstashRestStore({ url, token, fetchImpl = globalThis.fetch, keyPrefix = 'zscore:fenton:v2' } = {}) {
     const endpoint = String(url || '').replace(/\/+$/, '');
     const authToken = String(token || '').trim();
     if (!endpoint || !authToken) throw new Error('upstashConfigInvalid');
@@ -176,28 +237,33 @@ function createUpstashRestStore({ url, token, fetchImpl = globalThis.fetch, keyP
     const cdKey = `${keyPrefix}:cooldown`;
     const concKey = `${keyPrefix}:conc`;
     const globalKey = `${keyPrefix}:global`;
+    const dailyKey = `${keyPrefix}:daily`;
 
     return {
         scope: 'distributed',
-        async acquire(ip, _t, { rateMaxPerIp, rateMaxGlobal, maxConcurrent, windowMs }) {
+        keyPrefix,
+        async acquire(ip, _t, { rateMaxPerIp, rateMaxGlobal, maxConcurrent, maxDaily = MAX_DAILY_GLOBAL, windowMs, leaseMs = CONCURRENCY_LEASE_MS }) {
             const ipKey = `${keyPrefix}:ip:${hashIp(ip)}`;
+            const leaseId = makeLeaseId();
             const result = await redisCommand([
-                'EVAL', UPSTASH_ACQUIRE_LUA, '4',
-                cdKey, concKey, globalKey, ipKey,
+                'EVAL', UPSTASH_ACQUIRE_LUA, '5',
+                cdKey, concKey, globalKey, ipKey, dailyKey,
                 String(maxConcurrent), String(rateMaxGlobal), String(rateMaxPerIp),
-                String(windowMs), String(CONCURRENCY_LEASE_MS)
+                String(windowMs), String(leaseMs), String(maxDaily), leaseId
             ]);
             if (!Array.isArray(result) || result.length < 3) {
                 throw Object.assign(new Error('fentonQuotaStoreUnavailable'), { code: 'fentonQuotaStoreUnavailable' });
             }
-            if (result[0] === 'ALLOW') return { allowed: true };
+            if (result[0] === 'ALLOW') return { allowed: true, leaseId };
             return { allowed: false, code: String(result[1] || 'rateLimited'), retryAfter: Math.max(1, Number(result[2]) || 3) };
         },
-        async release() {
+        async release(leaseId) {
+            if (!leaseId) return;
             try {
-                await redisCommand(['EVAL', UPSTASH_RELEASE_LUA, '1', concKey]);
+                // Idempotent individual lease release: removes ONLY this request's leaseId
+                await redisCommand(['ZREM', concKey, String(leaseId)]);
             } catch (_) {
-                // Lease TTL (CONCURRENCY_LEASE_MS) guarantees eventual release even on transient network drop.
+                // Lease score TTL guarantees eventual expiry even on transient network drop.
             }
         },
         async setCooldown(_t, cooldownMs) {
@@ -208,6 +274,108 @@ function createUpstashRestStore({ url, token, fetchImpl = globalThis.fetch, keyP
             }
         }
     };
+}
+
+async function readBoundedBytes(response, maxBytes, signal) {
+    const declaredLen = Number(response?.headers?.get?.('content-length') || 0);
+    if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
+        try { await response?.body?.cancel?.(); } catch (_) {}
+        throw Object.assign(new Error('upstreamResponseTooLarge'), { code: 'upstreamResponseTooLarge' });
+    }
+    if (response?.body && typeof response.body.getReader === 'function') {
+        const reader = response.body.getReader();
+        const chunks = [];
+        let total = 0;
+        const onAbort = () => { try { reader.cancel(); } catch (_) {} };
+        if (signal) signal.addEventListener('abort', onAbort, { once: true });
+        try {
+            while (true) {
+                if (signal?.aborted) {
+                    const err = new Error('upstreamTimeout');
+                    err.name = 'AbortError';
+                    throw err;
+                }
+                const { done, value } = await reader.read();
+                if (done) break;
+                const chunk = Buffer.from(value);
+                total += chunk.length;
+                if (total > maxBytes) {
+                    try { await reader.cancel(); } catch (_) {}
+                    throw Object.assign(new Error('upstreamResponseTooLarge'), { code: 'upstreamResponseTooLarge' });
+                }
+                chunks.push(chunk);
+            }
+        } finally {
+            if (signal) signal.removeEventListener('abort', onAbort);
+        }
+        return Buffer.concat(chunks, total);
+    }
+    if (typeof response?.arrayBuffer === 'function') {
+        const buf = Buffer.from(await response.arrayBuffer());
+        if (buf.length > maxBytes) throw Object.assign(new Error('upstreamResponseTooLarge'), { code: 'upstreamResponseTooLarge' });
+        return buf;
+    }
+    if (typeof response?.text === 'function') {
+        const text = await response.text();
+        const buf = Buffer.from(text, 'utf8');
+        if (buf.length > maxBytes) throw Object.assign(new Error('upstreamResponseTooLarge'), { code: 'upstreamResponseTooLarge' });
+        return buf;
+    }
+    throw Object.assign(new Error('upstreamInvalidResponse'), { code: 'upstreamInvalidResponse' });
+}
+
+function isValidPdfBuffer(buf) {
+    if (!Buffer.isBuffer(buf) || buf.length < 32) return false;
+    const head = buf.subarray(0, 7).toString('latin1');
+    if (!/^%PDF-[12]\./.test(head)) return false;
+    const tail = buf.subarray(Math.max(0, buf.length - 1024)).toString('latin1');
+    if (!tail.includes('%%EOF')) return false;
+    const body = buf.toString('latin1');
+    const hasStructure = body.includes('startxref') || body.includes('xref') || body.includes('/Root');
+    const hasPage = /\/Page\b|\/Pages\b|\/ObjStm\b/.test(body);
+    return hasStructure && hasPage;
+}
+
+function isValidJpegBuffer(buf) {
+    if (!Buffer.isBuffer(buf) || buf.length < 20) return false;
+    if (buf[0] !== 0xff || buf[1] !== 0xd8) return false;
+    // Allow up to 8 bytes of trailing NUL/whitespace after EOI (0xFF 0xD9)
+    let end = buf.length - 1;
+    let trimCount = 0;
+    while (end > 2 && trimCount < 8 && (buf[end] === 0x00 || buf[end] === 0x0a || buf[end] === 0x0d || buf[end] === 0x20)) {
+        end--;
+        trimCount++;
+    }
+    if (buf[end - 1] !== 0xff || buf[end] !== 0xd9) return false;
+
+    const sofMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+    let pos = 2;
+    let hasSof = false;
+    let hasSos = false;
+    while (pos < end - 1) {
+        if (buf[pos] !== 0xff) return false;
+        while (pos < end && buf[pos] === 0xff) pos++;
+        if (pos >= end) return false;
+        const marker = buf[pos++];
+        if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue;
+        if (marker === 0xd9) break;
+        if (pos + 2 > buf.length) return false;
+        const segLen = buf.readUInt16BE(pos);
+        if (segLen < 2 || pos + segLen > buf.length) return false;
+        if (sofMarkers.has(marker)) {
+            if (segLen < 8) return false;
+            const h = buf.readUInt16BE(pos + 3);
+            const w = buf.readUInt16BE(pos + 5);
+            if (h <= 0 || w <= 0) return false;
+            hasSof = true;
+        }
+        if (marker === 0xda) {
+            hasSos = true;
+            break;
+        }
+        pos += segLen;
+    }
+    return hasSof && hasSos;
 }
 
 function setSecurityHeaders(res) {
@@ -339,7 +507,7 @@ function resolveQuotaStore({ quotaStore, env, fetchImpl }) {
     const restUrl = (env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL || '').trim();
     const restToken = (env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN || '').trim();
     if (restUrl && restToken) {
-        return createUpstashRestStore({ url: restUrl, token: restToken, fetchImpl });
+        return createUpstashRestStore({ url: restUrl, token: restToken, fetchImpl, keyPrefix: resolveRedisPrefix(env) });
     }
     return createMemoryStore();
 }
@@ -354,7 +522,11 @@ function createFentonGatewayHandler({
     const rateMaxPerIp = Number.isInteger(limits.rateMaxPerIp) ? limits.rateMaxPerIp : RATE_MAX_PER_IP;
     const rateMaxGlobal = Number.isInteger(limits.rateMaxGlobal) ? limits.rateMaxGlobal : RATE_MAX_GLOBAL;
     const maxConcurrent = Number.isInteger(limits.maxConcurrent) ? limits.maxConcurrent : MAX_CONCURRENT;
+    const maxDaily = Number.isInteger(limits.maxDaily) ? limits.maxDaily : MAX_DAILY_GLOBAL;
+    const leaseMs = Number.isInteger(limits.leaseMs) ? limits.leaseMs : CONCURRENCY_LEASE_MS;
     const maxChartBytes = Number.isInteger(limits.maxChartBytes) ? limits.maxChartBytes : MAX_CHART_BYTES;
+    const maxCsvBytes = Number.isInteger(limits.maxCsvBytes) ? limits.maxCsvBytes : MAX_UPSTREAM_CSV_BYTES;
+    const maxJsonBytes = Number.isInteger(limits.maxJsonBytes) ? limits.maxJsonBytes : MAX_UPSTREAM_JSON_BYTES;
     const cooldownMs = Number.isInteger(limits.cooldownMs) ? limits.cooldownMs : UPSTREAM_429_COOLDOWN_MS;
     const store = resolveQuotaStore({ quotaStore, env, fetchImpl });
 
@@ -370,9 +542,9 @@ function createFentonGatewayHandler({
             return sendJson(res, 503, { ok: false, error: 'fentonDisabled' });
         }
 
-        // 2. Production distributed-quota fail-closed guard (prevents uncoordinated multi-instance abuse)
+        // 2. Production distributed-quota fail-closed guard (NO override env loophole)
         const isProduction = env.VERCEL_ENV === 'production';
-        if (isProduction && store.scope !== 'distributed' && env.FENTON_ALLOW_INMEMORY_QUOTA !== 'true') {
+        if (isProduction && store.scope !== 'distributed') {
             return sendJson(res, 503, { ok: false, error: 'fentonDistributedQuotaRequired' });
         }
 
@@ -427,9 +599,12 @@ function createFentonGatewayHandler({
 
         let csvText;
         let normMode;
+        let expectedRowCount = 0;
+        let expectedLayout = 'single';
         try {
             normMode = body.mode === 'birthsize' || body.mode === 'fenton-birthsize' ? 'birthsize' : 'growth';
             if (body.kind === 'bulk') {
+                expectedLayout = 'bulk';
                 if (action === 'chart') {
                     return sendJson(res, 400, { ok: false, error: 'chartBulkNotSupported' });
                 }
@@ -442,6 +617,7 @@ function createFentonGatewayHandler({
                     return sendJson(res, 413, { ok: false, error: 'packetSplitRequired' });
                 }
                 csvText = packets[0].csv;
+                expectedRowCount = packets[0].meta.length;
             } else {
                 csvText = FentonWire.serializeSingleCsv({
                     mode: normMode,
@@ -450,6 +626,7 @@ function createFentonGatewayHandler({
                     language: body.language || 'en',
                     observations: body.observations
                 });
+                expectedRowCount = body.observations.length;
             }
         } catch (err) {
             return sendJson(res, 400, { ok: false, error: err.code || 'invalidInput' });
@@ -461,15 +638,17 @@ function createFentonGatewayHandler({
         }
         const baseUrl = baseUrlObj.origin;
 
-        // 7. Distributed / instance quota, concurrency lease, and circuit-breaker check
-        const clientIp = getHeader(req, 'x-forwarded-for').split(',')[0].trim() || req.socket?.remoteAddress || 'unknown';
+        // 7. Distributed / instance sliding-window quota, individual lease, daily cap & circuit-breaker
+        const clientIp = resolveClientIp(req);
         let quota;
         try {
             quota = await store.acquire(clientIp, now(), {
                 rateMaxPerIp,
                 rateMaxGlobal,
                 maxConcurrent,
-                windowMs: RATE_WINDOW_MS
+                maxDaily,
+                windowMs: RATE_WINDOW_MS,
+                leaseMs
             });
         } catch (_) {
             return sendJson(res, 503, { ok: false, error: 'fentonQuotaStoreUnavailable' });
@@ -502,10 +681,19 @@ function createFentonGatewayHandler({
                 if (!upstream.ok) {
                     return sendJson(res, 502, { ok: false, error: 'upstreamError', upstreamStatus: upstream.status });
                 }
-                const rawCsv = await upstream.text();
+                let rawCsvBuf;
+                try {
+                    rawCsvBuf = await readBoundedBytes(upstream, maxCsvBytes, controller.signal);
+                } catch (err) {
+                    if (err?.name === 'AbortError') throw err;
+                    return sendJson(res, 502, { ok: false, error: err?.code === 'upstreamResponseTooLarge' ? 'upstreamResponseTooLarge' : 'upstreamInvalidResponse' });
+                }
                 let parsed;
                 try {
-                    parsed = FentonWire.parseOfficialCsv(rawCsv);
+                    parsed = FentonWire.parseOfficialCsv(rawCsvBuf.toString('utf8'));
+                    if (parsed.layout !== expectedLayout || parsed.rows.length !== expectedRowCount) {
+                        return sendJson(res, 502, { ok: false, error: 'upstreamInvalidResponse' });
+                    }
                 } catch (_) {
                     return sendJson(res, 502, { ok: false, error: 'upstreamInvalidResponse' });
                 }
@@ -542,9 +730,18 @@ function createFentonGatewayHandler({
             }
             let meta;
             try {
-                meta = await upstream.json();
-            } catch (_) {
-                return sendJson(res, 502, { ok: false, error: 'upstreamInvalidResponse' });
+                if (upstream.body && typeof upstream.body.getReader === 'function') {
+                    const metaBuf = await readBoundedBytes(upstream, maxJsonBytes, controller.signal);
+                    meta = JSON.parse(metaBuf.toString('utf8'));
+                } else {
+                    meta = await upstream.json();
+                    if (Buffer.byteLength(JSON.stringify(meta || {}), 'utf8') > maxJsonBytes) {
+                        return sendJson(res, 502, { ok: false, error: 'upstreamResponseTooLarge' });
+                    }
+                }
+            } catch (err) {
+                if (err?.name === 'AbortError') throw err;
+                return sendJson(res, 502, { ok: false, error: err?.code === 'upstreamResponseTooLarge' ? 'upstreamResponseTooLarge' : 'upstreamInvalidResponse' });
             }
             if (!meta?.ok || typeof meta.contentUrl !== 'string') {
                 return sendJson(res, 502, { ok: false, error: 'chartGenerationFailed' });
@@ -579,17 +776,18 @@ function createFentonGatewayHandler({
             if (!fileRes.ok) {
                 return sendJson(res, 502, { ok: false, error: 'chartDownloadFailed' });
             }
-            const declaredLen = Number(fileRes.headers?.get?.('content-length') || 0);
-            if (Number.isFinite(declaredLen) && declaredLen > maxChartBytes) {
+            let buf;
+            try {
+                buf = await readBoundedBytes(fileRes, maxChartBytes, controller.signal);
+            } catch (err) {
+                if (err?.name === 'AbortError') throw err;
                 return sendJson(res, 502, { ok: false, error: 'chartSizeInvalid' });
             }
-            const buf = Buffer.from(await fileRes.arrayBuffer());
             if (!buf.length || buf.length > maxChartBytes) {
                 return sendJson(res, 502, { ok: false, error: 'chartSizeInvalid' });
             }
-            const isPdf = buf.subarray(0, 5).toString('latin1') === '%PDF-';
-            const isJpg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
-            if ((runMode === 'pdf' && !isPdf) || (runMode === 'jpg' && !isJpg)) {
+            const validChart = runMode === 'pdf' ? isValidPdfBuffer(buf) : isValidJpegBuffer(buf);
+            if (!validChart) {
                 return sendJson(res, 502, { ok: false, error: 'chartFormatMismatch' });
             }
             const safeName = String(meta.filename || `fenton-2025-chart.${runMode}`).replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120);
@@ -605,7 +803,7 @@ function createFentonGatewayHandler({
             return sendJson(res, 502, { ok: false, error: 'upstreamUnavailable' });
         } finally {
             clearTimeout(timer);
-            await store.release();
+            await store.release(quota.leaseId);
         }
     };
 }
@@ -615,5 +813,13 @@ module.exports = defaultHandler;
 module.exports.createFentonGatewayHandler = createFentonGatewayHandler;
 module.exports.createUpstashRestStore = createUpstashRestStore;
 module.exports.createMemoryStore = createMemoryStore;
+module.exports.readBoundedBytes = readBoundedBytes;
+module.exports.isValidPdfBuffer = isValidPdfBuffer;
+module.exports.isValidJpegBuffer = isValidJpegBuffer;
+module.exports.resolveClientIp = resolveClientIp;
+module.exports.resolveRedisPrefix = resolveRedisPrefix;
+module.exports.UPSTASH_ACQUIRE_LUA = UPSTASH_ACQUIRE_LUA;
 module.exports.MAX_CHART_BYTES = MAX_CHART_BYTES;
 module.exports.MAX_BODY_BYTES = MAX_BODY_BYTES;
+module.exports.MAX_UPSTREAM_CSV_BYTES = MAX_UPSTREAM_CSV_BYTES;
+module.exports.MAX_UPSTREAM_JSON_BYTES = MAX_UPSTREAM_JSON_BYTES;

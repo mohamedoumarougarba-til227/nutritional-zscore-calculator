@@ -109,6 +109,130 @@
         return 'fen_' + Math.random().toString(36).slice(2, 12) + '_' + Date.now().toString(36);
     }
 
+    function makeOpaqueId(index) {
+        return `F${String(index + 1).padStart(4, '0')}`;
+    }
+
+    function checkNumericEcho(field, sentVal, metricObj) {
+        const sentEmpty = sentVal === '' || sentVal === null || sentVal === undefined;
+        if (sentEmpty) {
+            if (metricObj && metricObj.status !== 'missing' && (metricObj.value !== null || metricObj.z !== null || metricObj.percentile !== null)) {
+                fail('fentonResponseCoherenceError', 'unexpected:' + field);
+            }
+            return;
+        }
+        if (!metricObj) fail('fentonResponseCoherenceError', 'missing:' + field);
+        if (metricObj.value !== null && metricObj.value !== undefined && metricObj.value !== '') {
+            const actual = Number(metricObj.value);
+            const expected = Number(sentVal);
+            if (!Number.isFinite(actual) || !Number.isFinite(expected) || Math.abs(actual - expected) > 0.05) {
+                fail('fentonResponseCoherenceError', `echo:${field}:${actual}!=${expected}`);
+            }
+        }
+        if (metricObj.status === 'ok') {
+            const zNum = Number(metricObj.z);
+            if (!Number.isFinite(zNum) || Math.abs(zNum) > 25) fail('fentonResponseCoherenceError', 'z:' + field);
+            if (metricObj.percentile !== null && metricObj.percentile !== undefined && metricObj.percentile !== '') {
+                const pNum = Number(metricObj.percentile);
+                if (!Number.isFinite(pNum) || pNum < 0 || pNum > 100) fail('fentonResponseCoherenceError', 'percentile:' + field);
+            }
+            if (metricObj.deltaZ !== null && metricObj.deltaZ !== undefined && metricObj.deltaZ !== '') {
+                const dNum = Number(metricObj.deltaZ);
+                if (!Number.isFinite(dNum) || Math.abs(dNum) > 30) fail('fentonResponseCoherenceError', 'deltaZ:' + field);
+            }
+        } else if (metricObj.status === 'aboveRange' || metricObj.status === 'belowRange' || metricObj.status === 'unavailable') {
+            if (metricObj.marker && !['~', '↑', '↓'].includes(metricObj.marker)) fail('fentonResponseCoherenceError', 'marker:' + field);
+        }
+    }
+
+    function assertResponseCoherence({ parsed, expectedLayout, expectedMode, expectedSex = null, expectedRows }) {
+        if (!parsed || !Array.isArray(parsed.rows)) fail('fentonResponseCoherenceError', 'missingRows');
+        if (parsed.layout && parsed.layout !== expectedLayout) fail('fentonResponseCoherenceError', 'layout');
+        if (parsed.dataType !== null && parsed.dataType !== undefined && parsed.dataType !== '') {
+            let normType;
+            try { normType = FentonWire.normalizeMode(parsed.dataType); } catch (_) { fail('fentonResponseCoherenceError', 'dataType'); }
+            if (normType !== expectedMode) fail('fentonResponseCoherenceError', `mode:${normType}!=${expectedMode}`);
+        }
+        if (parsed.rows.length !== expectedRows.length) {
+            fail('fentonResponseCoherenceError', `cardinality:${parsed.rows.length}!=${expectedRows.length}`);
+        }
+        if (expectedLayout === 'single') {
+            if (parsed.sex && expectedSex && String(parsed.sex).trim().toUpperCase() !== expectedSex) {
+                fail('fentonResponseCoherenceError', `sex:${parsed.sex}!=${expectedSex}`);
+            }
+            const pairs = [];
+            for (let i = 0; i < expectedRows.length; i++) {
+                const row = parsed.rows[i];
+                const exp = expectedRows[i];
+                if (row.gaDays !== null && row.gaDays !== exp.ageDays) {
+                    fail('fentonResponseCoherenceError', `ga:${row.gaDays}!=${exp.ageDays}`);
+                }
+                if (!row.gaOutOfRange && row.gaDays !== exp.ageDays) {
+                    fail('fentonResponseCoherenceError', `gaMissing:${exp.ageDays}`);
+                }
+                checkNumericEcho('weight', exp.weightG, row.weight);
+                checkNumericEcho('head', exp.headCm, row.head);
+                checkNumericEcho('length', exp.lengthCm, row.length);
+                pairs.push({ row, exp });
+            }
+            return pairs;
+        }
+        // Bulk layout: strict bijective 1-to-1 match on opaque per-request IDs
+        const expectedById = new Map(expectedRows.map(r => [r.opaqueId, r]));
+        const seen = new Set();
+        const rowById = new Map();
+        for (const row of parsed.rows) {
+            const rid = typeof row.id === 'string' ? row.id.trim() : '';
+            if (!rid || !expectedById.has(rid) || seen.has(rid)) {
+                fail('fentonResponseCoherenceError', 'bulkId:' + rid);
+            }
+            const exp = expectedById.get(rid);
+            if (!row.sex || String(row.sex).trim().toUpperCase() !== exp.sex) {
+                fail('fentonResponseCoherenceError', `sex:${rid}`);
+            }
+            if (row.gaDays !== null && row.gaDays !== exp.ageDays) {
+                fail('fentonResponseCoherenceError', `ga:${rid}:${row.gaDays}!=${exp.ageDays}`);
+            }
+            if (!row.gaOutOfRange && row.gaDays !== exp.ageDays) {
+                fail('fentonResponseCoherenceError', `gaMissing:${rid}`);
+            }
+            checkNumericEcho('weight', exp.weightG, row.weight);
+            checkNumericEcho('head', exp.headCm, row.head);
+            checkNumericEcho('length', exp.lengthCm, row.length);
+            seen.add(rid);
+            rowById.set(rid, row);
+        }
+        if (seen.size !== expectedRows.length) {
+            fail('fentonResponseCoherenceError', `bulkCount:${seen.size}!=${expectedRows.length}`);
+        }
+        return rowById;
+    }
+
+    function validateStoredIndicator(metric) {
+        if (metric === null || metric === undefined) return true;
+        if (typeof metric !== 'object' || Array.isArray(metric)) return false;
+        if (!['ok', 'missing', 'aboveRange', 'belowRange', 'unavailable'].includes(metric.status)) return false;
+        if (metric.status === 'ok') {
+            const z = Number(metric.z);
+            if (metric.z === null || metric.z === undefined || metric.z === '' || !Number.isFinite(z) || Math.abs(z) > 25) return false;
+            if (metric.percentile !== null && metric.percentile !== undefined && metric.percentile !== '') {
+                const p = Number(metric.percentile);
+                if (!Number.isFinite(p) || p < 0 || p > 100) return false;
+            }
+            if (metric.deltaZ !== null && metric.deltaZ !== undefined && metric.deltaZ !== '') {
+                const d = Number(metric.deltaZ);
+                if (!Number.isFinite(d) || Math.abs(d) > 30) return false;
+            }
+        } else if (metric.marker !== null && metric.marker !== undefined && !['~', '↑', '↓'].includes(metric.marker)) {
+            return false;
+        }
+        return true;
+    }
+
+    function visitIdentity(v) {
+        return v?.visitId || v?.id || v?.observationId || null;
+    }
+
     function todayIso() {
         const d = new Date();
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -369,8 +493,15 @@
             if (Object.hasOwn(child, 'weightUnit') || Object.hasOwn(child, 'heightUnit')) fail('importInvalid');
             const ga = computeGaDays(child);
             if (!Number.isSafeInteger(ga) || ga < 154 || ga > 350) fail('importInvalid');
-            const hasMeasure = [child.weight, child.height, child.headCircumference].some(v => typeof v === 'number' && Number.isFinite(v) && v > 0);
-            if (!hasMeasure) fail('importInvalid');
+            const checkBound = (val, min, max) => {
+                if (val === null || val === undefined || val === '') return false;
+                if (typeof val !== 'number' || !Number.isFinite(val) || val < min || val > max) fail('importInvalid');
+                return true;
+            };
+            const hasW = checkBound(child.weight, 100, 15000);
+            const hasH = checkBound(child.height, 15, 100);
+            const hasHc = checkBound(child.headCircumference, 10, 70);
+            if (!hasW && !hasH && !hasHc) fail('importInvalid');
             return true;
         }
 
@@ -382,7 +513,11 @@
             }
             if (!['growth', 'birthsize'].includes(result.fentonMode)) fail('importInvalid');
             if (!['complete', 'out_of_range', 'offline', 'uncertain', 'failed'].includes(result.status)) fail('importInvalid');
+            if (!Number.isSafeInteger(result.gaDays) || result.gaDays < 154 || result.gaDays > 350) fail('importInvalid');
             if (!result.indicators || typeof result.indicators !== 'object') fail('importInvalid');
+            for (const k of ['wfa', 'hcfa', 'lhfa']) {
+                if (!validateStoredIndicator(result.indicators[k])) fail('importInvalid');
+            }
             return true;
         }
 
@@ -429,6 +564,13 @@
             if (!isOnline(navigatorObj)) fail('fentonOffline');
 
             const gaDays = computeGaDays(visit);
+            const expectedRow = {
+                opaqueId: makeOpaqueId(0),
+                ageDays: gaDays,
+                weightG: toWeightGrams(visit.weight, defaultWeightUnit(visit)),
+                headCm: toHeadCm(visit.headCircumference),
+                lengthCm: toLengthCm(visit.height, visit.heightUnit || 'cm')
+            };
             const payload = {
                 action: 'calculate',
                 kind: 'single',
@@ -437,11 +579,11 @@
                 sex: visit.gender,
                 birthGestationalDays: Number.isSafeInteger(visit.birthGestationalDays) ? visit.birthGestationalDays : gaDays,
                 observations: [{
-                    observationId: visit.observationId || visit.id || 'OBS_1',
-                    ageDays: gaDays,
-                    weightG: toWeightGrams(visit.weight, defaultWeightUnit(visit)),
-                    headCm: toHeadCm(visit.headCircumference),
-                    lengthCm: toLengthCm(visit.height, visit.heightUnit || 'cm')
+                    observationId: expectedRow.opaqueId,
+                    ageDays: expectedRow.ageDays,
+                    weightG: expectedRow.weightG,
+                    headCm: expectedRow.headCm,
+                    lengthCm: expectedRow.lengthCm
                 }]
             };
 
@@ -462,14 +604,23 @@
             if (!res.ok || !data?.ok || !Array.isArray(data.parsed?.rows) || !data.parsed.rows.length) {
                 fail(data?.error || (res.status === 429 ? 'rateLimited' : 'fentonUpstreamFailed'));
             }
+            assertResponseCoherence({
+                parsed: data.parsed,
+                expectedLayout: 'single',
+                expectedMode: mode,
+                expectedSex: visit.gender,
+                expectedRows: [expectedRow]
+            });
             return buildResultRecord(visit, data.parsed.rows[0], { mode, appVersion, language });
         }
 
         /**
          * Longitudinal calculation for a single infant (2+ visits ordered by GA) so the official
          * Fenton API computes exact W_changeZ, H_changeZ, and L_changeZ.
+         * Supports recalculating an older visit via `targetVisitId` (defaults to caller's last visit).
          */
         static async calculateLongitudinal(visits, {
+            targetVisitId = null,
             language = 'fr',
             explicit = false,
             fetchImpl = globalThis.fetch,
@@ -488,14 +639,34 @@
             }
             if (!isOnline(navigatorObj)) fail('fentonOffline');
 
-            const ordered = [...visits].sort((a, b) => computeGaDays(a) - computeGaDays(b));
-            const currentVisit = ordered[ordered.length - 1];
-            const mode = modeFromProfile(currentVisit.growthProfile || 'fenton-growth');
-            const sex = currentVisit.gender;
-            const birthGa = Number.isSafeInteger(ordered[0].birthGestationalDays)
-                ? ordered[0].birthGestationalDays
-                : computeGaDays(ordered[0]);
+            const requestedTarget = targetVisitId || visitIdentity(visits[visits.length - 1]);
+            const ordered = visits
+                .map((visit, origIdx) => ({ visit, origIdx, gaDays: computeGaDays(visit) }))
+                .sort((a, b) => a.gaDays - b.gaDays || a.origIdx - b.origIdx);
+            const firstVisit = ordered[0].visit;
+            const mode = modeFromProfile(firstVisit.growthProfile || 'fenton-growth');
+            const sex = firstVisit.gender;
+            for (const item of ordered) {
+                if (item.visit.gender !== sex) fail('fentonSexInvalid', 'longitudinalMismatch');
+                if (modeFromProfile(item.visit.growthProfile || 'fenton-growth') !== mode) fail('fentonModeInvalid', 'longitudinalMismatch');
+            }
+            let targetOrderedIdx = -1;
+            if (requestedTarget) {
+                targetOrderedIdx = ordered.findIndex(item => visitIdentity(item.visit) === requestedTarget);
+            }
+            if (targetOrderedIdx < 0) targetOrderedIdx = ordered.length - 1;
+            const targetVisit = ordered[targetOrderedIdx].visit;
+            const birthGa = Number.isSafeInteger(firstVisit.birthGestationalDays)
+                ? firstVisit.birthGestationalDays
+                : ordered[0].gaDays;
 
+            const expectedRows = ordered.map((item, idx) => ({
+                opaqueId: makeOpaqueId(idx),
+                ageDays: item.gaDays,
+                weightG: toWeightGrams(item.visit.weight, defaultWeightUnit(item.visit)),
+                headCm: toHeadCm(item.visit.headCircumference),
+                lengthCm: toLengthCm(item.visit.height, item.visit.heightUnit || 'cm')
+            }));
             const payload = {
                 action: 'calculate',
                 kind: 'single',
@@ -503,12 +674,12 @@
                 language,
                 sex,
                 birthGestationalDays: birthGa,
-                observations: ordered.map((v, idx) => ({
-                    observationId: v.observationId || v.id || `OBS_${idx + 1}`,
-                    ageDays: computeGaDays(v),
-                    weightG: toWeightGrams(v.weight, defaultWeightUnit(v)),
-                    headCm: toHeadCm(v.headCircumference),
-                    lengthCm: toLengthCm(v.height, v.heightUnit || 'cm')
+                observations: expectedRows.map(r => ({
+                    observationId: r.opaqueId,
+                    ageDays: r.ageDays,
+                    weightG: r.weightG,
+                    headCm: r.headCm,
+                    lengthCm: r.lengthCm
                 }))
             };
 
@@ -526,11 +697,18 @@
             }
             let data;
             try { data = await res.json(); } catch (_) { fail('fentonUncertain'); }
-            if (!res.ok || !data?.ok || !Array.isArray(data.parsed?.rows) || data.parsed.rows.length < ordered.length) {
+            if (!res.ok || !data?.ok || !Array.isArray(data.parsed?.rows) || data.parsed.rows.length !== expectedRows.length) {
                 fail(data?.error || (res.status === 429 ? 'rateLimited' : 'fentonUpstreamFailed'));
             }
-            const lastRow = data.parsed.rows[data.parsed.rows.length - 1];
-            return buildResultRecord(currentVisit, lastRow, { mode, appVersion, language, series: data.parsed.rows });
+            assertResponseCoherence({
+                parsed: data.parsed,
+                expectedLayout: 'single',
+                expectedMode: mode,
+                expectedSex: sex,
+                expectedRows
+            });
+            const targetRow = data.parsed.rows[targetOrderedIdx];
+            return buildResultRecord(targetVisit, targetRow, { mode, appVersion, language, series: data.parsed.rows });
         }
 
         /**
@@ -603,38 +781,44 @@
                     return;
                 }
 
-                const infants = group.map(g => {
+                const byOpaque = new Map();
+                const infants = group.map((g, idx) => {
                     const src = g.item?.child || g.item;
+                    const opaqueId = makeOpaqueId(idx);
+                    const weightG = toWeightGrams(src.weight, src.weightUnit || (g.item?.child || src.ageDomainVersion === 4 ? 'g' : 'kg'));
+                    const headCm = toHeadCm(src.headCircumference);
+                    const lengthCm = toLengthCm(src.height, src.heightUnit || 'cm');
+                    const ageDays = computeGaDays(src);
+                    byOpaque.set(opaqueId, { orig: g, opaqueId, sex: src.gender, ageDays, weightG, headCm, lengthCm });
                     return {
-                        infantId: g.observationId,
+                        infantId: opaqueId,
                         sex: src.gender,
                         observations: [{
-                            visitId: src.visitId || g.observationId,
-                            observationId: g.observationId,
-                            ageDays: computeGaDays(src),
-                            weightG: toWeightGrams(src.weight, src.weightUnit || (g.item?.child || src.ageDomainVersion === 4 ? 'g' : 'kg')),
-                            headCm: toHeadCm(src.headCircumference),
-                            lengthCm: toLengthCm(src.height, src.heightUnit || 'cm')
+                            observationId: opaqueId,
+                            ageDays,
+                            weightG,
+                            headCm,
+                            lengthCm
                         }]
                     };
                 });
 
                 const packets = FentonWire.serializeBulkPackets({ mode, language, infants });
-                const byPseudo = new Map(group.map((g, idx) => [FentonWire.sanitizePseudoId(g.observationId, idx), g]));
 
                 let abortedOrUncertain = false;
                 for (const pkt of packets) {
                     if (abortedOrUncertain || signal?.aborted) {
                         for (const m of pkt.meta) {
-                            const orig = byPseudo.get(m.pseudoId);
-                            if (orig && !merged[orig.index]) {
-                                merged[orig.index] = { index: orig.index, observationId: orig.observationId, kind: 'fenton', output: formatExternalError({ code: 'fentonUncertain' }, mode, orig.item) };
+                            const entry = byOpaque.get(m.pseudoId);
+                            if (entry && !merged[entry.orig.index]) {
+                                merged[entry.orig.index] = { index: entry.orig.index, observationId: entry.orig.observationId, kind: 'fenton', output: formatExternalError({ code: 'fentonUncertain' }, mode, entry.orig.item) };
                                 summary.fentonFailed++;
                             }
                         }
                         continue;
                     }
                     try {
+                        const expectedRows = pkt.meta.map(m => byOpaque.get(m.pseudoId));
                         const res = await fetchImpl(gatewayUrl, {
                             method: 'POST',
                             headers: buildHeaders(previewToken),
@@ -643,52 +827,59 @@
                                 kind: 'bulk',
                                 mode,
                                 language,
-                                infants: pkt.meta.map(m => {
-                                    const orig = byPseudo.get(m.pseudoId);
-                                    const src = orig.item?.child || orig.item;
-                                    return {
-                                        infantId: m.pseudoId,
-                                        sex: m.sex,
-                                        observations: [{
-                                            observationId: m.pseudoId,
-                                            ageDays: m.ageDays,
-                                            weightG: toWeightGrams(src.weight, src.weightUnit || (orig.item?.child || src.ageDomainVersion === 4 ? 'g' : 'kg')),
-                                            headCm: toHeadCm(src.headCircumference),
-                                            lengthCm: toLengthCm(src.height, src.heightUnit || 'cm')
-                                        }]
-                                    };
-                                })
+                                infants: expectedRows.map(er => ({
+                                    infantId: er.opaqueId,
+                                    sex: er.sex,
+                                    observations: [{
+                                        observationId: er.opaqueId,
+                                        ageDays: er.ageDays,
+                                        weightG: er.weightG,
+                                        headCm: er.headCm,
+                                        lengthCm: er.lengthCm
+                                    }]
+                                }))
                             }),
                             signal
                         });
                         const data = await res.json();
                         if (!res.ok || !data?.ok || !Array.isArray(data.parsed?.rows)) {
                             const code = data?.error || (res.status === 429 ? 'rateLimited' : 'fentonUpstreamFailed');
-                            for (const m of pkt.meta) {
-                                const orig = byPseudo.get(m.pseudoId);
-                                if (orig) {
-                                    merged[orig.index] = { index: orig.index, observationId: orig.observationId, kind: 'fenton', output: formatExternalError({ code }, mode, orig.item) };
-                                    summary.fentonFailed++;
-                                }
+                            for (const er of expectedRows) {
+                                merged[er.orig.index] = { index: er.orig.index, observationId: er.orig.observationId, kind: 'fenton', output: formatExternalError({ code }, mode, er.orig.item) };
+                                summary.fentonFailed++;
                             }
                             if (res.status === 429) abortedOrUncertain = true;
                             continue;
                         }
-                        const rowById = new Map(data.parsed.rows.map(r => [r.id, r]));
-                        for (const m of pkt.meta) {
-                            const orig = byPseudo.get(m.pseudoId);
-                            const row = rowById.get(m.pseudoId);
-                            if (orig && row) {
-                                const src = orig.item?.child || orig.item;
-                                merged[orig.index] = {
-                                    index: orig.index,
-                                    observationId: orig.observationId,
+                        let rowById;
+                        try {
+                            rowById = assertResponseCoherence({
+                                parsed: data.parsed,
+                                expectedLayout: 'bulk',
+                                expectedMode: mode,
+                                expectedRows
+                            });
+                        } catch (coherenceErr) {
+                            const code = coherenceErr?.code || 'fentonResponseCoherenceError';
+                            for (const er of expectedRows) {
+                                merged[er.orig.index] = { index: er.orig.index, observationId: er.orig.observationId, kind: 'fenton', output: formatExternalError({ code }, mode, er.orig.item) };
+                                summary.fentonFailed++;
+                            }
+                            continue;
+                        }
+                        for (const er of expectedRows) {
+                            const row = rowById.get(er.opaqueId);
+                            if (row) {
+                                const src = er.orig.item?.child || er.orig.item;
+                                merged[er.orig.index] = {
+                                    index: er.orig.index,
+                                    observationId: er.orig.observationId,
                                     kind: 'fenton',
                                     output: buildResultRecord(src, row, { mode, appVersion, language })
                                 };
                                 summary.fentonCompleted++;
-                            } else if (orig) {
-                                merged[orig.index] = { index: orig.index, observationId: orig.observationId, kind: 'fenton', output: formatExternalError({ code: 'fentonCorrelationMissing' }, mode, orig.item) };
+                            } else {
+                                merged[er.orig.index] = { index: er.orig.index, observationId: er.orig.observationId, kind: 'fenton', output: formatExternalError({ code: 'fentonCorrelationMissing' }, mode, er.orig.item) };
                                 summary.fentonFailed++;
                             }
                         }
@@ -696,9 +887,9 @@
                         abortedOrUncertain = true;
                         const code = err?.name === 'AbortError' ? 'fentonUncertain' : 'fentonNetworkError';
                         for (const m of pkt.meta) {
-                            const orig = byPseudo.get(m.pseudoId);
-                            if (orig && !merged[orig.index]) {
-                                merged[orig.index] = { index: orig.index, observationId: orig.observationId, kind: 'fenton', output: formatExternalError({ code }, mode, orig.item) };
+                            const entry = byOpaque.get(m.pseudoId);
+                            if (entry && !merged[entry.orig.index]) {
+                                merged[entry.orig.index] = { index: entry.orig.index, observationId: entry.orig.observationId, kind: 'fenton', output: formatExternalError({ code }, mode, entry.orig.item) };
                                 summary.fentonFailed++;
                             }
                         }
@@ -756,7 +947,7 @@
                         sex: first.gender,
                         birthGestationalDays: Number.isSafeInteger(first.birthGestationalDays) ? first.birthGestationalDays : computeGaDays(first),
                         observations: ordered.map((v, idx) => ({
-                            observationId: v.observationId || v.id || `OBS_${idx + 1}`,
+                            observationId: makeOpaqueId(idx),
                             ageDays: computeGaDays(v),
                             weightG: toWeightGrams(v.weight, defaultWeightUnit(v)),
                             headCm: toHeadCm(v.headCircumference),
@@ -785,6 +976,12 @@
                 const uint8 = new Uint8Array(buf);
                 if (!uint8.length) fail('fentonChartFailed');
                 const mimeType = ct.includes('application/pdf') ? 'application/pdf' : 'image/jpeg';
+                if (mimeType === 'application/pdf') {
+                    const hdr = String.fromCharCode(...uint8.subarray(0, 5));
+                    if (hdr !== '%PDF-') fail('fentonChartFormatMismatch');
+                } else if (uint8.length < 3 || uint8[0] !== 0xff || uint8[1] !== 0xd8 || uint8[2] !== 0xff) {
+                    fail('fentonChartFormatMismatch');
+                }
                 const filename = res.headers?.get?.('x-fenton-filename') || `fenton-2025-chart.${runMode}`;
                 const referenceVersion = res.headers?.get?.('x-fenton-reference') || 'Fenton 2025';
                 return {
@@ -921,8 +1118,15 @@
             }
             if (!['growth', 'birthsize'].includes(raw.fentonMode)) fail('fentonBackupInvalid');
             if (!['complete', 'out_of_range', 'offline', 'uncertain', 'failed'].includes(raw.status)) fail('fentonBackupInvalid');
+            if (!Number.isSafeInteger(raw.gaDays) || raw.gaDays < 154 || raw.gaDays > 350) fail('fentonBackupInvalid');
+            if (!raw.indicators || typeof raw.indicators !== 'object' || Array.isArray(raw.indicators)) fail('fentonBackupInvalid');
+            for (const k of ['wfa', 'hcfa', 'lhfa']) {
+                if (!validateStoredIndicator(raw.indicators[k])) fail('fentonBackupInvalid');
+            }
             return true;
         }
+        static assertResponseCoherence(args) { return assertResponseCoherence(args); }
+        static makeOpaqueId(index) { return makeOpaqueId(index); }
     }
 
     return FentonClient;

@@ -29,6 +29,10 @@
     ]);
     const SINGLE_OBS_KEYS = new Set(['ageDays', 'weightG', 'headCm', 'lengthCm', 'observationId', 'visitId']);
     const BULK_INFANT_KEYS = new Set(['infantId', 'sex', 'observations']);
+    const REQUIRED_SINGLE_HEADERS = Object.freeze(['GA_weeks', 'Weight_g', 'W_Z', 'W_%', 'Head_cm', 'H_Z', 'H_%', 'Length_cm', 'L_Z', 'L_%']);
+    const OPTIONAL_SINGLE_HEADERS = Object.freeze(['W_changeZ', 'H_changeZ', 'L_changeZ']);
+    const REQUIRED_BULK_HEADERS = Object.freeze(['ID', 'Sex', ...REQUIRED_SINGLE_HEADERS]);
+    const ALLOWED_MARKERS = new Set(SPECIAL_MARKERS);
 
     const MEASURE_BOUNDS = Object.freeze({
         weightG: Object.freeze({ min: 100, max: 15000 }),
@@ -232,10 +236,17 @@
         const rawP = (pStr || '').trim();
         const rawDelta = (deltaStr || '').trim();
 
-        if (!rawVal && (!rawZ || rawZ === '~') && !rawP) {
+        if (rawVal) {
+            if (rawVal.length > 16 || !DECIMAL_RE.test(rawVal)) fail('fentonResponseInvalid', 'value:' + rawVal);
+            const numVal = Number(rawVal);
+            if (!Number.isFinite(numVal) || !(numVal > 0)) fail('fentonResponseInvalid', 'value:' + rawVal);
+        }
+
+        if (!rawVal && (!rawZ || rawZ === '~') && !rawP && !rawDelta) {
             return { status: 'missing', value: null, z: null, percentile: null, deltaZ: null };
         }
         if (rawZ === '↑' || rawZ === '↓') {
+            if (rawP || rawDelta) fail('fentonResponseInvalid', 'markerWithNumeric');
             return {
                 status: rawZ === '↑' ? 'aboveRange' : 'belowRange',
                 marker: rawZ,
@@ -246,11 +257,23 @@
             };
         }
         if (rawZ === '~' || !rawZ) {
+            if (rawZ && !ALLOWED_MARKERS.has(rawZ)) fail('fentonResponseInvalid', 'marker:' + rawZ);
+            if (rawP || rawDelta) fail('fentonResponseInvalid', 'missingZWithNumeric');
             return { status: 'unavailable', marker: rawZ || null, value: rawVal || null, z: null, percentile: null, deltaZ: null };
         }
-        if (!DECIMAL_RE.test(rawZ)) fail('fentonResponseDecimalInvalid', rawZ);
-        if (rawP && !DECIMAL_RE.test(rawP)) fail('fentonResponseDecimalInvalid', rawP);
-        if (rawDelta && !DECIMAL_RE.test(rawDelta)) fail('fentonResponseDecimalInvalid', rawDelta);
+        if (rawZ.length > 16 || !DECIMAL_RE.test(rawZ)) fail('fentonResponseDecimalInvalid', rawZ);
+        const numZ = Number(rawZ);
+        if (!Number.isFinite(numZ) || Math.abs(numZ) > 25) fail('fentonResponseInvalid', 'z:' + rawZ);
+        if (rawP) {
+            if (rawP.length > 16 || !DECIMAL_RE.test(rawP)) fail('fentonResponseDecimalInvalid', rawP);
+            const numP = Number(rawP);
+            if (!Number.isFinite(numP) || numP < 0 || numP > 100) fail('fentonResponseInvalid', 'percentile:' + rawP);
+        }
+        if (rawDelta) {
+            if (rawDelta.length > 16 || !DECIMAL_RE.test(rawDelta)) fail('fentonResponseDecimalInvalid', rawDelta);
+            const numD = Number(rawDelta);
+            if (!Number.isFinite(numD) || Math.abs(numD) > 30) fail('fentonResponseInvalid', 'deltaZ:' + rawDelta);
+        }
         return {
             status: 'ok',
             value: rawVal || null,
@@ -263,6 +286,8 @@
     /**
      * Parse official Fenton CSV response from POST /api/Fenton/ClientDownloadCsv.
      * Supports both single/longitudinal (with W_changeZ/H_changeZ/L_changeZ) and multi-infant bulk layouts.
+     * Strictly rejects duplicate/missing/extra headers, truncated or overflowing rows, malformed GA,
+     * unknown dataType/sex metadata, and out-of-domain numeric cells or markers.
      */
     function parseOfficialCsv(csvText) {
         if (typeof csvText !== 'string' || !csvText.trim()) fail('fentonResponseEmpty');
@@ -285,19 +310,57 @@
         }
         if (headerIdx < 0 || !headerCols) fail('fentonResponseHeaderInvalid');
 
+        const seenHeaders = new Set();
+        for (const h of headerCols) {
+            if (!h || seenHeaders.has(h)) fail('fentonResponseHeaderInvalid', 'duplicate:' + h);
+            seenHeaders.add(h);
+        }
+        const requiredHeaders = layout === 'bulk' ? REQUIRED_BULK_HEADERS : REQUIRED_SINGLE_HEADERS;
+        const allowedHeaders = new Set([...requiredHeaders, ...OPTIONAL_SINGLE_HEADERS]);
+        for (const reqH of requiredHeaders) {
+            if (!seenHeaders.has(reqH)) fail('fentonResponseHeaderInvalid', 'missing:' + reqH);
+        }
+        for (const h of seenHeaders) {
+            if (!allowedHeaders.has(h)) fail('fentonResponseHeaderInvalid', 'unknown:' + h);
+        }
+
+        const rawDataType = metadata['Data type'] || metadata['Data Type'] || null;
+        if (rawDataType !== null) {
+            try { normalizeMode(rawDataType); } catch (_) { fail('fentonResponseInvalid', 'dataType:' + rawDataType); }
+        }
+        let metaSex = metadata.Sex || null;
+        if (metaSex !== null) {
+            const normS = metaSex.trim().toUpperCase();
+            if (normS !== 'M' && normS !== 'F') fail('fentonResponseInvalid', 'sex:' + metaSex);
+            metaSex = normS;
+        }
+
         const idx = Object.fromEntries(headerCols.map((h, i) => [h, i]));
         const rows = [];
         for (let i = headerIdx + 1; i < rawLines.length; i++) {
             const cols = rawLines[i].split(',');
-            if (cols.length < headerCols.length) fail('fentonResponseRowInvalid', rawLines[i]);
+            if (cols.length !== headerCols.length) fail('fentonResponseRowInvalid', rawLines[i]);
             const gaRaw = (cols[idx.GA_weeks] || '').trim();
             const gaOutOfRange = gaRaw.endsWith('?');
             const gaClean = gaOutOfRange ? gaRaw.slice(0, -1).trim() : gaRaw;
+            const gaDays = parseGaToDays(gaClean);
+            if (!gaOutOfRange && gaDays === null) fail('fentonResponseRowInvalid', 'ga:' + gaRaw);
+            if (gaOutOfRange && gaClean && gaDays === null) fail('fentonResponseRowInvalid', 'ga:' + gaRaw);
+
+            let rowSex = metaSex;
+            let rowId = null;
+            if (layout === 'bulk') {
+                rowId = (cols[idx.ID] || '').trim();
+                if (!rowId) fail('fentonResponseRowInvalid', 'emptyId');
+                const rs = (cols[idx.Sex] || '').trim().toUpperCase();
+                if (rs !== 'M' && rs !== 'F') fail('fentonResponseInvalid', 'sex:' + rs);
+                rowSex = rs;
+            }
             const row = {
-                id: layout === 'bulk' ? (cols[idx.ID] || '').trim() : null,
-                sex: layout === 'bulk' ? (cols[idx.Sex] || '').trim() : (metadata.Sex || null),
+                id: rowId,
+                sex: rowSex,
                 gaWeeksRaw: gaRaw,
-                gaDays: parseGaToDays(gaClean),
+                gaDays,
                 gaOutOfRange,
                 weight: parseMetricCell(cols[idx.Weight_g], cols[idx.W_Z], cols[idx['W_%']], idx.W_changeZ !== undefined ? cols[idx.W_changeZ] : ''),
                 head: parseMetricCell(cols[idx.Head_cm], cols[idx.H_Z], cols[idx['H_%']], idx.H_changeZ !== undefined ? cols[idx.H_changeZ] : ''),
@@ -308,9 +371,9 @@
         if (!rows.length) fail('fentonResponseEmpty');
         return {
             layout,
-            dataType: metadata['Data type'] || metadata['Data Type'] || null,
+            dataType: rawDataType,
             language: metadata.Language || null,
-            sex: metadata.Sex || null,
+            sex: metaSex,
             gaAtBirth: metadata['GA at Birth'] || null,
             rows
         };
@@ -325,6 +388,7 @@
         LANGUAGES,
         SPECIAL_MARKERS,
         MEASURE_BOUNDS,
+        normalizeMode,
         formatGaWeeksDays,
         parseGaToDays,
         sanitizePseudoId,

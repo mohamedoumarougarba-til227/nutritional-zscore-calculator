@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 13967661,
-  "sha256": "29e54ba705d215c994451bd5c1a7f003df361425c24fac6536de7c4921c82406",
+  "bytes": 14016845,
+  "sha256": "e5bea807d9c392c8aebcc43628f8e4e9f72cb15a4abd6c866e3efabf9c7f2ac4",
   "files": [
     {
       "file": ".gitattributes",
@@ -78,8 +78,8 @@
     },
     {
       "file": "api/fenton-gateway.js",
-      "bytes": 27337,
-      "sha256": "8861962e358e621117ce82468f4561b0cdaf996608a3d4f5d0eddf4b5e0dee6f"
+      "bytes": 37052,
+      "sha256": "d40a7f0b8ac1e3ae3125acda7f20fff7f127d6fbf7bd815e5b793804d3259abb"
     },
     {
       "file": "docs/README.md",
@@ -398,8 +398,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 304774,
-      "sha256": "b3187a9a6150f17b92a7c5c841a1df95f7e15a83aa25c6373da8615f449affd5"
+      "bytes": 306735,
+      "sha256": "146cf3f283c19fbfcefcabf9d9c66f56fd7993d426c2c6bb485e665c69c3ac59"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -463,8 +463,8 @@
     },
     {
       "file": "src/js/services/collaboration-client.js",
-      "bytes": 139960,
-      "sha256": "dc75da70d6c6424324e082500bdf48f3d8514d7eaec1abb632717bea1062cf8c"
+      "bytes": 142972,
+      "sha256": "b92a4091d1e661df8b9def9dedaab8afa21c97c3246e3883813d3aa650159ce3"
     },
     {
       "file": "src/js/services/csv-manager.js",
@@ -478,13 +478,13 @@
     },
     {
       "file": "src/js/services/fenton-client.js",
-      "bytes": 46794,
-      "sha256": "da76554c61b548622263289a4a973a7c5abf52e51a8ec70b0138b691977a01f3"
+      "bytes": 57816,
+      "sha256": "3a25cddd10cd2c8b4a459ee51e70dc8b7fe58a777e4c2d6a52e863d3ea0e7758"
     },
     {
       "file": "src/js/services/fenton-wire.js",
-      "bytes": 15122,
-      "sha256": "4af16c9ef8b5f8edb4eeac4af2f5db72231ac5d7d1722c926a4c983f361a4bb9"
+      "bytes": 18586,
+      "sha256": "ccd125483a7282877e42b4993215e2bc30397fd9094b9ac35dec34b20f01e1dc"
     },
     {
       "file": "src/js/services/growth-engine.js",
@@ -578,8 +578,8 @@
     },
     {
       "file": "src/js/workspace-app.js",
-      "bytes": 338518,
-      "sha256": "93cc23e7ea696347af75fc5be08a752d4c5c4dea7ba73f8ec6632f4108191a1f"
+      "bytes": 339838,
+      "sha256": "ffc03a250f273b95a50be20a834a9818de5513aa200f7b1665728fb9278445fe"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
@@ -1183,8 +1183,8 @@
     },
     {
       "file": "tools/public-tests/fenton-integration.test.cjs",
-      "bytes": 30785,
-      "sha256": "9a5ffa6ee31987dc7b28a2c480b6739bd729807f2112044367d668799951530c"
+      "bytes": 49475,
+      "sha256": "b043f9ec7be4fbaf3b25b54d24315804fe712a5f3271f9ffd01b3b19b3911741"
     },
     {
       "file": "tools/public-tests/individual-report.test.cjs",
