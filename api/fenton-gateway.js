@@ -2,20 +2,27 @@
 /**
  * Z-Score Niger — Hardened Server-Side Fenton 2025 Gateway (Vercel Free-Tier Serverless Function).
  *
- * Security & abuse invariants (LOT 2 R0.186):
+ * Security, abuse & cross-instance invariants (LOT 2 R0.186 + LOT 3 R0.187):
  * - Public gate CLOSED by default: returns HTTP 503 fentonDisabled unless BOTH
  *   process.env.FENTON_PUBLIC_ENABLED === 'true' AND process.env.FENTON_API_KEY are set.
  * - Preview isolation: when VERCEL_ENV === 'preview' (or FENTON_PREVIEW_TOKEN is configured),
  *   requires X-Fenton-Preview-Token verified via crypto.timingSafeEqual (fail-closed if missing).
+ * - Cross-instance serverless quota & circuit-breaker:
+ *   * Supports Upstash Redis / Vercel KV REST API (UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
+ *     or KV_REST_API_URL + KV_REST_API_TOKEN) via atomic Lua EVAL (zero external npm packages).
+ *   * Enforces global limit (8/min), per-IP limit (4/min, SHA-256 hashed IP), concurrency cap (max 2,
+ *     30s TTL lease), and upstream 429 60s circuit-breaker cooldown across ALL serverless instances.
+ *   * Production FAIL-CLOSED guard: if VERCEL_ENV === 'production' and FENTON_PUBLIC_ENABLED === 'true'
+ *     without a distributed store (unless FENTON_ALLOW_INMEMORY_QUOTA === 'true'), returns
+ *     HTTP 503 fentonDistributedQuotaRequired.
  * - Strict Origin & Sec-Fetch-Site same-origin enforcement (blocks cross-site abuse).
- * - Multi-layer shared-quota protection: per-IP limit (4/min), global instance limit (8/min),
- *   in-flight concurrency cap (max 2), and upstream 429 60s circuit-breaker cooldown.
  * - Strict payload key allowlist & zero-PII enforcement via FentonWire.
  * - SSRF & redirect protection: redirect: 'error' on every upstream fetch, strict HTTPS origin,
  *   /temp/ path prefix & extension check without path traversal.
+ * - Upstream 401/403 mapped to 502 upstreamAuthError (zero key/header echo); malformed upstream
+ *   CSV/JSON mapped to 502 upstreamInvalidResponse.
  * - Vercel Free Tier compliance (<= 4.5 MB): chart binaries capped at <= 3.5 MB and streamed
  *   directly as raw application/pdf or image/jpeg (no base64 +33% bloat).
- * - API key NEVER leaves the server, NEVER appears in responses, headers, or logs.
  */
 const crypto = require('crypto');
 const FentonWire = require('../src/js/services/fenton-wire.js');
@@ -28,6 +35,7 @@ const RATE_WINDOW_MS = 60000;
 const RATE_MAX_PER_IP = 4;              // Conservative per-IP budget
 const RATE_MAX_GLOBAL = 8;              // Protects shared ~10 req/min API key quota
 const MAX_CONCURRENT = 2;               // Prevents thundering herd on shared key
+const CONCURRENCY_LEASE_MS = 30000;     // Auto-expiring lease in distributed store
 const UPSTREAM_429_COOLDOWN_MS = 60000; // Circuit breaker after upstream 429
 
 const ALLOWED_TOP_KEYS = new Set([
@@ -38,6 +46,169 @@ const PII_TOP_KEYS = new Set([
     'name', 'fullname', 'birthdate', 'dob', 'title', 'number',
     'caseid', 'patientid', 'phone', 'email', 'address'
 ]);
+
+const UPSTASH_ACQUIRE_LUA = `
+local cdKey, concKey, globalKey, ipKey = KEYS[1], KEYS[2], KEYS[3], KEYS[4]
+local maxConc = tonumber(ARGV[1])
+local maxGlobal = tonumber(ARGV[2])
+local maxIp = tonumber(ARGV[3])
+local windowMs = tonumber(ARGV[4])
+local leaseMs = tonumber(ARGV[5])
+
+local cdTtl = redis.call('PTTL', cdKey)
+if cdTtl and cdTtl > 0 then
+  return {'DENY', 'upstreamCooldown', math.max(1, math.ceil(cdTtl / 1000))}
+end
+
+local curConc = tonumber(redis.call('GET', concKey) or '0')
+if curConc >= maxConc then
+  return {'DENY', 'busyRetryLater', 3}
+end
+
+local curGlobal = tonumber(redis.call('GET', globalKey) or '0')
+if curGlobal >= maxGlobal then
+  local gTtl = redis.call('PTTL', globalKey)
+  return {'DENY', 'globalRateLimited', math.max(1, math.ceil((gTtl > 0 and gTtl or windowMs) / 1000))}
+end
+
+local curIp = tonumber(redis.call('GET', ipKey) or '0')
+if curIp >= maxIp then
+  local iTtl = redis.call('PTTL', ipKey)
+  return {'DENY', 'rateLimited', math.max(1, math.ceil((iTtl > 0 and iTtl or windowMs) / 1000))}
+end
+
+local newGlobal = redis.call('INCR', globalKey)
+if newGlobal == 1 then redis.call('PEXPIRE', globalKey, windowMs) end
+local newIp = redis.call('INCR', ipKey)
+if newIp == 1 then redis.call('PEXPIRE', ipKey, windowMs) end
+redis.call('INCR', concKey)
+redis.call('PEXPIRE', concKey, leaseMs)
+return {'ALLOW', 'ok', 0}
+`;
+
+const UPSTASH_RELEASE_LUA = `
+local concKey = KEYS[1]
+local cur = tonumber(redis.call('GET', concKey) or '0')
+if cur > 1 then
+  redis.call('DECR', concKey)
+else
+  redis.call('DEL', concKey)
+end
+return 1
+`;
+
+function hashIp(ip) {
+    return crypto.createHash('sha256').update(String(ip || 'unknown').slice(0, 128)).digest('hex').slice(0, 24);
+}
+
+function createMemoryStore() {
+    const rateBuckets = new Map();
+    let globalTimestamps = [];
+    let activeRequests = 0;
+    let upstreamCooldownUntil = 0;
+
+    function pruneWindow(list, t, windowMs) {
+        return list.filter(ts => t - ts < windowMs);
+    }
+
+    return {
+        scope: 'instance-memory',
+        async acquire(ip, t, { rateMaxPerIp, rateMaxGlobal, maxConcurrent, windowMs }) {
+            if (t < upstreamCooldownUntil) {
+                return { allowed: false, code: 'upstreamCooldown', retryAfter: Math.max(1, Math.ceil((upstreamCooldownUntil - t) / 1000)) };
+            }
+            if (activeRequests >= maxConcurrent) {
+                return { allowed: false, code: 'busyRetryLater', retryAfter: 3 };
+            }
+            globalTimestamps = pruneWindow(globalTimestamps, t, windowMs);
+            if (globalTimestamps.length >= rateMaxGlobal) {
+                const retryAfter = Math.max(1, Math.ceil((windowMs - (t - globalTimestamps[0])) / 1000));
+                return { allowed: false, code: 'globalRateLimited', retryAfter };
+            }
+            const key = String(ip || 'unknown').slice(0, 64);
+            const list = pruneWindow(rateBuckets.get(key) || [], t, windowMs);
+            if (list.length >= rateMaxPerIp) {
+                const retryAfter = Math.max(1, Math.ceil((windowMs - (t - list[0])) / 1000));
+                return { allowed: false, code: 'rateLimited', retryAfter };
+            }
+            list.push(t);
+            rateBuckets.set(key, list);
+            globalTimestamps.push(t);
+            activeRequests++;
+            if (rateBuckets.size > 2000) {
+                for (const [k, v] of rateBuckets) {
+                    if (!v.some(ts => t - ts < windowMs)) rateBuckets.delete(k);
+                }
+            }
+            return { allowed: true };
+        },
+        async release() {
+            activeRequests = Math.max(0, activeRequests - 1);
+        },
+        async setCooldown(t, cooldownMs) {
+            upstreamCooldownUntil = Math.max(upstreamCooldownUntil, t + cooldownMs);
+        }
+    };
+}
+
+function createUpstashRestStore({ url, token, fetchImpl = globalThis.fetch, keyPrefix = 'zscore:fenton:v1' } = {}) {
+    const endpoint = String(url || '').replace(/\/+$/, '');
+    const authToken = String(token || '').trim();
+    if (!endpoint || !authToken) throw new Error('upstashConfigInvalid');
+
+    async function redisCommand(args) {
+        const res = await fetchImpl(endpoint, {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${authToken}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(args),
+            redirect: 'error',
+            signal: AbortSignal.timeout(4000)
+        });
+        if (!res.ok) throw Object.assign(new Error('fentonQuotaStoreUnavailable'), { code: 'fentonQuotaStoreUnavailable' });
+        const data = await res.json();
+        if (data?.error) throw Object.assign(new Error('fentonQuotaStoreUnavailable'), { code: 'fentonQuotaStoreUnavailable' });
+        return data?.result;
+    }
+
+    const cdKey = `${keyPrefix}:cooldown`;
+    const concKey = `${keyPrefix}:conc`;
+    const globalKey = `${keyPrefix}:global`;
+
+    return {
+        scope: 'distributed',
+        async acquire(ip, _t, { rateMaxPerIp, rateMaxGlobal, maxConcurrent, windowMs }) {
+            const ipKey = `${keyPrefix}:ip:${hashIp(ip)}`;
+            const result = await redisCommand([
+                'EVAL', UPSTASH_ACQUIRE_LUA, '4',
+                cdKey, concKey, globalKey, ipKey,
+                String(maxConcurrent), String(rateMaxGlobal), String(rateMaxPerIp),
+                String(windowMs), String(CONCURRENCY_LEASE_MS)
+            ]);
+            if (!Array.isArray(result) || result.length < 3) {
+                throw Object.assign(new Error('fentonQuotaStoreUnavailable'), { code: 'fentonQuotaStoreUnavailable' });
+            }
+            if (result[0] === 'ALLOW') return { allowed: true };
+            return { allowed: false, code: String(result[1] || 'rateLimited'), retryAfter: Math.max(1, Number(result[2]) || 3) };
+        },
+        async release() {
+            try {
+                await redisCommand(['EVAL', UPSTASH_RELEASE_LUA, '1', concKey]);
+            } catch (_) {
+                // Lease TTL (CONCURRENCY_LEASE_MS) guarantees eventual release even on transient network drop.
+            }
+        },
+        async setCooldown(_t, cooldownMs) {
+            try {
+                await redisCommand(['SET', cdKey, '1', 'PX', String(cooldownMs)]);
+            } catch (_) {
+                // Best-effort distributed cooldown signal; upstream 429 is still returned to caller.
+            }
+        }
+    };
+}
 
 function setSecurityHeaders(res) {
     res.setHeader('Cache-Control', 'no-store');
@@ -163,53 +334,29 @@ function readJsonBody(req) {
     });
 }
 
+function resolveQuotaStore({ quotaStore, env, fetchImpl }) {
+    if (quotaStore) return quotaStore;
+    const restUrl = (env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL || '').trim();
+    const restToken = (env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN || '').trim();
+    if (restUrl && restToken) {
+        return createUpstashRestStore({ url: restUrl, token: restToken, fetchImpl });
+    }
+    return createMemoryStore();
+}
+
 function createFentonGatewayHandler({
     fetchImpl = globalThis.fetch,
     env = process.env,
     now = () => Date.now(),
-    limits = {}
+    limits = {},
+    quotaStore = null
 } = {}) {
     const rateMaxPerIp = Number.isInteger(limits.rateMaxPerIp) ? limits.rateMaxPerIp : RATE_MAX_PER_IP;
     const rateMaxGlobal = Number.isInteger(limits.rateMaxGlobal) ? limits.rateMaxGlobal : RATE_MAX_GLOBAL;
     const maxConcurrent = Number.isInteger(limits.maxConcurrent) ? limits.maxConcurrent : MAX_CONCURRENT;
     const maxChartBytes = Number.isInteger(limits.maxChartBytes) ? limits.maxChartBytes : MAX_CHART_BYTES;
     const cooldownMs = Number.isInteger(limits.cooldownMs) ? limits.cooldownMs : UPSTREAM_429_COOLDOWN_MS;
-
-    const rateBuckets = new Map();
-    let globalTimestamps = [];
-    let activeRequests = 0;
-    let upstreamCooldownUntil = 0;
-
-    function pruneWindow(list, t) {
-        return list.filter(ts => t - ts < RATE_WINDOW_MS);
-    }
-
-    function checkAndConsumeQuota(ip) {
-        const t = now();
-        if (t < upstreamCooldownUntil) {
-            return { allowed: false, code: 'upstreamCooldown', retryAfter: Math.max(1, Math.ceil((upstreamCooldownUntil - t) / 1000)) };
-        }
-        globalTimestamps = pruneWindow(globalTimestamps, t);
-        if (globalTimestamps.length >= rateMaxGlobal) {
-            const retryAfter = Math.max(1, Math.ceil((RATE_WINDOW_MS - (t - globalTimestamps[0])) / 1000));
-            return { allowed: false, code: 'globalRateLimited', retryAfter };
-        }
-        const key = String(ip || 'unknown').slice(0, 64);
-        const list = pruneWindow(rateBuckets.get(key) || [], t);
-        if (list.length >= rateMaxPerIp) {
-            const retryAfter = Math.max(1, Math.ceil((RATE_WINDOW_MS - (t - list[0])) / 1000));
-            return { allowed: false, code: 'rateLimited', retryAfter };
-        }
-        list.push(t);
-        rateBuckets.set(key, list);
-        globalTimestamps.push(t);
-        if (rateBuckets.size > 2000) {
-            for (const [k, v] of rateBuckets) {
-                if (!v.some(ts => t - ts < RATE_WINDOW_MS)) rateBuckets.delete(k);
-            }
-        }
-        return { allowed: true };
-    }
+    const store = resolveQuotaStore({ quotaStore, env, fetchImpl });
 
     return async function handler(req, res) {
         if (req.method !== 'POST') {
@@ -223,7 +370,13 @@ function createFentonGatewayHandler({
             return sendJson(res, 503, { ok: false, error: 'fentonDisabled' });
         }
 
-        // 2. Preview isolation: private synthetic testing only via X-Fenton-Preview-Token
+        // 2. Production distributed-quota fail-closed guard (prevents uncoordinated multi-instance abuse)
+        const isProduction = env.VERCEL_ENV === 'production';
+        if (isProduction && store.scope !== 'distributed' && env.FENTON_ALLOW_INMEMORY_QUOTA !== 'true') {
+            return sendJson(res, 503, { ok: false, error: 'fentonDistributedQuotaRequired' });
+        }
+
+        // 3. Preview isolation: private synthetic testing only via X-Fenton-Preview-Token
         const isPreview = env.VERCEL_ENV === 'preview';
         const previewToken = typeof env.FENTON_PREVIEW_TOKEN === 'string' ? env.FENTON_PREVIEW_TOKEN.trim() : '';
         if (isPreview && !previewToken) {
@@ -236,28 +389,18 @@ function createFentonGatewayHandler({
             }
         }
 
-        // 3. Strict same-origin / Sec-Fetch-Site enforcement
+        // 4. Strict same-origin / Sec-Fetch-Site enforcement
         if (!isOriginAllowed(req, env)) {
             return sendJson(res, 403, { ok: false, error: 'crossOriginForbidden' });
         }
 
-        // 4. Content-Type check when header is present
+        // 5. Content-Type check when header is present
         const contentType = getHeader(req, 'content-type').toLowerCase();
         if (contentType && !contentType.includes('application/json')) {
             return sendJson(res, 415, { ok: false, error: 'unsupportedMediaType' });
         }
 
-        // 5. Concurrency & shared-quota protection
-        if (activeRequests >= maxConcurrent) {
-            return sendJson(res, 429, { ok: false, error: 'busyRetryLater' }, { 'Retry-After': '3' });
-        }
-
-        const clientIp = getHeader(req, 'x-forwarded-for').split(',')[0].trim() || req.socket?.remoteAddress || 'unknown';
-        const quota = checkAndConsumeQuota(clientIp);
-        if (!quota.allowed) {
-            return sendJson(res, 429, { ok: false, error: quota.code }, { 'Retry-After': String(quota.retryAfter) });
-        }
-
+        // 6. Validate body & structured CSV before consuming shared upstream quota
         let body;
         try {
             body = await readJsonBody(req);
@@ -282,7 +425,6 @@ function createFentonGatewayHandler({
             return sendJson(res, 400, { ok: false, error: 'invalidAction' });
         }
 
-        // 6. Build official CSV strictly from validated structured payload (zero arbitrary PII pass-through)
         let csvText;
         let normMode;
         try {
@@ -319,9 +461,25 @@ function createFentonGatewayHandler({
         }
         const baseUrl = baseUrlObj.origin;
 
+        // 7. Distributed / instance quota, concurrency lease, and circuit-breaker check
+        const clientIp = getHeader(req, 'x-forwarded-for').split(',')[0].trim() || req.socket?.remoteAddress || 'unknown';
+        let quota;
+        try {
+            quota = await store.acquire(clientIp, now(), {
+                rateMaxPerIp,
+                rateMaxGlobal,
+                maxConcurrent,
+                windowMs: RATE_WINDOW_MS
+            });
+        } catch (_) {
+            return sendJson(res, 503, { ok: false, error: 'fentonQuotaStoreUnavailable' });
+        }
+        if (!quota.allowed) {
+            return sendJson(res, 429, { ok: false, error: quota.code }, { 'Retry-After': String(quota.retryAfter || 3) });
+        }
+
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
-        activeRequests++;
 
         try {
             if (action === 'calculate') {
@@ -335,14 +493,22 @@ function createFentonGatewayHandler({
                     signal: controller.signal
                 });
                 if (upstream.status === 429) {
-                    upstreamCooldownUntil = now() + cooldownMs;
+                    await store.setCooldown(now(), cooldownMs);
                     return sendJson(res, 429, { ok: false, error: 'upstreamRateLimited' }, { 'Retry-After': String(Math.ceil(cooldownMs / 1000)) });
+                }
+                if (upstream.status === 401 || upstream.status === 403) {
+                    return sendJson(res, 502, { ok: false, error: 'upstreamAuthError' });
                 }
                 if (!upstream.ok) {
                     return sendJson(res, 502, { ok: false, error: 'upstreamError', upstreamStatus: upstream.status });
                 }
                 const rawCsv = await upstream.text();
-                const parsed = FentonWire.parseOfficialCsv(rawCsv);
+                let parsed;
+                try {
+                    parsed = FentonWire.parseOfficialCsv(rawCsv);
+                } catch (_) {
+                    return sendJson(res, 502, { ok: false, error: 'upstreamInvalidResponse' });
+                }
                 return sendJson(res, 200, {
                     ok: true,
                     source: 'fenton-official-api',
@@ -365,13 +531,21 @@ function createFentonGatewayHandler({
                 signal: controller.signal
             });
             if (upstream.status === 429) {
-                upstreamCooldownUntil = now() + cooldownMs;
+                await store.setCooldown(now(), cooldownMs);
                 return sendJson(res, 429, { ok: false, error: 'upstreamRateLimited' }, { 'Retry-After': String(Math.ceil(cooldownMs / 1000)) });
+            }
+            if (upstream.status === 401 || upstream.status === 403) {
+                return sendJson(res, 502, { ok: false, error: 'upstreamAuthError' });
             }
             if (!upstream.ok) {
                 return sendJson(res, 502, { ok: false, error: 'upstreamError', upstreamStatus: upstream.status });
             }
-            const meta = await upstream.json();
+            let meta;
+            try {
+                meta = await upstream.json();
+            } catch (_) {
+                return sendJson(res, 502, { ok: false, error: 'upstreamInvalidResponse' });
+            }
             if (!meta?.ok || typeof meta.contentUrl !== 'string') {
                 return sendJson(res, 502, { ok: false, error: 'chartGenerationFailed' });
             }
@@ -430,8 +604,8 @@ function createFentonGatewayHandler({
             }
             return sendJson(res, 502, { ok: false, error: 'upstreamUnavailable' });
         } finally {
-            activeRequests = Math.max(0, activeRequests - 1);
             clearTimeout(timer);
+            await store.release();
         }
     };
 }
@@ -439,5 +613,7 @@ function createFentonGatewayHandler({
 const defaultHandler = createFentonGatewayHandler();
 module.exports = defaultHandler;
 module.exports.createFentonGatewayHandler = createFentonGatewayHandler;
+module.exports.createUpstashRestStore = createUpstashRestStore;
+module.exports.createMemoryStore = createMemoryStore;
 module.exports.MAX_CHART_BYTES = MAX_CHART_BYTES;
 module.exports.MAX_BODY_BYTES = MAX_BODY_BYTES;

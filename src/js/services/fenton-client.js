@@ -73,20 +73,34 @@
         return String(n);
     }
 
+    function defaultWeightUnit(visit) {
+        if (visit?.weightUnit) return visit.weightUnit;
+        return visit?.ageDomainVersion === 4 ? 'g' : 'kg';
+    }
+
     function computeGaDays(visit) {
-        if (Number.isSafeInteger(visit?.postmenstrualDays) && visit.postmenstrualDays >= 154 && visit.postmenstrualDays <= 350) {
-            return visit.postmenstrualDays;
-        }
-        if (visit?.postmenstrualDays !== undefined && visit?.postmenstrualDays !== null && visit?.postmenstrualDays !== '') {
+        const hasPma = visit?.postmenstrualDays !== undefined && visit?.postmenstrualDays !== null && visit?.postmenstrualDays !== '';
+        const hasWeeks = visit?.gestationalAgeWeeks !== undefined && visit?.gestationalAgeWeeks !== null && visit?.gestationalAgeWeeks !== '';
+        let pmaDays = null;
+        let weeksDays = null;
+        if (hasPma) {
             const pma = Number(visit.postmenstrualDays);
-            if (Number.isSafeInteger(pma)) return pma;
+            if (!Number.isSafeInteger(pma)) fail('fentonAgeOutOfRange', String(visit.postmenstrualDays));
+            pmaDays = pma;
         }
-        if (Number.isSafeInteger(visit?.fentonGaDays)) return visit.fentonGaDays;
-        if (visit?.gestationalAgeWeeks !== undefined && visit?.gestationalAgeWeeks !== null && visit?.gestationalAgeWeeks !== '') {
+        if (hasWeeks) {
             const w = Number(visit.gestationalAgeWeeks);
-            const d = Number(visit.gestationalAgeDays || 0);
-            if (Number.isInteger(w) && Number.isInteger(d) && d >= 0 && d <= 6) return w * 7 + d;
+            const d = visit?.gestationalAgeDays === '' || visit?.gestationalAgeDays === undefined || visit?.gestationalAgeDays === null ? 0 : Number(visit.gestationalAgeDays);
+            if (!Number.isInteger(w) || !Number.isInteger(d) || d < 0 || d > 6) fail('fentonAgeOutOfRange', `${visit.gestationalAgeWeeks} ${visit.gestationalAgeDays}`);
+            weeksDays = w * 7 + d;
         }
+        if (pmaDays !== null && weeksDays !== null) {
+            if (pmaDays !== weeksDays) fail('fentonGaConflict', `${pmaDays} vs ${weeksDays}`);
+            return pmaDays;
+        }
+        if (weeksDays !== null) return weeksDays;
+        if (pmaDays !== null) return pmaDays;
+        if (Number.isSafeInteger(visit?.fentonGaDays)) return visit.fentonGaDays;
         fail('fentonGaMissing');
     }
 
@@ -425,7 +439,7 @@
                 observations: [{
                     observationId: visit.observationId || visit.id || 'OBS_1',
                     ageDays: gaDays,
-                    weightG: toWeightGrams(visit.weight, visit.weightUnit || (visit.ageDomainVersion === 4 ? 'g' : 'kg')),
+                    weightG: toWeightGrams(visit.weight, defaultWeightUnit(visit)),
                     headCm: toHeadCm(visit.headCircumference),
                     lengthCm: toLengthCm(visit.height, visit.heightUnit || 'cm')
                 }]
@@ -492,7 +506,7 @@
                 observations: ordered.map((v, idx) => ({
                     observationId: v.observationId || v.id || `OBS_${idx + 1}`,
                     ageDays: computeGaDays(v),
-                    weightG: toWeightGrams(v.weight, v.weightUnit || 'g'),
+                    weightG: toWeightGrams(v.weight, defaultWeightUnit(v)),
                     headCm: toHeadCm(v.headCircumference),
                     lengthCm: toLengthCm(v.height, v.heightUnit || 'cm')
                 }))
@@ -598,7 +612,7 @@
                             visitId: src.visitId || g.observationId,
                             observationId: g.observationId,
                             ageDays: computeGaDays(src),
-                            weightG: toWeightGrams(src.weight, src.weightUnit || (g.item?.child ? 'g' : 'kg')),
+                            weightG: toWeightGrams(src.weight, src.weightUnit || (g.item?.child || src.ageDomainVersion === 4 ? 'g' : 'kg')),
                             headCm: toHeadCm(src.headCircumference),
                             lengthCm: toLengthCm(src.height, src.heightUnit || 'cm')
                         }]
@@ -638,7 +652,7 @@
                                         observations: [{
                                             observationId: m.pseudoId,
                                             ageDays: m.ageDays,
-                                            weightG: toWeightGrams(src.weight, src.weightUnit || (orig.item?.child ? 'g' : 'kg')),
+                                            weightG: toWeightGrams(src.weight, src.weightUnit || (orig.item?.child || src.ageDomainVersion === 4 ? 'g' : 'kg')),
                                             headCm: toHeadCm(src.headCircumference),
                                             lengthCm: toLengthCm(src.height, src.heightUnit || 'cm')
                                         }]
@@ -744,7 +758,7 @@
                         observations: ordered.map((v, idx) => ({
                             observationId: v.observationId || v.id || `OBS_${idx + 1}`,
                             ageDays: computeGaDays(v),
-                            weightG: toWeightGrams(v.weight, v.weightUnit || 'g'),
+                            weightG: toWeightGrams(v.weight, defaultWeightUnit(v)),
                             headCm: toHeadCm(v.headCircumference),
                             lengthCm: toLengthCm(v.height, v.heightUnit || 'cm')
                         }))

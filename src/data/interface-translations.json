@@ -1133,7 +1133,13 @@
     "fentonPiiRejected": "Transmission refusée : aucun identifiant personnel ne doit être envoyé à Fenton.",
     "fentonMeasuresMissing": "Renseignez au moins une mesure (poids, taille ou périmètre crânien) pour Fenton 2025.",
     "fentonAgeOutOfRange": "Âge gestationnel hors limites Fenton 2025 (154 à 350 jours / 22 à 50 semaines).",
-    "fentonMeasureOutOfRange": "Mesure hors limites plausibles pour Fenton 2025."
+    "fentonMeasureOutOfRange": "Mesure hors limites plausibles pour Fenton 2025.",
+    "fentonGaConflict": "Conflit entre les semaines+jours et les jours PMA saisis pour Fenton 2025. Corrigez un seul des deux champs.",
+    "fentonDistributedQuotaRequired": "Passerelle Fenton suspendue en production : le stockage distribué de quota inter-instances n’est pas configuré.",
+    "fentonQuotaStoreUnavailable": "Service de quota distribué Fenton temporairement indisponible. Réessayez dans quelques instants.",
+    "upstreamAuthError": "Authentification amont Fenton refusée côté serveur. Contactez l’administrateur.",
+    "upstreamInvalidResponse": "Réponse invalide reçue de l’API Fenton 2025. Aucun score n’a été simulé.",
+    "fenton_shared_unsupported": "Les fiches Fenton 2025 ne sont pas encore prises en charge dans les lots partagés collaboratifs ; elles restent conservées dans votre historique et vos sauvegardes personnelles."
   },
   "en": {
     "pdfOedemaSuspended": "Withheld (oedema)",
@@ -2269,7 +2275,13 @@
     "fentonPiiRejected": "Transmission rejected: no personal identifiers may be sent to Fenton.",
     "fentonMeasuresMissing": "Enter at least one measurement (weight, length, or head circumference) for Fenton 2025.",
     "fentonAgeOutOfRange": "Gestational age out of Fenton 2025 bounds (154 to 350 days / 22 to 50 weeks).",
-    "fentonMeasureOutOfRange": "Measurement outside plausible bounds for Fenton 2025."
+    "fentonMeasureOutOfRange": "Measurement outside plausible bounds for Fenton 2025.",
+    "fentonGaConflict": "Conflict between gestational weeks+days and PMA days entered for Fenton 2025. Edit only one of the two fields.",
+    "fentonDistributedQuotaRequired": "Fenton gateway paused in production: cross-instance distributed quota storage is not configured.",
+    "fentonQuotaStoreUnavailable": "Fenton distributed quota service temporarily unavailable. Please retry shortly.",
+    "upstreamAuthError": "Upstream Fenton server authentication failed. Contact the administrator.",
+    "upstreamInvalidResponse": "Invalid response received from the Fenton 2025 API. No score was simulated.",
+    "fenton_shared_unsupported": "Fenton 2025 records are not yet supported in shared collaborative lots; they remain preserved in your personal history and backups."
   },
   "ar": {
     "pdfOedemaSuspended": "معلّق (الوذمة)",
@@ -3405,6 +3417,12 @@
     "fentonPiiRejected": "تم رفض الإرسال: يمنع إرسال أي بيانات تعريف شخصية إلى فينتون.",
     "fentonMeasuresMissing": "أدخل قياسًا واحدًا على الأقل (الوزن أو الطول أو محيط الرأس) لحساب فينتون 2025.",
     "fentonAgeOutOfRange": "العمر الحملي خارج حدود فينتون 2025 (154 إلى 350 يومًا).",
-    "fentonMeasureOutOfRange": "القياس خارج الحدود المنطقية لمرجع فينتون 2025."
+    "fentonMeasureOutOfRange": "القياس خارج الحدود المنطقية لمرجع فينتون 2025.",
+    "fentonGaConflict": "يوجد تعارض بين الأسابيع والأيام وأيام العمر بعد آخر دورة شهرية لفينتون 2025. يرجى تعديل حقل واحد فقط.",
+    "fentonDistributedQuotaRequired": "تم إيقاف بوابة فينتون في الإنتاج مؤقتًا: مخزن الحصص الموزع غير مهيأ.",
+    "fentonQuotaStoreUnavailable": "خدمة الحصص الموزعة لفينتون غير متاحة مؤقتًا. يرجى إعادة المحاولة لاحقًا.",
+    "upstreamAuthError": "فشلت مصادقة خادم فينتون الرسمي. يرجى التواصل مع المسؤول.",
+    "upstreamInvalidResponse": "تم استلام استجابة غير صالحة من واجهة فينتون 2025. لم يتم توليد أي درجة بديلة.",
+    "fenton_shared_unsupported": "سجلات فينتون 2025 غير مدعومة بعد في الدفعات التعاونية المشتركة؛ وتبقى محفوظة في سجلك ونسخك الاحتياطية الشخصية."
   }
 }

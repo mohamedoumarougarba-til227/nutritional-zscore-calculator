@@ -155,6 +155,7 @@ function observationShape(v){
 function projectSharedObservation(raw,core){
     assert(raw&&typeof raw==='object'&&!Array.isArray(raw)&&core&&typeof core.measurements==='function');
     const profile=raw.growthProfile||'who',mode=raw.ageMode;
+    if(profile==='fenton-growth'||profile==='fenton-birthsize'){const err=new Error('fenton_shared_unsupported');err.code='fenton_shared_unsupported';throw err;}
     const ageFields={dates:['birthDate'],days:['ageDays'],months:['ageYears','ageMonths'],totalMonths:['ageTotalMonths'],pma:['postmenstrualDays']};
     assert(Object.hasOwn(ageFields,mode)&&observationEnums.growthProfile.includes(profile));
     assert(profile==='intergrowth'?['dates','days','pma'].includes(mode):mode!=='pma');
