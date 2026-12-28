@@ -317,7 +317,7 @@ class WorkspaceApp {
         if (!Object.hasOwn(allowed,kind) || !allowed[kind].includes(value)) return;
         if(kind==='careProtocol'&&value&&this.prefs.growthProfile!=='who'){this.toast('pcimaProfileRequired',true);return;}
         this.readForms(); this.prefs[kind] = value;
-        if(kind==='growthProfile')this.prefs.careProtocol=WorkspaceApp.defaultCareProtocol(value,this.prefs.careProtocol);
+        if(kind==='growthProfile'){this.invalidateFentonPending?.();this.prefs.careProtocol=WorkspaceApp.defaultCareProtocol(value,this.prefs.careProtocol);}
         this.persistPreferences(); this.applyPreferences();
         // Only blank drafts may inherit a preference. Existing visits and entered measurements are never changed.
         if(['growthProfile','careProtocol'].includes(kind))for(const key of ['draft','batchDraft']){
@@ -1677,6 +1677,7 @@ class WorkspaceApp {
         this.historyCatalogFlight=work;return work.promise;
     }
     async openHistoryPage(pane='backup',focus='main'){
+        this.invalidateFentonPending();
         const request=this.historyCatalogRequest=(this.historyCatalogRequest||0)+1;
         const history=this.history;this.page='history';this.historyPane=pane;this.historyCatalogLoading=true;this.historyCatalogError=false;this.render(focus);
         try{const sessions=await this.pendingHistoryCatalog();if(request!==this.historyCatalogRequest||this.page!=='history'||this.history!==history)return;this.sessions=sessions;}
@@ -1761,6 +1762,7 @@ class WorkspaceApp {
             try {
                 if (event.target.id === 'single-form') {
                     if(FentonUI?.isFentonProfile(this.state.draft.growthProfile)){await this.submitFentonSingle();return;}
+                    this.invalidateFentonPending();
                     this.state.single = WorkspaceApp.retainCalculation(this.state.single,this.engine.calculate(this.state.draft)); this.state.draft.visitId = this.state.single.child.visitId; this.state.stale = false; await this.saveImmediate('calculated'); this.singleEditing=false;this.singleView='summary'; this.render('results-title');
                 }
                 else if (event.target.id === 'batch-form') {
@@ -1832,6 +1834,7 @@ class WorkspaceApp {
                 if(draft.growthProfile==='intergrowth'){this.state[prefix==='single'?'draft':'batchDraft']=WorkspaceApp.draftForAgeMode(draft,draft.ageMode);this.render(prefix+'-ageMode');}
                 this.scheduleSave();
             } else if (event.target.name === 'growthProfile') {
+                this.invalidateFentonPending();
                 this.readForms();const form=event.target.closest('form'),prefix=form.id==='single-form'?'single':'batch';
                 const key=prefix==='single'?'draft':'batchDraft';
                 this.state[key]=WorkspaceApp.draftForProfile(this.state[key],event.target.value);
@@ -2011,6 +2014,7 @@ class WorkspaceApp {
         for(const button of document.querySelectorAll?.('.collab-avatar')||[])button.dataset.session=phase;
     }
     openCollaborationPage(button){
+        this.invalidateFentonPending();
         if(!this.ensureCollaborationPanel())return;
         button?.closest?.('dialog')?.close();
         if(this.page==='collaboration'&&(button?.dataset.page==='collaboration'||button?.dataset.value==='collaboration')&&this.accountPanel.reopenOrganizationList())return;
@@ -2074,6 +2078,7 @@ class WorkspaceApp {
         else if(action==='set-preference')this.setPreference(button.dataset.kind,button.dataset.value);
         else if(action==='header-page'){
             if(!['single','batch','history','references','collaboration','settings'].includes(button.dataset.value))return;
+            this.invalidateFentonPending();
             const d=document.getElementById('header-dialog');d.dataset.opener='';d.close();
             if(button.dataset.value==='history'){await this.openHistoryPage('backup');return;}this.page=button.dataset.value;this.render('main');
         }
@@ -2089,16 +2094,17 @@ class WorkspaceApp {
         else if(action==='stage-detail-previous'||action==='stage-detail-next'){this.stagePreviewPage+=(action==='stage-detail-next'?1:-1);this.renderStagePreview();this.focusPagination('stage-detail-page');}
         else if(action==='stage-detail-page'){const page=Number(button.dataset.page);if(Number.isInteger(page)&&page>=0){this.stagePreviewPage=page;this.renderStagePreview();this.focusPagination('stage-detail-page');}}
         else if(action==='stage-back'&&this.preparedImport)this.showImportPreview(this.preparedImport,this.importOverview.name,this.importOverview.duplicate);
-        else if(action==='page'){ if(button.dataset.page==='history'){await this.openHistoryPage(button.dataset.historyPane==='versions'?'versions':'backup');return;}this.page=button.dataset.page;this.render();document.getElementById('main').focus({preventScroll:true}); }
+        else if(action==='page'){ if(button.dataset.page==='history'){await this.openHistoryPage(button.dataset.historyPane==='versions'?'versions':'backup');return;}this.invalidateFentonPending();this.page=button.dataset.page;this.render();document.getElementById('main').focus({preventScroll:true}); }
         else if(action==='edit-measures'||action==='show-results'){
             this.singleEditing=action==='edit-measures';
             if(this.singleEditing&&!this.state.stale&&this.state.single)this.singleEditBaseline={entry:this.state.single,signature:DraftHistoryUI.signature({draft:this.state.draft})};
             this.render(this.singleEditing?'single-caseId':'results-title');
         }
         else if(action==='save'){ const hasWork=HistoryManager.hasWork(this.state),snapshot=await this.saveImmediate('manual',true); this.toast(!hasWork?'manualEmpty':snapshot?'manualSaved':'manualUnchanged'); if(this.page==='history'){this.sessions=await this.history.catalog();this.renderHistoryList();await this.refreshCapacity();} }
-        else if(action==='new'){ await this.saveImmediate('beforeNew'); this.state=this.emptyWorkspace();this.singleEditing=false;this.singleView='summary';this.batchPane='entry';this.batchSearch='';this.batchFilter='all';this.state.mode=this.page==='batch'?'batch':'single';this.batchPage=0; this.saveState='ready'; this.render(this.page==='batch'?'batch-caseId':'single-caseId'); }
+        else if(action==='new'){ this.invalidateFentonPending(); await this.saveImmediate('beforeNew'); this.state=this.emptyWorkspace();this.singleEditing=false;this.singleView='summary';this.batchPane='entry';this.batchSearch='';this.batchFilter='all';this.state.mode=this.page==='batch'?'batch':'single';this.batchPage=0; this.saveState='ready'; this.render(this.page==='batch'?'batch-caseId':'single-caseId'); }
         else if(action==='new-visit'){
             const child = this.state.single?.child;if(!child?.caseId)return;
+            this.invalidateFentonPending();
             await this.saveImmediate('beforeNew');this.state=this.emptyWorkspace();this.singleEditing=false;this.singleView='summary';
             Object.assign(this.state.draft,{caseId:child.caseId,name:child.name,gender:child.gender,birthDate:child.birthDate || '',ageMode:child.birthDate?'dates':child.ageMode || 'months',growthProfile:child.growthProfile||'who',careProtocol:child.careProtocol||''});
             if(child.growthProfile==='intergrowth')Object.assign(this.state.draft,{gestationalAgeWeeks:child.gestationalAgeWeeks,gestationalAgeDays:child.gestationalAgeDays,postmenstrualDays:'',ageDays:''});
@@ -2608,6 +2614,7 @@ class WorkspaceApp {
     }
     async restore(session){
         if(!session?.metadata?.workspace)return;
+        this.invalidateFentonPending();
         HistoryManager.checkWorkspace(session.metadata.workspace);
         await this.saveImmediate('beforeRestore');
         const workspace=HistoryManager.clone(session.metadata.workspace), map=new Map();
@@ -2624,6 +2631,7 @@ class WorkspaceApp {
         const origin=this.sessions?.find(row=>row.id===session.id)?.origin;
         if(['stored','memory'].includes(origin?.kind)&&typeof this.history.resumeSaved==='function')await this.history.resumeSaved(workspace);
         else await this.history.save(workspace,'restoreCopy',true);
+        this.invalidateFentonPending();
         this.state=workspace;this.singleEditing=!!workspace.stale;this.singleView='summary';this.batchPane=workspace.batch.length?'results':'entry';this.batchSearch='';this.batchFilter='all';this.batchPage=0;this.checkpoint(false);this.page=workspace.mode==='batch'?'batch':'single';document.getElementById('workspace-dialog').close();this.render('main');this.toast('restored');
     }
     async previewImport(file,{decrypted=false}={}){
@@ -2699,7 +2707,39 @@ class WorkspaceApp {
             el.textContent=this.t(online?'fentonOnlineNotice':'fentonOfflineNotice');
         }
     }
+    invalidateFentonPending() {
+        this.fentonSingleSeq=(this.fentonSingleSeq||0)+1;
+        this.fentonBatchSeq=(this.fentonBatchSeq||0)+1;
+        this.fentonChartSeq=(this.fentonChartSeq||0)+1;
+        this.fentonAbortController?.abort();
+        this.fentonAbortController=null;
+        this.fentonChartAbortController?.abort();
+        this.fentonChartAbortController=null;
+        this.setFentonBusy('single',false);
+    }
+    static collectFentonSeries(child, entries, { includeCurrent = false } = {}) {
+        const caseId=String(child?.caseId||'').trim();
+        if(!caseId)return includeCurrent?[child]:[];
+        const currentVisitId=child.visitId||child.id;
+        const currentObsId=child.observationId||currentVisitId;
+        const byVisit=new Map();
+        for(const e of entries||[]){
+            if(!e?.child||e.result?.referenceFamily!=='FENTON2025')continue;
+            const c=e.child;
+            if(String(c.caseId||'').trim()!==caseId)continue;
+            if(c.gender!==child.gender||c.growthProfile!==child.growthProfile)continue;
+            const vid=c.visitId||c.id;
+            const oid=c.observationId||vid;
+            if(!vid)continue;
+            // Exclude ONLY the same visit identity; preserve distinct legitimate visits at the same PMA.
+            if(!includeCurrent&&(vid===currentVisitId||oid===currentObsId))continue;
+            if(!byVisit.has(vid))byVisit.set(vid,c);
+        }
+        if(includeCurrent&&!byVisit.has(currentVisitId))byVisit.set(currentVisitId,child);
+        return [...byVisit.values()];
+    }
     setFentonBusy(prefix, busy) {
+        if(typeof document==='undefined')return;
         const slot=document.getElementById(prefix+'-fenton-status');
         if(!slot)return;
         slot.hidden=!busy;
@@ -2708,40 +2748,43 @@ class WorkspaceApp {
     async submitFentonSingle() {
         if(!FentonUI?.isEnabled()){this.toast('fentonNotActivated',true);return;}
         if(typeof navigator!=='undefined'&&navigator.onLine===false){this.formError('single','fentonOfflineNotice');return;}
-        const child=FentonUI.normalizeChild(this.state.draft);
+        const workspace=this.state;
+        const child=FentonUI.normalizeChild(workspace.draft);
+        this.fentonAbortController?.abort();
+        const controller=new AbortController();
+        this.fentonAbortController=controller;
+        const seq=this.fentonSingleSeq=(this.fentonSingleSeq||0)+1;
+        const isCurrent=()=>this.fentonSingleSeq===seq&&!controller.signal.aborted&&this.state===workspace&&this.page==='single'&&this.state.draft?.growthProfile===child.growthProfile;
         const confirmed=await this.confirmAction(this.t('fentonConfirmOnline'));
+        if(!isCurrent())return;
         if(!confirmed){this.toast('fentonCancelledNotice');return;}
         let visits=[child];
         if(child.caseId){
             try{
                 const hist=await this.history.caseVisits(child.caseId,child.gender,child.birthDate||'');
-                const prior=hist.entries
-                    .filter(e=>e.result?.referenceFamily==='FENTON2025'&&e.child.growthProfile===child.growthProfile&&e.child.postmenstrualDays!==child.postmenstrualDays)
-                    .map(e=>e.child);
+                if(!isCurrent())return;
+                const prior=WorkspaceApp.collectFentonSeries(child,hist.entries,{includeCurrent:false});
                 if(prior.length)visits=[...prior,child];
             }catch(_){/* Keep current visit independent if history read fails. */}
         }
-        this.fentonAbortController?.abort();
-        const controller=new AbortController();
-        this.fentonAbortController=controller;
-        const seq=this.fentonSingleSeq=(this.fentonSingleSeq||0)+1;
+        if(!isCurrent())return;
         this.setFentonBusy('single',true);
         try{
             const rec=visits.length>1
                 ?await FentonUI.calculateLongitudinal(visits,{targetVisitId:child.visitId,language:this.prefs.language,explicit:true,signal:controller.signal})
                 :await FentonUI.calculateSingle(child,{language:this.prefs.language,explicit:true,signal:controller.signal});
-            if(this.fentonSingleSeq!==seq||controller.signal.aborted)return;
+            if(!isCurrent())return;
             const result=FentonUI.toEntryResult(child,rec);
             this.state.single={child,result};
             this.state.draft.visitId=child.visitId;
             this.state.stale=false;
             this.lastFentonChartJpg=null;
             await this.saveImmediate('calculated');
-            if(this.fentonSingleSeq!==seq||controller.signal.aborted)return;
+            if(!isCurrent())return;
             this.singleEditing=false;this.singleView='summary';
             this.render('results-title');
         }catch(error){
-            if(this.fentonSingleSeq!==seq)return;
+            if(!isCurrent())return;
             const code=error?.code||error?.message||'fentonUpstreamFailed';
             this.formError('single',code);
         }finally{
@@ -2755,11 +2798,13 @@ class WorkspaceApp {
         const controller=new AbortController();
         this.fentonAbortController=controller;
         const seq=this.fentonBatchSeq=(this.fentonBatchSeq||0)+1;
+        const isCurrent=()=>this.fentonBatchSeq===seq&&!controller.signal.aborted&&this.state===workspace&&this.page==='batch';
         try{
             const hasFenton=workspace.batch.some(e=>FentonUI?.isFentonProfile(e.child?.growthProfile));
             let explicit=false;
             if(hasFenton&&FentonUI?.isEnabled()&&(typeof navigator==='undefined'||navigator.onLine!==false)){
                 explicit=await this.confirmAction(this.t('fentonConfirmOnline'));
+                if(!isCurrent())return;
             }
             const res=await FentonUI.processMixedBatch(workspace.batch,{
                 localCalculator:entry=>WorkspaceApp.retainCalculation(entry,this.engine.calculate(entry.child)),
@@ -2767,7 +2812,7 @@ class WorkspaceApp {
                 explicit,
                 signal:controller.signal
             });
-            if(this.fentonBatchSeq!==seq||controller.signal.aborted||this.state!==workspace||this.page!=='batch')return;
+            if(!isCurrent())return;
             workspace.batch=res.entries.map((item,idx)=>{
                 if(item.kind==='local')return item.output;
                 const orig=workspace.batch[idx];
@@ -2775,7 +2820,7 @@ class WorkspaceApp {
             });
             this.batchPane='results';
             await this.saveImmediate('calculated');
-            if(this.fentonBatchSeq!==seq||controller.signal.aborted||this.state!==workspace||this.page!=='batch')return;
+            if(!isCurrent())return;
             this.render('batch-results-title');
             if(res.summary.fentonStatus==='partial')this.toast('fentonPartialNotice',true);
             else if(res.summary.fentonStatus==='failed'&&res.summary.fentonRequested>0)this.toast(typeof navigator!=='undefined'&&navigator.onLine===false?'fentonOfflineNotice':'fentonUpstreamFailed',true);
@@ -2785,16 +2830,19 @@ class WorkspaceApp {
         }
     }
     async handleFentonChart(format, button) {
-        const entry=this.state.single;
+        const workspace=this.state;
+        const entry=workspace.single;
         if(!entry||entry.result?.referenceFamily!=='FENTON2025')return;
         if(!FentonUI?.isEnabled()){this.toast('fentonNotActivated',true);return;}
         if(typeof navigator!=='undefined'&&navigator.onLine===false){this.toast('fentonOfflineNotice',true);return;}
-        const confirmed=await this.confirmAction(this.t('fentonConfirmOnline'));
-        if(!confirmed){this.toast('fentonCancelledNotice');return;}
         this.fentonChartAbortController?.abort();
         const controller=new AbortController();
         this.fentonChartAbortController=controller;
         const seq=this.fentonChartSeq=(this.fentonChartSeq||0)+1;
+        const isCurrent=()=>this.fentonChartSeq===seq&&!controller.signal.aborted&&this.state===workspace&&this.state.single===entry;
+        const confirmed=await this.confirmAction(this.t('fentonConfirmOnline'));
+        if(!isCurrent())return;
+        if(!confirmed){this.toast('fentonCancelledNotice');return;}
         button.disabled=true;
         const preview=document.querySelector('[data-fenton-chart-preview]');
         if(preview)preview.innerHTML=`<p class="notice" role="status">${this.esc(this.t('fentonLoading'))}</p>`;
@@ -2803,14 +2851,14 @@ class WorkspaceApp {
             if(entry.child.caseId){
                 try{
                     const hist=await this.history.caseVisits(entry.child.caseId,entry.child.gender,entry.child.birthDate||'');
-                    const matching=hist.entries
-                        .filter(e=>e.result?.referenceFamily==='FENTON2025'&&e.child.growthProfile===entry.child.growthProfile)
-                        .map(e=>e.child);
+                    if(!isCurrent())return;
+                    const matching=WorkspaceApp.collectFentonSeries(entry.child,hist.entries,{includeCurrent:true});
                     if(matching.length>1)visits=matching;
                 }catch(_){}
             }
+            if(!isCurrent())return;
             const chart=await FentonUI.fetchOfficialChart(visits,{format,language:this.prefs.language,explicit:true,signal:controller.signal});
-            if(this.fentonChartSeq!==seq||controller.signal.aborted||this.state.single!==entry)return;
+            if(!isCurrent())return;
             if(format==='pdf'){
                 this.download(chart.arrayBuffer||chart.blob,chart.filename,'application/pdf');
                 if(preview)preview.innerHTML=`<p class="notice">${this.esc(this.t('pdfReady'))} · ${this.esc(chart.filename)}</p>`;
@@ -2821,7 +2869,7 @@ class WorkspaceApp {
                 if(preview)preview.innerHTML=`<figure class="fenton-chart-figure"><img class="fenton-chart-img" src="${dataUrl}" alt="${this.esc(this.t('fentonChartJpg'))} (${this.esc(chart.referenceVersion)})"><figcaption class="hint">${this.esc(chart.referenceVersion)} · ${this.esc(chart.filename)}</figcaption></figure>`;
             }
         }catch(error){
-            if(this.fentonChartSeq!==seq||controller.signal.aborted)return;
+            if(!isCurrent())return;
             const code=error?.code||error?.message||'fentonChartFailed';
             if(preview)preview.innerHTML=`<p class="notice error" role="alert">${this.esc(this.t(code))}</p>`;
             this.toast(code,true);

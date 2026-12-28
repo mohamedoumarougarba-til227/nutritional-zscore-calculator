@@ -37,10 +37,13 @@ const RATE_WINDOW_MS = 60000;
 const RATE_MAX_PER_IP = 4;              // Conservative per-IP budget
 const RATE_MAX_GLOBAL = 8;              // Protects shared ~10 req/min API key quota
 const MAX_CONCURRENT = 2;               // Prevents thundering herd on shared key
-const MAX_DAILY_GLOBAL = 500;           // Preventive daily cap for Upstash Free & Fenton API
+const MAX_DAILY_GLOBAL = 500;           // Preventive daily cap for authorized upstream Fenton calls
+const MAX_DAILY_REDIS_CMDS = 5000;      // Preventive soft budget guard for Redis EVAL calls (NOT an absolute cold-flood cap)
 const CONCURRENCY_LEASE_MS = 30000;     // Auto-expiring individual lease in distributed store
 const UPSTREAM_429_COOLDOWN_MS = 60000; // Circuit breaker after upstream 429
 const DAILY_WINDOW_SEC = 86400;
+const MAX_LOCAL_IP_CACHE = 500;         // Hard memory bound for warm-instance IP pre-filter/denial maps
+const COOLDOWN_RETRY_DELAY_MS = 150;    // Single fast retry if Redis cooldown SET fails
 
 const ALLOWED_TOP_KEYS = new Set([
     'action', 'kind', 'mode', 'format', 'language',
@@ -51,18 +54,31 @@ const PII_TOP_KEYS = new Set([
     'caseid', 'patientid', 'phone', 'email', 'address'
 ]);
 
+// Atomic sliding-window quota, individual concurrency lease, daily upstream cap & soft Redis EVAL budget guard.
+// IMPORTANT: Redis counts this EVAL command itself even when returning DENY; warm-instance caches in the handler
+// absorb repeated refusals with 0 Redis commands, while cold-instance distributed floods remain bounded only at the edge.
 const UPSTASH_ACQUIRE_LUA = `
-local cdKey, concKey, globalKey, ipKey, dailyKey = KEYS[1], KEYS[2], KEYS[3], KEYS[4], KEYS[5]
+local cdKey, concKey, globalKey, ipKey, dailyKey, redisDailyKey = KEYS[1], KEYS[2], KEYS[3], KEYS[4], KEYS[5], KEYS[6]
 local maxConc = tonumber(ARGV[1])
 local maxGlobal = tonumber(ARGV[2])
 local maxIp = tonumber(ARGV[3])
 local windowMs = tonumber(ARGV[4])
 local leaseMs = tonumber(ARGV[5])
 local maxDaily = tonumber(ARGV[6])
-local reqId = ARGV[7]
+local maxRedisDaily = tonumber(ARGV[7])
+local reqId = ARGV[8]
 
 if redis.replicate_commands then
   pcall(redis.replicate_commands)
+end
+
+if maxRedisDaily and maxRedisDaily > 0 then
+  local curRedis = redis.call('INCR', redisDailyKey)
+  if curRedis == 1 then redis.call('EXPIRE', redisDailyKey, 86400) end
+  if curRedis > maxRedisDaily then
+    local rTtl = tonumber(redis.call('TTL', redisDailyKey) or '3600')
+    return {'DENY', 'redisBudgetExceeded', math.max(60, rTtl)}
+  end
 end
 
 local t = redis.call('TIME')
@@ -121,6 +137,20 @@ if maxDaily and maxDaily > 0 then
   if newDaily == 1 then redis.call('EXPIRE', dailyKey, 86400) end
 end
 return {'ALLOW', 'ok', 0}
+`;
+
+// Atomic monotonic cooldown setter: a concurrent or delayed shorter write can NEVER shorten
+// an already-longer distributed cooldown TTL.
+const UPSTASH_SET_COOLDOWN_LUA = `
+local cdKey = KEYS[1]
+local newMs = tonumber(ARGV[1])
+if not newMs or newMs <= 0 then return {0, 0} end
+local curTtl = tonumber(redis.call('PTTL', cdKey) or '-1')
+if curTtl < newMs then
+  redis.call('SET', cdKey, '1', 'PX', newMs)
+  return {1, newMs}
+end
+return {0, curTtl}
 `;
 
 function hashIp(ip) {
@@ -207,7 +237,10 @@ function createMemoryStore() {
             if (leaseId) activeLeases.delete(leaseId);
         },
         async setCooldown(t, cooldownMs) {
-            upstreamCooldownUntil = Math.max(upstreamCooldownUntil, t + cooldownMs);
+            const target = t + cooldownMs;
+            const applied = target > upstreamCooldownUntil;
+            upstreamCooldownUntil = Math.max(upstreamCooldownUntil, target);
+            return { ok: true, applied, ttlMs: Math.max(0, upstreamCooldownUntil - t) };
         }
     };
 }
@@ -225,7 +258,12 @@ function makeServerOpaqueId(index) {
 const VALID_REQUEST_MODES = new Set(['growth', 'Growth', 'fenton-growth', 'birthsize', 'BirthSize', 'Birthsize', 'fenton-birthsize']);
 const REDIS_FAILURE_BACKOFF_MS = 5000;
 
-function createUpstashRestStore({ url, token, fetchImpl = globalThis.fetch, keyPrefix = 'zscore:fenton:v2', sharedPrefix = null } = {}) {
+function sleepMs(ms) {
+    if (!ms || ms <= 0) return Promise.resolve();
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function createUpstashRestStore({ url, token, fetchImpl = globalThis.fetch, keyPrefix = 'zscore:fenton:v2', sharedPrefix = null, cooldownRetryDelayMs = COOLDOWN_RETRY_DELAY_MS } = {}) {
     const endpoint = String(url || '').replace(/\/+$/, '');
     const authToken = String(token || '').trim();
     if (!endpoint || !authToken) throw new Error('upstashConfigInvalid');
@@ -253,19 +291,20 @@ function createUpstashRestStore({ url, token, fetchImpl = globalThis.fetch, keyP
     const concKey = `${coordPrefix}:conc`;
     const globalKey = `${coordPrefix}:global`;
     const dailyKey = `${coordPrefix}:daily`;
+    const redisDailyKey = `${coordPrefix}:redis_daily`;
 
     return {
         scope: 'distributed',
         keyPrefix,
         sharedPrefix: coordPrefix,
-        async acquire(ip, _t, { rateMaxPerIp, rateMaxGlobal, maxConcurrent, maxDaily = MAX_DAILY_GLOBAL, windowMs, leaseMs = CONCURRENCY_LEASE_MS }) {
+        async acquire(ip, _t, { rateMaxPerIp, rateMaxGlobal, maxConcurrent, maxDaily = MAX_DAILY_GLOBAL, maxRedisDaily = MAX_DAILY_REDIS_CMDS, windowMs, leaseMs = CONCURRENCY_LEASE_MS }) {
             const ipKey = `${keyPrefix}:ip:${hashIp(ip)}`;
             const leaseId = makeLeaseId();
             const result = await redisCommand([
-                'EVAL', UPSTASH_ACQUIRE_LUA, '5',
-                cdKey, concKey, globalKey, ipKey, dailyKey,
+                'EVAL', UPSTASH_ACQUIRE_LUA, '6',
+                cdKey, concKey, globalKey, ipKey, dailyKey, redisDailyKey,
                 String(maxConcurrent), String(rateMaxGlobal), String(rateMaxPerIp),
-                String(windowMs), String(leaseMs), String(maxDaily), leaseId
+                String(windowMs), String(leaseMs), String(maxDaily), String(maxRedisDaily), leaseId
             ]);
             if (!Array.isArray(result) || result.length < 3) {
                 throw Object.assign(new Error('fentonQuotaStoreUnavailable'), { code: 'fentonQuotaStoreUnavailable' });
@@ -283,11 +322,18 @@ function createUpstashRestStore({ url, token, fetchImpl = globalThis.fetch, keyP
             }
         },
         async setCooldown(_t, cooldownMs) {
-            try {
-                await redisCommand(['SET', cdKey, '1', 'PX', String(cooldownMs)]);
-            } catch (_) {
-                // Best-effort distributed cooldown signal; instance localCooldownUntil still protects warm workers.
+            const ms = Math.max(1000, Math.round(Number(cooldownMs) || UPSTREAM_429_COOLDOWN_MS));
+            for (let attempt = 0; attempt < 2; attempt++) {
+                try {
+                    const out = await redisCommand(['EVAL', UPSTASH_SET_COOLDOWN_LUA, '1', cdKey, String(ms)]);
+                    const applied = Array.isArray(out) ? Number(out[0]) === 1 : true;
+                    const ttlMs = Array.isArray(out) ? Number(out[1]) || ms : ms;
+                    return { ok: true, applied, ttlMs };
+                } catch (_) {
+                    if (attempt === 0) await sleepMs(cooldownRetryDelayMs);
+                }
             }
+            return { ok: false, applied: false, ttlMs: ms };
         }
     };
 }
@@ -545,6 +591,8 @@ function createFentonGatewayHandler({
     const rateMaxGlobal = Number.isInteger(limits.rateMaxGlobal) ? limits.rateMaxGlobal : RATE_MAX_GLOBAL;
     const maxConcurrent = Number.isInteger(limits.maxConcurrent) ? limits.maxConcurrent : MAX_CONCURRENT;
     const maxDaily = Number.isInteger(limits.maxDaily) ? limits.maxDaily : MAX_DAILY_GLOBAL;
+    const maxRedisDaily = Number.isInteger(limits.maxRedisDaily) ? limits.maxRedisDaily : MAX_DAILY_REDIS_CMDS;
+    const maxLocalIpCache = Number.isInteger(limits.maxLocalIpCache) ? limits.maxLocalIpCache : MAX_LOCAL_IP_CACHE;
     const leaseMs = Number.isInteger(limits.leaseMs) ? limits.leaseMs : CONCURRENCY_LEASE_MS;
     const maxChartBytes = Number.isInteger(limits.maxChartBytes) ? limits.maxChartBytes : MAX_CHART_BYTES;
     const maxCsvBytes = Number.isInteger(limits.maxCsvBytes) ? limits.maxCsvBytes : MAX_UPSTREAM_CSV_BYTES;
@@ -553,29 +601,85 @@ function createFentonGatewayHandler({
     const redisBackoffMs = Number.isInteger(limits.redisBackoffMs) ? limits.redisBackoffMs : REDIS_FAILURE_BACKOFF_MS;
     const store = resolveQuotaStore({ quotaStore, env, fetchImpl });
 
-    // Warm-instance defensive guards (0 Redis commands when active)
+    // Bounded warm-instance defensive guards (0 Redis commands when active; hard memory cap).
     let localCooldownUntil = 0;
+    let pendingCooldownUntil = 0;
     let redisBackoffUntil = 0;
+    let localGlobalBlockedUntil = 0;
+    let localDailyBlockedUntil = 0;
+    let localRedisBudgetBlockedUntil = 0;
     const localIpHits = new Map();
+    const localIpBlockedUntil = new Map();
+
+    function pruneBoundedExpiryMap(map, t) {
+        for (const [k, exp] of map) {
+            if (exp <= t) map.delete(k);
+        }
+        while (map.size >= maxLocalIpCache) {
+            const oldestKey = map.keys().next().value;
+            if (oldestKey === undefined) break;
+            map.delete(oldestKey);
+        }
+    }
+
+    function setIpBlocked(ipHash, untilMs, t) {
+        if (localIpBlockedUntil.size >= maxLocalIpCache) pruneBoundedExpiryMap(localIpBlockedUntil, t);
+        const prev = localIpBlockedUntil.get(ipHash) || 0;
+        localIpBlockedUntil.set(ipHash, Math.max(prev, untilMs));
+    }
 
     function checkLocalIpPrefilter(ipHash, t) {
-        const list = (localIpHits.get(ipHash) || []).filter(ts => t - ts < RATE_WINDOW_MS);
-        if (list.length >= rateMaxPerIp) {
-            localIpHits.set(ipHash, list);
-            return Math.max(1, Math.ceil((RATE_WINDOW_MS - (t - list[0])) / 1000));
+        const blockedUntil = localIpBlockedUntil.get(ipHash) || 0;
+        if (blockedUntil > t) {
+            return Math.max(1, Math.ceil((blockedUntil - t) / 1000));
+        }
+        if (blockedUntil > 0) localIpBlockedUntil.delete(ipHash);
+        const existing = localIpHits.get(ipHash);
+        if (!existing) return 0;
+        const list = existing.filter(ts => t - ts < RATE_WINDOW_MS);
+        if (!list.length) {
+            localIpHits.delete(ipHash);
+            return 0;
         }
         localIpHits.set(ipHash, list);
+        if (list.length >= rateMaxPerIp) {
+            return Math.max(1, Math.ceil((RATE_WINDOW_MS - (t - list[0])) / 1000));
+        }
         return 0;
     }
+
     function recordLocalIpHit(ipHash, t) {
         const list = (localIpHits.get(ipHash) || []).filter(ts => t - ts < RATE_WINDOW_MS);
         list.push(t);
-        localIpHits.set(ipHash, list);
-        if (localIpHits.size > 1000) {
+        if (!localIpHits.has(ipHash) && localIpHits.size >= maxLocalIpCache) {
             for (const [k, v] of localIpHits) {
                 if (!v.some(ts => t - ts < RATE_WINDOW_MS)) localIpHits.delete(k);
             }
+            while (localIpHits.size >= maxLocalIpCache) {
+                const oldestKey = localIpHits.keys().next().value;
+                if (oldestKey === undefined) break;
+                localIpHits.delete(oldestKey);
+            }
         }
+        localIpHits.set(ipHash, list);
+    }
+
+    async function persistCooldown(tCd, durationMs) {
+        const targetUntil = tCd + durationMs;
+        localCooldownUntil = Math.max(localCooldownUntil, targetUntil);
+        let outcome;
+        try {
+            outcome = await store.setCooldown(tCd, durationMs);
+        } catch (_) {
+            outcome = { ok: false };
+        }
+        if (outcome && outcome.ok === false) {
+            pendingCooldownUntil = Math.max(pendingCooldownUntil, targetUntil);
+            redisBackoffUntil = Math.max(redisBackoffUntil, tCd + redisBackoffMs);
+            return false;
+        }
+        if (pendingCooldownUntil <= targetUntil) pendingCooldownUntil = 0;
+        return true;
     }
 
     return async function handler(req, res) {
@@ -596,13 +700,20 @@ function createFentonGatewayHandler({
             return sendJson(res, 503, { ok: false, error: 'fentonDistributedQuotaRequired' });
         }
 
-        // 3. Preview isolation: private synthetic testing only via X-Fenton-Preview-Token
+        // 3. Preview isolation: private synthetic testing only via time-limited X-Fenton-Preview-Token
         const isPreview = env.VERCEL_ENV === 'preview';
         const previewToken = typeof env.FENTON_PREVIEW_TOKEN === 'string' ? env.FENTON_PREVIEW_TOKEN.trim() : '';
         if (isPreview && !previewToken) {
             return sendJson(res, 503, { ok: false, error: 'fentonPreviewTokenMissing' });
         }
         if (previewToken) {
+            const rawExpiry = typeof env.FENTON_PREVIEW_TOKEN_EXPIRES_AT === 'string' ? env.FENTON_PREVIEW_TOKEN_EXPIRES_AT.trim() : '';
+            if (rawExpiry) {
+                const expiresMs = Date.parse(rawExpiry);
+                if (!Number.isFinite(expiresMs) || now() >= expiresMs) {
+                    return sendJson(res, 403, { ok: false, error: 'previewTokenExpired' });
+                }
+            }
             const provided = getHeader(req, 'x-fenton-preview-token').trim();
             if (!timingSafeMatch(provided, previewToken)) {
                 return sendJson(res, 403, { ok: false, error: 'previewUnauthorized' });
@@ -662,6 +773,7 @@ function createFentonGatewayHandler({
         let normMode;
         let expectedLayout = body.kind;
         let expectedSex = null;
+        let expectedBirthGaDays = null;
         let expectedRows = [];
         let opaqueToCallerId = null;
         try {
@@ -753,6 +865,9 @@ function createFentonGatewayHandler({
                         lengthCm: obs.lengthCm
                     };
                 });
+                expectedBirthGaDays = Number.isSafeInteger(body.birthGestationalDays)
+                    ? body.birthGestationalDays
+                    : expectedRows[0]?.ageDays ?? null;
                 csvText = FentonWire.serializeSingleCsv({
                     mode: normMode,
                     sex: body.sex,
@@ -771,11 +886,37 @@ function createFentonGatewayHandler({
         }
         const baseUrl = baseUrlObj.origin;
 
-        // 7. Warm-instance circuit-breaker / Redis backoff / IP flood pre-filter (0 Redis commands)
+        // 7. Warm-instance circuit-breaker / pending cooldown flush / denial caches / backoff (0 Redis commands)
         const tsNow = now();
+        if (pendingCooldownUntil > 0 && pendingCooldownUntil <= tsNow) {
+            pendingCooldownUntil = 0;
+        }
+        if (pendingCooldownUntil > tsNow) {
+            const remaining = pendingCooldownUntil - tsNow;
+            if (tsNow >= redisBackoffUntil) {
+                const flushed = await persistCooldown(tsNow, remaining);
+                if (!flushed) {
+                    return sendJson(res, 503, { ok: false, error: 'fentonQuotaStoreUnavailable' });
+                }
+            }
+            const retryAfter = Math.max(1, Math.ceil(remaining / 1000));
+            return sendJson(res, 429, { ok: false, error: 'upstreamCooldown' }, { 'Retry-After': String(retryAfter) });
+        }
         if (tsNow < localCooldownUntil) {
             const retryAfter = Math.max(1, Math.ceil((localCooldownUntil - tsNow) / 1000));
             return sendJson(res, 429, { ok: false, error: 'upstreamCooldown' }, { 'Retry-After': String(retryAfter) });
+        }
+        if (tsNow < localDailyBlockedUntil) {
+            const retryAfter = Math.max(1, Math.ceil((localDailyBlockedUntil - tsNow) / 1000));
+            return sendJson(res, 429, { ok: false, error: 'dailyQuotaExceeded' }, { 'Retry-After': String(retryAfter) });
+        }
+        if (tsNow < localRedisBudgetBlockedUntil) {
+            const retryAfter = Math.max(1, Math.ceil((localRedisBudgetBlockedUntil - tsNow) / 1000));
+            return sendJson(res, 429, { ok: false, error: 'redisBudgetExceeded' }, { 'Retry-After': String(retryAfter) });
+        }
+        if (tsNow < localGlobalBlockedUntil) {
+            const retryAfter = Math.max(1, Math.ceil((localGlobalBlockedUntil - tsNow) / 1000));
+            return sendJson(res, 429, { ok: false, error: 'globalRateLimited' }, { 'Retry-After': String(retryAfter) });
         }
         if (tsNow < redisBackoffUntil) {
             return sendJson(res, 503, { ok: false, error: 'fentonQuotaStoreUnavailable' });
@@ -795,6 +936,7 @@ function createFentonGatewayHandler({
                 rateMaxGlobal,
                 maxConcurrent,
                 maxDaily,
+                maxRedisDaily,
                 windowMs: RATE_WINDOW_MS,
                 leaseMs
             });
@@ -803,10 +945,19 @@ function createFentonGatewayHandler({
             return sendJson(res, 503, { ok: false, error: 'fentonQuotaStoreUnavailable' });
         }
         if (!quota.allowed) {
+            const retrySec = Math.max(1, Number(quota.retryAfter) || 3);
             if (quota.code === 'upstreamCooldown') {
-                localCooldownUntil = Math.max(localCooldownUntil, tsNow + (Number(quota.retryAfter) || 3) * 1000);
+                localCooldownUntil = Math.max(localCooldownUntil, tsNow + retrySec * 1000);
+            } else if (quota.code === 'globalRateLimited') {
+                localGlobalBlockedUntil = Math.max(localGlobalBlockedUntil, tsNow + Math.min(retrySec, 60) * 1000);
+            } else if (quota.code === 'dailyQuotaExceeded') {
+                localDailyBlockedUntil = Math.max(localDailyBlockedUntil, tsNow + Math.min(retrySec, 300) * 1000);
+            } else if (quota.code === 'redisBudgetExceeded') {
+                localRedisBudgetBlockedUntil = Math.max(localRedisBudgetBlockedUntil, tsNow + Math.min(retrySec, 300) * 1000);
+            } else if (quota.code === 'rateLimited') {
+                setIpBlocked(ipHash, tsNow + Math.min(retrySec, 60) * 1000, tsNow);
             }
-            return sendJson(res, 429, { ok: false, error: quota.code }, { 'Retry-After': String(quota.retryAfter || 3) });
+            return sendJson(res, 429, { ok: false, error: quota.code }, { 'Retry-After': String(retrySec) });
         }
         recordLocalIpHit(ipHash, tsNow);
 
@@ -826,8 +977,7 @@ function createFentonGatewayHandler({
                 });
                 if (upstream.status === 429) {
                     const tCd = now();
-                    localCooldownUntil = Math.max(localCooldownUntil, tCd + cooldownMs);
-                    await store.setCooldown(tCd, cooldownMs);
+                    await persistCooldown(tCd, cooldownMs);
                     return sendJson(res, 429, { ok: false, error: 'upstreamRateLimited' }, { 'Retry-After': String(Math.ceil(cooldownMs / 1000)) });
                 }
                 if (upstream.status === 401 || upstream.status === 403) {
@@ -851,6 +1001,7 @@ function createFentonGatewayHandler({
                         expectedLayout,
                         expectedMode: normMode,
                         expectedSex,
+                        expectedBirthGaDays,
                         expectedRows
                     });
                     if (opaqueToCallerId) {
@@ -885,8 +1036,7 @@ function createFentonGatewayHandler({
             });
             if (upstream.status === 429) {
                 const tCd = now();
-                localCooldownUntil = Math.max(localCooldownUntil, tCd + cooldownMs);
-                await store.setCooldown(tCd, cooldownMs);
+                await persistCooldown(tCd, cooldownMs);
                 return sendJson(res, 429, { ok: false, error: 'upstreamRateLimited' }, { 'Retry-After': String(Math.ceil(cooldownMs / 1000)) });
             }
             if (upstream.status === 401 || upstream.status === 403) {
@@ -971,6 +1121,10 @@ function createFentonGatewayHandler({
         } finally {
             clearTimeout(timer);
             await store.release(quota.leaseId);
+            const tFin = now();
+            if (pendingCooldownUntil > tFin && tFin >= redisBackoffUntil) {
+                await persistCooldown(tFin, pendingCooldownUntil - tFin);
+            }
         }
     };
 }
@@ -987,7 +1141,10 @@ module.exports.resolveClientIp = resolveClientIp;
 module.exports.resolveRedisPrefix = resolveRedisPrefix;
 module.exports.resolveSharedRedisPrefix = resolveSharedRedisPrefix;
 module.exports.UPSTASH_ACQUIRE_LUA = UPSTASH_ACQUIRE_LUA;
+module.exports.UPSTASH_SET_COOLDOWN_LUA = UPSTASH_SET_COOLDOWN_LUA;
 module.exports.MAX_CHART_BYTES = MAX_CHART_BYTES;
 module.exports.MAX_BODY_BYTES = MAX_BODY_BYTES;
 module.exports.MAX_UPSTREAM_CSV_BYTES = MAX_UPSTREAM_CSV_BYTES;
 module.exports.MAX_UPSTREAM_JSON_BYTES = MAX_UPSTREAM_JSON_BYTES;
+module.exports.MAX_DAILY_REDIS_CMDS = MAX_DAILY_REDIS_CMDS;
+module.exports.MAX_LOCAL_IP_CACHE = MAX_LOCAL_IP_CACHE;

@@ -174,7 +174,8 @@ function projectSharedObservation(raw,core,options={}){
     return Object.freeze(v);
 }
 // Candidate collaborative projection for Fenton 2025 (used ONLY when migration candidate is enabled).
-// Zero PII, strict canonical bounds (g/cm), explicit provenance, recalculateLocally = false, nutrition = null.
+// Zero PII, strict canonical bounds (g/cm), explicit non-attestation (verification = 'client_unverified',
+// attestedByServer = false), recalculateLocally = false, nutrition = null.
 function projectSharedFentonObservation(raw,result,core){
     assert(raw&&typeof raw==='object'&&!Array.isArray(raw)&&core&&typeof core.decimal==='function');
     const profile=raw.growthProfile;
@@ -183,8 +184,13 @@ function projectSharedFentonObservation(raw,result,core){
     const pma=core.decimal(raw.postmenstrualDays,'invalid_input');
     assert(Number.isSafeInteger(pma)&&pma>=154&&pma<=350,'invalid_input');
     assert(!raw.careProtocol||raw.careProtocol==='','invalid_input');
-    const v={schemaVersion:1,growthProfile:profile,ageMode:'pma',measurementDate:raw.measurementDate,gender:raw.gender,position:raw.position==='H'?'invalid':(raw.position??''),oedema:'',postmenstrualDays:pma};
-    assert(v.position!=='invalid','invalid_input');
+    assert(!raw.oedema||raw.oedema==='n','invalid_input');
+    for(const forbidden of [...observationFlags,'muac','tricepsSkinfold','subscapularSkinfold','oedemaGrade','appetite','furtherAssessment']){
+        assert(raw[forbidden]===undefined||raw[forbidden]===null||raw[forbidden]==='','invalid_input');
+    }
+    const pos=raw.position??'';
+    assert(pos===''||pos==='L','invalid_input');
+    const v={schemaVersion:1,growthProfile:profile,ageMode:'pma',measurementDate:raw.measurementDate,gender:raw.gender,position:pos,oedema:raw.oedema??'',postmenstrualDays:pma};
     let hasMeasure=false;
     for(const [k,min,max] of [['weight',100,15000],['height',15,100],['headCircumference',10,70]]){
         if(raw[k]!==undefined&&raw[k]!==null&&raw[k]!==''){
@@ -198,17 +204,58 @@ function projectSharedFentonObservation(raw,result,core){
     if(result!==null&&result!==undefined){
         const expectedMode=profile==='fenton-birthsize'?'birthsize':'growth';
         assert(result.referenceFamily==='FENTON2025'&&result.source==='fenton-official-api'&&result.recalculateLocally===false&&result.nutrition===null,'invalid_fenton_result');
+        assert(result.verification===undefined||result.verification==='client_unverified','invalid_fenton_result');
         assert(result.fentonMode===expectedMode&&['complete','out_of_range','offline','uncertain','failed'].includes(result.status),'invalid_fenton_result');
         assert(typeof result.apiVersion==='string'&&/^\d{1,3}(\.\d{1,4}){1,4}$/.test(result.apiVersion),'invalid_fenton_result');
+        if(result.gaDays!==undefined&&result.gaDays!==null)assert(result.gaDays===pma,'invalid_fenton_result');
+        if(result.status==='complete'){
+            assert(expectedMode==='growth'?(pma>=160&&pma<=350):(pma>=160&&pma<=295),'invalid_fenton_result');
+        }else if(result.status==='out_of_range'){
+            assert(expectedMode==='growth'?(pma<160):(pma<160||pma>295),'invalid_fenton_result');
+        }
         assert(result.indicators&&typeof result.indicators==='object'&&!Array.isArray(result.indicators),'invalid_fenton_result');
+        const ind=result.indicators;
+        let resolved=0,okCount=0;
+        for(const k of Object.keys(ind)){
+            assert(['wfa','hcfa','lhfa'].includes(k),'invalid_fenton_result');
+            const m=ind[k];
+            if(m===null||m===undefined)continue;
+            assert(typeof m==='object'&&!Array.isArray(m)&&['ok','missing','aboveRange','belowRange','unavailable'].includes(m.status),'invalid_fenton_result');
+            if(m.status==='ok'){
+                okCount++;resolved++;
+                assert(m.value!==null&&m.value!==undefined&&m.value!==''&&Number(m.value)>0,'invalid_fenton_result');
+                assert(m.z!==null&&m.z!==undefined&&m.z!==''&&Number.isFinite(Number(m.z))&&Math.abs(Number(m.z))<=500,'invalid_fenton_result');
+            }else if(m.status==='aboveRange'||m.status==='belowRange'){
+                resolved++;
+                assert(m.z===null||m.z===undefined,'invalid_fenton_result');
+            }else{
+                assert(m.z===null||m.z===undefined,'invalid_fenton_result');
+            }
+        }
+        if(result.status==='complete'){
+            assert(resolved>=1,'invalid_fenton_result');
+            for(const [obsKey,indKey,tol] of [['weight','wfa',0.51],['headCircumference','hcfa',0.051],['height','lhfa',0.051]]){
+                const m=ind[indKey];
+                if(v[obsKey]!==undefined){
+                    assert(m&&m.status!=='missing'&&m.value!==null&&m.value!==undefined&&Math.abs(Number(m.value)-v[obsKey])<=tol,'invalid_fenton_result');
+                }else if(m!==undefined&&m!==null){
+                    assert(m.status==='missing','invalid_fenton_result');
+                }
+            }
+        }else{
+            assert(okCount===0,'invalid_fenton_result');
+        }
         provenance=Object.freeze({
             referenceFamily:'FENTON2025',
             referenceVersion:String(result.referenceVersion||'Fenton 2025').slice(0,80),
             fentonMode:result.fentonMode,
             apiVersion:result.apiVersion,
             source:'fenton-official-api',
+            verification:'client_unverified',
+            attestedByServer:false,
             status:result.status,
             gaDays:pma,
+            sex:raw.gender,
             indicators:result.indicators,
             nutrition:null,
             recalculateLocally:false

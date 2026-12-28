@@ -21,6 +21,18 @@
     const SPECIAL_MARKERS = Object.freeze(['~', '↑', '↓']);
     const DECIMAL_RE = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
     const PSEUDO_ID_RE = /^[A-Za-z0-9_-]{1,48}$/;
+    const CONTROL_CHAR_RE = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
+
+    // Pure technical representation guards (NOT clinical thresholds):
+    // - Even worst-case LMS values across allowed inputs (100..15000 g, 10..70 cm, 15..100 cm over 22 6/7..50 0/7)
+    //   stay far below 500 SD, whereas corrupted/overflowed numeric strings are rejected cleanly.
+    // - Echo tolerances reflect official API formatting after canonical unit normalization:
+    //   Weight_g is formatted as integer grams (<= 0.5 g rounding), Head_cm/Length_cm to 2 decimals (<= 0.05 cm).
+    const TECHNICAL_NUMERIC_MAX_LEN = 16;
+    const TECHNICAL_Z_OVERFLOW_GUARD = 500;
+    const TECHNICAL_DELTA_Z_OVERFLOW_GUARD = 1000;
+    const WEIGHT_ECHO_TOLERANCE_G = 0.51;
+    const LENGTH_HEAD_ECHO_TOLERANCE_CM = 0.051;
 
     const PII_KEYS = new Set([
         'name', 'fullname', 'firstname', 'lastname', 'patientname', 'childname',
@@ -237,7 +249,7 @@
         const rawDelta = (deltaStr || '').trim();
 
         if (rawVal) {
-            if (rawVal.length > 16 || !DECIMAL_RE.test(rawVal)) fail('fentonResponseInvalid', 'value:' + rawVal);
+            if (rawVal.length > TECHNICAL_NUMERIC_MAX_LEN || !DECIMAL_RE.test(rawVal)) fail('fentonResponseInvalid', 'value:' + rawVal);
             const numVal = Number(rawVal);
             if (!Number.isFinite(numVal) || !(numVal > 0)) fail('fentonResponseInvalid', 'value:' + rawVal);
         }
@@ -261,22 +273,23 @@
             if (rawP || rawDelta) fail('fentonResponseInvalid', 'missingZWithNumeric');
             return { status: 'unavailable', marker: rawZ || null, value: rawVal || null, z: null, percentile: null, deltaZ: null };
         }
-        if (rawZ.length > 16 || !DECIMAL_RE.test(rawZ)) fail('fentonResponseDecimalInvalid', rawZ);
+        if (!rawVal) fail('fentonResponseInvalid', 'missingValueForOkZ');
+        if (rawZ.length > TECHNICAL_NUMERIC_MAX_LEN || !DECIMAL_RE.test(rawZ)) fail('fentonResponseDecimalInvalid', rawZ);
         const numZ = Number(rawZ);
-        if (!Number.isFinite(numZ) || Math.abs(numZ) > 25) fail('fentonResponseInvalid', 'z:' + rawZ);
+        if (!Number.isFinite(numZ) || Math.abs(numZ) > TECHNICAL_Z_OVERFLOW_GUARD) fail('fentonResponseInvalid', 'z:' + rawZ);
         if (rawP) {
-            if (rawP.length > 16 || !DECIMAL_RE.test(rawP)) fail('fentonResponseDecimalInvalid', rawP);
+            if (rawP.length > TECHNICAL_NUMERIC_MAX_LEN || !DECIMAL_RE.test(rawP)) fail('fentonResponseDecimalInvalid', rawP);
             const numP = Number(rawP);
             if (!Number.isFinite(numP) || numP < 0 || numP > 100) fail('fentonResponseInvalid', 'percentile:' + rawP);
         }
         if (rawDelta) {
-            if (rawDelta.length > 16 || !DECIMAL_RE.test(rawDelta)) fail('fentonResponseDecimalInvalid', rawDelta);
+            if (rawDelta.length > TECHNICAL_NUMERIC_MAX_LEN || !DECIMAL_RE.test(rawDelta)) fail('fentonResponseDecimalInvalid', rawDelta);
             const numD = Number(rawDelta);
-            if (!Number.isFinite(numD) || Math.abs(numD) > 30) fail('fentonResponseInvalid', 'deltaZ:' + rawDelta);
+            if (!Number.isFinite(numD) || Math.abs(numD) > TECHNICAL_DELTA_Z_OVERFLOW_GUARD) fail('fentonResponseInvalid', 'deltaZ:' + rawDelta);
         }
         return {
             status: 'ok',
-            value: rawVal || null,
+            value: rawVal,
             z: rawZ,
             percentile: rawP || null,
             deltaZ: rawDelta || null
@@ -286,13 +299,16 @@
     /**
      * Parse official Fenton CSV response from POST /api/Fenton/ClientDownloadCsv.
      * Supports both single/longitudinal (with W_changeZ/H_changeZ/L_changeZ) and multi-infant bulk layouts.
-     * Strictly rejects duplicate/missing/extra headers, truncated or overflowing rows, malformed GA,
-     * unknown dataType/sex metadata, and out-of-domain numeric cells or markers.
+     * Strictly requires mandatory contract metadata (Data type for single & bulk; Sex for single),
+     * rejects control chars, duplicate/malformed preamble lines, duplicate/missing/extra headers,
+     * truncated or overflowing rows, malformed GA, and invalid numeric cells or markers.
      */
     function parseOfficialCsv(csvText) {
         if (typeof csvText !== 'string' || !csvText.trim()) fail('fentonResponseEmpty');
+        if (CONTROL_CHAR_RE.test(csvText)) fail('fentonResponseInvalid', 'controlChars');
         const rawLines = csvText.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim().length > 0);
         const metadata = {};
+        const metadataNorm = {};
         let headerIdx = -1;
         let headerCols = null;
         let layout = null;
@@ -306,7 +322,15 @@
                 break;
             }
             const m = /^([^:]+):\s*(.*)$/.exec(line);
-            if (m) metadata[m[1].trim()] = m[2].trim();
+            if (!m) fail('fentonResponseInvalid', 'preambleLine');
+            const key = m[1].trim();
+            const normKey = key.toLowerCase();
+            if (!key || Object.hasOwn(metadataNorm, normKey)) {
+                fail('fentonResponseInvalid', 'duplicateMeta:' + normKey);
+            }
+            const val = m[2].trim();
+            metadata[key] = val;
+            metadataNorm[normKey] = val;
         }
         if (headerIdx < 0 || !headerCols) fail('fentonResponseHeaderInvalid');
 
@@ -324,15 +348,28 @@
             if (!allowedHeaders.has(h)) fail('fentonResponseHeaderInvalid', 'unknown:' + h);
         }
 
-        const rawDataType = metadata['Data type'] || metadata['Data Type'] || null;
-        if (rawDataType !== null) {
-            try { normalizeMode(rawDataType); } catch (_) { fail('fentonResponseInvalid', 'dataType:' + rawDataType); }
+        const rawDataType = metadataNorm['data type'] ?? null;
+        if (!rawDataType) {
+            fail('fentonResponseMetadataMissing', 'dataType');
         }
-        let metaSex = metadata.Sex || null;
+        try { normalizeMode(rawDataType); } catch (_) { fail('fentonResponseInvalid', 'dataType:' + rawDataType); }
+
+        let metaSex = metadataNorm.sex ?? null;
+        if (layout === 'single') {
+            if (!metaSex) fail('fentonResponseMetadataMissing', 'sex');
+        }
         if (metaSex !== null) {
             const normS = metaSex.trim().toUpperCase();
             if (normS !== 'M' && normS !== 'F') fail('fentonResponseInvalid', 'sex:' + metaSex);
             metaSex = normS;
+        }
+
+        const rawGaBirth = metadataNorm['ga at birth'] ?? null;
+        let gaAtBirthDays = null;
+        if (rawGaBirth !== null && rawGaBirth !== '') {
+            const cleanBirth = rawGaBirth.endsWith('?') ? rawGaBirth.slice(0, -1).trim() : rawGaBirth;
+            gaAtBirthDays = parseGaToDays(cleanBirth);
+            if (gaAtBirthDays === null) fail('fentonResponseInvalid', 'gaAtBirth:' + rawGaBirth);
         }
 
         const idx = Object.fromEntries(headerCols.map((h, i) => [h, i]));
@@ -372,22 +409,28 @@
         return {
             layout,
             dataType: rawDataType,
-            language: metadata.Language || null,
+            language: metadataNorm.language || null,
             sex: metaSex,
-            gaAtBirth: metadata['GA at Birth'] || null,
+            gaAtBirth: rawGaBirth || null,
+            gaAtBirthDays,
             rows
         };
     }
 
+    function echoToleranceForField(field) {
+        return field === 'weight' ? WEIGHT_ECHO_TOLERANCE_G : LENGTH_HEAD_ECHO_TOLERANCE_CM;
+    }
+
     function checkNumericEcho(field, sentVal, metricObj, gaOutOfRange) {
+        const tol = echoToleranceForField(field);
         if (gaOutOfRange) {
-            if (metricObj && metricObj.status === 'ok') {
+            if (metricObj && (metricObj.status === 'ok' || metricObj.z !== null || metricObj.percentile !== null || metricObj.deltaZ !== null)) {
                 fail('fentonResponseCoherenceError', 'okOnOutOfRange:' + field);
             }
             if (metricObj && metricObj.value !== null && metricObj.value !== undefined && metricObj.value !== '') {
                 const actual = Number(metricObj.value);
                 const expected = Number(sentVal);
-                if (sentVal !== '' && sentVal !== null && sentVal !== undefined && (!Number.isFinite(actual) || !Number.isFinite(expected) || Math.abs(actual - expected) > 0.05)) {
+                if (sentVal !== '' && sentVal !== null && sentVal !== undefined && (!Number.isFinite(actual) || !Number.isFinite(expected) || Math.abs(actual - expected) > tol)) {
                     fail('fentonResponseCoherenceError', `echo:${field}:${actual}!=${expected}`);
                 }
             }
@@ -395,50 +438,69 @@
         }
         const sentEmpty = sentVal === '' || sentVal === null || sentVal === undefined;
         if (sentEmpty) {
-            if (metricObj && metricObj.status !== 'missing' && (metricObj.value !== null || metricObj.z !== null || metricObj.percentile !== null)) {
+            if (metricObj && (metricObj.status !== 'missing' || metricObj.value !== null || metricObj.z !== null || metricObj.percentile !== null || metricObj.deltaZ !== null)) {
                 fail('fentonResponseCoherenceError', 'unexpected:' + field);
             }
             return;
         }
-        if (!metricObj) fail('fentonResponseCoherenceError', 'missing:' + field);
+        if (!metricObj || metricObj.status === 'missing') fail('fentonResponseCoherenceError', 'missing:' + field);
         if (metricObj.value === null || metricObj.value === undefined || metricObj.value === '') {
             fail('fentonResponseCoherenceError', 'missingEcho:' + field);
         }
         const actual = Number(metricObj.value);
         const expected = Number(sentVal);
-        if (!Number.isFinite(actual) || !Number.isFinite(expected) || Math.abs(actual - expected) > 0.05) {
+        if (!Number.isFinite(actual) || !Number.isFinite(expected) || Math.abs(actual - expected) > tol) {
             fail('fentonResponseCoherenceError', `echo:${field}:${actual}!=${expected}`);
         }
         if (metricObj.status === 'ok') {
             const zNum = Number(metricObj.z);
-            if (!Number.isFinite(zNum) || Math.abs(zNum) > 25) fail('fentonResponseCoherenceError', 'z:' + field);
+            if (!Number.isFinite(zNum) || Math.abs(zNum) > TECHNICAL_Z_OVERFLOW_GUARD) fail('fentonResponseCoherenceError', 'z:' + field);
             if (metricObj.percentile !== null && metricObj.percentile !== undefined && metricObj.percentile !== '') {
                 const pNum = Number(metricObj.percentile);
                 if (!Number.isFinite(pNum) || pNum < 0 || pNum > 100) fail('fentonResponseCoherenceError', 'percentile:' + field);
             }
             if (metricObj.deltaZ !== null && metricObj.deltaZ !== undefined && metricObj.deltaZ !== '') {
                 const dNum = Number(metricObj.deltaZ);
-                if (!Number.isFinite(dNum) || Math.abs(dNum) > 30) fail('fentonResponseCoherenceError', 'deltaZ:' + field);
+                if (!Number.isFinite(dNum) || Math.abs(dNum) > TECHNICAL_DELTA_Z_OVERFLOW_GUARD) fail('fentonResponseCoherenceError', 'deltaZ:' + field);
             }
         } else if (metricObj.status === 'aboveRange' || metricObj.status === 'belowRange' || metricObj.status === 'unavailable') {
+            if (metricObj.z !== null || metricObj.percentile !== null || metricObj.deltaZ !== null) {
+                fail('fentonResponseCoherenceError', 'markerWithNumeric:' + field);
+            }
             if (metricObj.marker && !ALLOWED_MARKERS.has(metricObj.marker)) fail('fentonResponseCoherenceError', 'marker:' + field);
         }
     }
 
-    function assertResponseCoherence({ parsed, expectedLayout, expectedMode, expectedSex = null, expectedRows }) {
+    function assertResponseCoherence({ parsed, expectedLayout, expectedMode, expectedSex = null, expectedBirthGaDays = null, expectedRows }) {
         if (!parsed || !Array.isArray(parsed.rows)) fail('fentonResponseCoherenceError', 'missingRows');
         if (parsed.layout !== expectedLayout) fail('fentonResponseCoherenceError', 'layout');
-        if (parsed.dataType !== null && parsed.dataType !== undefined && parsed.dataType !== '') {
-            let normType;
-            try { normType = normalizeMode(parsed.dataType); } catch (_) { fail('fentonResponseCoherenceError', 'dataType'); }
-            if (normType !== expectedMode) fail('fentonResponseCoherenceError', `mode:${normType}!=${expectedMode}`);
+        if (parsed.dataType === null || parsed.dataType === undefined || String(parsed.dataType).trim() === '') {
+            fail('fentonResponseMetadataMissing', 'dataType');
         }
+        let normType;
+        try { normType = normalizeMode(parsed.dataType); } catch (_) { fail('fentonResponseCoherenceError', 'dataType'); }
+        if (normType !== expectedMode) fail('fentonResponseCoherenceError', `mode:${normType}!=${expectedMode}`);
         if (parsed.rows.length !== expectedRows.length) {
             fail('fentonResponseCoherenceError', `cardinality:${parsed.rows.length}!=${expectedRows.length}`);
         }
         if (expectedLayout === 'single') {
-            if (parsed.sex && expectedSex && String(parsed.sex).trim().toUpperCase() !== expectedSex) {
-                fail('fentonResponseCoherenceError', `sex:${parsed.sex}!=${expectedSex}`);
+            if (parsed.sex === null || parsed.sex === undefined || String(parsed.sex).trim() === '') {
+                fail('fentonResponseMetadataMissing', 'sex');
+            }
+            const actualSex = String(parsed.sex).trim().toUpperCase();
+            if (actualSex !== 'M' && actualSex !== 'F') {
+                fail('fentonResponseCoherenceError', `sex:${parsed.sex}`);
+            }
+            if (expectedSex && actualSex !== expectedSex) {
+                fail('fentonResponseCoherenceError', `sex:${actualSex}!=${expectedSex}`);
+            }
+            if (expectedBirthGaDays !== null && expectedBirthGaDays !== undefined && parsed.gaAtBirth !== null && parsed.gaAtBirth !== undefined && String(parsed.gaAtBirth).trim() !== '') {
+                const rawBirth = String(parsed.gaAtBirth).trim();
+                const cleanBirth = rawBirth.endsWith('?') ? rawBirth.slice(0, -1).trim() : rawBirth;
+                const birthDays = parseGaToDays(cleanBirth);
+                if (birthDays === null || birthDays !== expectedBirthGaDays) {
+                    fail('fentonResponseCoherenceError', `gaAtBirth:${parsed.gaAtBirth}!=${expectedBirthGaDays}`);
+                }
             }
             const pairs = [];
             for (let i = 0; i < expectedRows.length; i++) {
@@ -497,6 +559,10 @@
         LANGUAGES,
         SPECIAL_MARKERS,
         MEASURE_BOUNDS,
+        TECHNICAL_Z_OVERFLOW_GUARD,
+        TECHNICAL_DELTA_Z_OVERFLOW_GUARD,
+        WEIGHT_ECHO_TOLERANCE_G,
+        LENGTH_HEAD_ECHO_TOLERANCE_CM,
         normalizeMode,
         formatGaWeeksDays,
         parseGaToDays,

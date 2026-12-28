@@ -44,6 +44,18 @@
         return host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
     }
 
+    // Client-side Preview UI presentation check ONLY (NEVER an authorization boundary;
+    // server enforces Vercel SSO + VERCEL_ENV === 'preview' + time-limited FENTON_PREVIEW_TOKEN).
+    function isAuthorizedPreviewHost() {
+        if (typeof window === 'undefined') return false;
+        const host = String(window.location?.hostname || '').toLowerCase();
+        return /^zscore-niger-[a-z0-9-]+-mohameds-projects-0af41c6a\.vercel\.app$/.test(host);
+    }
+
+    function isNonEmptyId(value) {
+        return typeof value === 'string' && value.trim().length > 0 && value.length <= 200;
+    }
+
     function isOnline(navigatorObj) {
         const nav = navigatorObj || (typeof navigator !== 'undefined' ? navigator : null);
         return !nav || nav.onLine !== false;
@@ -121,21 +133,60 @@
         if (metric === null || metric === undefined) return true;
         if (typeof metric !== 'object' || Array.isArray(metric)) return false;
         if (!['ok', 'missing', 'aboveRange', 'belowRange', 'unavailable'].includes(metric.status)) return false;
+        const zGuard = FentonWire.TECHNICAL_Z_OVERFLOW_GUARD || 500;
+        const dzGuard = FentonWire.TECHNICAL_DELTA_Z_OVERFLOW_GUARD || 1000;
         if (metric.status === 'ok') {
+            if (metric.value === null || metric.value === undefined || metric.value === '') return false;
+            const valNum = Number(metric.value);
+            if (!Number.isFinite(valNum) || !(valNum > 0)) return false;
             const z = Number(metric.z);
-            if (metric.z === null || metric.z === undefined || metric.z === '' || !Number.isFinite(z) || Math.abs(z) > 25) return false;
+            if (metric.z === null || metric.z === undefined || metric.z === '' || !Number.isFinite(z) || Math.abs(z) > zGuard) return false;
             if (metric.percentile !== null && metric.percentile !== undefined && metric.percentile !== '') {
                 const p = Number(metric.percentile);
                 if (!Number.isFinite(p) || p < 0 || p > 100) return false;
             }
             if (metric.deltaZ !== null && metric.deltaZ !== undefined && metric.deltaZ !== '') {
                 const d = Number(metric.deltaZ);
-                if (!Number.isFinite(d) || Math.abs(d) > 30) return false;
+                if (!Number.isFinite(d) || Math.abs(d) > dzGuard) return false;
             }
-        } else if (metric.marker !== null && metric.marker !== undefined && !['~', '↑', '↓'].includes(metric.marker)) {
-            return false;
+            if (metric.marker !== null && metric.marker !== undefined) return false;
+            return true;
+        }
+        if (metric.z !== null && metric.z !== undefined) return false;
+        if (metric.percentile !== null && metric.percentile !== undefined) return false;
+        if (metric.deltaZ !== null && metric.deltaZ !== undefined) return false;
+        if (metric.status === 'missing') {
+            if (metric.value !== null && metric.value !== undefined) return false;
+            if (metric.marker !== null && metric.marker !== undefined) return false;
+            return true;
+        }
+        if (metric.value !== null && metric.value !== undefined && metric.value !== '') {
+            const valNum = Number(metric.value);
+            if (!Number.isFinite(valNum) || !(valNum > 0)) return false;
+        }
+        if (metric.marker !== null && metric.marker !== undefined) {
+            if (!['~', '↑', '↓'].includes(metric.marker)) return false;
+            if (metric.status === 'aboveRange' && metric.marker !== '↑') return false;
+            if (metric.status === 'belowRange' && metric.marker !== '↓') return false;
         }
         return true;
+    }
+
+    function checkLegacyMirrorCoherence(metric, legacy) {
+        if (legacy === undefined || legacy === null) return true;
+        if (typeof legacy !== 'object' || Array.isArray(legacy)) return false;
+        if (!metric || metric.status === 'missing') {
+            return legacy.status === 'missing' && legacy.zscore === null && legacy.zscoreRaw === null;
+        }
+        if (metric.status === 'ok') {
+            const raw = Number(metric.z);
+            const rounded = Math.round(raw * 100) / 100;
+            return legacy.status === 'ok'
+                && legacy.zText === metric.z
+                && typeof legacy.zscoreRaw === 'number' && Math.abs(legacy.zscoreRaw - raw) < 1e-9
+                && typeof legacy.zscore === 'number' && Math.abs(legacy.zscore - rounded) < 1e-9;
+        }
+        return legacy.status === metric.status && legacy.zscore === null && legacy.zscoreRaw === null;
     }
 
     function visitIdentity(v) {
@@ -268,6 +319,7 @@
             if (typeof enabledOverride === 'boolean') return enabledOverride;
             if (PUBLIC_ENABLED === true) return true;
             if (globalThis.__ZSCORE_FENTON_TEST_ENABLED__ === true && isLoopbackOrNode()) return true;
+            if (globalThis.__ZSCORE_FENTON_PREVIEW_UI_ENABLED__ === true && isAuthorizedPreviewHost()) return true;
             return false;
         }
 
@@ -354,7 +406,7 @@
                 id: 'result_' + uuid(),
                 childId: child.id,
                 visitId: child.visitId || child.id,
-                observationId: fentonRec.observationId || child.observationId || child.id,
+                observationId: fentonRec.observationId || child.observationId || child.visitId || child.id,
                 calculatedAt: new Date().toISOString(),
                 schemaVersion: 4,
                 percentileVersion: 1,
@@ -368,6 +420,9 @@
                 language: fentonRec.language || 'fr',
                 status: fentonRec.status || 'complete',
                 errorCode: fentonRec.errorCode || null,
+                sex: child.gender,
+                caseId: typeof child.caseId === 'string' ? child.caseId : '',
+                birthGestationalDays: Number.isSafeInteger(child.birthGestationalDays) ? child.birthGestationalDays : computeGaDays(child),
                 gaWeeksRaw: fentonRec.gaWeeksRaw || FentonWire.formatGaWeeksDays(computeGaDays(child)),
                 gaDays: fentonRec.gaDays ?? computeGaDays(child),
                 gaOutOfRange: Boolean(fentonRec.gaOutOfRange),
@@ -384,7 +439,8 @@
                 profileContext: fentonRec.profileContext || {
                     version: 1,
                     profile: child.growthProfile,
-                    gaDays: computeGaDays(child)
+                    gaDays: computeGaDays(child),
+                    sex: child.gender
                 },
                 nutrition: null,
                 bmi: null,
@@ -394,14 +450,22 @@
 
         /**
          * Validate stored Fenton child / result / pair for HistoryManager & EncryptedBackup.
+         * Never invents missing identifiers. Explicit legacy R0.186-R0.189 compatibility applies
+         * ONLY when optional newly added fields (`result.sex`, `result.caseId`) are `undefined`.
          */
         static checkChild(child) {
             if (!child || typeof child !== 'object') fail('importInvalid');
+            if (!isNonEmptyId(child.id)) fail('importInvalid');
+            if (!isNonEmptyId(child.visitId)) fail('importInvalid');
+            if (child.observationId !== undefined && !isNonEmptyId(child.observationId)) fail('importInvalid');
             if (!isFentonProfile(child.growthProfile)) fail('importInvalid');
             if (!['M', 'F'].includes(child.gender)) fail('importInvalid');
             if (Object.hasOwn(child, 'weightUnit') || Object.hasOwn(child, 'heightUnit')) fail('importInvalid');
             const ga = computeGaDays(child);
             if (!Number.isSafeInteger(ga) || ga < 154 || ga > 350) fail('importInvalid');
+            if (child.birthGestationalDays !== undefined && child.birthGestationalDays !== null) {
+                if (!Number.isSafeInteger(child.birthGestationalDays) || child.birthGestationalDays < 154 || child.birthGestationalDays > 350) fail('importInvalid');
+            }
             const checkBound = (val, min, max) => {
                 if (val === null || val === undefined || val === '') return false;
                 if (typeof val !== 'number' || !Number.isFinite(val) || val < min || val > max) fail('importInvalid');
@@ -417,16 +481,37 @@
         static checkResult(result) {
             if (!result || typeof result !== 'object') fail('importInvalid');
             if (result.schemaVersion !== 4) fail('importVersion');
+            if (!isNonEmptyId(result.id) || !isNonEmptyId(result.childId) || !isNonEmptyId(result.visitId) || !isNonEmptyId(result.observationId)) {
+                fail('importInvalid');
+            }
             if (result.referenceFamily !== 'FENTON2025' || result.source !== 'fenton-official-api' || result.recalculateLocally !== false || result.nutrition !== null) {
                 fail('importInvalid');
             }
             if (!['growth', 'birthsize'].includes(result.fentonMode)) fail('importInvalid');
             if (!['complete', 'out_of_range', 'offline', 'uncertain', 'failed'].includes(result.status)) fail('importInvalid');
+            if (result.sex !== undefined && !['M', 'F'].includes(result.sex)) fail('importInvalid');
             if (!Number.isSafeInteger(result.gaDays) || result.gaDays < 154 || result.gaDays > 350) fail('importInvalid');
-            if (!result.indicators || typeof result.indicators !== 'object') fail('importInvalid');
+            if (!result.indicators || typeof result.indicators !== 'object' || Array.isArray(result.indicators)) fail('importInvalid');
             for (const k of ['wfa', 'hcfa', 'lhfa']) {
                 if (!validateStoredIndicator(result.indicators[k])) fail('importInvalid');
             }
+            if (result.status === 'complete') {
+                if (result.gaOutOfRange === true) fail('importInvalid');
+                const anyResolved = ['wfa', 'hcfa', 'lhfa'].some(k => {
+                    const m = result.indicators[k];
+                    return m && ['ok', 'aboveRange', 'belowRange'].includes(m.status);
+                });
+                if (!anyResolved) fail('importInvalid');
+            } else {
+                for (const k of ['wfa', 'hcfa', 'lhfa']) {
+                    const m = result.indicators[k];
+                    if (m && (m.status === 'ok' || (m.z !== null && m.z !== undefined))) fail('importInvalid');
+                }
+                if (result.status === 'out_of_range' && result.gaOutOfRange === false) fail('importInvalid');
+            }
+            if (!checkLegacyMirrorCoherence(result.indicators.wfa, result.weightForAge)) fail('importInvalid');
+            if (!checkLegacyMirrorCoherence(result.indicators.hcfa, result.headCircumferenceForAge)) fail('importInvalid');
+            if (!checkLegacyMirrorCoherence(result.indicators.lhfa, result.heightForAge)) fail('importInvalid');
             return true;
         }
 
@@ -435,20 +520,58 @@
             if (!result) return true;
             this.checkResult(result);
             if (result.fentonMode !== modeFromProfile(child.growthProfile)) fail('importInvalid');
-            if (result.childId && child.id && result.childId !== child.id) fail('importInvalid');
-            if (result.visitId && child.visitId && result.visitId !== child.visitId) fail('importInvalid');
-            if (result.observationId && child.observationId && result.observationId !== child.observationId) fail('importInvalid');
+            if (result.childId !== child.id) fail('importInvalid');
+            if (result.visitId !== child.visitId) fail('importInvalid');
+            const expectedObsId = child.observationId || child.visitId;
+            if (!isNonEmptyId(expectedObsId) || result.observationId !== expectedObsId) fail('importInvalid');
+            // Explicit R0.186-R0.189 legacy compatibility ONLY when result.sex is undefined (never null/invalid)
+            if (result.sex !== undefined && result.sex !== child.gender) fail('importInvalid');
+            if (result.caseId !== undefined && result.caseId !== '' && child.caseId && result.caseId !== child.caseId) fail('importInvalid');
             const gaDays = computeGaDays(child);
             if (result.gaDays !== gaDays) fail('importInvalid');
-            if (result.status === 'complete' && result.indicators) {
-                const checkEcho = (val, metric) => {
-                    if (val === null || val === undefined || metric?.value === null || metric?.value === undefined || metric?.value === '') return;
-                    const actual = Number(metric.value);
-                    if (!Number.isFinite(actual) || Math.abs(actual - Number(val)) > 0.05) fail('importInvalid');
-                };
-                checkEcho(child.weight, result.indicators.wfa);
-                checkEcho(child.headCircumference, result.indicators.hcfa);
-                checkEcho(child.height, result.indicators.lhfa);
+            if (result.profileContext) {
+                if (result.profileContext.profile !== child.growthProfile) fail('importInvalid');
+                if (result.profileContext.gaDays !== gaDays) fail('importInvalid');
+                if (result.profileContext.sex !== undefined && result.profileContext.sex !== child.gender) fail('importInvalid');
+            }
+            if (result.status === 'complete') {
+                const pairs = [
+                    [child.weight, result.indicators.wfa, FentonWire.WEIGHT_ECHO_TOLERANCE_G || 0.51],
+                    [child.headCircumference, result.indicators.hcfa, FentonWire.LENGTH_HEAD_ECHO_TOLERANCE_CM || 0.051],
+                    [child.height, result.indicators.lhfa, FentonWire.LENGTH_HEAD_ECHO_TOLERANCE_CM || 0.051]
+                ];
+                for (const [val, metric, tol] of pairs) {
+                    const hasVal = val !== null && val !== undefined && val !== '';
+                    if (hasVal) {
+                        if (!metric || metric.status === 'missing') fail('importInvalid');
+                        if (metric.value === null || metric.value === undefined || metric.value === '') fail('importInvalid');
+                        const actual = Number(metric.value);
+                        if (!Number.isFinite(actual) || Math.abs(actual - Number(val)) > tol) fail('importInvalid');
+                    } else if (metric && (metric.status !== 'missing' || metric.value !== null || metric.z !== null)) {
+                        fail('importInvalid');
+                    }
+                }
+            } else {
+                for (const legacy of [result.weightForAge, result.headCircumferenceForAge, result.heightForAge]) {
+                    if (legacy && (legacy.status === 'ok' || legacy.zscore !== null)) fail('importInvalid');
+                }
+            }
+            if (result.series !== null && result.series !== undefined) {
+                if (!Array.isArray(result.series) || !result.series.length) fail('importInvalid');
+                let matchedTarget = false;
+                for (const row of result.series) {
+                    if (!row || typeof row !== 'object') fail('importInvalid');
+                    if (row.sex !== null && row.sex !== undefined && row.sex !== child.gender) fail('importInvalid');
+                    if (row.gaDays !== null && (!Number.isSafeInteger(row.gaDays) || row.gaDays < 154 || row.gaDays > 350)) fail('importInvalid');
+                    if (!validateStoredIndicator(row.weight) || !validateStoredIndicator(row.head) || !validateStoredIndicator(row.length)) fail('importInvalid');
+                    if (row.gaDays === gaDays
+                        && (row.weight?.z ?? null) === (result.indicators.wfa?.z ?? null)
+                        && (row.head?.z ?? null) === (result.indicators.hcfa?.z ?? null)
+                        && (row.length?.z ?? null) === (result.indicators.lhfa?.z ?? null)) {
+                        matchedTarget = true;
+                    }
+                }
+                if (result.status === 'complete' && !matchedTarget) fail('importInvalid');
             }
             return true;
         }
@@ -495,13 +618,14 @@
                 headCm: toHeadCm(visit.headCircumference),
                 lengthCm: toLengthCm(visit.height, visit.heightUnit || 'cm')
             };
+            const birthGa = Number.isSafeInteger(visit.birthGestationalDays) ? visit.birthGestationalDays : gaDays;
             const payload = {
                 action: 'calculate',
                 kind: 'single',
                 mode,
                 language,
                 sex: visit.gender,
-                birthGestationalDays: Number.isSafeInteger(visit.birthGestationalDays) ? visit.birthGestationalDays : gaDays,
+                birthGestationalDays: birthGa,
                 observations: [{
                     observationId: expectedRow.opaqueId,
                     ageDays: expectedRow.ageDays,
@@ -533,6 +657,7 @@
                 expectedLayout: 'single',
                 expectedMode: mode,
                 expectedSex: visit.gender,
+                expectedBirthGaDays: birthGa,
                 expectedRows: [expectedRow]
             });
             return buildResultRecord(visit, data.parsed.rows[0], { mode, appVersion, language });
@@ -571,6 +696,11 @@
             const firstVisit = ordered[0].visit;
             const mode = modeFromProfile(firstVisit.growthProfile || 'fenton-growth');
             const sex = firstVisit.gender;
+            const caseIds = new Set(ordered.map(item => String(item.visit.caseId || '').trim()).filter(Boolean));
+            if (caseIds.size > 1) fail('fentonSeriesMismatch', 'caseId');
+            if (caseIds.size === 1 && ordered.some(item => !String(item.visit.caseId || '').trim())) {
+                fail('fentonSeriesMismatch', 'caseIdMissing');
+            }
             for (const item of ordered) {
                 if (item.visit.gender !== sex) fail('fentonSexInvalid', 'longitudinalMismatch');
                 if (modeFromProfile(item.visit.growthProfile || 'fenton-growth') !== mode) fail('fentonModeInvalid', 'longitudinalMismatch');
@@ -587,6 +717,14 @@
                 }
                 if (matches.length > 1) fail('fentonTargetVisitAmbiguous', requestedTarget);
                 if (matches.length === 1) targetOrderedIdx = matches[0];
+            }
+            const seenVisitIds = new Set();
+            for (const item of ordered) {
+                const vid = visitIdentity(item.visit);
+                if (vid) {
+                    if (seenVisitIds.has(vid)) fail('fentonTargetVisitAmbiguous', vid);
+                    seenVisitIds.add(vid);
+                }
             }
             if (targetOrderedIdx < 0) targetOrderedIdx = ordered.length - 1;
             const targetVisit = ordered[targetOrderedIdx].visit;
@@ -639,6 +777,7 @@
                 expectedLayout: 'single',
                 expectedMode: mode,
                 expectedSex: sex,
+                expectedBirthGaDays: birthGa,
                 expectedRows
             });
             const targetRow = data.parsed.rows[targetOrderedIdx];
@@ -1027,10 +1166,11 @@
          */
         static backupSerialize(record) {
             if (!record || record.referenceFamily !== 'FENTON2025') fail('fentonBackupInvalid');
+            if (!isNonEmptyId(record.observationId) || !isNonEmptyId(record.visitId)) fail('fentonBackupInvalid');
             return JSON.parse(JSON.stringify({
                 schema: 'zscore-fenton-record-v1',
-                observationId: record.observationId || null,
-                visitId: record.visitId || null,
+                observationId: record.observationId,
+                visitId: record.visitId,
                 referenceFamily: 'FENTON2025',
                 referenceVersion: record.referenceVersion || 'Fenton 2025',
                 fentonMode: record.fentonMode,
@@ -1038,6 +1178,7 @@
                 appVersion: record.appVersion || null,
                 source: 'fenton-official-api',
                 status: record.status,
+                sex: record.sex || undefined,
                 gaWeeksRaw: record.gaWeeksRaw || null,
                 gaDays: record.gaDays ?? null,
                 indicators: record.indicators,
@@ -1050,17 +1191,32 @@
             if (!raw || raw.schema !== 'zscore-fenton-record-v1' || raw.referenceFamily !== 'FENTON2025' || raw.source !== 'fenton-official-api' || raw.recalculateLocally !== false || raw.nutrition !== null) {
                 fail('fentonBackupInvalid');
             }
+            if (!isNonEmptyId(raw.observationId) || !isNonEmptyId(raw.visitId)) fail('fentonBackupInvalid');
             if (!['growth', 'birthsize'].includes(raw.fentonMode)) fail('fentonBackupInvalid');
             if (!['complete', 'out_of_range', 'offline', 'uncertain', 'failed'].includes(raw.status)) fail('fentonBackupInvalid');
+            if (raw.sex !== undefined && !['M', 'F'].includes(raw.sex)) fail('fentonBackupInvalid');
             if (!Number.isSafeInteger(raw.gaDays) || raw.gaDays < 154 || raw.gaDays > 350) fail('fentonBackupInvalid');
             if (!raw.indicators || typeof raw.indicators !== 'object' || Array.isArray(raw.indicators)) fail('fentonBackupInvalid');
             for (const k of ['wfa', 'hcfa', 'lhfa']) {
                 if (!validateStoredIndicator(raw.indicators[k])) fail('fentonBackupInvalid');
             }
+            if (raw.status === 'complete') {
+                const anyResolved = ['wfa', 'hcfa', 'lhfa'].some(k => {
+                    const m = raw.indicators[k];
+                    return m && ['ok', 'aboveRange', 'belowRange'].includes(m.status);
+                });
+                if (!anyResolved) fail('fentonBackupInvalid');
+            } else {
+                for (const k of ['wfa', 'hcfa', 'lhfa']) {
+                    const m = raw.indicators[k];
+                    if (m && (m.status === 'ok' || (m.z !== null && m.z !== undefined))) fail('fentonBackupInvalid');
+                }
+            }
             return true;
         }
         static assertResponseCoherence(args) { return assertResponseCoherence(args); }
         static makeOpaqueId(index) { return makeOpaqueId(index); }
+        static isAuthorizedPreviewHost() { return isAuthorizedPreviewHost(); }
     }
 
     return FentonClient;

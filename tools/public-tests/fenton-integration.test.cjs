@@ -23,7 +23,9 @@ const {
     isValidPdfBuffer,
     isValidJpegBuffer,
     resolveClientIp,
-    resolveRedisPrefix
+    resolveRedisPrefix,
+    UPSTASH_SET_COOLDOWN_LUA,
+    MAX_LOCAL_IP_CACHE
 } = require('../../api/fenton-gateway.js');
 
 // Minimal structurally valid PDF and baseline JPEG (1x1) for gateway binary validation tests
@@ -177,7 +179,7 @@ test('3. FentonClient unit conversions, GA conflict detection, and backup tamper
         observationId: 'OBS_B1', visitId: 'VIS_B1', referenceFamily: 'FENTON2025',
         referenceVersion: 'Fenton 2025', fentonMode: 'growth', apiVersion: '2.1.3.0',
         source: 'fenton-official-api', status: 'complete', gaWeeksRaw: '30.4286', gaDays: 213,
-        indicators: { wfa: { status: 'ok', z: '-0.415', percentile: '34' }, hcfa: null, lhfa: null },
+        indicators: { wfa: { status: 'ok', value: '1350', z: '-0.415', percentile: '34' }, hcfa: null, lhfa: null },
         nutrition: null, recalculateLocally: false
     };
     const serialized = FentonClient.backupSerialize(rec);
@@ -379,7 +381,7 @@ test('6. Cross-instance serverless distributed quota, concurrency cap, circuit b
     assert.equal(rCdB.statusCode, 429);
     assert.equal(rCdB.json().error, 'upstreamCooldown');
 
-    // C. Upstash REST store contract (single EVAL acquire + idempotent ZREM release + SET cooldown) & fail-closed 503
+    // C. Upstash REST store contract (single 6-key EVAL acquire + idempotent ZREM release + monotonic EVAL cooldown) & fail-closed 503
     const upstashCalls = [];
     const upstashStore = createUpstashRestStore({
         url: 'https://redis.example.test',
@@ -387,7 +389,8 @@ test('6. Cross-instance serverless distributed quota, concurrency cap, circuit b
         fetchImpl: async (_url, init) => {
             const cmd = JSON.parse(init.body);
             upstashCalls.push(cmd[0]);
-            if (cmd[0] === 'EVAL' && cmd[2] === '5') return { ok: true, status: 200, json: async () => ({ result: ['ALLOW', 'ok', 0] }) };
+            if (cmd[0] === 'EVAL' && cmd[2] === '6') return { ok: true, status: 200, json: async () => ({ result: ['ALLOW', 'ok', 0] }) };
+            if (cmd[0] === 'EVAL' && cmd[2] === '1') return { ok: true, status: 200, json: async () => ({ result: [1, 60000] }) };
             return { ok: true, status: 200, json: async () => ({ result: 1 }) };
         }
     });
@@ -395,8 +398,9 @@ test('6. Cross-instance serverless distributed quota, concurrency cap, circuit b
     assert.equal(acq.allowed, true);
     assert.ok(typeof acq.leaseId === 'string' && acq.leaseId.length >= 16);
     await upstashStore.release(acq.leaseId);
-    await upstashStore.setCooldown(Date.now(), 60000);
-    assert.deepEqual(upstashCalls, ['EVAL', 'ZREM', 'SET']);
+    const cdRes = await upstashStore.setCooldown(Date.now(), 60000);
+    assert.equal(cdRes.ok, true);
+    assert.deepEqual(upstashCalls, ['EVAL', 'ZREM', 'EVAL']);
 
     const brokenStoreHandler = createFentonGatewayHandler({
         env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: SECRET_TEST_KEY, VERCEL_ENV: 'production' },
@@ -509,7 +513,7 @@ test('9. PDFManager (individual/compact/detailed), CSVManager mixed import/expor
 
     const v2 = FentonClient.normalizeChild({
         caseId: '=CMD_INJECT', name: 'Synth B', growthProfile: 'fenton-growth',
-        gender: 'F', gestationalAgeWeeks: 32, gestationalAgeDays: 3,
+        gender: 'F', birthGestationalDays: 213, gestationalAgeWeeks: 32, gestationalAgeDays: 3,
         weight: '1750', weightUnit: 'g', height: '41.5', heightUnit: 'cm', headCircumference: '29',
         measurementDate: '2026-12-15'
     });
@@ -585,7 +589,9 @@ test('11. FR / EN / AR translations contain symmetric Fenton 2025 keys and FR/EN
         'fentonResponseCoherenceError', 'fentonResponseInvalid', 'fentonChartFormatMismatch',
         'dailyQuotaExceeded', 'upstreamResponseTooLarge',
         'invalidKind', 'invalidMode', 'invalidFormat', 'duplicateObservationId',
-        'fentonTargetVisitNotFound', 'fentonTargetVisitAmbiguous'
+        'fentonTargetVisitNotFound', 'fentonTargetVisitAmbiguous',
+        'fentonResponseMetadataMissing', 'fentonSeriesMismatch',
+        'redisBudgetExceeded', 'previewTokenExpired'
     ];
     for (const k of requiredKeys) {
         assert.ok(tr.fr[k] && tr.en[k] && tr.ar[k], `Missing trilingual key: ${k}`);
@@ -629,9 +635,9 @@ test('12. [F01] parseOfficialCsv rejects duplicate/missing/unknown headers, trun
     assert.throws(() => FentonWire.parseOfficialCsv(
         F11_SINGLE_GROWTH_CSV.replace(',34,', ',140,')
     ), /fentonResponseInvalid/);
-    // Out-of-bounds Z (>25)
+    // Technical overflow Z-score (>500 SD non-clinical representation guard)
     assert.throws(() => FentonWire.parseOfficialCsv(
-        F11_SINGLE_GROWTH_CSV.replace('-0.415', '99.9')
+        F11_SINGLE_GROWTH_CSV.replace('-0.415', '999.9')
     ), /fentonResponseInvalid/);
     // Malformed GA
     assert.throws(() => FentonWire.parseOfficialCsv(
@@ -858,11 +864,22 @@ test('16. [F05] Progressive bounded streaming rejects oversized chunks, structur
     // Candidate collaborative Fenton opt-in projection validates provenance & zero clinical inference
     const core = { decimal: v => Number(v), measurements: x => ({ weight: Number(x.weight), height: Number(x.height) }) };
     const fChild = { growthProfile: 'fenton-growth', ageMode: 'pma', postmenstrualDays: 213, measurementDate: '2026-12-20', gender: 'F', weight: 1350, height: 39, headCircumference: 27, position: 'L', oedema: '' };
-    const fRes = { referenceFamily: 'FENTON2025', referenceVersion: 'Fenton 2025', fentonMode: 'growth', apiVersion: '2.1.3.0', source: 'fenton-official-api', status: 'complete', recalculateLocally: false, nutrition: null, indicators: { wfa: { status: 'ok', z: '-0.415' } } };
+    const fRes = {
+        referenceFamily: 'FENTON2025', referenceVersion: 'Fenton 2025', fentonMode: 'growth',
+        apiVersion: '2.1.3.0', source: 'fenton-official-api', status: 'complete', gaDays: 213,
+        recalculateLocally: false, nutrition: null,
+        indicators: {
+            wfa: { status: 'ok', value: '1350', z: '-0.415', percentile: '34' },
+            hcfa: { status: 'ok', value: '27.00', z: '-0.467', percentile: '32' },
+            lhfa: { status: 'ok', value: '39.00', z: '-0.170', percentile: '43' }
+        }
+    };
     const projected = projectSharedFentonObservation(fChild, fRes, core);
     assert.equal(projected.observation.growthProfile, 'fenton-growth');
     assert.equal(projected.provenance.recalculateLocally, false);
     assert.equal(projected.provenance.nutrition, null);
+    assert.equal(projected.provenance.verification, 'client_unverified');
+    assert.equal(projected.provenance.attestedByServer, false);
     assert.throws(() => projectSharedFentonObservation(fChild, { ...fRes, recalculateLocally: true }, core), /invalid_fenton_result/);
 });
 
@@ -1064,4 +1081,334 @@ test('20. [C04] Shared Preview/Prod Redis coordination, Redis outage backoff (0 
     assert.equal(rFlood3.statusCode, 429);
     assert.equal(rFlood3.json().error, 'rateLimited');
     assert.equal(acqOk, 2, '3rd request blocked by warm-instance pre-filter with 0 Redis calls');
+});
+
+test('21. [R0.190 C01] Mandatory metadata enforcement (Data type & Sex), GA at Birth vs observation PMA, normalized rounding tolerance, and non-clinical overflow guard', async () => {
+    // Exact R0.189 supervision reproduction: single CSV without Data type and Sex MUST be rejected
+    const strippedSingleCsv =
+        'GA_weeks,Weight_g,W_Z,W_changeZ,W_%,Head_cm,H_Z,H_changeZ,H_%,Length_cm,L_Z,L_changeZ,L_%\r\n' +
+        '30.4286,1350,-0.415,0.000,34,27.00,-0.467,0.000,32,39.00,-0.170,0.000,43\r\n';
+    assert.throws(() => FentonWire.parseOfficialCsv(strippedSingleCsv), err => err.code === 'fentonResponseMetadataMissing');
+
+    // Missing Sex only on single CSV -> rejected
+    const missingSexCsv = F11_SINGLE_GROWTH_CSV.replace('Sex: F\r\n', '');
+    assert.throws(() => FentonWire.parseOfficialCsv(missingSexCsv), err => err.code === 'fentonResponseMetadataMissing');
+
+    // Missing Data type on bulk CSV -> rejected
+    const missingTypeBulk = F11_BULK_GROWTH_CSV.replace('Data type: Growth\r\n', '');
+    assert.throws(() => FentonWire.parseOfficialCsv(missingTypeBulk), err => err.code === 'fentonResponseMetadataMissing');
+
+    // Malformed preamble line, duplicate metadata key, and control chars -> rejected
+    assert.throws(() => FentonWire.parseOfficialCsv('GARBAGE_PREAMBLE\r\n' + F11_SINGLE_GROWTH_CSV), /fentonResponseInvalid/);
+    assert.throws(() => FentonWire.parseOfficialCsv('Sex: F\r\n' + F11_SINGLE_GROWTH_CSV), /fentonResponseInvalid/);
+    assert.throws(() => FentonWire.parseOfficialCsv(F11_SINGLE_GROWTH_CSV.replace('French', 'French\x00')), /fentonResponseInvalid/);
+
+    // Gateway also rejects stripped single CSV server-side (502 upstreamInvalidResponse)
+    const hStripped = createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_C01_R190' },
+        fetchImpl: async () => ({ ok: true, status: 200, text: async () => strippedSingleCsv })
+    });
+    const rStripped = mockRes();
+    await hStripped({ method: 'POST', headers: {}, body: VALID_BODY }, rStripped);
+    assert.equal(rStripped.statusCode, 502);
+    assert.equal(rStripped.json().error, 'upstreamInvalidResponse');
+
+    // Direct assertResponseCoherence guard (even if parsed object bypassed parseOfficialCsv)
+    const parsedGood = FentonWire.parseOfficialCsv(F11_SINGLE_GROWTH_CSV);
+    assert.throws(() => FentonWire.assertResponseCoherence({
+        parsed: { ...parsedGood, dataType: null },
+        expectedLayout: 'single', expectedMode: 'growth', expectedSex: 'F',
+        expectedRows: [{ opaqueId: 'F0001', ageDays: 213, weightG: '1350', headCm: '27', lengthCm: '39' }]
+    }), err => err.code === 'fentonResponseMetadataMissing');
+    assert.throws(() => FentonWire.assertResponseCoherence({
+        parsed: { ...parsedGood, sex: null },
+        expectedLayout: 'single', expectedMode: 'growth', expectedSex: 'F',
+        expectedRows: [{ opaqueId: 'F0001', ageDays: 213, weightG: '1350', headCm: '27', lengthCm: '39' }]
+    }), err => err.code === 'fentonResponseMetadataMissing');
+
+    // GA at Birth checked independently from observation PMA (longitudinal valid; wrong GA at Birth rejected)
+    const longBirthDiffCsv =
+        'GA at Birth: 26.2857\r\nSex: M\r\nLanguage: English\r\nData type: Growth\r\n' +
+        'GA_weeks,Weight_g,W_Z,W_changeZ,W_%,Head_cm,H_Z,H_changeZ,H_%,Length_cm,L_Z,L_changeZ,L_%\r\n' +
+        '27.0000,850,-1.082,0.000,14,24.00,-0.467,0.000,32,34.50,-0.261,0.000,40\r\n' +
+        '28.0000,980,-1.003,0.079,16,,~,,,,~,,\r\n';
+    const parsedLong = FentonWire.parseOfficialCsv(longBirthDiffCsv);
+    assert.equal(parsedLong.gaAtBirthDays, 184);
+    assert.doesNotThrow(() => FentonWire.assertResponseCoherence({
+        parsed: parsedLong, expectedLayout: 'single', expectedMode: 'growth', expectedSex: 'M', expectedBirthGaDays: 184,
+        expectedRows: [
+            { opaqueId: 'F0001', ageDays: 189, weightG: '850', headCm: '24', lengthCm: '34.5' },
+            { opaqueId: 'F0002', ageDays: 196, weightG: '980', headCm: '', lengthCm: '' }
+        ]
+    }));
+    assert.throws(() => FentonWire.assertResponseCoherence({
+        parsed: parsedLong, expectedLayout: 'single', expectedMode: 'growth', expectedSex: 'M', expectedBirthGaDays: 200,
+        expectedRows: [
+            { opaqueId: 'F0001', ageDays: 189, weightG: '850', headCm: '24', lengthCm: '34.5' },
+            { opaqueId: 'F0002', ageDays: 196, weightG: '980', headCm: '', lengthCm: '' }
+        ]
+    }), err => err.code === 'fentonResponseCoherenceError');
+
+    // Non-clinical overflow guard: legitimate extreme Z (e.g. 28.450 for 15000g at 22 6/7) PASSES; overflow (999.9) FAILS
+    const extremeValidCsv = F11_SINGLE_GROWTH_CSV.replace('1350,-0.415,0.000,34', '15000,28.450,0.000,100');
+    const parsedExtreme = FentonWire.parseOfficialCsv(extremeValidCsv);
+    assert.equal(parsedExtreme.rows[0].weight.z, '28.450');
+
+    // Normalized unit rounding tolerance: 1350.4 g echoed as integer 1350 g PASSES; 1355 g FAILS
+    assert.doesNotThrow(() => FentonWire.assertResponseCoherence({
+        parsed: parsedGood, expectedLayout: 'single', expectedMode: 'growth', expectedSex: 'F', expectedBirthGaDays: 213,
+        expectedRows: [{ opaqueId: 'F0001', ageDays: 213, weightG: '1350.4', headCm: '27.02', lengthCm: '39.01' }]
+    }));
+    assert.throws(() => FentonWire.assertResponseCoherence({
+        parsed: parsedGood, expectedLayout: 'single', expectedMode: 'growth', expectedSex: 'F', expectedBirthGaDays: 213,
+        expectedRows: [{ opaqueId: 'F0001', ageDays: 213, weightG: '1355', headCm: '27', lengthCm: '39' }]
+    }), err => err.code === 'fentonResponseCoherenceError');
+
+    // OK Z-score with empty echoed value in CSV -> rejected
+    assert.throws(() => FentonWire.parseOfficialCsv(
+        F11_SINGLE_GROWTH_CSV.replace(',1350,-0.415,', ',,-0.415,')
+    ), /fentonResponseInvalid/);
+});
+
+test('22. [R0.190 C03] Strict checkPair rejects null IDs & null indicator value, preserves legacy R0.189 backups, isolates dossier series, preserves same-PMA distinct visits, and guards stale async ops', async () => {
+    const childA = FentonClient.normalizeChild({
+        id: 'CHILD_A', visitId: 'VIS_A1', observationId: 'OBS_A1', caseId: 'CASE_A',
+        growthProfile: 'fenton-growth', gender: 'F', gestationalAgeWeeks: 30, gestationalAgeDays: 3,
+        weight: '1350', weightUnit: 'g', height: '39', heightUnit: 'cm', headCircumference: '27', measurementDate: '2026-12-01'
+    });
+    const recA = {
+        referenceFamily: 'FENTON2025', referenceVersion: 'Fenton 2025', fentonMode: 'growth',
+        apiVersion: '2.1.3.0', source: 'fenton-official-api', status: 'complete',
+        gaWeeksRaw: '30.4286', gaDays: 213, observationId: 'OBS_A1', visitId: 'VIS_A1',
+        indicators: {
+            wfa: { status: 'ok', value: '1350', z: '-0.415', percentile: '34', deltaZ: '0.000' },
+            hcfa: { status: 'ok', value: '27.00', z: '-0.467', percentile: '32', deltaZ: '0.000' },
+            lhfa: { status: 'ok', value: '39.00', z: '-0.170', percentile: '43', deltaZ: '0.000' }
+        },
+        nutrition: null, recalculateLocally: false
+    };
+    const resA = FentonClient.toEntryResult(childA, recA);
+    assert.equal(FentonClient.checkPair(childA, resA), true);
+
+    // Exact R0.189 supervision reproduction: null childId, null visitId, null observationId, null wfa.value -> MUST THROW
+    assert.throws(() => FentonClient.checkPair(childA, {
+        ...resA, childId: null, visitId: null, observationId: null,
+        indicators: { ...resA.indicators, wfa: { ...resA.indicators.wfa, value: null } }
+    }), /importInvalid/);
+    // Each null individually MUST throw (never invent missing identifiers)
+    assert.throws(() => FentonClient.checkPair(childA, { ...resA, childId: null }), /importInvalid/);
+    assert.throws(() => FentonClient.checkPair(childA, { ...resA, visitId: null }), /importInvalid/);
+    assert.throws(() => FentonClient.checkPair(childA, { ...resA, observationId: null }), /importInvalid/);
+    assert.throws(() => FentonClient.checkPair(childA, {
+        ...resA, indicators: { ...resA.indicators, wfa: { ...resA.indicators.wfa, value: null } }
+    }), /importInvalid/);
+    // Mismatched sex, legacy mirror tampering, and ok score on offline/out_of_range -> rejected
+    assert.throws(() => FentonClient.checkPair(childA, { ...resA, sex: 'M' }), /importInvalid/);
+    assert.throws(() => FentonClient.checkPair(childA, { ...resA, sex: null }), /importInvalid/);
+    assert.throws(() => FentonClient.checkPair(childA, { ...resA, weightForAge: { ...resA.weightForAge, zscore: 9.99 } }), /importInvalid/);
+    assert.throws(() => FentonClient.checkPair(childA, { ...resA, status: 'offline' }), /importInvalid/);
+    assert.throws(() => FentonClient.checkPair(childA, { ...resA, status: 'out_of_range', gaOutOfRange: true }), /importInvalid/);
+
+    // Explicit backward compatibility for legitimate R0.186-R0.189 backup lacking the newly added `sex` property
+    const legacyR189 = { ...resA };
+    delete legacyR189.sex;
+    delete legacyR189.caseId;
+    if (legacyR189.profileContext) delete legacyR189.profileContext.sex;
+    assert.equal(FentonClient.checkPair(childA, legacyR189), true);
+
+    // Longitudinal series rejects two distinct dossiers (CASE_A vs CASE_B) sharing same sex and PMA
+    const childB = FentonClient.normalizeChild({
+        id: 'CHILD_B', visitId: 'VIS_B1', observationId: 'OBS_B1', caseId: 'CASE_B',
+        growthProfile: 'fenton-growth', gender: 'F', gestationalAgeWeeks: 30, gestationalAgeDays: 3,
+        weight: '1400', weightUnit: 'g', height: '39.5', heightUnit: 'cm', headCircumference: '27.5', measurementDate: '2026-12-01'
+    });
+    await assert.rejects(() => FentonClient.calculateLongitudinal([childA, childB], {
+        targetVisitId: 'VIS_B1', explicit: true, enabledOverride: true, navigatorObj: { onLine: true },
+        fetchImpl: async () => { throw new Error('Should not fetch across mixed dossiers'); }
+    }), err => err.code === 'fentonSeriesMismatch');
+
+    // WorkspaceApp.collectFentonSeries isolates CASE_A vs CASE_B AND preserves two distinct visits of CASE_A at the SAME PMA!
+    const { WorkspaceApp } = require('../../src/js/workspace-app.js');
+    const childA_samePma = FentonClient.normalizeChild({
+        id: 'CHILD_A', visitId: 'VIS_A2', observationId: 'OBS_A2', caseId: 'CASE_A',
+        growthProfile: 'fenton-growth', gender: 'F', gestationalAgeWeeks: 30, gestationalAgeDays: 3,
+        weight: '1380', weightUnit: 'g', height: '39', heightUnit: 'cm', headCircumference: '27', measurementDate: '2026-12-01'
+    });
+    const histEntries = [
+        { child: childA, result: resA },
+        { child: childB, result: FentonClient.toEntryResult(childB, { ...recA, observationId: 'OBS_B1', visitId: 'VIS_B1', indicators: { ...recA.indicators, wfa: { ...recA.indicators.wfa, value: '1400' }, hcfa: { ...recA.indicators.hcfa, value: '27.5' }, lhfa: { ...recA.indicators.lhfa, value: '39.5' } } }) }
+    ];
+    const priorForA2 = WorkspaceApp.collectFentonSeries(childA_samePma, histEntries, { includeCurrent: false });
+    assert.equal(priorForA2.length, 1, 'Distinct visit at same PMA for same CASE_A must be preserved');
+    assert.equal(priorForA2[0].visitId, 'VIS_A1');
+    assert.equal(priorForA2.some(c => c.caseId === 'CASE_B'), false, 'CASE_B must never leak into CASE_A');
+
+    // Stale async guard: invalidateFentonPending increments sequences and aborts active controller
+    const ctrl = new AbortController();
+    const fakeApp = { fentonSingleSeq: 1, fentonBatchSeq: 1, fentonChartSeq: 1, fentonAbortController: ctrl, fentonChartAbortController: null, setFentonBusy() {} };
+    WorkspaceApp.prototype.invalidateFentonPending.call(fakeApp);
+    assert.equal(ctrl.signal.aborted, true);
+    assert.equal(fakeApp.fentonSingleSeq, 2);
+    assert.equal(fakeApp.fentonBatchSeq, 2);
+    assert.equal(fakeApp.fentonChartSeq, 2);
+});
+
+test('23. [R0.190 C04] Monotonic cooldown, cooldown write failure fail-closed recovery, bounded warm denial caches (0 Redis cmds), and soft Redis EVAL budget', async () => {
+    // A. Monotonic cooldown in memory store: shorter write NEVER shortens longer cooldown
+    const mem = createMemoryStore();
+    const c1 = await mem.setCooldown(1000, 60000);
+    assert.equal(c1.ok, true);
+    assert.equal(c1.applied, true);
+    const c2 = await mem.setCooldown(1500, 10000);
+    assert.equal(c2.ok, true);
+    assert.equal(c2.applied, false);
+    assert.ok(c2.ttlMs >= 59000, `Shorter cooldown must not overwrite longer TTL (got ${c2.ttlMs})`);
+
+    // B. Upstash store uses monotonic UPSTASH_SET_COOLDOWN_LUA and retries once before returning { ok: false }
+    let cdAttempts = 0;
+    const failCdStore = createUpstashRestStore({
+        url: 'https://redis.example.test', token: 'tok', cooldownRetryDelayMs: 0,
+        fetchImpl: async (_u, init) => {
+            const cmd = JSON.parse(init.body);
+            if (cmd[0] === 'EVAL' && cmd[1] === UPSTASH_SET_COOLDOWN_LUA) {
+                cdAttempts++;
+                return { ok: false, status: 500 };
+            }
+            return { ok: true, status: 200, json: async () => ({ result: ['ALLOW', 'ok', 0] }) };
+        }
+    });
+    const cdOut = await failCdStore.setCooldown(Date.now(), 60000);
+    assert.equal(cdOut.ok, false);
+    assert.equal(cdAttempts, 2, 'setCooldown must retry once before failing');
+
+    // C. Handler fail-closed on cooldown persistence failure & monotonic flush on Redis recovery
+    let fakeNow = 200000;
+    let redisOnline = true;
+    let acqCount = 0;
+    let flushedCooldowns = [];
+    const hCd = createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_C04_CD', VERCEL_ENV: 'production' },
+        now: () => fakeNow,
+        limits: { cooldownMs: 60000, redisBackoffMs: 5000 },
+        quotaStore: {
+            scope: 'distributed',
+            async acquire() { acqCount++; return { allowed: true, leaseId: 'L1' }; },
+            async release() {},
+            async setCooldown(_t, ms) {
+                if (!redisOnline) return { ok: false };
+                flushedCooldowns.push(ms);
+                return { ok: true, applied: true, ttlMs: ms };
+            }
+        },
+        fetchImpl: async () => {
+            redisOnline = false; // Simulate Redis drop at the exact moment upstream returns 429
+            return { ok: false, status: 429 };
+        }
+    });
+    const r429 = mockRes();
+    await hCd({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.10' }, body: VALID_BODY }, r429);
+    assert.equal(r429.statusCode, 429);
+    assert.equal(r429.json().error, 'upstreamRateLimited');
+    // While backoff is active -> still blocked locally with 429 upstreamCooldown (0 Redis calls)
+    fakeNow += 1000;
+    const rDuringBackoff = mockRes();
+    await hCd({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.11' }, body: VALID_BODY }, rDuringBackoff);
+    assert.equal(rDuringBackoff.statusCode, 429);
+    assert.equal(rDuringBackoff.json().error, 'upstreamCooldown');
+    // After backoff expires, Redis STILL down -> fail-closed 503 (cannot flush pending cooldown!)
+    fakeNow += 6000;
+    const rStillDown = mockRes();
+    await hCd({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.12' }, body: VALID_BODY }, rStillDown);
+    assert.equal(rStillDown.statusCode, 503);
+    assert.equal(rStillDown.json().error, 'fentonQuotaStoreUnavailable');
+    // Redis recovers after next backoff -> flushes remaining cooldown monotonically and STILL returns 429 upstreamCooldown (no upstream call!)
+    redisOnline = true;
+    fakeNow += 6000;
+    const rRecovered = mockRes();
+    await hCd({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.13' }, body: VALID_BODY }, rRecovered);
+    assert.equal(rRecovered.statusCode, 429);
+    assert.equal(rRecovered.json().error, 'upstreamCooldown');
+    assert.equal(flushedCooldowns.length, 1, 'Pending cooldown must flush monotonically on recovery');
+    assert.equal(acqCount, 1, 'Zero upstream/acquire calls allowed during unpersisted cooldown');
+
+    // D. Warm-instance denial caches absorb globalRateLimited & redisBudgetExceeded with 0 extra Redis cmds, and IP map is bounded
+    let denyCalls = 0;
+    const hWarmDeny = createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_C04_DENY', VERCEL_ENV: 'production' },
+        now: () => fakeNow,
+        limits: { maxLocalIpCache: 5 },
+        quotaStore: {
+            scope: 'distributed',
+            async acquire() { denyCalls++; return { allowed: false, code: 'redisBudgetExceeded', retryAfter: 120 }; },
+            async release() {},
+            async setCooldown() { return { ok: true }; }
+        }
+    });
+    const d1 = mockRes(); await hWarmDeny({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.20' }, body: VALID_BODY }, d1);
+    const d2 = mockRes(); await hWarmDeny({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.21' }, body: VALID_BODY }, d2);
+    assert.equal(d1.statusCode, 429);
+    assert.equal(d1.json().error, 'redisBudgetExceeded');
+    assert.equal(d2.statusCode, 429);
+    assert.equal(d2.json().error, 'redisBudgetExceeded');
+    assert.equal(denyCalls, 1, 'Warm denial cache must absorb repeat redisBudgetExceeded with 0 Redis calls');
+    assert.ok(MAX_LOCAL_IP_CACHE <= 500, 'IP cache must have a strict memory cap');
+});
+
+test('24. [R0.190 C05 & C06] Server-side Preview token expiration, client Preview gate boundaries, and collaborative non-attestation guards', async () => {
+    // A. Expired preview token rejected with 403 previewTokenExpired even when token matches
+    const hExpired = createFentonGatewayHandler({
+        env: {
+            FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_C05', VERCEL_ENV: 'preview',
+            FENTON_PREVIEW_TOKEN: 'valid-tok', FENTON_PREVIEW_TOKEN_EXPIRES_AT: '2026-01-01T00:00:00Z'
+        },
+        now: () => Date.parse('2026-12-28T12:00:00Z')
+    });
+    const rExp = mockRes();
+    await hExpired({ method: 'POST', headers: { 'x-fenton-preview-token': 'valid-tok' }, body: VALID_BODY }, rExp);
+    assert.equal(rExp.statusCode, 403);
+    assert.equal(rExp.json().error, 'previewTokenExpired');
+
+    // Malformed expiration date fails closed (403 previewTokenExpired)
+    const hBadExp = createFentonGatewayHandler({
+        env: {
+            FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_C05', VERCEL_ENV: 'preview',
+            FENTON_PREVIEW_TOKEN: 'valid-tok', FENTON_PREVIEW_TOKEN_EXPIRES_AT: 'not-a-date'
+        }
+    });
+    const rBadExp = mockRes();
+    await hBadExp({ method: 'POST', headers: { 'x-fenton-preview-token': 'valid-tok' }, body: VALID_BODY }, rBadExp);
+    assert.equal(rBadExp.statusCode, 403);
+    assert.equal(rBadExp.json().error, 'previewTokenExpired');
+
+    // Future expiry + matching token succeeds
+    const hFuture = createFentonGatewayHandler({
+        env: {
+            FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_C05', VERCEL_ENV: 'preview',
+            FENTON_PREVIEW_TOKEN: 'valid-tok', FENTON_PREVIEW_TOKEN_EXPIRES_AT: '2026-12-29T00:00:00Z'
+        },
+        now: () => Date.parse('2026-12-28T12:00:00Z'),
+        fetchImpl: async () => ({ ok: true, status: 200, text: async () => F11_SINGLE_GROWTH_CSV })
+    });
+    const rOk = mockRes();
+    await hFuture({ method: 'POST', headers: { 'x-fenton-preview-token': 'valid-tok' }, body: VALID_BODY }, rOk);
+    assert.equal(rOk.statusCode, 200);
+
+    // B. Collaborative Fenton client projection enforces non-attestation & keeps fenton_shared_unsupported default
+    const core = { decimal: v => Number(v), measurements: x => ({ weight: Number(x.weight), height: Number(x.height) }) };
+    const fChild = { growthProfile: 'fenton-growth', ageMode: 'pma', postmenstrualDays: 213, measurementDate: '2026-12-20', gender: 'F', weight: 1350, height: 39, headCircumference: 27, position: 'L', oedema: '' };
+    const fRes = {
+        referenceFamily: 'FENTON2025', referenceVersion: 'Fenton 2025', fentonMode: 'growth',
+        apiVersion: '2.1.3.0', source: 'fenton-official-api', status: 'complete', gaDays: 213,
+        recalculateLocally: false, nutrition: null,
+        indicators: {
+            wfa: { status: 'ok', value: '1350', z: '-0.415', percentile: '34' },
+            hcfa: { status: 'ok', value: '27.00', z: '-0.467', percentile: '32' },
+            lhfa: { status: 'ok', value: '39.00', z: '-0.170', percentile: '43' }
+        }
+    };
+    assert.throws(() => projectSharedObservation(fChild, core), /fenton_shared_unsupported/);
+    assert.throws(() => projectSharedFentonObservation(fChild, { ...fRes, verification: 'server_verified' }, core), /invalid_fenton_result/);
+    assert.throws(() => projectSharedFentonObservation({ ...fChild, cannotDrink: 'y' }, fRes, core), /invalid_input/);
+    assert.throws(() => projectSharedFentonObservation({ ...fChild, growthProfile: 'fenton-birthsize', postmenstrualDays: 300 }, { ...fRes, fentonMode: 'birthsize', gaDays: 300 }, core), /invalid_fenton_result/);
+    assert.throws(() => projectSharedFentonObservation(fChild, { ...fRes, indicators: { ...fRes.indicators, wfa: { status: 'ok', value: null, z: '-0.415' } } }, core), /invalid_fenton_result/);
 });
