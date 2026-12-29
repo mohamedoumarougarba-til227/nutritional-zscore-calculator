@@ -1494,33 +1494,36 @@ class CollaborationClient {
         }catch(e){this.#discard({preserveStored:e?.code==='network_unavailable'||e?.code==='rate_limited'});throw e;}
     }
     #signedOut(){assert(this.#state.phase==='signed_out','sign_out_first');}
-    async signUp(email,password,language='fr'){
+    async signUp(email,password,language='fr',captchaToken){
+        assert(captchaToken==null||(typeof captchaToken==='string'&&captchaToken.length>0&&captchaToken.length<=4096),'invalid_input');
         assert(emailValue(email)&&passwordValue(password)&&['fr','en','ar'].includes(language));
         return this.#exclusive(async()=>{
             this.#signedOut();
             const sdk=this.#client();
             try{
-                const data=await this.#authResult(sdk.auth.signUp({email:email.trim(),password,options:{data:{language}}}));
+                const data=await this.#authResult(sdk.auth.signUp({email:email.trim(),password,options:{data:{language},...(captchaToken?{captchaToken}:{})}}));
                 if(data?.session){try{await sdk.auth.signOut({scope:'local'});}finally{this.#discard();}throw fail('email_confirmation_required');}
                 // Generic response avoids exposing account existence.
                 this.#discard();return {phase:'check_email'};
             }catch(e){this.#discard();throw e;}
         });
     }
-    async signIn(email,password){
+    async signIn(email,password,captchaToken){
+        assert(captchaToken==null||(typeof captchaToken==='string'&&captchaToken.length>0&&captchaToken.length<=4096),'invalid_input');
         assert(emailValue(email)&&passwordValue(password,1));
         return this.#exclusive(async()=>{
             this.#signedOut();
-            try{await this.#authResult(this.#client(true).auth.signInWithPassword({email:email.trim(),password}));return await this.#inspect();}
+            try{await this.#authResult(this.#client(true).auth.signInWithPassword({email:email.trim(),password,...(captchaToken?{options:{captchaToken}}:{})}));return await this.#inspect();}
             catch(e){this.#discard();throw e;}
         });
     }
-    async requestRecovery(email){
+    async requestRecovery(email,captchaToken){
+        assert(captchaToken==null||(typeof captchaToken==='string'&&captchaToken.length>0&&captchaToken.length<=4096),'invalid_input');
         assert(emailValue(email));
         return this.#exclusive(async()=>{
             this.#signedOut();
             this.#clearSavedSession();
-            try{await this.#authResult(this.#client().auth.resetPasswordForEmail(email.trim()));return {phase:'check_email'};}
+            try{await this.#authResult(this.#client().auth.resetPasswordForEmail(email.trim(),...(captchaToken?[{captchaToken}]:[])));return {phase:'check_email'};}
             finally{this.#discard();}
         });
     }
@@ -1536,11 +1539,12 @@ class CollaborationClient {
             }catch(e){this.#discard();throw e;}
         });
     }
-    async resendConfirmation(email){
+    async resendConfirmation(email,captchaToken){
+        assert(captchaToken==null||(typeof captchaToken==='string'&&captchaToken.length>0&&captchaToken.length<=4096),'invalid_input');
         assert(emailValue(email));
         return this.#exclusive(async()=>{
             this.#signedOut();
-            try{await this.#authResult(this.#client().auth.resend({type:'signup',email:email.trim()}));return {phase:'check_email'};}
+            try{await this.#authResult(this.#client().auth.resend({type:'signup',email:email.trim(),...(captchaToken?{options:{captchaToken}}:{})}));return {phase:'check_email'};}
             finally{this.#discard();}
         });
     }

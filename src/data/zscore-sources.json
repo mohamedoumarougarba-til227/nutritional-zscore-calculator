@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14215561,
-  "sha256": "ac45751a93c3011b143740b965cabdfce2dcf9ebb297785b662d3d0fcb129788",
+  "bytes": 14220656,
+  "sha256": "74821b7dee9a365019b96d4adf648aed17b15d46e9856ebcf519a22e8379edfe",
   "files": [
     {
       "file": ".gitattributes",
@@ -433,13 +433,13 @@
     },
     {
       "file": "src/index.html",
-      "bytes": 5286,
-      "sha256": "c7129618a70bb0f5d96d2ec56fc09f6b5bac34d3dd02939169f74b0a752cca3b"
+      "bytes": 5458,
+      "sha256": "63f06380e73c25be5c7d0ccb95b105f99cb5a3a4be075fb37e8ff6f3d72c3317"
     },
     {
       "file": "src/js/components/collaboration-account.js",
-      "bytes": 678591,
-      "sha256": "bb2a4d3343291af2c5beb1da32c6d5bb42a5c2df114e57430b48ed1308fc12ae"
+      "bytes": 682379,
+      "sha256": "71f13ebb62d43bfe5f34e6e705a6b04df9acc8de921bbe1e45297e0c91057fcf"
     },
     {
       "file": "src/js/components/growth-chart.js",
@@ -463,8 +463,8 @@
     },
     {
       "file": "src/js/services/collaboration-client.js",
-      "bytes": 150664,
-      "sha256": "799f32b6eab09ccd48acb4404a86fe2a9d8918d2b897d3e89adb054d29388f3a"
+      "bytes": 151426,
+      "sha256": "cbec2b15f6a5e670b2db1ea51faeb861688f67e0e313413aafb0d8ae03227761"
     },
     {
       "file": "src/js/services/csv-manager.js",
@@ -1248,8 +1248,8 @@
     },
     {
       "file": "tools/public-tests/supabase-vendor.test.cjs",
-      "bytes": 2386,
-      "sha256": "d79af890de176cf8a796fdf32cf8c7562958b7697be368e6fc15508391cab272"
+      "bytes": 2420,
+      "sha256": "9b482e15f6f6bcd3c5e9e56ab008b217cb6740613794e61893b5ac021cbb855d"
     },
     {
       "file": "tools/public-tests/version-preview.test.cjs",
@@ -1538,8 +1538,8 @@
     },
     {
       "file": "tools/reference/vercel-config.json",
-      "bytes": 1025,
-      "sha256": "4957ff23e43e5e950aef551e83a1d39d766b522e69f500927620501b17e2c533"
+      "bytes": 1138,
+      "sha256": "3c9ea9dd5c5fd44b90686c009932ac91cce9dde68fecb71aaabbab03705216b0"
     },
     {
       "file": "tools/reference/who-additional/acanthro.txt",
@@ -1723,8 +1723,8 @@
     },
     {
       "file": "tools/scripts/public-headers.txt",
-      "bytes": 427,
-      "sha256": "e3645fdf2bd68b58bc4c256b695d3c0d10fc1ef0c2063c5f91e840a4adcccf3e"
+      "bytes": 540,
+      "sha256": "0f9e0ebf2c377ad5b4060aa1be4cdef6e8bb36a9b0243de31b467321180a0be8"
     },
     {
       "file": "tools/scripts/qualify-disaster-recovery.cjs",
@@ -1803,8 +1803,8 @@
     },
     {
       "file": "vercel.json",
-      "bytes": 1025,
-      "sha256": "4957ff23e43e5e950aef551e83a1d39d766b522e69f500927620501b17e2c533"
+      "bytes": 1138,
+      "sha256": "3c9ea9dd5c5fd44b90686c009932ac91cce9dde68fecb71aaabbab03705216b0"
     }
   ]
 }

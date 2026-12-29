@@ -21,7 +21,7 @@ test('SDK is integrity-pinned and CSP only adds the dedicated origin; API respon
     const sdk='vendor/supabase/supabase-2.120.0.umd.js';
     assert.equal(release.assets[sdk],'41d8bb734a812c41b876a55beb410fe817b5f3910effa2c0cae5199efdd1e474');
     assert.match(index,/supabase-2\.120\.0\.umd\.js" crossorigin="anonymous" integrity="sha256-Qdi7c0qBLEG4dqVb60EP6Be185EO\/6LAyuUZnv3R5HQ="/);
-    const csp="connect-src 'self' https://gvzblriartwetmjbrmid.supabase.co;";
+    const csp="connect-src 'self' https://gvzblriartwetmjbrmid.supabase.co https://challenges.cloudflare.com;";
     assert.ok(index.includes(csp));assert.ok(headers.includes(csp));assert.ok(config.headers[0].headers.find(h=>h.key==='Content-Security-Policy').value.includes(csp));
     assert.ok(Object.keys(release.assets).every(a=>!a.includes('supabase.co')&&!a.includes('/auth/v1/')));
     assert.match(read('tools/scripts/service-worker.template.js'),/request\.method!=='GET'\|\|url\.origin!==self\.location\.origin/);

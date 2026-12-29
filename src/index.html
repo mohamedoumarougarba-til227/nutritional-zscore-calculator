@@ -3,9 +3,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="zscore-auth-turnstile-sitekey" content="">
     <meta name="theme-color" content="#176348">
     <meta name="description" content="Repères nutritionnels OMS, historique local et sauvegardes pour les soignants au Niger. Gratuit et sans compte.">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gvzblriartwetmjbrmid.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gvzblriartwetmjbrmid.supabase.co https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title>Z-score Niger — Calcul de croissance OMS/CDC</title>
     <link rel="canonical" href="https://zscore.tilniger.com/">
     <meta property="og:type" content="website">
@@ -18,7 +19,7 @@
     <link rel="stylesheet" href="css/workspace.css" crossorigin="anonymous" integrity="sha256-uuwJFvH7P6qKl1e7vdgCZ2I1jZabuPk/5wBRZnyNO+w=">
     <script src="js/workspace-bootstrap.js" crossorigin="anonymous" integrity="sha256-Ow53AOp2GfDPB/M3p15lMm8EQPmvC2iv5tU8d3kYc5Q="></script>
     <meta name="zscore-data-integrity" content="{&quot;data/interface-translations.json&quot;:&quot;5966fe94654cf5bcc1839e59cb8244a6287890441437e968c9ecbbd3ffa70cf3&quot;,&quot;data/who-manifest.json&quot;:&quot;9667ed4dca4e8d71d1b9ee52e463bad52192e0ebb881779277638e7288872fc7&quot;,&quot;data/who-official.json&quot;:&quot;3f563c1dc59b6a5d7f7521f70536b101687af301d391b8181a54440baf008d40&quot;,&quot;data/who-2007.json&quot;:&quot;712c3905dfad4f2f166a00411da94667f5067df0bd8d3b084478fe169bdd2945&quot;,&quot;data/who-2007-manifest.json&quot;:&quot;2830c14b23fdb9f73e0186e1242aeb570803ec46f35e802b47da338fadb53b78&quot;,&quot;data/LICENSE-anthroplus.txt&quot;:&quot;585e25ef8f5946a52bf2aed68d5becfc38be94a8663aa01c1b31d88aa57f1de3&quot;,&quot;data/who-additional.json&quot;:&quot;43d5a81d25819100880e2ce23b7f480ac674b93626e2040727a44a4ba11184e9&quot;,&quot;data/who-additional-manifest.json&quot;:&quot;4958da28fcc6e239b08b9905f1dc8d6df746c0985423633c87b22430a11dd927&quot;,&quot;data/cdc-growth.json&quot;:&quot;4423bc2e03d8196e1b7115b3f4d0fd1b023d550aed48553336b826b609b8c4fa&quot;,&quot;data/cdc-growth-manifest.json&quot;:&quot;28ba6a9371fe3e94db3d14da5ab773659bddde9e61fd826190934fe1cd672887&quot;,&quot;vendor/pdf/Amiri-Regular.ttf&quot;:&quot;ab391c4147d054c48976e98322ad0eefe1427aa0e0502a12a4c75d80a70cfcd7&quot;,&quot;vendor/pdf/Amiri-Bold.ttf&quot;:&quot;cfccb794268e7d573d857e6d6a67f89cf8a053e8ffd85dfa0c8ec1bb36fc4827&quot;}">
-    <meta name="zscore-release-revision" content="418339ef8ba4845c34107f7e902d153c8903b1789a3ca1b7e845840b0ac92b80">
+    <meta name="zscore-release-revision" content="f55f0fbdd5d293685b1ca1ea00232bccccbf10e7143d35d7f1e919d3cbf0bab4">
 </head>
 <body>
     <div id="app-root"><div class="startup"><div class="brand-mark" aria-hidden="true">Z</div><h1>Z-score Niger</h1><p role="status">Loading… / Chargement… / جارٍ التحميل…</p></div></div>
@@ -56,8 +57,8 @@
     <script src="js/services/pdf-manager.js" crossorigin="anonymous" integrity="sha256-5TG9hSTWgFYBBrGxedHcDQBdt2Pf3FTuWKVvNueuKik="></script>
     <script src="js/services/lot-quality.js" crossorigin="anonymous" integrity="sha256-SXy5Nwb1g1uIYE5jdL3NoU48ttiK2Dh2cldKlDylb1M="></script>
     <script src="vendor/supabase/supabase-2.120.0.umd.js" crossorigin="anonymous" integrity="sha256-Qdi7c0qBLEG4dqVb60EP6Be185EO/6LAyuUZnv3R5HQ="></script>
-    <script src="js/services/collaboration-client.js" crossorigin="anonymous" integrity="sha256-eZ8ytuqwnM1IrLRASob+Kp2JGNK4l9PomtsFTSk4jzo="></script>
-    <script src="js/components/collaboration-account.js" crossorigin="anonymous" integrity="sha256-uypNM0MpGvLFvrHaMsbVu0Klwt8RTldDC0jtEwj8Eq4="></script>
+    <script src="js/services/collaboration-client.js" crossorigin="anonymous" integrity="sha256-y+wrFfal5nCy2x6lH664YWiPZ+DjE0E6r7DYrgMid2E="></script>
+    <script src="js/components/collaboration-account.js" crossorigin="anonymous" integrity="sha256-cfE+u2LUO/5fNObnBaawTfmsyN6SG74eRSl+DJEFf88="></script>
     <script src="js/workspace-app.js" crossorigin="anonymous" integrity="sha256-+JVHBrs3wwZ4tgEbrIjdKSOXwVph/TeB2ui7eX8bXx8="></script>
 </body>
 </html>
