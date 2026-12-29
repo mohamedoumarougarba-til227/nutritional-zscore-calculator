@@ -634,7 +634,7 @@ class PendingTransferWrite{
     }
     clear(){this.#item=null;}
 }
-const isCreationWrite=(name,payload)=>name==='collab_create_shared_contribution'||name==='collab_write_evidenced_observation'&&payload?.target_contribution===null;
+const isCreationWrite=(name,payload)=>name==='collab_create_shared_contribution'||(name==='collab_write_evidenced_observation'||name==='collab_write_fenton_observation')&&payload?.target_contribution===null;
 const recoverableClinicalWrite=name=>['collab_create_shared_contribution','collab_write_evidenced_observation'].includes(name);
 // Short-lived, tab-only ciphertext. Never persist the key or plaintext.
 const durableLabels={"fr":{"durableEnable":"Activer la reprise durable dans ce lot","durableEnabled":"Reprise durable activée pour ce lot et cette session.","durablePending":"Une opération locale chiffrée attend confirmation.","durableUnavailable":"Stockage de reprise durable indisponible. Ne comptez pas sur une reprise après fermeture.","durableHelp":"Choisissez une phrase secrète distincte du compte. Les opérations compatibles seront chiffrées avant envoi. La phrase n’est pas enregistrée. Après reconnexion, retrouvez ce même lot et saisissez-la pour vérifier puis rejouer explicitement la requête. Les autres transitions et restaurations ne sont pas encore couvertes.","durablePassword":"Phrase secrète de reprise (12 caractères minimum)","durableConfirm":"Confirmer la phrase secrète de reprise","durableRecover":"Déverrouiller la reprise","durableDiscard":"Abandonner la copie locale","durableDiscardConfirm":"La requête a pu réussir. Vérifiez l’historique du service avant d’abandonner cette copie. Cette action ne supprime aucune donnée du serveur. Confirmer ?","durableDiscarded":"Copie locale abandonnée. Vérifiez l’état distant.","durableCleanup":"Écriture confirmée, mais nettoyage de la copie locale non confirmé. Reprenez ou contrôlez la copie avant une nouvelle opération."},"en":{"durableEnable":"Enable durable recovery for this lot","durableEnabled":"Durable recovery enabled for this lot and session.","durablePending":"An encrypted local operation awaits confirmation.","durableUnavailable":"Durable recovery storage unavailable. Do not rely on recovery after closing the browser.","durableHelp":"Choose a passphrase separate from your account. Supported operations are encrypted before submission. The passphrase is not stored. After sign-in, return to the same lot and enter it to verify and explicitly replay the request. Other transitions and restores are not yet covered.","durablePassword":"Recovery passphrase (at least 12 characters)","durableConfirm":"Confirm recovery passphrase","durableRecover":"Unlock recovery","durableDiscard":"Discard local copy","durableDiscardConfirm":"The request may have succeeded. Check the service history before discarding this copy. This does not delete server data. Confirm?","durableDiscarded":"Local copy discarded. Check remote state.","durableCleanup":"Write confirmed but local copy cleanup is unconfirmed. Recover or check the copy before another operation."},"ar":{"durableEnable":"تفعيل الاستعادة الدائمة لهذه الدفعة","durableEnabled":"تم تفعيل الاستعادة الدائمة لهذه الدفعة والجلسة.","durablePending":"عملية محلية مشفرة بانتظار التأكيد.","durableUnavailable":"تخزين الاستعادة الدائمة غير متاح. لا تعتمد على الاستعادة بعد إغلاق المتصفح.","durableHelp":"اختر عبارة مرور مختلفة عن حسابك. تُشفّر العمليات المدعومة قبل إرسالها. لا تُحفظ العبارة. بعد تسجيل الدخول، عد إلى الدفعة نفسها وأدخلها للتحقق وإعادة الطلب صراحة. لا تشمل باقي الانتقالات والاستعادة بعد.","durablePassword":"عبارة مرور الاستعادة (12 حرفًا على الأقل)","durableConfirm":"تأكيد عبارة مرور الاستعادة","durableRecover":"فتح الاستعادة","durableDiscard":"التخلي عن النسخة المحلية","durableDiscardConfirm":"ربما نجح الطلب. تحقق من سجل الخدمة قبل التخلي عن النسخة. لا يحذف ذلك بيانات الخادم. تأكيد؟","durableDiscarded":"تم التخلي عن النسخة المحلية. تحقق من الحالة البعيدة.","durableCleanup":"تم تأكيد الكتابة ولكن لم يتأكد تنظيف النسخة المحلية. تحقق من النسخة قبل عملية أخرى."}};
@@ -687,7 +687,7 @@ class PendingClinicalWrite{
     begin(scope,lot,name,args){
         if(!scope||!isUuid(scope.accountId)||!isUuid(scope.organizationId)||!isUuid(scope.serviceId)||!isUuid(lot)||
            args.target_org!==scope.organizationId||args.target_service!==scope.serviceId||
-           !['collab_create_shared_contribution','collab_change_shared_contribution','collab_write_evidenced_observation'].includes(name)||
+           !['collab_create_shared_contribution','collab_change_shared_contribution','collab_write_evidenced_observation','collab_write_fenton_observation'].includes(name)||
            (name!=='collab_change_shared_contribution'&&args.target_lot!==lot))throw coded('forbidden');
         if(this.#item)throw coded('pending_request');
         const payload=JSON.parse(JSON.stringify(args));
@@ -713,9 +713,10 @@ class PendingClinicalWrite{
         if(item!==this.#item||!out||!isUuid(out.id)||!Number.isSafeInteger(out.revision)||out.revision<1||!contributionStates.includes(out.status))throw coded('invalid_response');
         const a=item.payload;
         if(item.name==='collab_write_evidenced_observation'&&(out.evidence_digest!==a.evidence_digest||out.verification!=='client_unverified'))throw coded('invalid_response');
+        if(item.name==='collab_write_fenton_observation'&&(out.verification!=='client_unverified'||out.attested_by_server!==false||out.recalculate_locally!==false||out.reference_family!=='FENTON2025'))throw coded('invalid_response');
         if(isCreationWrite(item.name,a)){
             if(out.revision!==1||out.status!=='draft')throw coded('invalid_response');
-        }else if(item.name==='collab_write_evidenced_observation'){
+        }else if(item.name==='collab_write_evidenced_observation'||item.name==='collab_write_fenton_observation'){
             if(out.id!==a.target_contribution||out.revision!==a.expected_revision+1||!['draft','correction'].includes(out.status))throw coded('invalid_response');
         }else{
             const expected={submit:'submitted',request_correction:'correction',validate:'validated',refuse:'refused',archive:'archived'}[a.operation];
@@ -3541,14 +3542,30 @@ class CollaborationAccountPanel{
         const previous=this.#button(movement,'lotPrevious',()=>go(e.step-1)),next=this.#button(movement,'lotNext',()=>go(e.step+1));
         const tabs=steps.map((key,i)=>{const b=this.#button(stepNav,key,()=>go(i));b.textContent=(i+1)+' · '+this.#t(key);b.setAttribute('aria-controls',panels[i].id);return b;});
         const go=(i,focus=false)=>{e.step=Math.max(0,Math.min(5,Number.isInteger(i)?i:0));panels.forEach((p,n)=>p.hidden=n!==e.step);tabs.forEach((b,n)=>{b.setAttribute('aria-pressed',String(n===e.step));if(n===e.step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});previous.disabled=e.step===0||this.#busy;next.disabled=e.step===5||this.#busy;if(focus)panels[e.step].querySelector('h3')?.scrollIntoView({block:'nearest'});};
-        const calculate=()=>{
+        const calculate=async()=>{
             capture();invalidate();error.hidden=true;
-            try{const observation=ui.project(ui.read(form)),entry=ui.calculate(observation);e.computed=Object.freeze({observation,entry});this.#showClinical(resultBox,entry,observation);save.disabled=false;updateSummary();go(5,true);}
-            catch(err){error.hidden=false;error.textContent=ui.label(err?.message||'calculationInvalid');}
+            try{
+                const raw=ui.read(form),observation=ui.project(raw);
+                if(observation.growthProfile==='fenton-growth'||observation.growthProfile==='fenton-birthsize'){
+                    if(typeof ui.calculateFenton!=='function')throw coded('fenton_shared_unsupported');
+                    if(!await this.#confirm(ui.label('fentonConfirmOnline')))return;
+                    const {entry,provenance}=await ui.calculateFenton(raw,observation);
+                    if(this.#editor!==e||this.#lot!==lot)return;
+                    e.computed=Object.freeze({observation,entry,fentonProvenance:provenance});
+                    this.#showClinical(resultBox,entry,observation);
+                    this.#p(resultBox,ui.label('fentonCollabUnverifiedNotice'),'hint');
+                }else{
+                    const entry=ui.calculate(observation);
+                    e.computed=Object.freeze({observation,entry,fentonProvenance:null});
+                    this.#showClinical(resultBox,entry,observation);
+                }
+                save.disabled=false;updateSummary();go(5,true);
+            }
+            catch(err){error.hidden=false;error.textContent=ui.label(err?.code||err?.message||'calculationInvalid');}
         };
-        form.addEventListener('submit',event=>{event.preventDefault();event.stopPropagation();calculate();});
+        form.addEventListener('submit',event=>{event.preventDefault();event.stopPropagation();void calculate();});
         this.#button(actions,'cancel',async()=>{if(await this.#confirm('draftUnsaved')){this.#editor=null;this.#render();}});
-        this.#button(actions,'previewCalculation',calculate);
+        this.#button(actions,'previewCalculation',()=>void calculate());
         const save=this.#button(actions,'saveContribution',async()=>{
             if(!e.computed||this.#editor!==e||!await this.#confirm('checkContribution'))return;
             const computed=e.computed,payload=computed.observation,subject=e.subject,visit=e.visit,reason=e.reason.trim();
@@ -3558,6 +3575,13 @@ class CollaborationAccountPanel{
                 if(!current.permissions.contribute||this.#editor!==e||this.#lot!==lot||e.computed!==computed||e.subject!==subject||e.visit!==visit||e.reason.trim()!==reason)throw coded('forbidden');
                 const scope=this.#workspace.scope;
                 if(e.row&&!contributionControls(current,scope.accountId,e.row).includes('edit'))throw coded('forbidden');
+                if(computed.fentonProvenance){
+                    const checked=await this.#freshContext();
+                    if(this.#workspace?.scope!==scope||this.#lot!==lot||this.#editor!==e||e.computed!==computed||e.subject!==subject||e.visit!==visit||e.reason.trim()!==reason||!checked.permissions.contribute||!checked.permissions.read_own||e.row&&!contributionControls(checked,scope.accountId,e.row).includes('edit'))throw coded('forbidden');
+                    await this.#clinicalMutation('collab_write_fenton_observation',{...this.#params(),target_lot:lot.id,target_contribution:e.row?.id??null,subject_key:e.row?null:subject,visit_key:e.row?null:visit,observation:payload,expected_revision:e.row?.revision??0,reason:e.row?reason:null,fenton_result:computed.fentonProvenance});
+                    await this.#refreshConfirmedContribution(lot,'savedContribution');
+                    return;
+                }
                 const proofStarted=globalThis.ZScorePerformanceAudit===true?performance.now():null;const proof=await ui.proof(payload,computed.entry);this.#perf('panel.write-proof',proofStarted);
                 if(this.#workspace?.scope!==scope||this.#lot!==lot||this.#editor!==e||e.computed!==computed||this.#client.state.phase!=='ready'||this.#client.state.accountId!==scope.accountId)throw coded('forbidden');
                 const checked=await this.#freshContext();
@@ -3821,7 +3845,7 @@ class CollaborationAccountPanel{
         if(this.#workspace?.scope!==scope||this.#lot!==lot)throw coded('forbidden');
         if(!this.#queueAvailable)throw coded('recovery_storage');
         if(this.#queuePending)throw coded('pending_request');
-        const op=item.payload.operation,creation=isCreationWrite(item.name,item.payload),evidenced=item.name==='collab_write_evidenced_observation',allowed=creation||evidenced||['edit','submit'].includes(op)?ctx.permissions.contribute&&ctx.permissions.read_own:ctx.permissions.review&&ctx.permissions.read_all;
+        const op=item.payload.operation,creation=isCreationWrite(item.name,item.payload),evidenced=item.name==='collab_write_evidenced_observation'||item.name==='collab_write_fenton_observation',allowed=creation||evidenced||['edit','submit'].includes(op)?ctx.permissions.contribute&&ctx.permissions.read_own:ctx.permissions.review&&ctx.permissions.read_all;
         if(!allowed)throw coded('forbidden');
         // Server performs the original revision/role checks and returns the original
         // acknowledgement for an identical request that already committed.
@@ -3857,6 +3881,12 @@ class CollaborationAccountPanel{
         h.evidence=null;await this.#freshContext();
         const current=()=>this.#contributionHistory===h&&this.#workspace?.scope===scope&&this.#lot===lot&&this.#client.state.phase==='ready'&&this.#client.state.accountId===scope.accountId&&this.#contributions.includes(h.row);
         if(!current())throw coded('forbidden');
+        if(ev.observation.growthProfile==='fenton-growth'||ev.observation.growthProfile==='fenton-birthsize'){
+            const raw=await this.#client.rpc('collab_read_fenton_result',{...this.#params(),target_lot:lot.id,target_contribution:h.row.id,target_revision:ev.revision});
+            if(!current())throw coded('forbidden');
+            h.evidence={revision:ev.revision,proof:raw?Object.freeze({serialized:JSON.stringify(raw.result_payload),digest:raw.result_digest,appVersion:'Fenton-API',engineVersion:raw.api_version||'2.1.3.0',referenceFamily:raw.reference_family||'FENTON2025',referenceVersion:raw.reference_version||'Fenton 2025'}):null};
+            return;
+        }
         const raw=await this.#client.rpc('collab_read_scientific_evidence',{...this.#params(),target_lot:lot.id,target_contribution:h.row.id,target_revision:ev.revision});
         const proof=await window.CollaborationObservation.safeStoredEvidence(raw,ev.observation,ev.revision,ev.actor);
         if(!current())throw coded('forbidden');
@@ -4172,7 +4202,13 @@ class CollaborationAccountPanel{
                 // Read the current row again before showing measurements, even if its revision changed.
                 const found=safeContributions(await this.#client.rpc('collab_list_shared_contributions',{...this.#params(),target_lot:lot.id,after_id:this.#contributionCursor,page_size:PAGE}),this.#contributionCursor,window.CollaborationObservation.shape).find(x=>x.id===row.id&&x.revision===row.revision);
                 if(!found)throw coded('revision_conflict');
-                this.#preview={id:row.id,observation:found.observation,entry:this.#clinicalUI.calculate(found.observation)};
+                if(found.observation.growthProfile==='fenton-growth'||found.observation.growthProfile==='fenton-birthsize'){
+                    const stored=await this.#client.rpc('collab_read_fenton_result',{...this.#params(),target_lot:lot.id,target_contribution:row.id,target_revision:row.revision});
+                    if(!stored||stored.verification!=='client_unverified'||stored.attested_by_server!==false||stored.recalculate_locally!==false)throw coded('invalid_response');
+                    this.#preview={id:row.id,observation:found.observation,entry:this.#clinicalUI.fentonResultEntry(found.observation,stored)};
+                }else{
+                    this.#preview={id:row.id,observation:found.observation,entry:this.#clinicalUI.calculate(found.observation)};
+                }
             }));
             this.#button(rowActions,'history',()=>void this.#run(()=>this.#loadContributionHistory(row),{quiet:true}));
             const controls=contributionControls(ctx,this.#workspace.scope.accountId,row);

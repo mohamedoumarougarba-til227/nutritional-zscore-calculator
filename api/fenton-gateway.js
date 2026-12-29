@@ -46,7 +46,9 @@ const MAX_DAILY_REDIS_CMDS = 5000;      // Preventive daily Redis EVAL soft budg
 const MAX_MONTHLY_REDIS_CMDS = 150000;  // Preventive monthly Redis EVAL soft budget (<= 300k REST cmds/mo; >= 40% safety margin under 500k Upstash Free across 28-31d months)
 const CONCURRENCY_LEASE_MS = 30000;     // Auto-expiring individual lease in distributed store
 const UPSTREAM_429_COOLDOWN_MS = 60000; // Circuit breaker after upstream 429
-const MAX_PREVIEW_TOKEN_TTL_MS = 20 * 60 * 1000; // 20-minute strict Preview qualification token TTL ceiling
+const MAX_PREVIEW_TOKEN_TTL_MS = 20 * 60 * 1000; // 20-minute strict Preview qualification token total & remaining TTL ceiling
+const MAX_CLOCK_SKEW_MS = 60 * 1000;             // 60-second clock skew tolerance for Preview token issuedAt
+const CANONICAL_HOST_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const DAILY_WINDOW_SEC = 86400;
 const MONTHLY_WINDOW_SEC = 35 * 86400;  // Covers 28-31 day months cleanly before auto-expiry
 const MAX_LOCAL_IP_CACHE = 500;         // Hard memory bound for warm-instance IP maps
@@ -850,14 +852,66 @@ function resolveQuotaStore({ quotaStore, env, fetchImpl }) {
     return createMemoryStore();
 }
 
+function parseCanonicalHosts(rawAllowed) {
+    if (typeof rawAllowed !== 'string' || !rawAllowed.trim()) {
+        return { status: 'missing', hosts: [] };
+    }
+    const parts = rawAllowed.split(',');
+    const hosts = [];
+    for (const part of parts) {
+        const h = part.trim().toLowerCase();
+        if (!h || !CANONICAL_HOST_RE.test(h) || h.endsWith('.vercel.app')) {
+            return { status: 'invalid', hosts: [] };
+        }
+        if (!hosts.includes(h)) hosts.push(h);
+    }
+    if (!hosts.length) return { status: 'missing', hosts: [] };
+    return { status: 'ok', hosts };
+}
+
+function extractSingleHostHeader(rawHeader) {
+    if (typeof rawHeader !== 'string' || !rawHeader.trim()) {
+        return { present: false, value: null, invalid: false };
+    }
+    if (/[\r\n\0\t,]/.test(rawHeader)) {
+        return { present: true, value: null, invalid: true };
+    }
+    const trimmed = rawHeader.trim().toLowerCase();
+    if (!CANONICAL_HOST_RE.test(trimmed)) {
+        return { present: true, value: trimmed, invalid: true };
+    }
+    return { present: true, value: trimmed, invalid: false };
+}
+
+function validateCanonicalHost(req, env) {
+    if (env?.VERCEL_ENV !== 'production') return { ok: true };
+    const parsed = parseCanonicalHosts(env?.FENTON_CANONICAL_HOSTS);
+    if (parsed.status === 'missing') {
+        return { ok: false, status: 503, error: 'fentonCanonicalHostsMissing' };
+    }
+    if (parsed.status === 'invalid') {
+        return { ok: false, status: 503, error: 'fentonCanonicalHostsInvalid' };
+    }
+    const xfh = extractSingleHostHeader(getHeader(req, 'x-forwarded-host'));
+    const host = extractSingleHostHeader(getHeader(req, 'host'));
+    if (!xfh.present && !host.present) {
+        return { ok: false, status: 403, error: 'hostNotAllowed' };
+    }
+    if (xfh.invalid || host.invalid) {
+        return { ok: false, status: 403, error: 'hostNotAllowed' };
+    }
+    if (xfh.present && host.present && xfh.value !== host.value) {
+        return { ok: false, status: 403, error: 'hostNotAllowed' };
+    }
+    const effectiveHost = xfh.present ? xfh.value : host.value;
+    if (!parsed.hosts.includes(effectiveHost)) {
+        return { ok: false, status: 403, error: 'hostNotAllowed' };
+    }
+    return { ok: true, host: effectiveHost };
+}
+
 function isCanonicalHostAllowed(req, env) {
-    if (env?.VERCEL_ENV !== 'production') return true;
-    const rawAllowed = typeof env?.FENTON_CANONICAL_HOSTS === 'string' ? env.FENTON_CANONICAL_HOSTS : '';
-    const allowed = rawAllowed.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-    if (!allowed.length) return true;
-    const host = (getHeader(req, 'x-forwarded-host') || getHeader(req, 'host')).split(',')[0].trim().toLowerCase();
-    if (!host) return false;
-    return allowed.includes(host);
+    return validateCanonicalHost(req, env).ok;
 }
 
 function createFentonGatewayHandler({
@@ -1091,21 +1145,23 @@ function createFentonGatewayHandler({
             return sendJson(res, 503, { ok: false, error: 'fentonDisabled' });
         }
 
-        // 2. Production canonical-host & distributed-quota fail-closed guards (zero Redis/upstream cost)
+        // 2. Production canonical-host (mandatory fail-closed) & distributed-quota fail-closed guards (zero Redis/upstream cost)
         const isProduction = env.VERCEL_ENV === 'production';
-        if (!isCanonicalHostAllowed(req, env)) {
-            recordSecurityEvent(now(), 403, 'hostNotAllowed', resolveClientIpInfo(req));
-            return sendJson(res, 403, { ok: false, error: 'hostNotAllowed' });
+        const hostCheck = validateCanonicalHost(req, env);
+        if (!hostCheck.ok) {
+            recordSecurityEvent(now(), hostCheck.status, hostCheck.error, resolveClientIpInfo(req));
+            return sendJson(res, hostCheck.status, { ok: false, error: hostCheck.error });
         }
         if (isProduction && store.scope !== 'distributed') {
             return sendJson(res, 503, { ok: false, error: 'fentonDistributedQuotaRequired' });
         }
 
-        // 3. Preview isolation: private synthetic testing only via short-lived (<= 20 min) X-Fenton-Preview-Token.
-        //    Fail-closed in Preview when token/expiry is missing, revoked, invalid, expired, or exceeds 20-min ceiling.
+        // 3. Preview isolation: private synthetic testing only via short-lived (total & remaining <= 20 min) X-Fenton-Preview-Token.
+        //    Fail-closed in Preview when token, issuedAt, or expiry is missing, revoked, invalid, future-skewed, expired, or > 20 min total lifetime.
         const isPreview = env.VERCEL_ENV === 'preview';
         const previewToken = typeof env.FENTON_PREVIEW_TOKEN === 'string' ? env.FENTON_PREVIEW_TOKEN.trim() : '';
         const previewRevoked = env.FENTON_PREVIEW_TOKEN_REVOKED === 'true';
+        const rawIssuedAt = typeof env.FENTON_PREVIEW_TOKEN_ISSUED_AT === 'string' ? env.FENTON_PREVIEW_TOKEN_ISSUED_AT.trim() : '';
         const rawExpiry = typeof env.FENTON_PREVIEW_TOKEN_EXPIRES_AT === 'string' ? env.FENTON_PREVIEW_TOKEN_EXPIRES_AT.trim() : '';
         if (isPreview) {
             if (!previewToken) {
@@ -1115,15 +1171,23 @@ function createFentonGatewayHandler({
                 recordSecurityEvent(now(), 403, 'previewTokenRevoked', resolveClientIpInfo(req));
                 return sendJson(res, 403, { ok: false, error: 'previewTokenRevoked' });
             }
+            if (!rawIssuedAt) {
+                return sendJson(res, 503, { ok: false, error: 'fentonPreviewIssuedAtMissing' });
+            }
             if (!rawExpiry) {
                 return sendJson(res, 503, { ok: false, error: 'fentonPreviewExpiryMissing' });
             }
             const tCheck = now();
+            const issuedMs = Date.parse(rawIssuedAt);
+            if (!Number.isFinite(issuedMs) || issuedMs > (tCheck + MAX_CLOCK_SKEW_MS)) {
+                recordSecurityEvent(tCheck, 403, 'previewTokenIssuedInvalid', resolveClientIpInfo(req));
+                return sendJson(res, 403, { ok: false, error: 'previewTokenIssuedInvalid' });
+            }
             const expiresMs = Date.parse(rawExpiry);
-            if (!Number.isFinite(expiresMs) || tCheck >= expiresMs) {
+            if (!Number.isFinite(expiresMs) || expiresMs <= issuedMs || tCheck >= expiresMs) {
                 return sendJson(res, 403, { ok: false, error: 'previewTokenExpired' });
             }
-            if (maxPreviewTokenTtlMs > 0 && (expiresMs - tCheck) > maxPreviewTokenTtlMs) {
+            if (maxPreviewTokenTtlMs > 0 && ((expiresMs - issuedMs) > maxPreviewTokenTtlMs || (expiresMs - tCheck) > maxPreviewTokenTtlMs)) {
                 recordSecurityEvent(tCheck, 403, 'previewTokenTtlTooLong', resolveClientIpInfo(req));
                 return sendJson(res, 403, { ok: false, error: 'previewTokenTtlTooLong' });
             }
@@ -1629,6 +1693,8 @@ module.exports.readBoundedBytes = readBoundedBytes;
 module.exports.isValidPdfBuffer = isValidPdfBuffer;
 module.exports.isValidJpegBuffer = isValidJpegBuffer;
 module.exports.normalizeIpAndSubnet = normalizeIpAndSubnet;
+module.exports.parseCanonicalHosts = parseCanonicalHosts;
+module.exports.validateCanonicalHost = validateCanonicalHost;
 module.exports.resolveClientIp = resolveClientIp;
 module.exports.resolveClientIpInfo = resolveClientIpInfo;
 module.exports.resolveRedisPrefix = resolveRedisPrefix;

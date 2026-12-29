@@ -160,7 +160,7 @@ begin
   raise exception 'invalid_fenton_result' using errcode='22023';
  end if;
  if p ? 'referenceVersion' then
-  if jsonb_typeof(p->'referenceVersion') is distinct from 'string' or length(p->>'referenceVersion') not between 1 and 80 then
+  if jsonb_typeof(p->'referenceVersion') is distinct from 'string' or (p->>'referenceVersion') is distinct from 'Fenton 2025' then
    raise exception 'invalid_fenton_result' using errcode='22023';
   end if;
  end if;
