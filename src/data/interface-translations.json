@@ -1154,7 +1154,8 @@
     "fentonResponseMetadataMissing": "Des métadonnées obligatoires (mode ou sexe) manquent dans la réponse Fenton 2025.",
     "fentonSeriesMismatch": "Les visites longitudinales Fenton 2025 n'appartiennent pas au même dossier ou profil.",
     "redisBudgetExceeded": "Le plafond préventif quotidien du service de quota Fenton est atteint. Les moteurs OMS, CDC et INTERGROWTH restent disponibles.",
-    "previewTokenExpired": "Le jeton de qualification Preview Fenton 2025 a expiré."
+    "previewTokenExpired": "Le jeton de qualification Preview Fenton 2025 a expiré.",
+    "fentonPreviewExpiryMissing": "La date d'expiration du jeton Preview Fenton 2025 est absente ; accès refusé."
   },
   "en": {
     "pdfOedemaSuspended": "Withheld (oedema)",
@@ -2311,7 +2312,8 @@
     "fentonResponseMetadataMissing": "Mandatory metadata (mode or sex) is missing from the Fenton 2025 response.",
     "fentonSeriesMismatch": "The Fenton 2025 longitudinal visits do not belong to the same case or profile.",
     "redisBudgetExceeded": "The preventive daily Fenton quota store budget has been reached. WHO, CDC, and INTERGROWTH engines remain available.",
-    "previewTokenExpired": "The Fenton 2025 Preview qualification token has expired."
+    "previewTokenExpired": "The Fenton 2025 Preview qualification token has expired.",
+    "fentonPreviewExpiryMissing": "The Fenton 2025 Preview token expiration is missing; access denied."
   },
   "ar": {
     "pdfOedemaSuspended": "معلّق (الوذمة)",
@@ -3468,6 +3470,7 @@
     "fentonResponseMetadataMissing": "البيانات الوصفية الإلزامية (الوضع أو الجنس) مفقودة في استجابة فينتون 2025.",
     "fentonSeriesMismatch": "لا تنتمي زيارات فينتون 2025 الطولية إلى نفس الملف أو المعيار.",
     "redisBudgetExceeded": "تم بلوغ الميزانية اليومية الوقائية لمخزن حصص فينتون. تبقى محركات منظمة الصحة العالمية وCDC وINTERGROWTH متاحة.",
-    "previewTokenExpired": "انتهت صلاحية رمز تأهيل معاينة فينتون 2025."
+    "previewTokenExpired": "انتهت صلاحية رمز تأهيل معاينة فينتون 2025.",
+    "fentonPreviewExpiryMissing": "تاريخ انتهاء صلاحية رمز معاينة فينتون 2025 مفقود؛ تم رفض الوصول."
   }
 }

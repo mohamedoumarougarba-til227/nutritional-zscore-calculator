@@ -129,6 +129,28 @@
         return FentonWire.assertResponseCoherence(args);
     }
 
+    const AUTHENTIC_REFERENCE_VERSION = 'Fenton 2025';
+    const API_VERSION_RE = /^\d{1,3}(?:\.\d{1,4}){1,4}$/;
+    const STRICT_DECIMAL_RE = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
+
+    function parseStrictStoredNumber(raw, { min = -Infinity, max = Infinity, requirePositive = false } = {}) {
+        let num;
+        if (typeof raw === 'number') {
+            if (!Number.isFinite(raw)) return null;
+            num = raw;
+        } else if (typeof raw === 'string') {
+            const s = raw.trim();
+            if (!s || s.length > 16 || !STRICT_DECIMAL_RE.test(s)) return null;
+            num = Number(s);
+            if (!Number.isFinite(num)) return null;
+        } else {
+            return null;
+        }
+        if (requirePositive && !(num > 0)) return null;
+        if (num < min || num > max) return null;
+        return num;
+    }
+
     function validateStoredIndicator(metric) {
         if (metric === null || metric === undefined) return true;
         if (typeof metric !== 'object' || Array.isArray(metric)) return false;
@@ -136,18 +158,13 @@
         const zGuard = FentonWire.TECHNICAL_Z_OVERFLOW_GUARD || 500;
         const dzGuard = FentonWire.TECHNICAL_DELTA_Z_OVERFLOW_GUARD || 1000;
         if (metric.status === 'ok') {
-            if (metric.value === null || metric.value === undefined || metric.value === '') return false;
-            const valNum = Number(metric.value);
-            if (!Number.isFinite(valNum) || !(valNum > 0)) return false;
-            const z = Number(metric.z);
-            if (metric.z === null || metric.z === undefined || metric.z === '' || !Number.isFinite(z) || Math.abs(z) > zGuard) return false;
-            if (metric.percentile !== null && metric.percentile !== undefined && metric.percentile !== '') {
-                const p = Number(metric.percentile);
-                if (!Number.isFinite(p) || p < 0 || p > 100) return false;
+            if (parseStrictStoredNumber(metric.value, { requirePositive: true }) === null) return false;
+            if (parseStrictStoredNumber(metric.z, { min: -zGuard, max: zGuard }) === null) return false;
+            if (metric.percentile !== null && metric.percentile !== undefined) {
+                if (parseStrictStoredNumber(metric.percentile, { min: 0, max: 100 }) === null) return false;
             }
-            if (metric.deltaZ !== null && metric.deltaZ !== undefined && metric.deltaZ !== '') {
-                const d = Number(metric.deltaZ);
-                if (!Number.isFinite(d) || Math.abs(d) > dzGuard) return false;
+            if (metric.deltaZ !== null && metric.deltaZ !== undefined) {
+                if (parseStrictStoredNumber(metric.deltaZ, { min: -dzGuard, max: dzGuard }) === null) return false;
             }
             if (metric.marker !== null && metric.marker !== undefined) return false;
             return true;
@@ -160,9 +177,8 @@
             if (metric.marker !== null && metric.marker !== undefined) return false;
             return true;
         }
-        if (metric.value !== null && metric.value !== undefined && metric.value !== '') {
-            const valNum = Number(metric.value);
-            if (!Number.isFinite(valNum) || !(valNum > 0)) return false;
+        if (metric.value !== null && metric.value !== undefined) {
+            if (parseStrictStoredNumber(metric.value, { requirePositive: true }) === null) return false;
         }
         if (metric.marker !== null && metric.marker !== undefined) {
             if (!['~', '↑', '↓'].includes(metric.marker)) return false;
@@ -172,14 +188,38 @@
         return true;
     }
 
-    function checkLegacyMirrorCoherence(metric, legacy) {
+    function sameStoredIndicator(a, b) {
+        const norm = (m) => {
+            if (!m) return { status: 'missing', value: null, z: null, percentile: null, deltaZ: null, marker: null };
+            return {
+                status: m.status || 'missing',
+                value: m.value === undefined || m.value === '' ? null : String(m.value),
+                z: m.z === undefined || m.z === '' ? null : String(m.z),
+                percentile: m.percentile === undefined || m.percentile === '' ? null : String(m.percentile),
+                deltaZ: m.deltaZ === undefined || m.deltaZ === '' ? null : String(m.deltaZ),
+                marker: m.marker === undefined || m.marker === '' ? null : String(m.marker)
+            };
+        };
+        const na = norm(a);
+        const nb = norm(b);
+        return na.status === nb.status
+            && na.value === nb.value
+            && na.z === nb.z
+            && na.percentile === nb.percentile
+            && na.deltaZ === nb.deltaZ
+            && na.marker === nb.marker;
+    }
+
+    function checkLegacyMirrorCoherence(metric, legacy, referenceVersion) {
         if (legacy === undefined || legacy === null) return true;
         if (typeof legacy !== 'object' || Array.isArray(legacy)) return false;
+        if (legacy.reference !== undefined && referenceVersion !== undefined && legacy.reference !== referenceVersion) return false;
         if (!metric || metric.status === 'missing') {
             return legacy.status === 'missing' && legacy.zscore === null && legacy.zscoreRaw === null;
         }
         if (metric.status === 'ok') {
-            const raw = Number(metric.z);
+            const raw = parseStrictStoredNumber(metric.z);
+            if (raw === null) return false;
             const rounded = Math.round(raw * 100) / 100;
             return legacy.status === 'ok'
                 && legacy.zText === metric.z
@@ -487,9 +527,15 @@
             if (result.referenceFamily !== 'FENTON2025' || result.source !== 'fenton-official-api' || result.recalculateLocally !== false || result.nutrition !== null) {
                 fail('importInvalid');
             }
+            if (result.referenceVersion !== AUTHENTIC_REFERENCE_VERSION) fail('importInvalid');
+            if (typeof result.apiVersion !== 'string' || !API_VERSION_RE.test(result.apiVersion)) fail('importInvalid');
+            if (result.engineVersion !== undefined && result.engineVersion !== `Fenton-API-${result.apiVersion}`) fail('importInvalid');
             if (!['growth', 'birthsize'].includes(result.fentonMode)) fail('importInvalid');
             if (!['complete', 'out_of_range', 'offline', 'uncertain', 'failed'].includes(result.status)) fail('importInvalid');
             if (result.sex !== undefined && !['M', 'F'].includes(result.sex)) fail('importInvalid');
+            if (result.birthGestationalDays !== undefined && (!Number.isSafeInteger(result.birthGestationalDays) || result.birthGestationalDays < 154 || result.birthGestationalDays > 350)) {
+                fail('importInvalid');
+            }
             if (!Number.isSafeInteger(result.gaDays) || result.gaDays < 154 || result.gaDays > 350) fail('importInvalid');
             if (!result.indicators || typeof result.indicators !== 'object' || Array.isArray(result.indicators)) fail('importInvalid');
             for (const k of ['wfa', 'hcfa', 'lhfa']) {
@@ -509,9 +555,9 @@
                 }
                 if (result.status === 'out_of_range' && result.gaOutOfRange === false) fail('importInvalid');
             }
-            if (!checkLegacyMirrorCoherence(result.indicators.wfa, result.weightForAge)) fail('importInvalid');
-            if (!checkLegacyMirrorCoherence(result.indicators.hcfa, result.headCircumferenceForAge)) fail('importInvalid');
-            if (!checkLegacyMirrorCoherence(result.indicators.lhfa, result.heightForAge)) fail('importInvalid');
+            if (!checkLegacyMirrorCoherence(result.indicators.wfa, result.weightForAge, result.referenceVersion)) fail('importInvalid');
+            if (!checkLegacyMirrorCoherence(result.indicators.hcfa, result.headCircumferenceForAge, result.referenceVersion)) fail('importInvalid');
+            if (!checkLegacyMirrorCoherence(result.indicators.lhfa, result.heightForAge, result.referenceVersion)) fail('importInvalid');
             return true;
         }
 
@@ -524,11 +570,13 @@
             if (result.visitId !== child.visitId) fail('importInvalid');
             const expectedObsId = child.observationId || child.visitId;
             if (!isNonEmptyId(expectedObsId) || result.observationId !== expectedObsId) fail('importInvalid');
-            // Explicit R0.186-R0.189 legacy compatibility ONLY when result.sex is undefined (never null/invalid)
+            // Explicit R0.186-R0.189 legacy compatibility ONLY when optional fields are `undefined` (never null/wrong)
             if (result.sex !== undefined && result.sex !== child.gender) fail('importInvalid');
             if (result.caseId !== undefined && result.caseId !== '' && child.caseId && result.caseId !== child.caseId) fail('importInvalid');
             const gaDays = computeGaDays(child);
             if (result.gaDays !== gaDays) fail('importInvalid');
+            const expectedBirthGa = Number.isSafeInteger(child.birthGestationalDays) ? child.birthGestationalDays : gaDays;
+            if (result.birthGestationalDays !== undefined && result.birthGestationalDays !== expectedBirthGa) fail('importInvalid');
             if (result.profileContext) {
                 if (result.profileContext.profile !== child.growthProfile) fail('importInvalid');
                 if (result.profileContext.gaDays !== gaDays) fail('importInvalid');
@@ -544,9 +592,8 @@
                     const hasVal = val !== null && val !== undefined && val !== '';
                     if (hasVal) {
                         if (!metric || metric.status === 'missing') fail('importInvalid');
-                        if (metric.value === null || metric.value === undefined || metric.value === '') fail('importInvalid');
-                        const actual = Number(metric.value);
-                        if (!Number.isFinite(actual) || Math.abs(actual - Number(val)) > tol) fail('importInvalid');
+                        const actual = parseStrictStoredNumber(metric.value, { requirePositive: true });
+                        if (actual === null || Math.abs(actual - Number(val)) > tol) fail('importInvalid');
                     } else if (metric && (metric.status !== 'missing' || metric.value !== null || metric.z !== null)) {
                         fail('importInvalid');
                     }
@@ -560,14 +607,16 @@
                 if (!Array.isArray(result.series) || !result.series.length) fail('importInvalid');
                 let matchedTarget = false;
                 for (const row of result.series) {
-                    if (!row || typeof row !== 'object') fail('importInvalid');
+                    if (!row || typeof row !== 'object' || Array.isArray(row)) fail('importInvalid');
                     if (row.sex !== null && row.sex !== undefined && row.sex !== child.gender) fail('importInvalid');
+                    if (row.gaOutOfRange !== undefined && typeof row.gaOutOfRange !== 'boolean') fail('importInvalid');
                     if (row.gaDays !== null && (!Number.isSafeInteger(row.gaDays) || row.gaDays < 154 || row.gaDays > 350)) fail('importInvalid');
                     if (!validateStoredIndicator(row.weight) || !validateStoredIndicator(row.head) || !validateStoredIndicator(row.length)) fail('importInvalid');
                     if (row.gaDays === gaDays
-                        && (row.weight?.z ?? null) === (result.indicators.wfa?.z ?? null)
-                        && (row.head?.z ?? null) === (result.indicators.hcfa?.z ?? null)
-                        && (row.length?.z ?? null) === (result.indicators.lhfa?.z ?? null)) {
+                        && Boolean(row.gaOutOfRange) === Boolean(result.gaOutOfRange)
+                        && sameStoredIndicator(row.weight, result.indicators.wfa)
+                        && sameStoredIndicator(row.head, result.indicators.hcfa)
+                        && sameStoredIndicator(row.length, result.indicators.lhfa)) {
                         matchedTarget = true;
                     }
                 }
@@ -1192,6 +1241,8 @@
                 fail('fentonBackupInvalid');
             }
             if (!isNonEmptyId(raw.observationId) || !isNonEmptyId(raw.visitId)) fail('fentonBackupInvalid');
+            if (raw.referenceVersion !== AUTHENTIC_REFERENCE_VERSION) fail('fentonBackupInvalid');
+            if (raw.apiVersion !== null && raw.apiVersion !== undefined && (typeof raw.apiVersion !== 'string' || !API_VERSION_RE.test(raw.apiVersion))) fail('fentonBackupInvalid');
             if (!['growth', 'birthsize'].includes(raw.fentonMode)) fail('fentonBackupInvalid');
             if (!['complete', 'out_of_range', 'offline', 'uncertain', 'failed'].includes(raw.status)) fail('fentonBackupInvalid');
             if (raw.sex !== undefined && !['M', 'F'].includes(raw.sex)) fail('fentonBackupInvalid');

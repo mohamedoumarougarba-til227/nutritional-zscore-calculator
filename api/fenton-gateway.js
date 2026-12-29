@@ -700,20 +700,29 @@ function createFentonGatewayHandler({
             return sendJson(res, 503, { ok: false, error: 'fentonDistributedQuotaRequired' });
         }
 
-        // 3. Preview isolation: private synthetic testing only via time-limited X-Fenton-Preview-Token
+        // 3. Preview isolation: private synthetic testing only via time-limited X-Fenton-Preview-Token.
+        //    Fail-closed in Preview when EITHER token OR expiration is missing, invalid, or expired.
         const isPreview = env.VERCEL_ENV === 'preview';
         const previewToken = typeof env.FENTON_PREVIEW_TOKEN === 'string' ? env.FENTON_PREVIEW_TOKEN.trim() : '';
-        if (isPreview && !previewToken) {
-            return sendJson(res, 503, { ok: false, error: 'fentonPreviewTokenMissing' });
+        const rawExpiry = typeof env.FENTON_PREVIEW_TOKEN_EXPIRES_AT === 'string' ? env.FENTON_PREVIEW_TOKEN_EXPIRES_AT.trim() : '';
+        if (isPreview) {
+            if (!previewToken) {
+                return sendJson(res, 503, { ok: false, error: 'fentonPreviewTokenMissing' });
+            }
+            if (!rawExpiry) {
+                return sendJson(res, 503, { ok: false, error: 'fentonPreviewExpiryMissing' });
+            }
+            const expiresMs = Date.parse(rawExpiry);
+            if (!Number.isFinite(expiresMs) || now() >= expiresMs) {
+                return sendJson(res, 403, { ok: false, error: 'previewTokenExpired' });
+            }
+        } else if (previewToken && rawExpiry) {
+            const expiresMs = Date.parse(rawExpiry);
+            if (!Number.isFinite(expiresMs) || now() >= expiresMs) {
+                return sendJson(res, 403, { ok: false, error: 'previewTokenExpired' });
+            }
         }
         if (previewToken) {
-            const rawExpiry = typeof env.FENTON_PREVIEW_TOKEN_EXPIRES_AT === 'string' ? env.FENTON_PREVIEW_TOKEN_EXPIRES_AT.trim() : '';
-            if (rawExpiry) {
-                const expiresMs = Date.parse(rawExpiry);
-                if (!Number.isFinite(expiresMs) || now() >= expiresMs) {
-                    return sendJson(res, 403, { ok: false, error: 'previewTokenExpired' });
-                }
-            }
             const provided = getHeader(req, 'x-fenton-preview-token').trim();
             if (!timingSafeMatch(provided, previewToken)) {
                 return sendJson(res, 403, { ok: false, error: 'previewUnauthorized' });

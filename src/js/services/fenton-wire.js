@@ -45,6 +45,7 @@
     const OPTIONAL_SINGLE_HEADERS = Object.freeze(['W_changeZ', 'H_changeZ', 'L_changeZ']);
     const REQUIRED_BULK_HEADERS = Object.freeze(['ID', 'Sex', ...REQUIRED_SINGLE_HEADERS]);
     const ALLOWED_MARKERS = new Set(SPECIAL_MARKERS);
+    const ALLOWED_METRIC_STATUSES = new Set(['ok', 'missing', 'aboveRange', 'belowRange', 'unavailable']);
 
     const MEASURE_BOUNDS = Object.freeze({
         weightG: Object.freeze({ min: 100, max: 15000 }),
@@ -421,53 +422,111 @@
         return field === 'weight' ? WEIGHT_ECHO_TOLERANCE_G : LENGTH_HEAD_ECHO_TOLERANCE_CM;
     }
 
+    // Strict numeric parser: NEVER accepts null, undefined, '', booleans, arrays, objects, NaN, or Infinity.
+    function parseStrictNumber(raw, { min = -Infinity, max = Infinity, requirePositive = false } = {}) {
+        let num;
+        if (typeof raw === 'number') {
+            if (!Number.isFinite(raw)) return null;
+            num = raw;
+        } else if (typeof raw === 'string') {
+            const s = raw.trim();
+            if (!s || s.length > TECHNICAL_NUMERIC_MAX_LEN || !DECIMAL_RE.test(s)) return null;
+            num = Number(s);
+            if (!Number.isFinite(num)) return null;
+        } else {
+            return null;
+        }
+        if (requirePositive && !(num > 0)) return null;
+        if (num < min || num > max) return null;
+        return num;
+    }
+
+    function isNullish(v) {
+        return v === null || v === undefined;
+    }
+
     function checkNumericEcho(field, sentVal, metricObj, gaOutOfRange) {
         const tol = echoToleranceForField(field);
-        if (gaOutOfRange) {
-            if (metricObj && (metricObj.status === 'ok' || metricObj.z !== null || metricObj.percentile !== null || metricObj.deltaZ !== null)) {
-                fail('fentonResponseCoherenceError', 'okOnOutOfRange:' + field);
+        const sentEmpty = sentVal === '' || sentVal === null || sentVal === undefined;
+        const expectedNum = sentEmpty ? null : parseStrictNumber(sentVal, { requirePositive: true });
+        if (!sentEmpty && expectedNum === null) {
+            fail('fentonResponseCoherenceError', 'expectedInvalid:' + field);
+        }
+
+        if (isNullish(metricObj)) {
+            if (!gaOutOfRange && !sentEmpty) fail('fentonResponseCoherenceError', 'missing:' + field);
+            return;
+        }
+        if (typeof metricObj !== 'object' || Array.isArray(metricObj)) {
+            fail('fentonResponseCoherenceError', 'object:' + field);
+        }
+        const status = metricObj.status;
+        if (typeof status !== 'string' || !ALLOWED_METRIC_STATUSES.has(status)) {
+            fail('fentonResponseCoherenceError', 'status:' + field);
+        }
+
+        if (status === 'missing') {
+            if (!isNullish(metricObj.value) || !isNullish(metricObj.z) || !isNullish(metricObj.percentile) || !isNullish(metricObj.deltaZ) || !isNullish(metricObj.marker)) {
+                fail('fentonResponseCoherenceError', 'missingNotEmpty:' + field);
             }
-            if (metricObj && metricObj.value !== null && metricObj.value !== undefined && metricObj.value !== '') {
-                const actual = Number(metricObj.value);
-                const expected = Number(sentVal);
-                if (sentVal !== '' && sentVal !== null && sentVal !== undefined && (!Number.isFinite(actual) || !Number.isFinite(expected) || Math.abs(actual - expected) > tol)) {
-                    fail('fentonResponseCoherenceError', `echo:${field}:${actual}!=${expected}`);
+            if (!gaOutOfRange && !sentEmpty) fail('fentonResponseCoherenceError', 'missing:' + field);
+            return;
+        }
+
+        if (status === 'ok') {
+            if (gaOutOfRange) fail('fentonResponseCoherenceError', 'okOnOutOfRange:' + field);
+            if (sentEmpty) fail('fentonResponseCoherenceError', 'unexpected:' + field);
+            const actual = parseStrictNumber(metricObj.value, { requirePositive: true });
+            if (actual === null) fail('fentonResponseCoherenceError', 'missingEcho:' + field);
+            if (Math.abs(actual - expectedNum) > tol) {
+                fail('fentonResponseCoherenceError', `echo:${field}:${actual}!=${expectedNum}`);
+            }
+            const zNum = parseStrictNumber(metricObj.z, { min: -TECHNICAL_Z_OVERFLOW_GUARD, max: TECHNICAL_Z_OVERFLOW_GUARD });
+            if (zNum === null) fail('fentonResponseCoherenceError', 'z:' + field);
+            if (!isNullish(metricObj.percentile)) {
+                const pNum = parseStrictNumber(metricObj.percentile, { min: 0, max: 100 });
+                if (pNum === null) fail('fentonResponseCoherenceError', 'percentile:' + field);
+            }
+            if (!isNullish(metricObj.deltaZ)) {
+                const dNum = parseStrictNumber(metricObj.deltaZ, { min: -TECHNICAL_DELTA_Z_OVERFLOW_GUARD, max: TECHNICAL_DELTA_Z_OVERFLOW_GUARD });
+                if (dNum === null) fail('fentonResponseCoherenceError', 'deltaZ:' + field);
+            }
+            if (!isNullish(metricObj.marker)) {
+                fail('fentonResponseCoherenceError', 'okWithMarker:' + field);
+            }
+            return;
+        }
+
+        // status is 'aboveRange' | 'belowRange' | 'unavailable'
+        if (!isNullish(metricObj.z) || !isNullish(metricObj.percentile) || !isNullish(metricObj.deltaZ)) {
+            fail('fentonResponseCoherenceError', 'markerWithNumeric:' + field);
+        }
+        if (status === 'aboveRange') {
+            if (metricObj.marker !== '↑') fail('fentonResponseCoherenceError', 'marker:' + field);
+        } else if (status === 'belowRange') {
+            if (metricObj.marker !== '↓') fail('fentonResponseCoherenceError', 'marker:' + field);
+        } else if (!isNullish(metricObj.marker) && metricObj.marker !== '~') {
+            fail('fentonResponseCoherenceError', 'marker:' + field);
+        }
+
+        if (gaOutOfRange) {
+            if (!isNullish(metricObj.value)) {
+                const actual = parseStrictNumber(metricObj.value, { requirePositive: true });
+                if (actual === null) fail('fentonResponseCoherenceError', 'value:' + field);
+                if (!sentEmpty && Math.abs(actual - expectedNum) > tol) {
+                    fail('fentonResponseCoherenceError', `echo:${field}:${actual}!=${expectedNum}`);
                 }
             }
             return;
         }
-        const sentEmpty = sentVal === '' || sentVal === null || sentVal === undefined;
+
         if (sentEmpty) {
-            if (metricObj && (metricObj.status !== 'missing' || metricObj.value !== null || metricObj.z !== null || metricObj.percentile !== null || metricObj.deltaZ !== null)) {
-                fail('fentonResponseCoherenceError', 'unexpected:' + field);
-            }
-            return;
+            fail('fentonResponseCoherenceError', 'unexpected:' + field);
         }
-        if (!metricObj || metricObj.status === 'missing') fail('fentonResponseCoherenceError', 'missing:' + field);
-        if (metricObj.value === null || metricObj.value === undefined || metricObj.value === '') {
-            fail('fentonResponseCoherenceError', 'missingEcho:' + field);
-        }
-        const actual = Number(metricObj.value);
-        const expected = Number(sentVal);
-        if (!Number.isFinite(actual) || !Number.isFinite(expected) || Math.abs(actual - expected) > tol) {
-            fail('fentonResponseCoherenceError', `echo:${field}:${actual}!=${expected}`);
-        }
-        if (metricObj.status === 'ok') {
-            const zNum = Number(metricObj.z);
-            if (!Number.isFinite(zNum) || Math.abs(zNum) > TECHNICAL_Z_OVERFLOW_GUARD) fail('fentonResponseCoherenceError', 'z:' + field);
-            if (metricObj.percentile !== null && metricObj.percentile !== undefined && metricObj.percentile !== '') {
-                const pNum = Number(metricObj.percentile);
-                if (!Number.isFinite(pNum) || pNum < 0 || pNum > 100) fail('fentonResponseCoherenceError', 'percentile:' + field);
-            }
-            if (metricObj.deltaZ !== null && metricObj.deltaZ !== undefined && metricObj.deltaZ !== '') {
-                const dNum = Number(metricObj.deltaZ);
-                if (!Number.isFinite(dNum) || Math.abs(dNum) > TECHNICAL_DELTA_Z_OVERFLOW_GUARD) fail('fentonResponseCoherenceError', 'deltaZ:' + field);
-            }
-        } else if (metricObj.status === 'aboveRange' || metricObj.status === 'belowRange' || metricObj.status === 'unavailable') {
-            if (metricObj.z !== null || metricObj.percentile !== null || metricObj.deltaZ !== null) {
-                fail('fentonResponseCoherenceError', 'markerWithNumeric:' + field);
-            }
-            if (metricObj.marker && !ALLOWED_MARKERS.has(metricObj.marker)) fail('fentonResponseCoherenceError', 'marker:' + field);
+        const actual = parseStrictNumber(metricObj.value, { requirePositive: true });
+        if (actual === null) fail('fentonResponseCoherenceError', 'missingEcho:' + field);
+        if (Math.abs(actual - expectedNum) > tol) {
+            fail('fentonResponseCoherenceError', `echo:${field}:${actual}!=${expectedNum}`);
         }
     }
 
@@ -506,6 +565,9 @@
             for (let i = 0; i < expectedRows.length; i++) {
                 const row = parsed.rows[i];
                 const exp = expectedRows[i];
+                if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row.gaOutOfRange !== 'boolean') {
+                    fail('fentonResponseCoherenceError', 'rowInvalid');
+                }
                 if (row.gaDays !== null && row.gaDays !== exp.ageDays) {
                     fail('fentonResponseCoherenceError', `ga:${row.gaDays}!=${exp.ageDays}`);
                 }
@@ -524,6 +586,9 @@
         const seen = new Set();
         const rowById = new Map();
         for (const row of parsed.rows) {
+            if (!row || typeof row !== 'object' || Array.isArray(row) || typeof row.gaOutOfRange !== 'boolean') {
+                fail('fentonResponseCoherenceError', 'rowInvalid');
+            }
             const rid = typeof row.id === 'string' ? row.id.trim() : '';
             if (!rid || !expectedById.has(rid) || seen.has(rid)) {
                 fail('fentonResponseCoherenceError', 'bulkId:' + rid);
