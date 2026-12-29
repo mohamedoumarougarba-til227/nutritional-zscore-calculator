@@ -2,18 +2,18 @@
 const RELEASE = {
   "format": 1,
   "version": "5.15.0",
-  "revision": "bc098a73808acd47b47faec8e840c38b667f13cff40bc9b577691214c7ecb72c",
+  "revision": "3b80d72b335f52f34403d15fda5b7986079d32f5531558d18e6bf58033f797c5",
   "updateSeverity": "normal",
   "assets": {
-    "./": "d65229153eaa90fc49b04a5fd2d211eb2ddbdc7d9084a0415bf9ed16df1e48f9",
-    "index.html": "d65229153eaa90fc49b04a5fd2d211eb2ddbdc7d9084a0415bf9ed16df1e48f9",
+    "./": "406269536e708442f11a2ad087a87aef726d4a9e3a0f32b39eccc43ea62c9d36",
+    "index.html": "406269536e708442f11a2ad087a87aef726d4a9e3a0f32b39eccc43ea62c9d36",
     "robots.txt": "dee3e612d442359183376a1dfe9f04c9334786bf0ffe5f87c170ea1e77f9d459",
     "sitemap.xml": "09e69596fdf0dd9a13750e66074b62836b2276800a2bbf80be611e848b6d5036",
     "manifest.json": "6d6f5493c56069d6d4f94760656330e45b9b86384c031db4114b94b1e463c5e2",
     "css/workspace.css": "8b0c5c920afa636d4e5254afb3e55cf4ba18e31d10d3e5f8c041c1ed7e9237ff",
     "data/who-official.json": "3f563c1dc59b6a5d7f7521f70536b101687af301d391b8181a54440baf008d40",
     "data/who-manifest.json": "9667ed4dca4e8d71d1b9ee52e463bad52192e0ebb881779277638e7288872fc7",
-    "data/interface-translations.json": "dfdf6b3c12c427ff6f9268ba1879609d69826b0176397d03fc7cc7ac146cc654",
+    "data/interface-translations.json": "585dcad00187b94a6daa1e8fee90a69f70142ff38e9ffc9b66637d7e2c4b02b9",
     "data/LICENSE-anthro.txt": "589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2",
     "js/workspace-bootstrap.js": "3b0e7700ea7619f0cf07f337a75e65326f0440f9af0b68afe6d53c7779187394",
     "js/workspace-app.js": "2694c7f9a7cc4276f8e657a787cd6f51bc4daef3f31543e18744a85708d875c8",
@@ -49,14 +49,14 @@ const RELEASE = {
     "js/services/reference-2007.js": "a82fbeac33911ac6d85c86896aebe7127fa4bb1028aaf41e89e13f311f578fe8",
     "js/services/growth-engine.js": "7d595106e89d86cb26e998bedd081a59d31ba21b3376e9ae0a39c5c924553df1",
     "css/legal.css": "327242333fad456650c8ebdc92498f0f5a036fc8da7dee1fd28e8645113e223b",
-    "legal.html": "b623450b0df1482c80cca3f79c2773665081763d368e196b1ed0ca548f78c21b",
-    "legal-en.html": "d14c5e274fbde8bac6f5b5088246929b124a5d4b907c91516c3a0c6bd0a160ff",
-    "legal-ar.html": "81a5df87eb90666bb6df1a1a41cb164bd0965d4c74bff4c112dacc5d2365ea56",
+    "legal.html": "463ca2f1b5b266889c90d832a38c069ed7141a48f0ad38591f5beab2479a68dd",
+    "legal-en.html": "e913540198da09134edddbf957d80cfb881af0153e4975901b860f9cae0259e6",
+    "legal-ar.html": "ae281ced20b549d3b862cb4efaa6d11ded41960d1e8c3612726f0cf88aa53171",
     "data/LICENSE-TIL.txt": "60ab90104a6fce406ad678d3b5dc8492dc7f0165912152d013723d4e37cb9b3b",
     "data/who-data-sources.zip": "b1af0334e74603f1825193f2a8d0bd1cffcce285fe0ad422e14541150a760b37",
     "data/who-data-sources.json": "641eb776f3dee5894bb19649c55c79ed38060d1346c61e8e917a65c5bafbd8cc",
-    "data/zscore-sources.zip": "3bb5edbc1b242cbc56b6cf2797f423ab469fdedf8b8476672bb8de3c3c325a84",
-    "data/zscore-sources.json": "79e86b855812ee882db40fcc395e3a7b96e2b051f4cfc21dc6835537b05c771d",
+    "data/zscore-sources.zip": "3660699cc1c3d52ac4876404e764862593106d793c38465f83cd9a90dc1b8694",
+    "data/zscore-sources.json": "3b9065d95b7f10743165d6d4b5e5f765a92ef022bacb28f3565e34419027468d",
     "vendor/pdf/NOTICE-report.txt": "62737eead55cce21047c84826116418612d79ee09ee686d25ae4279ba528b4e0",
     "vendor/pdf/report-provenance.json": "3772c55fc0cea5d50363d27dcad524f3aa0481c7831a514ff43cbed5e67c8652",
     "js/services/pcima-niger-2025.js": "7b6d69fb8027cd7ca5c0b387de07c34e822ce47a85e4900ad489dc980501a602",
@@ -86,7 +86,7 @@ const RELEASE = {
     "js/components/collaboration-account.js": "42b373cd41b90ffc70522c5521a0af19320e9b0bdbab98f4b5c275e46fada038"
   },
   "workerTemplateSHA256": "c3772557650e1c554eb8a1597cc44a4a8dddb82336bdeae19284e8008cdef233",
-  "id": "ce129ae464e6c8a85879849ddc6632c73b9fd8bd76fbacf5b2037668deb59ba6"
+  "id": "422eaa2eec94b69ae5839c6f45bfe6e2c374d8e0f683bd97480363972843b737"
 };
 /** Verified release cache. Earlier caches, journals and patient archives are never deleted. */
 const STATIC_CACHE_NAME = 'zscore-release-' + RELEASE.id + '-' + self.registration.scope;

@@ -1155,7 +1155,14 @@
     "fentonSeriesMismatch": "Les visites longitudinales Fenton 2025 n'appartiennent pas au même dossier ou profil.",
     "redisBudgetExceeded": "Le plafond préventif quotidien du service de quota Fenton est atteint. Les moteurs OMS, CDC et INTERGROWTH restent disponibles.",
     "previewTokenExpired": "Le jeton de qualification Preview Fenton 2025 a expiré.",
-    "fentonPreviewExpiryMissing": "La date d'expiration du jeton Preview Fenton 2025 est absente ; accès refusé."
+    "fentonPreviewExpiryMissing": "La date d'expiration du jeton Preview Fenton 2025 est absente ; accès refusé.",
+    "previewTokenRevoked": "Le jeton de qualification Preview Fenton 2025 a été révoqué.",
+    "previewTokenTtlTooLong": "La durée de validité du jeton Preview Fenton 2025 dépasse la limite autorisée de 20 minutes.",
+    "subnetRateLimited": "Limite temporaire de sous-réseau atteinte pour Fenton 2025. Veuillez réessayer dans quelques instants.",
+    "subnetAbuseBlocked": "Sous-réseau temporairement limité suite à des rotations abusives répétées. Les moteurs locaux restent disponibles.",
+    "distributedAbuseShield": "Protection temporaire contre la saturation distribuée active pour Fenton 2025. Les moteurs locaux restent disponibles.",
+    "monthlyRedisBudgetExceeded": "Le plafond préventif mensuel du service de quota Fenton est atteint. Les moteurs OMS, CDC et INTERGROWTH restent disponibles.",
+    "hostNotAllowed": "Nom d'hôte non autorisé pour la passerelle Fenton 2025."
   },
   "en": {
     "pdfOedemaSuspended": "Withheld (oedema)",
@@ -2313,7 +2320,14 @@
     "fentonSeriesMismatch": "The Fenton 2025 longitudinal visits do not belong to the same case or profile.",
     "redisBudgetExceeded": "The preventive daily Fenton quota store budget has been reached. WHO, CDC, and INTERGROWTH engines remain available.",
     "previewTokenExpired": "The Fenton 2025 Preview qualification token has expired.",
-    "fentonPreviewExpiryMissing": "The Fenton 2025 Preview token expiration is missing; access denied."
+    "fentonPreviewExpiryMissing": "The Fenton 2025 Preview token expiration is missing; access denied.",
+    "previewTokenRevoked": "The Fenton 2025 Preview qualification token has been revoked.",
+    "previewTokenTtlTooLong": "The Fenton 2025 Preview token lifetime exceeds the maximum allowed 20 minutes.",
+    "subnetRateLimited": "Temporary subnet rate limit reached for Fenton 2025. Please retry shortly.",
+    "subnetAbuseBlocked": "Subnet temporarily throttled due to repeated IP rotation abuse. Local engines remain available.",
+    "distributedAbuseShield": "Temporary distributed surge protection is active for Fenton 2025. Local engines remain available.",
+    "monthlyRedisBudgetExceeded": "The preventive monthly Fenton quota store budget has been reached. WHO, CDC, and INTERGROWTH engines remain available.",
+    "hostNotAllowed": "Host is not authorized for the Fenton 2025 gateway."
   },
   "ar": {
     "pdfOedemaSuspended": "معلّق (الوذمة)",
@@ -3471,6 +3485,13 @@
     "fentonSeriesMismatch": "لا تنتمي زيارات فينتون 2025 الطولية إلى نفس الملف أو المعيار.",
     "redisBudgetExceeded": "تم بلوغ الميزانية اليومية الوقائية لمخزن حصص فينتون. تبقى محركات منظمة الصحة العالمية وCDC وINTERGROWTH متاحة.",
     "previewTokenExpired": "انتهت صلاحية رمز تأهيل معاينة فينتون 2025.",
-    "fentonPreviewExpiryMissing": "تاريخ انتهاء صلاحية رمز معاينة فينتون 2025 مفقود؛ تم رفض الوصول."
+    "fentonPreviewExpiryMissing": "تاريخ انتهاء صلاحية رمز معاينة فينتون 2025 مفقود؛ تم رفض الوصول.",
+    "previewTokenRevoked": "تم إلغاء رمز تأهيل معاينة فينتون 2025.",
+    "previewTokenTtlTooLong": "تتجاوز مدة صلاحية رمز معاينة فينتون 2025 الحد الأقصى المسموح به وهو 20 دقيقة.",
+    "subnetRateLimited": "تم بلوغ الحد المؤقت للشبكة الفرعية لخدمة فينتون 2025. يرجى المحاولة لاحقاً.",
+    "subnetAbuseBlocked": "تم تقييد الشبكة الفرعية مؤقتاً بسبب تدوير عناوين IP بشكل متكرر. تبقى المحركات المحلية متاحة.",
+    "distributedAbuseShield": "الحماية المؤقتة ضد التشبع الموزع نشطة لخدمة فينتون 2025. تبقى المحركات المحلية متاحة.",
+    "monthlyRedisBudgetExceeded": "تم بلوغ الميزانية الشهرية الوقائية لمخزن حصص فينتون. تبقى محركات منظمة الصحة العالمية وCDC وINTERGROWTH متاحة.",
+    "hostNotAllowed": "اسم المضيف غير مصرح به لبوابة فينتون 2025."
   }
 }

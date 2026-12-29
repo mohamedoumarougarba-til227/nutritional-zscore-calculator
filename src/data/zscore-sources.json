@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14108660,
-  "sha256": "3bb5edbc1b242cbc56b6cf2797f423ab469fdedf8b8476672bb8de3c3c325a84",
+  "bytes": 14158281,
+  "sha256": "3660699cc1c3d52ac4876404e764862593106d793c38465f83cd9a90dc1b8694",
   "files": [
     {
       "file": ".gitattributes",
@@ -78,8 +78,8 @@
     },
     {
       "file": "api/fenton-gateway.js",
-      "bytes": 53820,
-      "sha256": "2be4cdc1b1b4b2a1ca924dccb8de69986a4bbb7a784e2c3d568663c9802a6359"
+      "bytes": 78707,
+      "sha256": "44e9b167cada6dfe678ba0c5331930c57036cdfb58e618df55df2d7e19f7faa5"
     },
     {
       "file": "docs/README.md",
@@ -398,8 +398,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 310373,
-      "sha256": "dfdf6b3c12c427ff6f9268ba1879609d69826b0176397d03fc7cc7ac146cc654"
+      "bytes": 313210,
+      "sha256": "585dcad00187b94a6daa1e8fee90a69f70142ff38e9ffc9b66637d7e2c4b02b9"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -1183,8 +1183,8 @@
     },
     {
       "file": "tools/public-tests/fenton-integration.test.cjs",
-      "bytes": 93149,
-      "sha256": "ede2a60922b7902270cb7bd9d92d98c21890ac1d499f0d371174bc44b5a87ce5"
+      "bytes": 114752,
+      "sha256": "9725d677351ae95bea4ec7efef4383d855272f555906373c95dfd00e900e98b3"
     },
     {
       "file": "tools/public-tests/individual-report.test.cjs",
@@ -1538,8 +1538,8 @@
     },
     {
       "file": "tools/reference/vercel-config.json",
-      "bytes": 878,
-      "sha256": "60a42e49f17c653086dd64477168656d748baa8e68bd55c6b54b052c04ea372c"
+      "bytes": 1025,
+      "sha256": "4957ff23e43e5e950aef551e83a1d39d766b522e69f500927620501b17e2c533"
     },
     {
       "file": "tools/reference/who-additional/acanthro.txt",
@@ -1803,8 +1803,8 @@
     },
     {
       "file": "vercel.json",
-      "bytes": 878,
-      "sha256": "60a42e49f17c653086dd64477168656d748baa8e68bd55c6b54b052c04ea372c"
+      "bytes": 1025,
+      "sha256": "4957ff23e43e5e950aef551e83a1d39d766b522e69f500927620501b17e2c533"
     }
   ]
 }

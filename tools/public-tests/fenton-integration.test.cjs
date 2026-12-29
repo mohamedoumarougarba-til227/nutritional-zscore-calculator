@@ -22,10 +22,17 @@ const {
     readBoundedBytes,
     isValidPdfBuffer,
     isValidJpegBuffer,
+    normalizeIpAndSubnet,
     resolveClientIp,
+    resolveClientIpInfo,
     resolveRedisPrefix,
+    UPSTASH_ACQUIRE_LUA,
     UPSTASH_SET_COOLDOWN_LUA,
-    MAX_LOCAL_IP_CACHE
+    MAX_LOCAL_IP_CACHE,
+    MAX_LOCAL_SUBNET_CACHE,
+    MAX_PREVIEW_TOKEN_TTL_MS,
+    MAX_MONTHLY_REDIS_CMDS,
+    MAX_SECURITY_EVENTS
 } = require('../../api/fenton-gateway.js');
 
 // Minimal structurally valid PDF and baseline JPEG (1x1) for gateway binary validation tests
@@ -200,8 +207,11 @@ test('4. Hardened gateway enforces preview token, origin/CSRF, Content-Type, PII
     assert.equal(r0.statusCode, 503);
     assert.equal(r0.json().error, 'fentonPreviewTokenMissing');
 
+    const fixedNow = Date.parse('2026-12-28T12:00:00Z');
+    const valid15mExpiry = new Date(fixedNow + 15 * 60 * 1000).toISOString();
     const handler = createFentonGatewayHandler({
-        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: SECRET_TEST_KEY, VERCEL_ENV: 'preview', FENTON_PREVIEW_TOKEN: PREVIEW_TOKEN, FENTON_PREVIEW_TOKEN_EXPIRES_AT: '2099-01-01T00:00:00Z' },
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: SECRET_TEST_KEY, VERCEL_ENV: 'preview', FENTON_PREVIEW_TOKEN: PREVIEW_TOKEN, FENTON_PREVIEW_TOKEN_EXPIRES_AT: valid15mExpiry },
+        now: () => fixedNow,
         fetchImpl: async () => ({ ok: true, status: 200, text: async () => F11_SINGLE_GROWTH_CSV })
     });
 
@@ -591,7 +601,10 @@ test('11. FR / EN / AR translations contain symmetric Fenton 2025 keys and FR/EN
         'invalidKind', 'invalidMode', 'invalidFormat', 'duplicateObservationId',
         'fentonTargetVisitNotFound', 'fentonTargetVisitAmbiguous',
         'fentonResponseMetadataMissing', 'fentonSeriesMismatch',
-        'redisBudgetExceeded', 'previewTokenExpired', 'fentonPreviewExpiryMissing'
+        'redisBudgetExceeded', 'previewTokenExpired', 'fentonPreviewExpiryMissing',
+        'previewTokenRevoked', 'previewTokenTtlTooLong', 'subnetRateLimited',
+        'subnetAbuseBlocked', 'distributedAbuseShield', 'monthlyRedisBudgetExceeded',
+        'hostNotAllowed'
     ];
     for (const k of requiredKeys) {
         assert.ok(tr.fr[k] && tr.en[k] && tr.ar[k], `Missing trilingual key: ${k}`);
@@ -781,8 +794,10 @@ test('15. [F04] Production cannot bypass distributed quota via env, individual l
         async release() { redisCalls++; },
         async setCooldown() { redisCalls++; }
     };
+    const fixedNowF04 = Date.parse('2026-12-28T12:00:00Z');
     const gated = createFentonGatewayHandler({
-        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: SECRET_TEST_KEY, VERCEL_ENV: 'preview', FENTON_PREVIEW_TOKEN: 'tok-abc', FENTON_PREVIEW_TOKEN_EXPIRES_AT: '2099-01-01T00:00:00Z' },
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: SECRET_TEST_KEY, VERCEL_ENV: 'preview', FENTON_PREVIEW_TOKEN: 'tok-abc', FENTON_PREVIEW_TOKEN_EXPIRES_AT: new Date(fixedNowF04 + 10 * 60 * 1000).toISOString() },
+        now: () => fixedNowF04,
         quotaStore: countingStore
     });
     const rBadTok = mockRes();
@@ -1034,21 +1049,28 @@ test('19. [C03] Strict longitudinal targetVisitId rejects nonexistent/ambiguous 
 });
 
 test('20. [C04] Shared Preview/Prod Redis coordination, Redis outage backoff (0 extra calls), cooldown short-circuit, and warm-instance IP flood filter', async () => {
-    // A. Shared prefix coordinates cooldown/conc/global/daily while IP buckets stay env-isolated
+    // A. Constant O(1) 6-key Redis footprint: shared cooldown/conc/global/daily/redis_daily/redis_monthly
+    //    with zero per-IP Redis keys, while env-prefixed tags keep Preview/Prod IP & subnet counts isolated
     const prodCalls = [];
     const prevCalls = [];
     const mkStore = (envPrefix, sink) => createUpstashRestStore({
         url: 'https://redis.example.test', token: 'tok', keyPrefix: envPrefix, sharedPrefix: 'zscore:fenton:shared:v2',
         fetchImpl: async (_u, init) => { sink.push(JSON.parse(init.body)); return { ok: true, status: 200, json: async () => ({ result: ['ALLOW', 'ok', 0] }) }; }
     });
-    await mkStore('zscore:fenton:prod:v2', prodCalls).acquire('1.1.1.1', Date.now(), { rateMaxPerIp: 4, rateMaxGlobal: 8, maxConcurrent: 2, windowMs: 60000 });
-    await mkStore('zscore:fenton:preview:v2', prevCalls).acquire('1.1.1.1', Date.now(), { rateMaxPerIp: 4, rateMaxGlobal: 8, maxConcurrent: 2, windowMs: 60000 });
+    const tsSample = Date.parse('2026-12-28T12:00:00Z');
+    await mkStore('zscore:fenton:prod:v2', prodCalls).acquire('1.1.1.1', tsSample, { rateMaxPerIp: 4, rateMaxGlobal: 8, maxConcurrent: 2, windowMs: 60000 });
+    await mkStore('zscore:fenton:preview:v2', prevCalls).acquire('1.1.1.1', tsSample, { rateMaxPerIp: 4, rateMaxGlobal: 8, maxConcurrent: 2, windowMs: 60000 });
+    assert.equal(prodCalls[0][2], '6');
     assert.equal(prodCalls[0][3], 'zscore:fenton:shared:v2:cooldown');
     assert.equal(prevCalls[0][3], 'zscore:fenton:shared:v2:cooldown');
     assert.equal(prodCalls[0][5], 'zscore:fenton:shared:v2:global');
     assert.equal(prevCalls[0][5], 'zscore:fenton:shared:v2:global');
-    assert.ok(prodCalls[0][6].startsWith('zscore:fenton:prod:v2:ip:'));
-    assert.ok(prevCalls[0][6].startsWith('zscore:fenton:preview:v2:ip:'));
+    assert.equal(prodCalls[0][8], 'zscore:fenton:shared:v2:redis_monthly:2026-12');
+    assert.equal(prevCalls[0][8], 'zscore:fenton:shared:v2:redis_monthly:2026-12');
+    // Zero per-IP keys in KEYS[1..6]; env isolation encoded inside ARGV[11..12]
+    assert.ok(!prodCalls[0].slice(3, 9).some(k => k.includes(':ip:')));
+    assert.ok(prodCalls[0][19].startsWith('prod:'));
+    assert.ok(prevCalls[0][19].startsWith('preview:'));
 
     // B. Redis outage triggers backoff: 2nd request returns 503 with 0 Redis calls
     let acqAttempts = 0;
@@ -1380,11 +1402,11 @@ test('24. [R0.190 C05 & C06] Server-side Preview token expiration, client Previe
     assert.equal(rBadExp.statusCode, 403);
     assert.equal(rBadExp.json().error, 'previewTokenExpired');
 
-    // Future expiry + matching token succeeds
+    // Future expiry within <= 20 min ceiling + matching token succeeds
     const hFuture = createFentonGatewayHandler({
         env: {
             FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_C05', VERCEL_ENV: 'preview',
-            FENTON_PREVIEW_TOKEN: 'valid-tok', FENTON_PREVIEW_TOKEN_EXPIRES_AT: '2026-12-29T00:00:00Z'
+            FENTON_PREVIEW_TOKEN: 'valid-tok', FENTON_PREVIEW_TOKEN_EXPIRES_AT: '2026-12-28T12:15:00Z'
         },
         now: () => Date.parse('2026-12-28T12:00:00Z'),
         fetchImpl: async () => ({ ok: true, status: 200, text: async () => F11_SINGLE_GROWTH_CSV })
@@ -1560,4 +1582,346 @@ test('25. [R0.191] Surgical post-audit fixes: strict assertResponseCoherence (C0
     assert.equal(rBlankExp.json().error, 'fentonPreviewExpiryMissing');
     assert.equal(upstreamCalls, 0);
     assert.equal(redisCalls, 0);
+});
+
+test('26. [R0.192 LOT 4/5] Single-IP progressive sanctions with automatic decay AND CGNAT/neighbor preservation', async () => {
+    let fakeNow = Date.parse('2026-12-28T12:00:00Z');
+    let redisAcq = 0;
+    const shared = createMemoryStore();
+    shared.scope = 'distributed';
+    const countingStore = {
+        scope: 'distributed',
+        async acquire(...args) { redisAcq++; return shared.acquire(...args); },
+        async release(...args) { return shared.release(...args); },
+        async setCooldown(...args) { return shared.setCooldown(...args); }
+    };
+    const h = createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_R192_26', VERCEL_ENV: 'production' },
+        now: () => fakeNow,
+        quotaStore: countingStore,
+        limits: { rateMaxPerIp: 2, rateMaxSubnet: 6, rateMaxGlobal: 20, maxConcurrent: 4, sanctionDecayMs: 600000 },
+        fetchImpl: async () => ({ ok: true, status: 200, text: async () => F11_SINGLE_GROWTH_CSV })
+    });
+
+    // Legitimate shared CGNAT / NAT users on 198.51.100.10 stay within budget -> 200 OK
+    const r1 = mockRes(); await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.10' }, body: VALID_BODY }, r1);
+    const r2 = mockRes(); await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.10' }, body: VALID_BODY }, r2);
+    assert.equal(r1.statusCode, 200);
+    assert.equal(r2.statusCode, 200);
+
+    // 3rd call from abusive IP 198.51.100.10 -> Strike 1 (blocked >= 30s, 0 extra Redis calls!)
+    const beforeStrike1 = redisAcq;
+    const r3 = mockRes(); await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.10' }, body: VALID_BODY }, r3);
+    assert.equal(r3.statusCode, 429);
+    assert.equal(r3.json().error, 'rateLimited');
+    assert.ok(Number(r3.headers['retry-after']) >= 30);
+    assert.equal(redisAcq, beforeStrike1, 'Warm prefilter absorbs repeat with 0 Redis calls');
+
+    // CRITICAL CGNAT / neighbor preservation: another legitimate IP in the SAME /24 (198.51.100.11) MUST NOT be blocked!
+    const rNeighbor = mockRes();
+    await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.11' }, body: VALID_BODY }, rNeighbor);
+    assert.equal(rNeighbor.statusCode, 200, 'A single abusive IP must NEVER block an innocent neighbor in the same /24');
+
+    // After 61s, 198.51.100.10 unblocks automatically, abuses again -> Strike 2 escalates to >= 90s!
+    fakeNow += 61000;
+    await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.10' }, body: VALID_BODY }, mockRes());
+    await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.10' }, body: VALID_BODY }, mockRes());
+    const rStrike2 = mockRes();
+    await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.10' }, body: VALID_BODY }, rStrike2);
+    assert.equal(rStrike2.statusCode, 429);
+    assert.ok(Number(rStrike2.headers['retry-after']) >= 90, `Strike 2 should escalate >= 90s, got ${rStrike2.headers['retry-after']}`);
+
+    // Automatic decay: after >= 10 minutes clean, strikes decay back to Strike 1 (<= 60s)
+    fakeNow += 610000;
+    await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.10' }, body: VALID_BODY }, mockRes());
+    await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.10' }, body: VALID_BODY }, mockRes());
+    const rAfterDecay = mockRes();
+    await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.10' }, body: VALID_BODY }, rAfterDecay);
+    assert.equal(rAfterDecay.statusCode, 429);
+    assert.ok(Number(rAfterDecay.headers['retry-after']) <= 60, `After decay, strike should reset to <= 60s, got ${rAfterDecay.headers['retry-after']}`);
+});
+
+test('27. [R0.192 LOT 4/5] IPv4 /24 & IPv6 /64 normalization, IPv4-mapped IPv6 unwrapping, and multi-IP subnet rotation detection', async () => {
+    // Normalization invariants
+    const v4 = normalizeIpAndSubnet('198.51.100.42');
+    const v4Mapped = normalizeIpAndSubnet('::ffff:198.51.100.42');
+    const v4MappedHex = normalizeIpAndSubnet('::ffff:c633:642a');
+    assert.equal(v4.ip, '198.51.100.42');
+    assert.equal(v4.subnet, '198.51.100.0/24');
+    assert.equal(v4Mapped.ip, '198.51.100.42');
+    assert.equal(v4MappedHex.ip, '198.51.100.42');
+    assert.equal(v4.ipHash, v4Mapped.ipHash);
+    assert.equal(v4.subnetHash, v4MappedHex.subnetHash);
+
+    const v6a = normalizeIpAndSubnet('2001:db8:abcd:12::1');
+    const v6b = normalizeIpAndSubnet('2001:0DB8:ABCD:0012:0000:0000:0000:0002');
+    assert.equal(v6a.family, 'ipv6');
+    assert.equal(v6a.subnet, '2001:0db8:abcd:0012::/64');
+    assert.equal(v6a.subnetHash, v6b.subnetHash);
+    assert.notEqual(v6a.ipHash, v6b.ipHash);
+    assert.equal(normalizeIpAndSubnet('not-an-ip'), null);
+    assert.equal(normalizeIpAndSubnet('1.2.3.4\r\nX-Injected: 1'), null);
+
+    // Rotation inside same IPv4 /24 across 3 distinct offending IPs -> triggers subnetAbuseBlocked with 0 Redis calls for 4th IP!
+    let fakeNow = Date.parse('2026-12-28T13:00:00Z');
+    let acqCalls = 0;
+    const store = createMemoryStore();
+    store.scope = 'distributed';
+    const wrapStore = {
+        scope: 'distributed',
+        async acquire(...args) { acqCalls++; return store.acquire(...args); },
+        async release(...args) { return store.release(...args); },
+        async setCooldown(...args) { return store.setCooldown(...args); }
+    };
+    const h = createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_R192_27', VERCEL_ENV: 'production' },
+        now: () => fakeNow,
+        quotaStore: wrapStore,
+        limits: { rateMaxPerIp: 1, rateMaxSubnet: 6, maxDistinctSubnetIps: 3, rateMaxGlobal: 20, maxConcurrent: 4 },
+        fetchImpl: async () => ({ ok: true, status: 200, text: async () => F11_SINGLE_GROWTH_CSV })
+    });
+    for (const ip of ['203.0.113.1', '203.0.113.2', '203.0.113.3']) {
+        await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': ip }, body: VALID_BODY }, mockRes()); // allowed
+        await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': ip }, body: VALID_BODY }, mockRes()); // violates -> offender #1,#2,#3
+    }
+    const callsBefore4th = acqCalls;
+    const r4th = mockRes();
+    await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '203.0.113.99' }, body: VALID_BODY }, r4th);
+    assert.equal(r4th.statusCode, 429);
+    assert.equal(r4th.json().error, 'subnetAbuseBlocked');
+    assert.equal(acqCalls, callsBefore4th, '4th rotated IP in banned /24 must be rejected with 0 Redis calls');
+
+    // Same rotation detection works for IPv6 /64!
+    for (const ip6 of ['2001:db8:cafe:1::a', '2001:db8:cafe:1::b', '2001:db8:cafe:1::c']) {
+        await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': ip6 }, body: VALID_BODY }, mockRes());
+        await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': ip6 }, body: VALID_BODY }, mockRes());
+    }
+    const callsBeforeV6D = acqCalls;
+    const rV6D = mockRes();
+    await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '2001:db8:cafe:1::d' }, body: VALID_BODY }, rV6D);
+    assert.equal(rV6D.statusCode, 429);
+    assert.equal(rV6D.json().error, 'subnetAbuseBlocked');
+    assert.equal(acqCalls, callsBeforeV6D, 'IPv6 /64 rotation must be absorbed with 0 Redis calls');
+
+    // Subnet auto-unblocks after sanction duration expires
+    fakeNow += 65000;
+    const rUnblocked = mockRes();
+    await h({ method: 'POST', headers: { 'x-vercel-forwarded-for': '203.0.113.100' }, body: VALID_BODY }, rUnblocked);
+    assert.equal(rUnblocked.statusCode, 200);
+});
+
+test('28. [R0.192 LOT 4/5] Distributed multi-subnet surge shield, O(1) constant Redis key footprint, and spoofed IP header rejection', async () => {
+    // A. Spoofed X-Forwarded-For & malformed header rejection
+    const sp1 = resolveClientIpInfo({ headers: { 'x-vercel-forwarded-for': '198.51.100.7', 'x-forwarded-for': '1.2.3.4, 198.51.100.7' } });
+    assert.equal(sp1.ip, '198.51.100.7');
+    assert.equal(sp1.spoofedHeaderIgnored, true);
+
+    const sp2 = resolveClientIpInfo({ headers: { 'x-forwarded-for': 'evil\r\nheader, 1.1.1.1, 203.0.113.5' } });
+    assert.equal(sp2.ip, '203.0.113.5');
+    assert.equal(sp2.spoofedHeaderIgnored, true);
+
+    const sp3 = resolveClientIpInfo({ headers: { 'x-forwarded-for': 'garbage, also-garbage' }, socket: { remoteAddress: '::ffff:192.0.2.15' } });
+    assert.equal(sp3.ip, '192.0.2.15');
+    assert.equal(sp3.family, 'ipv4');
+    assert.equal(sp3.spoofedHeaderIgnored, true);
+
+    // B. Distributed attack across 50 distinct /24 subnets -> Upstash store NEVER creates > 6 Redis keys!
+    const touchedKeys = new Set();
+    const upstashSpy = createUpstashRestStore({
+        url: 'https://redis.example.test', token: 'tok',
+        keyPrefix: 'zscore:fenton:prod:v2', sharedPrefix: 'zscore:fenton:shared:v2',
+        fetchImpl: async (_u, init) => {
+            const cmd = JSON.parse(init.body);
+            if (cmd[0] === 'EVAL') {
+                const nKeys = Number(cmd[2]);
+                for (let k = 0; k < nKeys; k++) touchedKeys.add(cmd[3 + k]);
+                return { ok: true, status: 200, json: async () => ({ result: ['DENY', 'globalRateLimited', 15] }) };
+            }
+            return { ok: true, status: 200, json: async () => ({ result: 1 }) };
+        }
+    });
+    for (let i = 1; i <= 50; i++) {
+        await upstashSpy.acquire(`198.51.${i}.10`, Date.parse('2026-12-28T14:00:00Z'), { rateMaxPerIp: 4, rateMaxGlobal: 8, maxConcurrent: 2, windowMs: 60000 });
+    }
+    assert.equal(touchedKeys.size, 6, `Redis key count MUST stay constant O(1)=6 under 50-subnet flood, got ${touchedKeys.size}`);
+
+    // C. Warm distributed surge shield activates across >= 4 distinct subnets hitting globalRateLimited
+    let fakeNow = Date.parse('2026-12-28T14:00:00Z');
+    let storeHits = 0;
+    const hSurge = createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_R192_28', VERCEL_ENV: 'production' },
+        now: () => fakeNow,
+        limits: { distributedSurgeSubnetThreshold: 4 },
+        quotaStore: {
+            scope: 'distributed',
+            async acquire() { storeHits++; return { allowed: false, code: 'globalRateLimited', retryAfter: 10 }; },
+            async release() {},
+            async setCooldown() { return { ok: true }; }
+        }
+    });
+    for (let s = 1; s <= 4; s++) {
+        fakeNow += 11000; // step past localGlobalBlockedUntil so store reports globalRateLimited from 4 distinct subnets within 60s
+        const rs = mockRes();
+        await hSurge({ method: 'POST', headers: { 'x-vercel-forwarded-for': `198.51.${s}.5` }, body: VALID_BODY }, rs);
+        if (s === 4) {
+            assert.equal(rs.statusCode, 429);
+            assert.equal(rs.json().error, 'distributedAbuseShield');
+        }
+    }
+    const hitsAtShield = storeHits;
+    const rBlockedByShield = mockRes();
+    await hSurge({ method: 'POST', headers: { 'x-vercel-forwarded-for': '203.0.113.77' }, body: VALID_BODY }, rBlockedByShield);
+    assert.equal(rBlockedByShield.statusCode, 429);
+    assert.equal(rBlockedByShield.json().error, 'distributedAbuseShield');
+    assert.equal(storeHits, hitsAtShield, 'Distributed surge shield must absorb follow-up traffic with 0 Redis calls');
+});
+
+test('29. [R0.192 LOT 4/5] Cold instances/restarts, concurrent bursts, monthly/daily Redis budget exhaustion, and uninterrupted WHO offline autonomy', async () => {
+    const shared = createMemoryStore();
+    shared.scope = 'distributed';
+    const fakeNow = Date.parse('2026-12-28T15:00:00Z');
+
+    // Cold instance A and brand-new cold instance B (simulating restart/cold start) share distributed store
+    const makeCold = (limits) => createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_R192_29', VERCEL_ENV: 'production' },
+        now: () => fakeNow,
+        quotaStore: shared,
+        limits,
+        fetchImpl: async () => ({ ok: true, status: 200, text: async () => F11_SINGLE_GROWTH_CSV })
+    });
+
+    // Monthly Redis budget exhaustion (limit=2 across cold instances) -> 3rd call hits monthlyRedisBudgetExceeded
+    const cold1 = makeCold({ maxRedisMonthly: 2, maxRedisDaily: 100 });
+    const cold2 = makeCold({ maxRedisMonthly: 2, maxRedisDaily: 100 });
+    const r1 = mockRes(); await cold1({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.1' }, body: VALID_BODY }, r1);
+    const r2 = mockRes(); await cold2({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.2' }, body: VALID_BODY }, r2);
+    const r3 = mockRes(); await cold2({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.3' }, body: VALID_BODY }, r3);
+    assert.equal(r1.statusCode, 200);
+    assert.equal(r2.statusCode, 200);
+    assert.equal(r3.statusCode, 429);
+    assert.equal(r3.json().error, 'monthlyRedisBudgetExceeded');
+
+    // Warm repeat on cold2 after monthlyRedisBudgetExceeded uses 0 extra store calls
+    let extraAcquire = 0;
+    const origAcq = shared.acquire;
+    shared.acquire = async (...a) => { extraAcquire++; return origAcq(...a); };
+    const r4 = mockRes(); await cold2({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.4' }, body: VALID_BODY }, r4);
+    assert.equal(r4.statusCode, 429);
+    assert.equal(r4.json().error, 'monthlyRedisBudgetExceeded');
+    assert.equal(extraAcquire, 0, 'Warm monthly budget cache must consume 0 Redis calls');
+    shared.acquire = origAcq;
+
+    // Concurrent bursts: maxConcurrent=2 allows 2 simultaneous in-flight calls and rejects the 3rd with busyRetryLater
+    const burstStore = createMemoryStore();
+    burstStore.scope = 'distributed';
+    const releaseQueue = [];
+    const hBurst = createFentonGatewayHandler({
+        env: { FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_R192_BURST', VERCEL_ENV: 'production' },
+        now: () => fakeNow,
+        quotaStore: burstStore,
+        limits: { maxConcurrent: 2, rateMaxGlobal: 10, rateMaxPerIp: 10 },
+        fetchImpl: async () => {
+            await new Promise(resolve => releaseQueue.push(resolve));
+            return { ok: true, status: 200, text: async () => F11_SINGLE_GROWTH_CSV };
+        }
+    });
+    const b1 = mockRes(), b2 = mockRes(), b3 = mockRes();
+    const p1 = hBurst({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.21' }, body: VALID_BODY }, b1);
+    const p2 = hBurst({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.22' }, body: VALID_BODY }, b2);
+    await new Promise(r => setTimeout(r, 15));
+    await hBurst({ method: 'POST', headers: { 'x-vercel-forwarded-for': '198.51.100.23' }, body: VALID_BODY }, b3);
+    assert.equal(b3.statusCode, 429);
+    assert.equal(b3.json().error, 'busyRetryLater');
+    while (releaseQueue.length) releaseQueue.shift()();
+    await Promise.all([p1, p2]);
+    assert.equal(b1.statusCode, 200);
+    assert.equal(b2.statusCode, 200);
+
+    // Even when Fenton Redis & API are completely unavailable, local WHO engine stays 100% operational offline
+    const whoData = JSON.parse(fs.readFileSync(path.join(__dirname, '../../src/data/who-official.json'), 'utf8'));
+    const engine = new ClinicalEngine(whoData);
+    const localResult = engine.calculate({
+        caseId: 'WHO-AUTONOMY', name: 'Local Child', gender: 'M', ageMode: 'days', ageDays: 365,
+        weight: '9.5', weightUnit: 'kg', height: '75', heightUnit: 'cm', position: 'L', measurementDate: '2026-12-28'
+    });
+    assert.equal(localResult.result.referenceFamily, 'WHO2006');
+    assert.ok(Number.isFinite(Number(localResult.result.weightForAge?.zscore)));
+    assert.ok(MAX_MONTHLY_REDIS_CMDS <= 200000, 'Monthly EVAL cap must preserve >= 20% headroom under 500k Upstash Free');
+});
+
+test('30. [R0.192 LOT 4/5] Preview 20-min TTL & revocation, Production canonical host guard, bounded expiring security log, and vercel.json prod-deploy ignoreCommand', async () => {
+    const fixedNow = Date.parse('2026-12-28T16:00:00Z');
+    assert.equal(MAX_PREVIEW_TOKEN_TTL_MS, 20 * 60 * 1000);
+
+    // A. Preview token > 20 minutes rejected with 403 previewTokenTtlTooLong (0 Redis, 0 upstream)
+    let calls = 0;
+    const spyStore = { scope: 'distributed', async acquire() { calls++; return { allowed: true, leaseId: 'L1' }; }, async release() {}, async setCooldown() { return { ok: true }; } };
+    const hTooLong = createFentonGatewayHandler({
+        env: {
+            FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_R192_30', VERCEL_ENV: 'preview',
+            FENTON_PREVIEW_TOKEN: 'secret-tok', FENTON_PREVIEW_TOKEN_EXPIRES_AT: new Date(fixedNow + 21 * 60 * 1000).toISOString()
+        },
+        now: () => fixedNow,
+        quotaStore: spyStore
+    });
+    const rLong = mockRes();
+    await hTooLong({ method: 'POST', headers: { 'x-fenton-preview-token': 'secret-tok', 'x-vercel-forwarded-for': '198.51.100.88' }, body: VALID_BODY }, rLong);
+    assert.equal(rLong.statusCode, 403);
+    assert.equal(rLong.json().error, 'previewTokenTtlTooLong');
+    assert.equal(calls, 0);
+
+    // B. Revoked Preview token rejected with 403 previewTokenRevoked (0 Redis, 0 upstream)
+    const hRevoked = createFentonGatewayHandler({
+        env: {
+            FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_R192_30', VERCEL_ENV: 'preview',
+            FENTON_PREVIEW_TOKEN: 'secret-tok', FENTON_PREVIEW_TOKEN_REVOKED: 'true',
+            FENTON_PREVIEW_TOKEN_EXPIRES_AT: new Date(fixedNow + 10 * 60 * 1000).toISOString()
+        },
+        now: () => fixedNow,
+        quotaStore: spyStore
+    });
+    const rRev = mockRes();
+    await hRevoked({ method: 'POST', headers: { 'x-fenton-preview-token': 'secret-tok' }, body: VALID_BODY }, rRev);
+    assert.equal(rRev.statusCode, 403);
+    assert.equal(rRev.json().error, 'previewTokenRevoked');
+    assert.equal(calls, 0);
+
+    // C. Production FENTON_CANONICAL_HOSTS blocks direct *.vercel.app bypass with 403 hostNotAllowed (0 Redis)
+    const hHost = createFentonGatewayHandler({
+        env: {
+            FENTON_PUBLIC_ENABLED: 'true', FENTON_API_KEY: 'SYNTH_R192_30', VERCEL_ENV: 'production',
+            FENTON_CANONICAL_HOSTS: 'zscore.tilniger.com,www.zscore.tilniger.com'
+        },
+        now: () => fixedNow,
+        quotaStore: spyStore,
+        fetchImpl: async () => ({ ok: true, status: 200, text: async () => F11_SINGLE_GROWTH_CSV })
+    });
+    const rBypassHost = mockRes();
+    await hHost({ method: 'POST', headers: { host: 'zscore-niger-abc.vercel.app', 'x-vercel-forwarded-for': '198.51.100.88' }, body: VALID_BODY }, rBypassHost);
+    assert.equal(rBypassHost.statusCode, 403);
+    assert.equal(rBypassHost.json().error, 'hostNotAllowed');
+    assert.equal(calls, 0);
+
+    const rGoodHost = mockRes();
+    await hHost({ method: 'POST', headers: { host: 'zscore.tilniger.com', 'x-vercel-forwarded-for': '198.51.100.88' }, body: VALID_BODY }, rGoodHost);
+    assert.equal(rGoodHost.statusCode, 200);
+
+    // D. Bounded expiring security summary never leaks raw IP, preview token, API key, or measurements
+    const summary = hTooLong.getSecuritySummary();
+    assert.equal(summary.maxEvents, MAX_SECURITY_EVENTS);
+    assert.ok(summary.eventCount >= 1);
+    const dumped = JSON.stringify(summary);
+    assert.ok(!dumped.includes('198.51.100.88'), 'Raw IP must NEVER be stored in security summary');
+    assert.ok(!dumped.includes('secret-tok'), 'Preview token must NEVER be stored in security summary');
+    assert.ok(!dumped.includes('SYNTH_R192_30'), 'API key must NEVER be stored in security summary');
+    assert.ok(!dumped.includes('1350'), 'Anthropometric data must NEVER be stored in security summary');
+    assert.ok(MAX_LOCAL_SUBNET_CACHE <= 256);
+    assert.ok(UPSTASH_ACQUIRE_LUA.includes('monthlyRedisBudgetExceeded'));
+
+    // E. vercel.json and tools/reference/vercel-config.json stay identical and contain the Production deploy guard
+    const vercelRoot = fs.readFileSync(path.join(__dirname, '../../vercel.json'), 'utf8');
+    const vercelRef = fs.readFileSync(path.join(__dirname, '../../tools/reference/vercel-config.json'), 'utf8');
+    assert.equal(vercelRoot, vercelRef, 'vercel.json and tools/reference/vercel-config.json must remain byte-identical');
+    const parsedVercel = JSON.parse(vercelRoot);
+    assert.ok(typeof parsedVercel.ignoreCommand === 'string' && parsedVercel.ignoreCommand.includes('ALLOW_VERCEL_PROD_DEPLOY'));
 });

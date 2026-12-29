@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "ignoreCommand": "node -e \"process.exit(process.env.VERCEL_ENV === 'production' && process.env.ALLOW_VERCEL_PROD_DEPLOY !== 'true' ? 0 : 1)\"",
   "installCommand": "node -e \"process.exit(0)\"",
   "buildCommand": "node tools/scripts/vercel-build.cjs",
   "outputDirectory": "dist",
