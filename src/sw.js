@@ -2,11 +2,11 @@
 const RELEASE = {
   "format": 1,
   "version": "5.15.0",
-  "revision": "f55f0fbdd5d293685b1ca1ea00232bccccbf10e7143d35d7f1e919d3cbf0bab4",
+  "revision": "285e23f6ab5f73e577c2feb4fd4a8f562e3376e7c494e939bfaadbd3e202bec8",
   "updateSeverity": "normal",
   "assets": {
-    "./": "b210a27f29307e173dad7a6bf48f810e76ec8053052da7a8874d9e1b9ce30530",
-    "index.html": "b210a27f29307e173dad7a6bf48f810e76ec8053052da7a8874d9e1b9ce30530",
+    "./": "c0bd769b104583ca315f28e6ff485be8f5d66862515e0330a3535e9fc07803e8",
+    "index.html": "c0bd769b104583ca315f28e6ff485be8f5d66862515e0330a3535e9fc07803e8",
     "robots.txt": "dee3e612d442359183376a1dfe9f04c9334786bf0ffe5f87c170ea1e77f9d459",
     "sitemap.xml": "09e69596fdf0dd9a13750e66074b62836b2276800a2bbf80be611e848b6d5036",
     "manifest.json": "6d6f5493c56069d6d4f94760656330e45b9b86384c031db4114b94b1e463c5e2",
@@ -55,8 +55,8 @@ const RELEASE = {
     "data/LICENSE-TIL.txt": "60ab90104a6fce406ad678d3b5dc8492dc7f0165912152d013723d4e37cb9b3b",
     "data/who-data-sources.zip": "b1af0334e74603f1825193f2a8d0bd1cffcce285fe0ad422e14541150a760b37",
     "data/who-data-sources.json": "641eb776f3dee5894bb19649c55c79ed38060d1346c61e8e917a65c5bafbd8cc",
-    "data/zscore-sources.zip": "74821b7dee9a365019b96d4adf648aed17b15d46e9856ebcf519a22e8379edfe",
-    "data/zscore-sources.json": "655772e3fa97f03a1e2ed7827c6097411340ab485a6b6143871b40bd893e686e",
+    "data/zscore-sources.zip": "7c42a140e1aa3401b70d5a34725c372eb6226988862898decedc79b4302f3a95",
+    "data/zscore-sources.json": "8b4fc447ee010963970a49337d502be1eb5873f7c8af67dfb963f723fe5a2602",
     "vendor/pdf/NOTICE-report.txt": "62737eead55cce21047c84826116418612d79ee09ee686d25ae4279ba528b4e0",
     "vendor/pdf/report-provenance.json": "3772c55fc0cea5d50363d27dcad524f3aa0481c7831a514ff43cbed5e67c8652",
     "js/services/pcima-niger-2025.js": "7b6d69fb8027cd7ca5c0b387de07c34e822ce47a85e4900ad489dc980501a602",
@@ -86,7 +86,7 @@ const RELEASE = {
     "js/components/collaboration-account.js": "71f13ebb62d43bfe5f34e6e705a6b04df9acc8de921bbe1e45297e0c91057fcf"
   },
   "workerTemplateSHA256": "c3772557650e1c554eb8a1597cc44a4a8dddb82336bdeae19284e8008cdef233",
-  "id": "11aa32c76b48ca04fc6fd2b082aa1fac640c51c5c00943d2142ac116291deb27"
+  "id": "fd41f6c262b1e8d4051f6094661b98c94aaebbbafa8f6cd1a4f694e618232bd9"
 };
 /** Verified release cache. Earlier caches, journals and patient archives are never deleted. */
 const STATIC_CACHE_NAME = 'zscore-release-' + RELEASE.id + '-' + self.registration.scope;
