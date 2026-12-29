@@ -1,11 +1,11 @@
 {
   "format": 1,
   "version": "5.15.0",
-  "revision": "7c203345d756ea7744b9aa91329a14a50098f812664d6ef20a873130c930681d",
+  "revision": "bfbcf0e34865fb758a0af50c9a52408519f7a085947b2edcc2bc94e351600e5e",
   "updateSeverity": "normal",
   "assets": {
-    "./": "fe27980ec88546c46133c34eaee940dd53642dcef8d88fd0d618a7537f5e4ce9",
-    "index.html": "fe27980ec88546c46133c34eaee940dd53642dcef8d88fd0d618a7537f5e4ce9",
+    "./": "cd0d24d5f902610f3807d3ac64ecebd0aed75ddef235806e5255d5b85c6f05b2",
+    "index.html": "cd0d24d5f902610f3807d3ac64ecebd0aed75ddef235806e5255d5b85c6f05b2",
     "robots.txt": "dee3e612d442359183376a1dfe9f04c9334786bf0ffe5f87c170ea1e77f9d459",
     "sitemap.xml": "09e69596fdf0dd9a13750e66074b62836b2276800a2bbf80be611e848b6d5036",
     "manifest.json": "6d6f5493c56069d6d4f94760656330e45b9b86384c031db4114b94b1e463c5e2",
@@ -54,8 +54,8 @@
     "data/LICENSE-TIL.txt": "60ab90104a6fce406ad678d3b5dc8492dc7f0165912152d013723d4e37cb9b3b",
     "data/who-data-sources.zip": "b1af0334e74603f1825193f2a8d0bd1cffcce285fe0ad422e14541150a760b37",
     "data/who-data-sources.json": "641eb776f3dee5894bb19649c55c79ed38060d1346c61e8e917a65c5bafbd8cc",
-    "data/zscore-sources.zip": "58699b7bfb5ab74cf886af8d06e8a5908e89794cd907254e1d522d6f2a679279",
-    "data/zscore-sources.json": "44b9914767d00d4b0977d990a2721cfd423fa12f754f7bc1c18a350a91f713f3",
+    "data/zscore-sources.zip": "1c56bb0a4504578b4312e14f32b59d7d29cdafa7ddeac2607f195b59f74f890b",
+    "data/zscore-sources.json": "82df47a96802ac6c75852a94947f0899536e432ca83853c27aa8286f2afa2e07",
     "vendor/pdf/NOTICE-report.txt": "62737eead55cce21047c84826116418612d79ee09ee686d25ae4279ba528b4e0",
     "vendor/pdf/report-provenance.json": "3772c55fc0cea5d50363d27dcad524f3aa0481c7831a514ff43cbed5e67c8652",
     "js/services/pcima-niger-2025.js": "7b6d69fb8027cd7ca5c0b387de07c34e822ce47a85e4900ad489dc980501a602",
@@ -74,16 +74,16 @@
     "js/services/intergrowth-visit.js": "e149ec81a0a57ff881324dde02dfd11e35073b1521270cc1f92db780ec3a34f8",
     "js/services/intergrowth-result.js": "673e3d18dbec89b407b3c1359b1b7a479c488c0aa8bd9bb62482c00c6a6545e7",
     "js/services/fenton-wire.js": "633da932d9ad7e2256e305b3b4813c7366c532bf6d88dc8617b876e2f258d07b",
-    "js/services/fenton-client.js": "fc596b6d3345c74b7ab2886249962f670e55729e7702979bf288269fa398ed94",
+    "js/services/fenton-client.js": "4448e53da8ed61e16454d44f7756061d9a34813c7b2feb7c8d34711c9535871f",
     "js/services/lot-quality.js": "497cb93706f5835b88604e6374bdcda14e3cb6d88ad8387672574a943ca56f53",
     "js/services/pcima-niger.js": "ab9dc67095369e1c7b9ca6a374087809fb5354606f9642610db4ca38a66b4d49",
     "vendor/supabase/supabase-2.120.0.umd.js": "41d8bb734a812c41b876a55beb410fe817b5f3910effa2c0cae5199efdd1e474",
-    "js/services/collaboration-client.js": "750267755b06cc17328484c45939b0e60e2b2060deba691280b1b622f17dd200",
+    "js/services/collaboration-client.js": "92084eb7392fe5021e3385419cfe3554bc4bf4bfb183675a393243a8f10bcbbc",
     "vendor/supabase/supabase-2.120.0.umd.js.LICENSE.txt": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936",
     "vendor/supabase/NOTICE-supabase.txt": "c4df6ea388d2dbb3263500b9516fd95dccc1e790fdfac504518436483a7f3d26",
     "vendor/supabase/provenance.json": "7589f9a7adec2b0e5e89c9d32013d7db828224ad61e8fbe14bc2f07032fa5f01",
     "js/components/collaboration-account.js": "f1068b50a5b1bd383d1bdfcd3edf4cf094875b7a6e273a2ff5c08d1e410e9b2c"
   },
   "workerTemplateSHA256": "c3772557650e1c554eb8a1597cc44a4a8dddb82336bdeae19284e8008cdef233",
-  "id": "1586522750c2430dedc4a0955440babfbcbed66cdf04213351228c46f5f3fb0b"
+  "id": "b2f5aec603299ec61d512ac2f2a7d2b62cea207c199698dbc88eb019fa952cce"
 }

@@ -109,12 +109,15 @@ function mockRes() {
     };
 }
 
-test('1. Public Fenton gate remains strictly closed by default (client, GrowthProfile, and server gateway)', async () => {
-    assert.equal(FentonClient.PUBLIC_ENABLED, false);
-    assert.equal(FentonClient.isEnabled(), false);
+test('1. Public Fenton activation honors independent client/server kill-switches and keeps server gateway fail-closed by default', async () => {
+    assert.equal(FentonClient.PUBLIC_ENABLED, true);
+    assert.equal(FentonClient.isEnabled(), true);
+    assert.equal(FentonClient.isEnabled({ enabledOverride: false }), false);
     for (const p of ['fenton', 'fenton-growth', 'fenton-birthsize', 'fenton-unavailable']) {
         assert.throws(() => GrowthProfile.read({ growthProfile: p }), /growthProfileInvalid/);
     }
+    assert.equal(GrowthProfile.read({ growthProfile: 'fenton-growth' }, { allowFenton: true }), 'fenton-growth');
+    assert.equal(GrowthProfile.read({ growthProfile: 'fenton-birthsize' }, { allowFenton: true }), 'fenton-birthsize');
     const handler = createFentonGatewayHandler({ env: {} });
     const res = mockRes();
     await handler({ method: 'POST', headers: {}, body: { action: 'calculate' } }, res);
@@ -572,17 +575,33 @@ test('9. PDFManager (individual/compact/detailed), CSVManager mixed import/expor
     assert.equal(parsedMixedChildren[1].postmenstrualDays, 227);
 });
 
-test('10. Collaborative boundary explicitly rejects Fenton shared observations with fenton_shared_unsupported without altering local profiles', () => {
+test('10. Collaborative Fenton activation honors independent kill-switch (fenton_shared_unsupported) without altering local profiles', () => {
     const core = { decimal: v => Number(v), measurements: x => ({ weight: Number(x.weight), height: Number(x.height) }) };
+    assert.equal(COLLAB_FENTON_ENABLED, true);
+
+    const fg = projectSharedObservation({
+        growthProfile: 'fenton-growth', ageMode: 'pma', postmenstrualDays: 213,
+        measurementDate: '2026-12-20', gender: 'F', weight: 1350, height: 39, position: 'L', oedema: ''
+    }, core);
+    assert.equal(fg.growthProfile, 'fenton-growth');
+    assert.equal(fg.postmenstrualDays, 213);
+
+    const fb = projectSharedObservation({
+        growthProfile: 'fenton-birthsize', ageMode: 'pma', postmenstrualDays: 294,
+        measurementDate: '2026-12-20', gender: 'F', weight: 3650, height: 51, position: 'L', oedema: ''
+    }, core);
+    assert.equal(fb.growthProfile, 'fenton-birthsize');
+
+    // Independent collaborative kill-switch immediately restores fenton_shared_unsupported
     assert.throws(() => projectSharedObservation({
         growthProfile: 'fenton-growth', ageMode: 'pma', postmenstrualDays: 213,
         measurementDate: '2026-12-20', gender: 'F', weight: 1350, height: 39, position: 'L', oedema: ''
-    }, core), err => err.code === 'fenton_shared_unsupported');
+    }, core, { allowFentonShared: false }), err => err.code === 'fenton_shared_unsupported');
 
     assert.throws(() => projectSharedObservation({
         growthProfile: 'fenton-birthsize', ageMode: 'pma', postmenstrualDays: 294,
         measurementDate: '2026-12-20', gender: 'F', weight: 3650, height: 51, position: 'L', oedema: ''
-    }, core), err => err.code === 'fenton_shared_unsupported');
+    }, core, { allowFentonShared: false }), err => err.code === 'fenton_shared_unsupported');
 
     const whoObs = projectSharedObservation({
         growthProfile: 'who', ageMode: 'days', ageDays: 365,
@@ -1435,7 +1454,8 @@ test('24. [R0.190 C05 & C06] Server-side Preview token expiration, client Previe
             lhfa: { status: 'ok', value: '39.00', z: '-0.170', percentile: '43' }
         }
     };
-    assert.throws(() => projectSharedObservation(fChild, core), /fenton_shared_unsupported/);
+    assert.throws(() => projectSharedObservation(fChild, core, { allowFentonShared: false }), /fenton_shared_unsupported/);
+    assert.equal(projectSharedObservation(fChild, core).growthProfile, 'fenton-growth');
     assert.throws(() => projectSharedFentonObservation(fChild, { ...fRes, verification: 'server_verified' }, core), /invalid_fenton_result/);
     assert.throws(() => projectSharedFentonObservation({ ...fChild, cannotDrink: 'y' }, fRes, core), /invalid_input/);
     assert.throws(() => projectSharedFentonObservation({ ...fChild, growthProfile: 'fenton-birthsize', postmenstrualDays: 300 }, { ...fRes, fentonMode: 'birthsize', gaDays: 300 }, core), /invalid_fenton_result/);

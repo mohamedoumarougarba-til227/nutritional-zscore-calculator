@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14192783,
-  "sha256": "58699b7bfb5ab74cf886af8d06e8a5908e89794cd907254e1d522d6f2a679279",
+  "bytes": 14194202,
+  "sha256": "1c56bb0a4504578b4312e14f32b59d7d29cdafa7ddeac2607f195b59f74f890b",
   "files": [
     {
       "file": ".gitattributes",
@@ -463,8 +463,8 @@
     },
     {
       "file": "src/js/services/collaboration-client.js",
-      "bytes": 149987,
-      "sha256": "750267755b06cc17328484c45939b0e60e2b2060deba691280b1b622f17dd200"
+      "bytes": 149997,
+      "sha256": "92084eb7392fe5021e3385419cfe3554bc4bf4bfb183675a393243a8f10bcbbc"
     },
     {
       "file": "src/js/services/csv-manager.js",
@@ -478,8 +478,8 @@
     },
     {
       "file": "src/js/services/fenton-client.js",
-      "bytes": 67450,
-      "sha256": "fc596b6d3345c74b7ab2886249962f670e55729e7702979bf288269fa398ed94"
+      "bytes": 67579,
+      "sha256": "4448e53da8ed61e16454d44f7756061d9a34813c7b2feb7c8d34711c9535871f"
     },
     {
       "file": "src/js/services/fenton-wire.js",
@@ -1183,8 +1183,8 @@
     },
     {
       "file": "tools/public-tests/fenton-integration.test.cjs",
-      "bytes": 129412,
-      "sha256": "f5f46d3719700d9c1f4397ab39f4e955cf4b7473887602376da02c92e53027f7"
+      "bytes": 130692,
+      "sha256": "8c130d8f7a5e488c89af842e3ddcf96628e21ae96503055a606ff2adc738926f"
     },
     {
       "file": "tools/public-tests/individual-report.test.cjs",
