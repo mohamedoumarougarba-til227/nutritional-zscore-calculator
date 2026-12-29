@@ -3545,11 +3545,11 @@ class CollaborationAccountPanel{
         const calculate=async()=>{
             capture();invalidate();error.hidden=true;
             try{
-                const raw=ui.read(form),observation=ui.project(raw);
+                const observation=ui.project(ui.read(form));
                 if(observation.growthProfile==='fenton-growth'||observation.growthProfile==='fenton-birthsize'){
                     if(typeof ui.calculateFenton!=='function')throw coded('fenton_shared_unsupported');
                     if(!await this.#confirm(ui.label('fentonConfirmOnline')))return;
-                    const {entry,provenance}=await ui.calculateFenton(raw,observation);
+                    const {entry,provenance}=await ui.calculateFenton(ui.read(form),observation);
                     if(this.#editor!==e||this.#lot!==lot)return;
                     e.computed=Object.freeze({observation,entry,fentonProvenance:provenance});
                     this.#showClinical(resultBox,entry,observation);

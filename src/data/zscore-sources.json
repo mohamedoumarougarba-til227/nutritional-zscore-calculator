@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14192781,
-  "sha256": "c7e3e60f8884f2c336fe4ec7388e6b95708f5d84fc8c38f77cd5a18efda1516c",
+  "bytes": 14192783,
+  "sha256": "58699b7bfb5ab74cf886af8d06e8a5908e89794cd907254e1d522d6f2a679279",
   "files": [
     {
       "file": ".gitattributes",
@@ -438,8 +438,8 @@
     },
     {
       "file": "src/js/components/collaboration-account.js",
-      "bytes": 677227,
-      "sha256": "64ee7e2489f309298d94e9b49ba83bd2beffbf0d0166d55fbc74bd40dee6c2e4"
+      "bytes": 677229,
+      "sha256": "f1068b50a5b1bd383d1bdfcd3edf4cf094875b7a6e273a2ff5c08d1e410e9b2c"
     },
     {
       "file": "src/js/components/growth-chart.js",
