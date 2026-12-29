@@ -1992,6 +1992,19 @@ class WorkspaceApp {
                     return window.CollaborationObservation.personalTransferSelection(storage.scope,state,offset,()=>this.state===state&&this.storage===storage&&storage.scope.kind==='personal'&&!ReleaseGuard.failed,ClinicalEngine,includeSingle);
                 },
                 calculate:o=>{if(!this.engine||ReleaseGuard.failed)throw Error('referenceInvalid');return this.engine.calculate(o);},
+                calculateFenton:async(raw,obs)=>{
+                    if(!FentonUI?.isEnabled()||!window.CollaborationObservation?.COLLAB_FENTON_ENABLED)throw Error('fenton_shared_unsupported');
+                    const child=FentonUI.normalizeChild({...obs,weightUnit:'g',heightUnit:'cm',id:raw?.id||'collab',visitId:raw?.visitId||'collab'});
+                    const rec=await FentonUI.calculateSingle(child,{language:this.prefs.language,explicit:true});
+                    const projected=window.CollaborationObservation.projectFenton(obs,rec,ClinicalEngine);
+                    return Object.freeze({entry:{child,result:FentonUI.toEntryResult(child,rec)},provenance:projected.provenance});
+                },
+                fentonResultEntry:(obs,stored)=>{
+                    if(!FentonUI||!stored?.result_payload)throw Error('invalid_response');
+                    const child=FentonUI.normalizeChild({...obs,weightUnit:'g',heightUnit:'cm',id:stored.contribution_id||'collab',visitId:stored.contribution_id||'collab'});
+                    const rec={...stored.result_payload,referenceFamily:'FENTON2025',referenceVersion:stored.reference_version||'Fenton 2025',fentonMode:stored.fenton_mode,apiVersion:stored.api_version,source:stored.source||'fenton-official-api',status:stored.status,gaDays:stored.ga_days,observationId:stored.contribution_id,visitId:stored.contribution_id,recalculateLocally:false,nutrition:null};
+                    return {child,result:FentonUI.toEntryResult(child,rec)};
+                },
                 proof:async(o,entry)=>{
                     if(!this.engine||ReleaseGuard.failed)throw Error('referenceInvalid');
                     const evidence=window.CollaborationObservation;

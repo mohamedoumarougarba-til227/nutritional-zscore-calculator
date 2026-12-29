@@ -5,6 +5,9 @@
 // Normal browser sessions may use dedicated SDK token storage. Recovery sessions remain ephemeral.
 // No password, OTP, clinical data or service-role key is written to that storage.
 const ZSCORE_COLLAB_URL='https://gvzblriartwetmjbrmid.supabase.co';
+// Independent kill-switch for collaborative Fenton 2025 (separate from individual FentonClient.PUBLIC_ENABLED).
+// Closed during G1 deployment; enabled in G3 only after migration #54 is verified on Supabase.
+const COLLAB_FENTON_ENABLED=false;
 const COLLAB_AUTH_STORAGE_KEY='zscore-collab-auth-v1';
 const COLLAB_AUTH_KEYS=Object.freeze([COLLAB_AUTH_STORAGE_KEY,COLLAB_AUTH_STORAGE_KEY+'-code-verifier',COLLAB_AUTH_STORAGE_KEY+'-user']);
 function scopedAuthStorage(backing){
@@ -93,6 +96,9 @@ const rpcFields=Object.freeze({
     collab_personal_transfer_receipt:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_transfer:'uuid'},
     collab_write_evidenced_observation:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_contribution:'uuid?',subject_key:'uuid?',visit_key:'uuid?',observation:'observation',expected_revision:'revision',reason:'text500?',evidence_text:'evidenceText',evidence_digest:'hex',request_key:'uuid'},
     collab_read_scientific_evidence:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_contribution:'uuid',target_revision:'positiveRevision'},
+    collab_write_fenton_observation:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_contribution:'uuid?',subject_key:'uuid?',visit_key:'uuid?',observation:'fentonObservation',expected_revision:'revision',reason:'text500?',fenton_result:'fentonResult',request_key:'uuid'},
+    collab_read_fenton_result:{target_org:'uuid',target_service:'uuid',target_lot:'uuid',target_contribution:'uuid',target_revision:'positiveRevision'},
+    collab_export_fenton_lot_results:{target_org:'uuid',target_service:'uuid',target_lot:'uuid'},
     collab_create_service_backup:{target_org:'uuid',target_service:'uuid'},
     collab_inspect_service_backup:{target_org:'uuid',target_service:'uuid',ciphertext:'backupCipher',mac:'hex'},
     collab_restore_service_backup:{target_org:'uuid',target_service:'uuid',ciphertext:'backupCipher',mac:'hex',expected_plan_digest:'hex',safety_backup_id:'uuid',request_key:'uuid'},
@@ -137,7 +143,37 @@ const observationNumbers=['ageYears','ageMonths','ageDays','ageTotalMonths','pos
 const observationFlags=['cannotDrink','vomitsEverything','convulsions','lethargy','acuteProblem','breastfeeding','feedingDifficulty','recentWeightLoss','poorWeightGain','medicalSocialProblem','mixedMalnutrition','prematureOrLowBirthWeight','maternalRisk','maternalDanger','previousSevereWasting','moderateRelapse','notRecovering','comorbidity','highRiskContext'];
 const observationEnums={growthProfile:['who','us','intergrowth'],ageMode:['dates','days','months','totalMonths','pma'],gender:['M','F'],position:['','L','H'],oedema:['','n','y'],appetite:['','good','poor'],oedemaGrade:['','1','2','3'],furtherAssessment:['','n','y','cleared'],careProtocol:['','who2023','niger2023','niger2025']};
 const validISODate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v&&v.slice(0,4)!=='0000';
+function fentonObservationShape(v){
+    if(!v||typeof v!=='object'||Array.isArray(v)||v.schemaVersion!==1)return false;
+    if(!['fenton-growth','fenton-birthsize'].includes(v.growthProfile)||v.ageMode!=='pma'||!validISODate(v.measurementDate)||!['M','F'].includes(v.gender)||!['','L'].includes(v.position)||!['','n'].includes(v.oedema))return false;
+    if(!Number.isSafeInteger(v.postmenstrualDays)||v.postmenstrualDays<154||v.postmenstrualDays>350)return false;
+    const allowed=new Set(['schemaVersion','growthProfile','ageMode','measurementDate','gender','position','oedema','postmenstrualDays','gestationalAgeWeeks','gestationalAgeDays','weight','height','headCircumference']);
+    let hasMeasure=false;
+    for(const [k,x] of Object.entries(v)){
+        if(!allowed.has(k))return false;
+        if(k==='weight'){if(typeof x!=='number'||!Number.isFinite(x)||x<100||x>15000)return false;hasMeasure=true;}
+        else if(k==='height'){if(typeof x!=='number'||!Number.isFinite(x)||x<15||x>100)return false;hasMeasure=true;}
+        else if(k==='headCircumference'){if(typeof x!=='number'||!Number.isFinite(x)||x<10||x>70)return false;hasMeasure=true;}
+        else if(k==='gestationalAgeWeeks'||k==='gestationalAgeDays'){if(!Number.isSafeInteger(x)||x<0)return false;}
+    }
+    return hasMeasure;
+}
+function fentonResultShape(p){
+    if(!p||typeof p!=='object'||Array.isArray(p))return false;
+    if(p.referenceFamily!=='FENTON2025'||p.source!=='fenton-official-api'||p.recalculateLocally!==false||p.nutrition!==null)return false;
+    if(p.referenceVersion!==undefined&&p.referenceVersion!=='Fenton 2025')return false;
+    if(p.verification!==undefined&&p.verification!=='client_unverified')return false;
+    if(!['growth','birthsize'].includes(p.fentonMode)||!['complete','out_of_range','offline','uncertain','failed'].includes(p.status))return false;
+    if(typeof p.apiVersion!=='string'||!/^\d{1,3}(?:\.\d{1,4}){1,4}$/.test(p.apiVersion))return false;
+    if(!Number.isSafeInteger(p.gaDays)||p.gaDays<154||p.gaDays>350)return false;
+    if(!p.indicators||typeof p.indicators!=='object'||Array.isArray(p.indicators))return false;
+    for(const k of Object.keys(p.indicators)){
+        if(!['wfa','hcfa','lhfa'].includes(k))return false;
+    }
+    return new TextEncoder().encode(JSON.stringify(p)).byteLength<=8192;
+}
 function observationShape(v){
+    if(COLLAB_FENTON_ENABLED&&v&&(v.growthProfile==='fenton-growth'||v.growthProfile==='fenton-birthsize'))return fentonObservationShape(v);
     if(!v||typeof v!=='object'||Array.isArray(v)||v.schemaVersion!==1||!['schemaVersion','growthProfile','ageMode','measurementDate','gender','position','oedema'].every(k=>Object.hasOwn(v,k)))return false;
     const keys=Object.keys(v);
     if(keys.length>50)return false;
@@ -156,7 +192,8 @@ function projectSharedObservation(raw,core,options={}){
     assert(raw&&typeof raw==='object'&&!Array.isArray(raw)&&core&&typeof core.measurements==='function');
     const profile=raw.growthProfile||'who',mode=raw.ageMode;
     if(profile==='fenton-growth'||profile==='fenton-birthsize'){
-        if(!options||options.allowFentonShared!==true){const err=new Error('fenton_shared_unsupported');err.code='fenton_shared_unsupported';throw err;}
+        const allowed=options&&typeof options.allowFentonShared==='boolean'?options.allowFentonShared:COLLAB_FENTON_ENABLED;
+        if(!allowed){const err=new Error('fenton_shared_unsupported');err.code='fenton_shared_unsupported';throw err;}
         return projectSharedFentonObservation(raw,null,core).observation;
     }
     const ageFields={dates:['birthDate'],days:['ageDays'],months:['ageYears','ageMonths'],totalMonths:['ageTotalMonths'],pma:['postmenstrualDays']};
@@ -974,6 +1011,8 @@ function validateField(type,value){
     case 'positiveRevision':return Number.isSafeInteger(value)&&value>=1;
     case 'contributionAction':return ['edit','submit','request_correction','validate','refuse','archive'].includes(value);
     case 'observation':return observationShape(value);
+    case 'fentonObservation':return fentonObservationShape(value);
+    case 'fentonResult':return fentonResultShape(value);
     case 'transferItems':return transferItemsShape(value);
     case 'transferOrdinals':return Array.isArray(value)&&value.length<=25&&value.every(v=>Number.isInteger(v)&&v>=1&&v<=25)&&new Set(value).size===value.length;
     case 'evidenceText':return evidenceTextShape(value);
@@ -1012,10 +1051,16 @@ function validatedRpc(name,args){
         assert(create?args.expected_revision===0&&args.subject_key!==null&&args.visit_key!==null&&args.reason===null:args.expected_revision>=1&&args.subject_key===null&&args.visit_key===null&&args.reason!==null);
         exactEvidence(args.observation,args.evidence_text);
     }
+    if(name==='collab_write_fenton_observation'){
+        const create=args.target_contribution===null;
+        assert(create?args.expected_revision===0&&args.subject_key!==null&&args.visit_key!==null&&args.reason===null:args.expected_revision>=1&&args.subject_key===null&&args.visit_key===null&&args.reason!==null);
+        const expectedMode=args.observation.growthProfile==='fenton-birthsize'?'birthsize':'growth';
+        assert(args.fenton_result.fentonMode===expectedMode&&args.fenton_result.gaDays===args.observation.postmenstrualDays);
+    }
     if(name==='collab_apply_member_edit'){assert(args.org_change!==null||args.changes.length>0);assert(args.changes.length>0?args.assignment_reason!==null:args.assignment_reason===null);if(args.org_change&&args.changes.length&&args.org_change.status!=='active')assert(args.changes.every(v=>v.status==='suspended'||v.status==='revoked'));}
     if(name==='collab_apply_member_edit_v2'){assert(args.org_change!==null||args.changes.length>0||args.clinical_changes.length>0);assert(args.changes.length||args.clinical_changes.length?args.assignment_reason!==null:args.assignment_reason===null);if(args.org_change&&args.org_change.status!=='active'){assert(args.clinical_changes.length===0&&args.changes.every(v=>v.status==='suspended'||v.status==='revoked'));}for(const item of args.clinical_changes){const change=args.changes.find(v=>v.service_id.toLowerCase()===item.service_id.toLowerCase());if(change)assert(change.status==='active'&&change.expected_revision===item.expected_service_revision);else assert(item.expected_service_revision>0);}}
     // Snapshot caller-owned observations, transfer items and permissions before any await.
-    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):spec[k]==='transferItems'?args[k].map(item=>({subject_key:item.subject_key,visit_key:item.visit_key,observation:{...item.observation}})):spec[k]==='clinicalDraftChanges'?args[k].map(v=>({...v,permissions:{...v.permissions}})):spec[k]==='draftAssignments'?args[k].map(v=>({...v})):spec[k]==='orgDraft?'&&args[k]!==null?{...args[k]}:spec[k]==='transferOrdinals'?[...args[k]].sort((a,b)=>a-b):spec[k]==='serviceSegment'?{...args[k],counts:args[k].counts===null?null:{...args[k].counts}}:args[k]]));
+    return Object.fromEntries(keys.map(k=>[k,spec[k]==='permissions'?Object.fromEntries(permissionsKeys.map(p=>[p,args[k][p]])):['observation','observation?','fentonObservation'].includes(spec[k])&&args[k]!==null?Object.fromEntries(Object.entries(args[k])):spec[k]==='fentonResult'?JSON.parse(JSON.stringify(args[k])):spec[k]==='transferItems'?args[k].map(item=>({subject_key:item.subject_key,visit_key:item.visit_key,observation:{...item.observation}})):spec[k]==='clinicalDraftChanges'?args[k].map(v=>({...v,permissions:{...v.permissions}})):spec[k]==='draftAssignments'?args[k].map(v=>({...v})):spec[k]==='orgDraft?'&&args[k]!==null?{...args[k]}:spec[k]==='transferOrdinals'?[...args[k]].sort((a,b)=>a-b):spec[k]==='serviceSegment'?{...args[k],counts:args[k].counts===null?null:{...args[k].counts}}:args[k]]));
 }
 // A recovery capsule is NOT a service backup or a personal archive.
 // Initially only create operations are supported: the create RPC binds the lot
@@ -1770,7 +1815,7 @@ class CollaborationClient {
         },reuse);
     }
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={CollaborationClient,validatedRpc,observationShape,projectSharedObservation,projectSharedFentonObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage,safeServiceNotificationRange};
-else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({shape:observationShape,project:projectSharedObservation,projectFenton:projectSharedFentonObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage,safeServiceNotificationRange});}
+if(typeof module!=='undefined'&&module.exports)module.exports={COLLAB_FENTON_ENABLED,CollaborationClient,validatedRpc,observationShape,fentonObservationShape,fentonResultShape,projectSharedObservation,projectSharedFentonObservation,scientificSnapshot,scientificDigest,evidenceData,evidenceScripts,preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage,safeServiceNotificationRange};
+else {window.CollaborationClient=CollaborationClient;window.CollaborationObservation=Object.freeze({COLLAB_FENTON_ENABLED,shape:observationShape,fentonObservationShape,fentonResultShape,project:projectSharedObservation,projectFenton:projectSharedFentonObservation,snapshot:scientificSnapshot,digest:scientificDigest,evidenceData:Object.freeze([...evidenceData]),evidenceScripts:Object.freeze([...evidenceScripts]),preparePersonalTransfer,personalTransferSelection,recoveryItem,sealClinicalRecovery,openClinicalRecovery,transferSubmission,exactEvidence,safeStoredEvidence,sessionRecoveryItem,safeBackupEnvelope,verifySafetyBackup,safeBackupPlan,safeBackupReceipt,safeRestoreReceiptRows,DurableClinicalRecovery,safeServiceSegment,ServiceSegmentChain,SegmentedServiceBackup,AutomaticServiceBackup,SegmentedRestoreCheckpoint,SegmentedPublicationJournal,DurableClinicalQueue,validateQueueOperation:queueOperation,scopedClinicalTransport,safeServiceNotifications,safeServiceNotificationPage,safeServiceNotificationRange});}
 
 })();

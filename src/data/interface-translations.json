@@ -1162,7 +1162,12 @@
     "subnetAbuseBlocked": "Sous-réseau temporairement limité suite à des rotations abusives répétées. Les moteurs locaux restent disponibles.",
     "distributedAbuseShield": "Protection temporaire contre la saturation distribuée active pour Fenton 2025. Les moteurs locaux restent disponibles.",
     "monthlyRedisBudgetExceeded": "Le plafond préventif mensuel du service de quota Fenton est atteint. Les moteurs OMS, CDC et INTERGROWTH restent disponibles.",
-    "hostNotAllowed": "Nom d'hôte non autorisé pour la passerelle Fenton 2025."
+    "hostNotAllowed": "Nom d'hôte non autorisé pour la passerelle Fenton 2025.",
+    "fentonCanonicalHostsMissing": "La liste des hôtes canoniques de production Fenton 2025 est absente ; accès refusé.",
+    "fentonCanonicalHostsInvalid": "La liste des hôtes canoniques de production Fenton 2025 est invalide ; accès refusé.",
+    "fentonPreviewIssuedAtMissing": "La date d'émission du jeton Preview Fenton 2025 est absente ; accès refusé.",
+    "previewTokenIssuedInvalid": "La date d'émission du jeton Preview Fenton 2025 est invalide ; accès refusé.",
+    "fentonCollabUnverifiedNotice": "Résultat Fenton 2025 soumis par le client (non attesté par le serveur ; non recalculé localement)."
   },
   "en": {
     "pdfOedemaSuspended": "Withheld (oedema)",
@@ -2327,7 +2332,12 @@
     "subnetAbuseBlocked": "Subnet temporarily throttled due to repeated IP rotation abuse. Local engines remain available.",
     "distributedAbuseShield": "Temporary distributed surge protection is active for Fenton 2025. Local engines remain available.",
     "monthlyRedisBudgetExceeded": "The preventive monthly Fenton quota store budget has been reached. WHO, CDC, and INTERGROWTH engines remain available.",
-    "hostNotAllowed": "Host is not authorized for the Fenton 2025 gateway."
+    "hostNotAllowed": "Host is not authorized for the Fenton 2025 gateway.",
+    "fentonCanonicalHostsMissing": "Production canonical hosts configuration for Fenton 2025 is missing; access denied.",
+    "fentonCanonicalHostsInvalid": "Production canonical hosts configuration for Fenton 2025 is invalid; access denied.",
+    "fentonPreviewIssuedAtMissing": "The Fenton 2025 Preview token issuance timestamp is missing; access denied.",
+    "previewTokenIssuedInvalid": "The Fenton 2025 Preview token issuance timestamp is invalid; access denied.",
+    "fentonCollabUnverifiedNotice": "Client-submitted Fenton 2025 result (not server-attested; never recalculated locally)."
   },
   "ar": {
     "pdfOedemaSuspended": "معلّق (الوذمة)",
@@ -3492,6 +3502,11 @@
     "subnetAbuseBlocked": "تم تقييد الشبكة الفرعية مؤقتاً بسبب تدوير عناوين IP بشكل متكرر. تبقى المحركات المحلية متاحة.",
     "distributedAbuseShield": "الحماية المؤقتة ضد التشبع الموزع نشطة لخدمة فينتون 2025. تبقى المحركات المحلية متاحة.",
     "monthlyRedisBudgetExceeded": "تم بلوغ الميزانية الشهرية الوقائية لمخزن حصص فينتون. تبقى محركات منظمة الصحة العالمية وCDC وINTERGROWTH متاحة.",
-    "hostNotAllowed": "اسم المضيف غير مصرح به لبوابة فينتون 2025."
+    "hostNotAllowed": "اسم المضيف غير مصرح به لبوابة فينتون 2025.",
+    "fentonCanonicalHostsMissing": "قائمة المضيفين المعتمدين لإنتاج فينتون 2025 مفقودة؛ تم رفض الوصول.",
+    "fentonCanonicalHostsInvalid": "قائمة المضيفين المعتمدين لإنتاج فينتون 2025 غير صالحة؛ تم رفض الوصول.",
+    "fentonPreviewIssuedAtMissing": "تاريخ إصدار رمز معاينة فينتون 2025 مفقود؛ تم رفض الوصول.",
+    "previewTokenIssuedInvalid": "تاريخ إصدار رمز معاينة فينتون 2025 غير صالح؛ تم رفض الوصول.",
+    "fentonCollabUnverifiedNotice": "نتيجة فينتون 2025 مقدمة من العميل (غير مصدّقة من الخادم؛ ولا يُعاد حسابها محلياً)."
   }
 }
