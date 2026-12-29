@@ -2,6 +2,7 @@
 const SupplementaryPDF=typeof module!=='undefined'&&module.exports?require('./supplementary-growth.js').SupplementaryGrowth:SupplementaryGrowth;
 const CentilePDF=typeof module!=='undefined'&&module.exports?require('./percentile-display.js').PercentileDisplay:globalThis.PercentileDisplay;
 const NutritionPDF=typeof module!=='undefined'&&module.exports?require('./nutrition-assessment.js').NutritionAssessment:globalThis.NutritionAssessment;
+const FentonPDF=typeof module!=='undefined'&&module.exports?require('./fenton-client.js'):globalThis.FentonClient;
 class PDFManager {
     static fontPaths = ['vendor/pdf/Amiri-Regular.ttf', 'vendor/pdf/Amiri-Bold.ttf'];
     static async loadFonts(fetcher = fetch, pins = JSON.parse(document.querySelector('meta[name="zscore-data-integrity"]')?.content || '{}')) {
@@ -58,8 +59,16 @@ class PDFManager {
             let provenance=null;
             if (!r) notes.push(t('pdfUncalculated'));
             else {
-                if (r.schemaVersion===4) notes.push(t(r.referenceFamily==='INTERGROWTH2015'?'intergrowthDescriptive':r.referenceFamily==='CDC2000'?'cdcCoverage':'bmiReportHelp'));
-                if(r.intergrowthContext){
+                if (r.schemaVersion===4) notes.push(t(r.referenceFamily==='FENTON2025'?'fentonAttribution':r.referenceFamily==='INTERGROWTH2015'?'intergrowthDescriptive':r.referenceFamily==='CDC2000'?'cdcCoverage':'bmiReportHelp'));
+                if(r.referenceFamily==='FENTON2025'){
+                    measures.push(field('growthProfile',t(r.fentonMode==='birthsize'?'profileFentonBirthsize':'profileFentonGrowth')),field('postmenstrualDays',r.gaWeeksRaw||number(c.postmenstrualDays,0)));
+                    notes.push(t('fentonNoScreening'));
+                    const hc=r.indicators?.hcfa;
+                    if(hc&&hc.status!=='missing'){
+                        const hcText=hc.status==='ok'?'Z = '+hc.z+(hc.percentile?' | P '+hc.percentile:'')+(hc.deltaZ?' | ΔZ '+hc.deltaZ:''):(hc.marker||t('notCalculated'));
+                        notes.push(t('headCircumferenceForAge')+' : '+(hc.value?hc.value+' cm | ':'')+hcText);
+                    }
+                }else if(r.intergrowthContext){
                     const a=r.intergrowthContext.age;measures.push(field('growthProfile',t('profileINTERGROWTH')),field('postmenstrualDays',number(a.postmenstrualDays,0)),field('birthGestationDays',number(a.birthGestationDays,0)));
                     notes.push(t('intergrowthNoScreening'),field('postmenstrualDays',number(a.postmenstrualDays,0))+' | '+field('birthGestationDays',number(a.birthGestationDays,0)));
                     for(const [key,v] of Object.entries(r.intergrowthContext.scores))if(v.method)notes.push(t(key==='lengthForAge'?'heightForAge':key)+' | '+v.method);
@@ -81,6 +90,15 @@ class PDFManager {
             }
             const scores = indicators.map(key => {
                 const v = r?.[key], valid = typeof v?.zscore === 'number' && Number.isFinite(v.zscore);
+                if(r?.referenceFamily==='FENTON2025'){
+                    if(v?.zText){
+                        const parts=['Z = '+v.zText+(v.deltaZ?' (ΔZ '+v.deltaZ+')':'')];
+                        parts.push(t('fentonDescriptive'));
+                        if(v.flagged)parts.push(t('flagged'));
+                        return parts.join('\n');
+                    }
+                    return [v?.marker||t('notCalculated'),v?.error?t(v.error):''].filter(Boolean).join('\n');
+                }
                 const lines = [valid ? 'Z = ' + v.zscore.toFixed(2) : t('notCalculated')];
                 if (valid) lines.push(t(v.classification || (r.referenceFamily==='INTERGROWTH2015'?'intergrowthDescriptive':'unknown')));
                 if (v?.flagged) lines.push(t('flagged'));
@@ -89,6 +107,7 @@ class PDFManager {
             });
             const percentiles=indicators.map(key=>{
                 const v=r?.[key];
+                if(r?.referenceFamily==='FENTON2025')return v?.percentileText?'P '+v.percentileText:'';
                 if(r?.schemaVersion!==4||r.percentileVersion!==1||!Number.isFinite(v?.zscore))return '';
                 return 'P '+(CentilePDF.text(v)??'--');
             });
@@ -109,7 +128,7 @@ class PDFManager {
             if(r?.schemaVersion===4 && typeof r.bmi==='number' && Number.isFinite(r.bmi))briefMeasures.push(field('bmi',number(r.bmi,2)+' kg/m²'));
             if(c.muac!==undefined&&c.muac!==''){const pb=field('muac',number(c.muac,1)+' mm');compactMeasures.push(pb);briefMeasures.push(pb);}
             if(!r)for(const key of SupplementaryPDF.fields)if(SupplementaryPDF.present(c[key]))briefMeasures.push(field(key,number(c[key],1)));
-            const screening=!r?t('notCalculated'):r.nutrition?t(r.nutrition.category+'Short')===r.nutrition.category+'Short'?t(r.nutrition.category):t(r.nutrition.category+'Short'):r.referenceFamily==='INTERGROWTH2015'?t('pdfScreeningNA'):t('unknown');
+            const screening=!r?t('notCalculated'):r.nutrition?t(r.nutrition.category+'Short')===r.nutrition.category+'Short'?t(r.nutrition.category):t(r.nutrition.category+'Short'):['INTERGROWTH2015','FENTON2025'].includes(r.referenceFamily)?t('pdfScreeningNA'):t('unknown');
             return {index:i+1,screening,identity,measures,compactMeasures,briefMeasures,briefIdentity:[this.clean(c.name||t('unknown')),this.clean(c.caseId||t('unknown'))],measurementDate:this.clean(c.measurementDate||t('unknown')),scores,percentiles,notes:[...new Set(notes.filter(Boolean))],provenance,calculatedAt:this.clean(r?.calculatedAt||t('unknown'))};
         });
         const hasPercentiles=rows.some(row=>row.percentiles.some(Boolean))||entries.some(entry=>Object.values(entry.result?.additionalGrowth?.indicators||{}).some(value=>CentilePDF.text(value)!==null));
@@ -334,6 +353,10 @@ class PDFManager {
             const scores=model.indicators.map((key,i)=>{
                 const score=result?.[key];
                 if(!result)return t('notCalculated');
+                if(result.referenceFamily==='FENTON2025'){
+                    if(score?.zText)return ['Z '+score.zText+(row.percentiles[i]?' | '+row.percentiles[i]:'')+(score.deltaZ?' | ΔZ '+score.deltaZ:''),t('fentonDescriptive')].join('\n');
+                    return score?.marker||t(score?.error||'pdfScoreUnavailable');
+                }
                 if(score?.error==='oedemaWarning')return t('pdfOedemaSuspended');
                 if(score?.notApplicable||!result.applicableIndicators?.includes(key))return t(score?.error||'pdfScoreNotApplicable');
                 if(!Number.isFinite(score?.zscore))return t(score?.error||'pdfScoreUnavailable');
@@ -589,7 +612,24 @@ class PDFManager {
             if(age)line([field('postmenstrualDays',number(age.postmenstrualDays)),field('birthGestationDays',number(age.birthGestationDays))].join('  |  '));
             const score=value=>Number.isFinite(value?.zscore)?number(value.zscore,2):'—';
             const interpretation=value=>[value?.classification?t(value.classification):(!value?.error?t(Number.isFinite(value?.zscore)?'intergrowthDescriptive':'notCalculated'):''),value?.error?t(value.error==='oedemaWarning'?'pdfOedemaSuspended':value.error):'',value?.flagged?t('flagged'):''].filter(Boolean).join(' · ');
-            if(result){
+            if(result?.referenceFamily==='FENTON2025'){
+                heading(t('pdfGrowthIndicators'),'02');
+                const fModel=FentonPDF?FentonPDF.pdfModel(entry,language,t):null;
+                const fRows=(fModel?.rows||[]).map(item=>{
+                    const m=item.metric;
+                    const zCell=m?.status==='ok'?m.z+(m.deltaZ?' (ΔZ '+m.deltaZ+')':''):(m?.marker||'—');
+                    const pCell=m?.status==='ok'&&m.percentile?centile(m.percentile):'—';
+                    const interp=m?.status==='ok'?t('fentonDescriptive'):m?.status==='aboveRange'?t('fentonAboveRange'):m?.status==='belowRange'?t('fentonBelowRange'):t('notCalculated');
+                    return [t(item.labelKey),zCell,pCell,interp];
+                });
+                table([t('pdfIndicator'),'Z','P',t('pdfInterpretation')],fRows);
+                if(options.fentonChartJpg&&typeof doc.addImage==='function'){
+                    doc.addPage();header();y=23;
+                    heading(t('chartsDashboard'),'03');
+                    doc.addImage('data:image/jpeg;base64,'+options.fentonChartJpg,'JPEG',margin,y,width,Math.min(230,width*1.25));
+                    y+=Math.min(235,width*1.25+5);
+                }
+            }else if(result){
                 heading(t('pdfGrowthIndicators'),'02');
                 table([t('pdfIndicator'),'Z','P',t('pdfInterpretation')],indicators.map((key,i)=>[t(key),score(result[key]),centile(row.percentiles[i]?.slice(2)||'—'),interpretation(result[key])]));
             }else line(t('pdfUncalculated'),{bold:true});
@@ -607,6 +647,8 @@ class PDFManager {
             const vigilance=[extra.some(([key])=>key==='armCircumferenceForAge')?t('pdfMuacDistinction'):'',
                 assessment?.missing?.length?field('pdfToRecord',assessment.missing.map(t).join(', ')):'',
                 observed.join('  |  '),...(result?.warnings||[]).map(t),age?t('intergrowthNoScreening'):'',
+                result?.referenceFamily==='FENTON2025'?t('fentonNoScreening'):'',
+                result?.referenceFamily==='FENTON2025'?t('fentonAttribution'):'',
                 result?.referenceFamily==='CDC2000'?t('cdcInterpretation'):''].filter(Boolean);
             if(vigilance.length){heading(labels.vigilance,'04');for(const value of new Set(vigilance))note(value,'info',true,vigilance.length>=4);}
             if(result){

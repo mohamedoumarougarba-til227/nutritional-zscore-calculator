@@ -39,7 +39,7 @@ class LotQuality {
             if(!this.present(c.measurementDate))signal(index,'qualityMissingDate');else if(!date)signal(index,'qualityInvalidDate');
             if(this.present(c.birthDate)&&!this.validDate(c.birthDate))signal(index,'qualityInvalidDate');
             if(!['M','F'].includes(c.gender))signal(index,'qualityInvalidSex');
-            const usableAge=c.ageMode==='pma'?this.profile(c)==='intergrowth'&&Number.isInteger(c.postmenstrualDays)&&c.postmenstrualDays>=189&&c.postmenstrualDays<=448:
+            const usableAge=c.ageMode==='pma'?((this.profile(c)==='intergrowth'&&Number.isInteger(c.postmenstrualDays)&&c.postmenstrualDays>=189&&c.postmenstrualDays<=448)||(['fenton-growth','fenton-birthsize'].includes(this.profile(c))&&Number.isInteger(c.postmenstrualDays)&&c.postmenstrualDays>=154&&c.postmenstrualDays<=350)):
                 c.ageMode==='totalMonths'?Number.isFinite(c.totalAgeMonths)&&c.totalAgeMonths>=0:c.ageMode==='months'?this.integer(c.ageYears,0)&&this.integer(c.ageMonths,0,11):
                 ['days','dates'].includes(c.ageMode)&&Number.isInteger(c.ageDays)&&c.ageDays>=0&&(c.ageMode!=='dates'||date&&this.validDate(c.birthDate));
             if(!usableAge)signal(index,'qualityAgeUnusable');

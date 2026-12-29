@@ -1,5 +1,6 @@
 const NutritionCSV=typeof module!=='undefined'&&module.exports?require('./nutrition-assessment.js').NutritionAssessment:NutritionAssessment;
 const SupplementaryCSV=typeof module!=='undefined'&&module.exports?require('./supplementary-growth.js').SupplementaryGrowth:SupplementaryGrowth;
+const FentonCSV=typeof module!=='undefined'&&module.exports?require('./fenton-client.js'):globalThis.FentonClient;
 class CSVManager {
     static maxBytes = 50 * 1024 * 1024;
     static maxRows = 50000;
@@ -58,6 +59,7 @@ class CSVManager {
             raw.position=({l:'L',lying:'L',supine:'L',couche:'L',longueur:'L',h:'H',standing:'H',debout:'H',taille:'H'})[key(raw.position)]||raw.position;
             raw.oedema=(options.oedemaCodes==='who12'?{'1':'y','2':'n'}:options.oedemaCodes==='zeroone'?{'0':'n','1':'y'}:{n:'n',non:'n',no:'n',y:'y',oui:'y',yes:'y'})[key(raw.oedema)]||raw.oedema;
             for(const k of ['birthDate','measurementDate'])if(raw[k]&&options.dateFormat!=='iso'){const a=raw[k].match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/);if(!a)throw Error('dateInvalid');raw[k]=`${a[3]}-${(options.dateFormat==='dmy'?a[2]:a[1]).padStart(2,'0')}-${(options.dateFormat==='dmy'?a[1]:a[2]).padStart(2,'0')}`;}
+            if(FentonCSV?.isFentonProfile(raw.growthProfile)){return FentonCSV.normalizeChild(raw);}
             if(!raw.ageMode)raw.ageMode=raw.growthProfile==='intergrowth'&&raw.postmenstrualDays!==undefined?'pma':raw.birthDate?'dates':raw.ageDays!==undefined?'days':raw.ageTotalMonths!==undefined?'totalMonths':'months';
             return ClinicalEngine.normalize(raw,{extended:!!options.extended});
         }catch(error){error.csvLine=line;throw error;}
