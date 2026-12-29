@@ -3,6 +3,38 @@
 const ORIGIN='https://gvzblriartwetmjbrmid.supabase.co';
 // Public project identifier only. Never substitute a privileged key here.
 const PUBLISHABLE_KEY="sb_publishable_w3oUaXje6O3lLcZ8GSGT-g_VoA974kQ";
+// Optional site key is public build configuration. The server Auth setting is the enforcement authority.
+const turnstileUrl='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+let turnstileLoading=null;
+function loadAuthTurnstile(){
+    if(globalThis.turnstile?.render)return Promise.resolve(globalThis.turnstile);
+    if(turnstileLoading)return turnstileLoading;
+    turnstileLoading=new Promise((resolve,reject)=>{
+        const script=document.createElement('script');script.src=turnstileUrl;script.async=true;
+        const timer=setTimeout(()=>finish(false),12000);
+        function finish(ok){clearTimeout(timer);script.onload=script.onerror=null;if(ok&&globalThis.turnstile?.render)resolve(globalThis.turnstile);else{script.remove();reject(new Error('turnstile_unavailable'));}}
+        script.onload=()=>finish(true);script.onerror=()=>finish(false);document.head.append(script);
+    }).catch(error=>{turnstileLoading=null;throw error;});
+    return turnstileLoading;
+}
+function mountAuthTurnstile(form,lang){
+    const sitekey=document.querySelector('meta[name="zscore-auth-turnstile-sitekey"]')?.content.trim();
+    if(!sitekey)return null;
+    const copy={fr:['Vérification de sécurité en cours…','Effectuez la vérification de sécurité.','Vérification indisponible. Réessayer'],en:['Security check loading…','Complete the security check.','Check unavailable. Retry'],ar:['جارٍ تحميل التحقق الأمني…','أكمل التحقق الأمني.','التحقق غير متاح. أعد المحاولة']}[lang]||['Loading…','Complete the security check.','Retry'];
+    const host=document.createElement('div'),status=document.createElement('p'),retry=document.createElement('button');
+    host.setAttribute('aria-label',copy[1]);status.setAttribute('role','status');retry.type='button';retry.textContent=copy[2];retry.hidden=true;
+    const submit=form.querySelector('button[type=submit]');form.insertBefore(host,submit);form.insertBefore(status,submit);form.insertBefore(retry,submit);
+    let id=null,api=null,token=null,disposed=false,loading=false;
+    const clear=()=>{token=null;status.textContent=copy[1]};
+    const failed=()=>{if(disposed)return;clear();retry.hidden=false;};
+    const start=async()=>{if(disposed||loading)return;loading=true;retry.hidden=true;status.textContent=copy[0];try{
+        api=await loadAuthTurnstile();if(disposed)return;
+        if(id!==null){api.remove(id);id=null;}
+        id=api.render(host,{sitekey,language:lang,callback:value=>{if(!disposed){token=typeof value==='string'&&value.length<=4096?value:null;status.textContent=token?'':copy[1];}},'expired-callback':()=>{if(disposed)return;clear();if(api&&id!==null){try{api.reset(id);}catch{failed();}}else failed();},'timeout-callback':failed,'error-callback':failed,'response-field':false});
+    }catch{failed();}finally{loading=false;}};
+    retry.addEventListener('click',()=>void start());void start();
+    return {take(){if(!token){status.textContent=copy[1];return null;}const value=token;clear();return value;},dispose(){disposed=true;token=null;if(api&&id!==null)try{api.remove(id);}catch{}id=null;}};
+}
 const PAGE=25;
 const NOTIFICATION_PAGE_SIZE=7,NOTIFICATION_BATCH_SIZE=49,RECEIPT_PAGE_SIZE=4;
 // Keep server batches aligned with the visible pages; only a terminal batch establishes a total.
@@ -1097,7 +1129,7 @@ class CollaborationAccountPanel{
     #workspace=null;#workspaceContext=null;#workspaceOpening=null;#lots=[];#lotCursor=null;#servicePresentation={activity:null,notifications:null};#servicePaneMemory=new ServicePaneMemory();
     #clinicalUI=null;#lot=null;#contributions=[];#contributionCursor=null;#editor=null;#contributionHistory=null;#preview=null;#clinicalRequests=new PendingClinicalWrite();#lotRefreshPending=false;#transferPreview=null;#transferInbox=null;#transferWrite=new PendingTransferWrite();#sessionRecovery=new SessionCreationRecovery();#durablePassword=null;#durablePending=false;#durableAvailable=false;#durableCleanup=false;#activity=null;#backup=null;#autoBackupTimer=null;
     #queuePending=false;#queueAvailable=false;#queueHead=null;#queuePassword=null;#orgActivity=null;#notifications=null;#pendingInvites=null;#joinTarget=null;#platformOverview=null;
-    #orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;#emailChange=null;#emailConfirmed=new Set();#passwordCodeRequired=false;#passwordCodeUntil=0;
+     #authCaptcha=null;#orgs=[];#services=[];#accounts=[];#org=null;#quota=null;#accountQuota=null;#platform=false;#orgCursor=null;#serviceCursor=null;#accountCursor=null;#target=null;#loaded=false;#resendUntil=0;#resendTimer=null;#factorId=null;#factorsLoaded=false;#emailChange=null;#emailConfirmed=new Set();#passwordCodeRequired=false;#passwordCodeUntil=0;
     static label(lang){return labels[locale(lang)].account;}
     static navigationLabel(lang,kind){return labels[locale(lang)][kind==='inbox'?'myInvitations':'orgs'];}
     static entryCopy(lang,status){
@@ -1131,7 +1163,7 @@ class CollaborationAccountPanel{
         // A native file input emits a bubbling cancel event when its picker is dismissed.
         // Only the dialog's own cancel event is a request to leave the current workspace.
         dialog.addEventListener('cancel',async e=>{if(e.target!==dialog)return;e.preventDefault();if(dialog===this.#dialog&&this.#accountReturn){this.#closeAccount();return;}if(this.#busy||this.#enrollment)return;if(this.#view==='memberEdit'&&this.#memberTarget&&memberDraftCount(this.#memberTarget)&&!await this.#confirm('memberDraftDiscard'))return;if(!await this.#mayLeaveClinical()||this.#busy||this.#enrollment||!dialog.open)return;if(this.#pageHost?.isConnected&&this.#client?.state.phase==='ready'){if(this.#workspace&&['workspace','contributions'].includes(this.#view))this.#clearWorkspace();await this.#switch('spaces');}else dialog.close();});
-        dialog.addEventListener('close',()=>{if(dialog.open||dialog!==this.#dialog)return;this.#closeHistoryMenu();if(dialog===this.#actionDialog){if(this.#client?.state.phase==='ready')this.#switch('spaces');return;}this.#clearDesktopHeader();this.#pageHost?.classList.remove('has-live-panel');this.#myInvitationsOpen=false;this.#accountSecurityOpen=false;this.#resetPasswordCode();this.#hideInfo();this.#backdropPointer=false;this.#clearInviteNotices();globalThis.ZScoreNotices?.clear('collaboration');this.#sessionRecovery.clear();dialog.replaceChildren();this.#clearWorkspace();if(['workspace','contributions'].includes(this.#view))this.#view='spaces';this.#inviteDelivery=null;this.#message='';clearInterval(this.#resendTimer);this.#resendTimer=null;this.#opener?.focus({preventScroll:true});});
+        dialog.addEventListener('close',()=>{if(dialog.open||dialog!==this.#dialog)return;this.#closeHistoryMenu();if(dialog===this.#actionDialog){if(this.#client?.state.phase==='ready')this.#switch('spaces');return;}this.#clearDesktopHeader();this.#pageHost?.classList.remove('has-live-panel');this.#myInvitationsOpen=false;this.#accountSecurityOpen=false;this.#resetPasswordCode();this.#hideInfo();this.#backdropPointer=false;this.#clearInviteNotices();globalThis.ZScoreNotices?.clear('collaboration');this.#sessionRecovery.clear();this.#authCaptcha?.dispose();this.#authCaptcha=null;dialog.replaceChildren();this.#clearWorkspace();if(['workspace','contributions'].includes(this.#view))this.#view='spaces';this.#inviteDelivery=null;this.#message='';clearInterval(this.#resendTimer);this.#resendTimer=null;this.#opener?.focus({preventScroll:true});});
     }
     get sessionStatus(){return this.#client?.state.phase||'signed_out';}
     get entryStatus(){
@@ -1420,7 +1452,8 @@ class CollaborationAccountPanel{
             password.addEventListener('input',validate);confirm.addEventListener('input',validate);
         }
         const b=this.#el('button',this.#t(submitKey),'btn primary collab-submit');b.type='submit';b.disabled=this.#busy;f.append(b);
-        f.addEventListener('submit',e=>{e.preventDefault();if(this.#busy)return;const data=Object.fromEntries(new FormData(f));if(password&&confirm&&data.newPassword!==data.confirmPassword){confirm.setCustomValidity(this.#t('passwordMismatch'));confirm.reportValidity();return;}f.querySelectorAll('input').forEach(x=>{if(['password','newPassword','confirmPassword','code','totp','nonce','inviteCode'].includes(x.name))x.value='';});delete data.confirmPassword;void this.#run(()=>fn(data));});parent.append(f);return f;
+        const needsAuthCaptcha=this.#client?.state?.phase==='signed_out'&&['login','signup','sendCode'].includes(submitKey);
+        f.addEventListener('submit',e=>{e.preventDefault();if(this.#busy)return;const data=Object.fromEntries(new FormData(f));if(password&&confirm&&data.newPassword!==data.confirmPassword){confirm.setCustomValidity(this.#t('passwordMismatch'));confirm.reportValidity();return;}if(needsAuthCaptcha&&this.#authCaptcha){const token=this.#authCaptcha.take();if(!token)return;data.captchaToken=token;}f.querySelectorAll('input').forEach(x=>{if(['password','newPassword','confirmPassword','code','totp','nonce','inviteCode'].includes(x.name))x.value='';});delete data.confirmPassword;void this.#run(()=>fn(data));});parent.append(f);if(needsAuthCaptcha)this.#authCaptcha=mountAuthTurnstile(f,this.#lang);return f;
     }
     #cooldown(){this.#resendUntil=Date.now()+60000;}
     #resendLabel(button,caption='resend',until=this.#resendUntil){
@@ -1726,21 +1759,21 @@ class CollaborationAccountPanel{
             const purpose=this.#view==='verifySignup'?'signup':'recovery';
             this.#heading(body,purpose==='signup'?'verifyTitle':'recoveryTitle');
             const form=this.#form(body,'verify',[['email','email',this.#email,true,254,'email'],['code','text','',true,10,'one-time-code']],async d=>{this.#email=d.email.trim();await this.#client.verifyEmailCode(this.#email,d.code,purpose);await this.#afterAuth();});
-            const resend=this.#inline(form,'code','resend',()=>{const email=form.elements.namedItem('email');if(!email.reportValidity())return;this.#email=email.value.trim();void this.#run(async()=>{this.#cooldown();if(purpose==='signup')await this.#client.resendConfirmation(this.#email);else await this.#client.requestRecovery(this.#email);this.#message='sent';});});
-            this.#resendLabel(resend);this.#alternate(body,null,'backLogin',()=>this.#switch('login'));return;
+            const resend=this.#inline(form,'code','resend',()=>{const email=form.elements.namedItem('email');if(!email.reportValidity())return;const token=this.#authCaptcha?.take();if(this.#authCaptcha&&!token)return;this.#email=email.value.trim();void this.#run(async()=>{this.#cooldown();if(purpose==='signup')await this.#client.resendConfirmation(this.#email,token);else await this.#client.requestRecovery(this.#email,token);this.#message='sent';});});
+            this.#authCaptcha=mountAuthTurnstile(form,this.#lang);this.#resendLabel(resend);this.#alternate(body,null,'backLogin',()=>this.#switch('login'));return;
         }
         if(this.#view==='signup'){
             this.#heading(body,'signupTitle','signupIntro');
-            this.#form(body,'signup',[['email','email',this.#email,true,254,'email'],['newPassword','password','',true,128,'new-password'],['confirmPassword','password','',true,128,'new-password']],async d=>{this.#email=d.email.trim();await this.#client.signUp(this.#email,d.newPassword,this.#lang);this.#cooldown();this.#view='verifySignup';this.#message='sent';});
+            this.#form(body,'signup',[['email','email',this.#email,true,254,'email'],['newPassword','password','',true,128,'new-password'],['confirmPassword','password','',true,128,'new-password']],async d=>{this.#email=d.email.trim();await this.#client.signUp(this.#email,d.newPassword,this.#lang,d.captchaToken);this.#cooldown();this.#view='verifySignup';this.#message='sent';});
             this.#alternate(body,'hasAccount','login',()=>this.#switch('login'));this.#alternate(body,null,'confirmLink',()=>this.#switch('verifySignup'));return;
         }
         if(this.#view==='recover'){
             this.#heading(body,'recoverTitle','recoverIntro');
-            this.#form(body,'sendCode',[['email','email',this.#email,true,254,'email']],async d=>{this.#email=d.email.trim();await this.#client.requestRecovery(this.#email);this.#cooldown();this.#view='verifyRecovery';this.#message='sent';});
+            this.#form(body,'sendCode',[['email','email',this.#email,true,254,'email']],async d=>{this.#email=d.email.trim();await this.#client.requestRecovery(this.#email,d.captchaToken);this.#cooldown();this.#view='verifyRecovery';this.#message='sent';});
             this.#alternate(body,null,'backLogin',()=>this.#switch('login'));return;
         }
         this.#heading(body,'loginTitle');
-        const form=this.#form(body,'login',[['email','email',this.#email,true,254,'email'],['password','password','',true,128,'current-password']],async d=>{this.#email=d.email.trim();await this.#client.signIn(this.#email,d.password);await this.#afterAuth();});
+        const form=this.#form(body,'login',[['email','email',this.#email,true,254,'email'],['password','password','',true,128,'current-password']],async d=>{this.#email=d.email.trim();await this.#client.signIn(this.#email,d.password,d.captchaToken);await this.#afterAuth();});
         this.#inline(form,'password','forgot',()=>{this.#email=form.elements.namedItem('email').value.trim();this.#switch('recover');});
         this.#alternate(body,'noAccount','signup',()=>{this.#email=form.elements.namedItem('email').value.trim();this.#switch('signup');});
         this.#alternate(body,null,'confirmLink',()=>{this.#email=form.elements.namedItem('email').value.trim();this.#switch('verifySignup');});
@@ -4669,7 +4702,7 @@ class CollaborationAccountPanel{
         this.#hideInfo();
         if(overlay){this.#dialog=this.#actionDialog;this.#accountSecurityOpen=false;const security=this.#desktopTop?.querySelector('.collab-security-more')||this.#pageDialog.querySelector('.collab-security-more');if(security)security.open=false;}
         else{this.#dialog=this.#pageDialog;if(this.#actionDialog.open)this.#actionDialog.close();this.#actionDialog.replaceChildren();this.#clearDesktopHeader();}
-        const d=this.#dialog,orgId=this.#org?.id??null,keepScroll=!overlay&&this.#renderedOrg===orgId&&this.#renderedPane===this.#orgPane&&((d.querySelector('.collab-service-tabs')?.dataset.serviceId??null)===((['workspace','contributions'].includes(this.#view)?this.#workspace?.scope.serviceId:null)??null))&&(!this.#workspace||d.querySelector('.collab-service-tabs')?.dataset.workspaceMode===(this.#view==='contributions'?'contributions':this.#backup?'backup':this.#activity?'activity':this.#notifications?'notifications':'lots')),oldDetail=keepScroll?(d.querySelector('.collab-detail-host')?.scrollTop||0):0,oldList=d.querySelector('.collab-list-panel')?.scrollTop||0;d.classList.remove('collab-status-fallback');this.#backdropPointer=false;clearInterval(this.#resendTimer);this.#resendTimer=null;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';d.classList.toggle('collab-auth-compact',overlay||this.#client.state.phase!=='ready'||['password','emailChange','mfaSetup','joinInvitation','createOrganization','createService','memberEdit','renameOrganization','editServiceMetadata','editProfileName','mfaManage','accountSecurity'].includes(this.#view));d.classList.toggle('collab-member-wide',this.#client.state.phase==='ready'&&this.#view==='memberEdit');d.classList.toggle('collab-metadata-dialog',this.#client.state.phase==='ready'&&['renameOrganization','editServiceMetadata','createService','joinInvitation','createOrganization'].includes(this.#view));d.classList.toggle('collab-email-change',this.#client.state.phase==='ready'&&this.#view==='emailChange');
+        const d=this.#dialog,orgId=this.#org?.id??null,keepScroll=!overlay&&this.#renderedOrg===orgId&&this.#renderedPane===this.#orgPane&&((d.querySelector('.collab-service-tabs')?.dataset.serviceId??null)===((['workspace','contributions'].includes(this.#view)?this.#workspace?.scope.serviceId:null)??null))&&(!this.#workspace||d.querySelector('.collab-service-tabs')?.dataset.workspaceMode===(this.#view==='contributions'?'contributions':this.#backup?'backup':this.#activity?'activity':this.#notifications?'notifications':'lots')),oldDetail=keepScroll?(d.querySelector('.collab-detail-host')?.scrollTop||0):0,oldList=d.querySelector('.collab-list-panel')?.scrollTop||0;d.classList.remove('collab-status-fallback');this.#backdropPointer=false;clearInterval(this.#resendTimer);this.#resendTimer=null;this.#authCaptcha?.dispose();this.#authCaptcha=null;d.replaceChildren();d.lang=this.#lang;d.dir=this.#lang==='ar'?'rtl':'ltr';d.classList.toggle('collab-auth-compact',overlay||this.#client.state.phase!=='ready'||['password','emailChange','mfaSetup','joinInvitation','createOrganization','createService','memberEdit','renameOrganization','editServiceMetadata','editProfileName','mfaManage','accountSecurity'].includes(this.#view));d.classList.toggle('collab-member-wide',this.#client.state.phase==='ready'&&this.#view==='memberEdit');d.classList.toggle('collab-metadata-dialog',this.#client.state.phase==='ready'&&['renameOrganization','editServiceMetadata','createService','joinInvitation','createOrganization'].includes(this.#view));d.classList.toggle('collab-email-change',this.#client.state.phase==='ready'&&this.#view==='emailChange');
         const current=this.#client.state,accountMode=!!this.#accountReturn&&current.phase==='ready'&&ACCOUNT_VIEWS.includes(this.#view),serviceWorkspace=current.phase==='ready'&&['workspace','contributions'].includes(this.#view)&&!!this.#workspace,dashboard=current.phase==='ready'&&(this.#view==='spaces'||serviceWorkspace);
         d.classList.toggle('collab-account-dialog',accountMode);d.classList.toggle('collab-dashboard',dashboard);d.classList.toggle('collab-professional',serviceWorkspace);
         const top=this.#el('div','','dialog-top collab-top');
