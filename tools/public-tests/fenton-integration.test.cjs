@@ -2215,8 +2215,9 @@ test('34. [R0.194 UX01-UX06 & COL01-COL04] Fenton age entry, accessible disclosu
     const switched = App.draftForProfile({ growthProfile: 'fenton-growth', postmenstrualDays: '231', gestationalAgeWeeks: '33', gestationalAgeDays: '0', ageMode: 'pma' }, 'who');
     assert.equal(switched.postmenstrualDays, '');
     assert.equal(switched.ageMode, 'months');
-    const safePos = App.floatingClearPosition({ left: 8, right: 338, top: 8, bottom: 760 }, { x: 338, y: 8 }, [{ left: 340, right: 380, top: 8, bottom: 50 }]);
-    assert.ok(safePos.y >= 56 || safePos.x === 8);
+    const safePos = App.floatingClearPosition({ left: 8, right: 338, top: 8, bottom: 760 }, { x: 338, y: 8 }, [{ left: 340, right: 380, top: 8, bottom: 50 }, { left: 198, right: 356, top: 71, bottom: 124 }]);
+    assert.ok(safePos.y >= 130 || safePos.x === 8);
+    assert.ok(appJs.includes('.workspace-view-nav button'));
     const frApp = Object.create(App.prototype);
     frApp.prefs = { language: 'fr', dateFormat: 'auto', growthProfile: 'fenton-growth' };
     frApp.translations = tr;
