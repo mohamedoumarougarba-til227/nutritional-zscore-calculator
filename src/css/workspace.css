@@ -3742,3 +3742,25 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 @keyframes release-progress-sweep-rtl{from{transform:translateX(0)}to{transform:translateX(-178%)}}
 .release-progress-label{font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){.release-progress[data-indeterminate="true"] .release-progress-track::after{animation:none;width:36%}.release-progress progress::-webkit-progress-value{transition:none}.release-progress progress::-moz-progress-bar{transition:none}}
+
+/* R0.194: uniquely labelled Fenton age groups and navigation disclosure. */
+.fenton-age-entry{min-width:0;grid-column:span 2}
+.fenton-age-values{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.fenton-age-weeks{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fenton-age-entry .field-label{flex-wrap:wrap;min-height:24px}
+.fenton-age-values[hidden]{display:none!important}
+.reference-profile>summary[data-section-title=settingsClinical]{display:list-item;width:fit-content;max-width:calc(100% - 34px);padding-inline-end:8px!important}
+@supports (anchor-name:--zscore-ref-title){
+ .reference-profile>summary[data-section-title=settingsClinical]{anchor-name:--zscore-ref-title}
+ .reference-profile>.disclosure-help{position-anchor:--zscore-ref-title;inset-inline-end:auto!important;inset-inline-start:calc(anchor(end) + 2px);top:anchor(center);transform:translateY(-50%)}
+}
+#main-nav .collab-nav-row{display:grid;grid-template-columns:minmax(0,1fr) 32px;align-items:center}
+#main-nav .collab-nav-row>button:first-child{min-width:0;white-space:normal;text-align:start}
+#main-nav .collab-nav-row .nav-text{font-size:inherit;line-height:1.3;white-space:normal}
+#main-nav .collab-nav-toggle{padding:4px;justify-content:center;min-width:32px}
+#main-nav .collab-nav-toggle[aria-expanded=false] svg{transform:rotate(-90deg)}
+[dir=rtl] #main-nav .collab-nav-toggle[aria-expanded=false] svg{transform:rotate(90deg)}
+:root[data-nav-collapsed=true] #main-nav .collab-nav-row{grid-template-columns:minmax(0,1fr)}
+:root[data-nav-collapsed=true] #main-nav .collab-nav-toggle{display:none}
+@media screen and (min-width:681px){:root:not([data-nav-collapsed=true]) .shell{grid-template-columns:252px minmax(0,1fr)}}
+@media screen and (max-width:680px){.individual-compact-form .entry-flow-grid>.fenton-age-entry{grid-column:1/-1}}

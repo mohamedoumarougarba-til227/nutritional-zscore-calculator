@@ -331,7 +331,7 @@ class InvitationAttempt{
             this.#pending=null;
             return {org,id,code:id.toLowerCase()+'.'+p.token,recipient:p.args.recipient};
         }catch(e){
-            if(['invalid_input','forbidden','quota_or_rate_limit','revision_conflict','request_conflict'].includes(e?.code))this.#pending=null;
+            if(['invalid_input','forbidden','fenton_shared_unsupported','fenton_evidence_required','quota_or_rate_limit','revision_conflict','request_conflict'].includes(e?.code))this.#pending=null;
             throw e;
         }
     }
@@ -1055,9 +1055,9 @@ for(const lang of ['fr','en','ar']){
     labels[lang].notificationsSafetyHelp=labels[lang].notificationsHelp;
 }
 for(const [lang,copy] of Object.entries({
- fr:{notificationArchiveNote:'Avant les 30 derniers jours, l’état de lecture peut ne plus être conservé. Ces événements restent consultables dans Toutes les notifications.',notificationUnknownRead:'État non conservé',notificationKnownUnread:'Non lues (état disponible)',notificationDateRange:'Période UTC (366 jours maximum par recherche)',notificationMode:'Afficher',restoreLaunch:'Vérifier',restoreSegmentedShort:'Format segmenté',restorePick:'Sélectionner une archive',backupCountLots:'Lots',backupCountContributions:'Contributions',backupCountEvents:'Événements',backupCountEvidence:'Preuves',backupCountRequests:'Demandes',backupCountItems:'Éléments',backupCountDecisions:'Décisions',backupCountMaterializations:'Matérialisations'},
- en:{notificationArchiveNote:'Read status may no longer be retained before the last 30 days. These events remain available under All notifications.',notificationUnknownRead:'Status not retained',notificationKnownUnread:'Unread (known status)',notificationDateRange:'UTC range (up to 366 days per search)',notificationMode:'Show',restoreLaunch:'Check',restoreSegmentedShort:'Segmented format',restorePick:'Select an archive',backupCountLots:'Lots',backupCountContributions:'Contributions',backupCountEvents:'Events',backupCountEvidence:'Evidence',backupCountRequests:'Requests',backupCountItems:'Items',backupCountDecisions:'Decisions',backupCountMaterializations:'Materializations'},
- ar:{notificationArchiveNote:'قد لا تكون حالة القراءة محفوظة قبل آخر 30 يوماً. تبقى هذه الأحداث متاحة ضمن كل الإشعارات.',notificationUnknownRead:'الحالة غير محفوظة',notificationKnownUnread:'غير المقروءة (الحالة معروفة)',notificationDateRange:'فترة UTC (366 يوماً كحد أقصى لكل بحث)',notificationMode:'عرض',restoreLaunch:'تحقق',restoreSegmentedShort:'التنسيق المجزأ',restorePick:'اختر الأرشيف',backupCountLots:'الدفعات',backupCountContributions:'المساهمات',backupCountEvents:'الأحداث',backupCountEvidence:'الأدلة',backupCountRequests:'الطلبات',backupCountItems:'العناصر',backupCountDecisions:'القرارات',backupCountMaterializations:'التنفيذ'}
+ fr:{notificationArchiveNote:'Avant les 30 derniers jours, l’état de lecture peut ne plus être conservé. Ces événements restent consultables dans Toutes les notifications.',notificationUnknownRead:'État non conservé',notificationKnownUnread:'Non lues (état disponible)',notificationDateRange:'Période UTC (366 jours maximum par recherche)',notificationMode:'Afficher',restoreLaunch:'Vérifier',restoreSegmentedShort:'Format segmenté',restorePick:'Sélectionner une archive',backupCountLots:'Lots',backupCountContributions:'Contributions',backupCountEvents:'Événements',backupCountEvidence:'Preuves',backupCountRequests:'Demandes',backupCountItems:'Éléments',backupCountDecisions:'Décisions',backupCountMaterializations:'Matérialisations',fentonSharedUnsupported:'La collaboration Fenton 2025 est actuellement suspendue par le serveur. Les autres référentiels restent pleinement disponibles.',fentonEvidenceRequired:'Résultat Fenton 2025 manquant ou non associé à la révision courante de cette observation.'},
+ en:{notificationArchiveNote:'Read status may no longer be retained before the last 30 days. These events remain available under All notifications.',notificationUnknownRead:'Status not retained',notificationKnownUnread:'Unread (known status)',notificationDateRange:'UTC range (up to 366 days per search)',notificationMode:'Show',restoreLaunch:'Check',restoreSegmentedShort:'Segmented format',restorePick:'Select an archive',backupCountLots:'Lots',backupCountContributions:'Contributions',backupCountEvents:'Events',backupCountEvidence:'Evidence',backupCountRequests:'Requests',backupCountItems:'Items',backupCountDecisions:'Decisions',backupCountMaterializations:'Materializations',fentonSharedUnsupported:'Collaborative Fenton 2025 is currently paused by the server. Other reference profiles remain fully available.',fentonEvidenceRequired:'Missing Fenton 2025 result or no evidence matching the current observation revision.'},
+ ar:{notificationArchiveNote:'قد لا تكون حالة القراءة محفوظة قبل آخر 30 يوماً. تبقى هذه الأحداث متاحة ضمن كل الإشعارات.',notificationUnknownRead:'الحالة غير محفوظة',notificationKnownUnread:'غير المقروءة (الحالة معروفة)',notificationDateRange:'فترة UTC (366 يوماً كحد أقصى لكل بحث)',notificationMode:'عرض',restoreLaunch:'تحقق',restoreSegmentedShort:'التنسيق المجزأ',restorePick:'اختر الأرشيف',backupCountLots:'الدفعات',backupCountContributions:'المساهمات',backupCountEvents:'الأحداث',backupCountEvidence:'الأدلة',backupCountRequests:'الطلبات',backupCountItems:'العناصر',backupCountDecisions:'القرارات',backupCountMaterializations:'التنفيذ',fentonSharedUnsupported:'التعاون عبر فنتون 2025 موقوف مؤقتاً من الخادم. تبقى المراجع الأخرى متاحة بالكامل.',fentonEvidenceRequired:'نتيجة فنتون 2025 مفقودة أو غير مرتبطة بالمراجعة الحالية لهذه الملاحظة.'}
 }))Object.assign(labels[lang],copy);
 
 // R0.155: bounded in-memory presentation only, never clinical observations, backup
@@ -1465,6 +1465,8 @@ class CollaborationAccountPanel{
         if(key==='email_changed_remote_signout_unconfirmed')return 'emailChangeRemote';
         if(key==='email_change_uncertain')return 'emailChangeUncertain';
         if(['remote_signout_unconfirmed','password_changed_remote_signout_unconfirmed'].includes(key))return 'remote';
+        if(key==='fenton_shared_unsupported')return 'fentonSharedUnsupported';
+        if(key==='fenton_evidence_required')return 'fentonEvidenceRequired';
         if(['revision_conflict','request_conflict'].includes(key))return 'conflict';
         return 'generic';
     }
@@ -1715,7 +1717,7 @@ class CollaborationAccountPanel{
         try{const result=await this.#client.rpc(name,{...args,request_key:key});this.#keys.complete(scope);return result;}
         catch(e){
             // Definitive database denials are not ambiguous network outcomes.
-            if(['invalid_input','forbidden','quota_or_rate_limit','revision_conflict','request_conflict'].includes(e?.code))this.#keys.complete(scope);
+            if(['invalid_input','forbidden','fenton_shared_unsupported','fenton_evidence_required','quota_or_rate_limit','revision_conflict','request_conflict'].includes(e?.code))this.#keys.complete(scope);
             throw e;
         }
     }
@@ -3512,9 +3514,10 @@ class CollaborationAccountPanel{
                     catch(_){field.value=old;invalidate();error.hidden=false;error.textContent=this.#t('contributionError');return;}
                 }
             }
+            if(field.name==='fentonAgeFormat'){ui.syncFentonAgeFields(form);capture();invalidate();return;}
             capture();invalidate();
             if(field.name==='growthProfile'){
-                e.raw=ui.profile(e.raw,field.value);
+                e.raw=ui.profile({...e.raw,growthProfile:form.dataset.entryProfile},field.value);
                 if(field.value!=='who')e.raw.careProtocol='';
                 if(field.value==='intergrowth'){e.raw.tricepsSkinfold='';e.raw.subscapularSkinfold='';}
                 this.#render();
@@ -3536,7 +3539,7 @@ class CollaborationAccountPanel{
         const resultBox=this.#el('div');panels[5].append(resultBox);this.#p(panels[5],this.#t('lotReviewFirst'),'hint');
         const summaryTitle=this.#el('h3',this.#t('lotSummary')),summaryList=this.#el('dl'),summaryState=this.#el('p','','collab-lot-summary-state');side.append(summaryTitle,summaryList,summaryState);
         const summaryRows=[];
-        const updateSummary=()=>{let index=0;const field=k=>{const f=form.elements.namedItem(k);return f?.tagName==='SELECT'?f.selectedOptions[0]?.textContent:f?.value;};const pair=(label,value)=>{let row=summaryRows[index++];if(!row){const node=this.#el('div'),term=this.#el('dt'),description=this.#el('dd');node.append(term,description);summaryList.append(node);row={node,term,description};summaryRows.push(row);}const shown=String(value||'—');if(row.term.textContent!==label)row.term.textContent=label;if(row.description.textContent!==shown)row.description.textContent=shown;};pair(this.#t('lot'),lot.name);pair(this.#t('services'),this.#workspace.service.name);pair(this.#t('subject'),e.newSubject?this.#t('newSubject'):e.subject);pair(this.#t('visit'),e.visit);const mode=form.elements.namedItem('ageMode')?.value;for(const k of ['ageMode',...(mode==='months'?['ageYears','ageMonths']:mode==='dates'?['birthDate']:mode==='totalMonths'?['ageTotalMonths']:mode==='pma'?['postmenstrualDays']:['ageDays']), 'measurementDate','gender','weight','height','muac','position','oedema','growthProfile','careProtocol']){const value=field(k);pair(ui.label(k),value&&['weight','height'].includes(k)?value+' '+field(k+'Unit'):value);}while(summaryRows.length>index)summaryRows.pop().node.remove();const state=this.#t(e.computed?'lotComputed':'lotDraftLocal');if(summaryState.textContent!==state)summaryState.textContent=state;};
+        const updateSummary=()=>{let index=0;const field=k=>{const f=form.elements.namedItem(k);return f?.tagName==='SELECT'?f.selectedOptions[0]?.textContent:f?.value;};const pair=(label,value)=>{let row=summaryRows[index++];if(!row){const node=this.#el('div'),term=this.#el('dt'),description=this.#el('dd');node.append(term,description);summaryList.append(node);row={node,term,description};summaryRows.push(row);}const shown=String(value||'—');if(row.term.textContent!==label)row.term.textContent=label;if(row.description.textContent!==shown)row.description.textContent=shown;};pair(this.#t('lot'),lot.name);pair(this.#t('services'),this.#workspace.service.name);pair(this.#t('subject'),e.newSubject?this.#t('newSubject'):e.subject);pair(this.#t('visit'),e.visit);const mode=form.elements.namedItem('ageMode')?.value;for(const k of ['ageMode',...(mode==='months'?['ageYears','ageMonths']:mode==='dates'?['birthDate']:mode==='totalMonths'?['ageTotalMonths']:mode==='pma'?['postmenstrualDays']:['ageDays']), 'measurementDate','gender','weight','height','muac','position','oedema','growthProfile','careProtocol']){const value=k==='postmenstrualDays'&&form.elements.namedItem('fentonAgeFormat')?ui.read(form).postmenstrualDays:field(k);pair(ui.label(k),value&&['weight','height'].includes(k)?value+' '+field(k+'Unit'):value);}while(summaryRows.length>index)summaryRows.pop().node.remove();const state=this.#t(e.computed?'lotComputed':'lotDraftLocal');if(summaryState.textContent!==state)summaryState.textContent=state;};
         const queueSummary=frameCoalescer(fn=>requestAnimationFrame(fn),updateSummary,()=>this.#editor===e&&editor.isConnected&&this.#lot===lot);
         const footer=this.#el('div','','collab-lot-editor-footer'),movement=this.#el('div','','collab-lot-inline-actions'),actions=this.#el('div','','collab-lot-inline-actions');editor.append(footer);footer.append(movement,actions);
         const previous=this.#button(movement,'lotPrevious',()=>go(e.step-1)),next=this.#button(movement,'lotNext',()=>go(e.step+1));

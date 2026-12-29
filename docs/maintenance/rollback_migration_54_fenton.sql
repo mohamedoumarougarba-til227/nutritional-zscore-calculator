@@ -1,4 +1,4 @@
--- Rollback script for Migration #54 (20261226000000_collaboration_fenton_2025)
+-- Rollback script for Migration #54 (20261229023821_collaboration_fenton_2025; originally staged as 20261226000000)
 -- Reversibility guarantee:
 -- - Drops ONLY the 3 Fenton collaborative RPCs, helper functions, and zscore_private.shared_fenton_results.
 -- - Restores zscore_private.validate_shared_observation(jsonb) to its exact pre-#54 definition (migration #53).
