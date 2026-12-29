@@ -6,8 +6,8 @@
 // No password, OTP, clinical data or service-role key is written to that storage.
 const ZSCORE_COLLAB_URL='https://gvzblriartwetmjbrmid.supabase.co';
 // Independent kill-switch for collaborative Fenton 2025 (separate from individual FentonClient.PUBLIC_ENABLED).
-// Closed during G1 deployment; enabled in G3 only after migration #54 is verified on Supabase.
-const COLLAB_FENTON_ENABLED=false;
+// Activated in R0.193 G3 after owner authorization and verified application of migration #54 on Supabase.
+const COLLAB_FENTON_ENABLED=true;
 const COLLAB_AUTH_STORAGE_KEY='zscore-collab-auth-v1';
 const COLLAB_AUTH_KEYS=Object.freeze([COLLAB_AUTH_STORAGE_KEY,COLLAB_AUTH_STORAGE_KEY+'-code-verifier',COLLAB_AUTH_STORAGE_KEY+'-user']);
 function scopedAuthStorage(backing){

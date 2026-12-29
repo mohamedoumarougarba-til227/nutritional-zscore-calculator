@@ -3,7 +3,8 @@
  * Z-Score Niger — Fenton 2025 Client Orchestrator (F12 — R0.186).
  *
  * Governance & safety invariants:
- * - PUBLIC_ENABLED = false by default (hard-closed public gate until explicit owner activation).
+ * - PUBLIC_ENABLED = true after R0.193 owner authorization & full qualification (independent client kill-switch;
+ *   server gateway /api/fenton-gateway ALSO enforces FENTON_PUBLIC_ENABLED === 'true' + FENTON_CANONICAL_HOSTS).
  * - Zero API key in client code, storage, logs, or URLs. Calls only same-origin /api/fenton-gateway.
  * - Offline / network error NEVER simulates Fenton scores or silently substitutes WHO.
  * - Uncertain outcomes block blind automatic replay.
@@ -18,7 +19,7 @@
         root.FentonClient = factory(root.FentonWire);
     }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (FentonWire) {
-    const PUBLIC_ENABLED = false;
+    const PUBLIC_ENABLED = true;
     const GATEWAY_PATH = '/api/fenton-gateway';
     const PROFILES = Object.freeze(['fenton-growth', 'fenton-birthsize']);
 
