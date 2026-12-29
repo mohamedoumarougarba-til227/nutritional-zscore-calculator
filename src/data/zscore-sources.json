@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "version": "5.15.0",
+  "version": "5.16.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14220680,
-  "sha256": "7c42a140e1aa3401b70d5a34725c372eb6226988862898decedc79b4302f3a95",
+  "bytes": 14227913,
+  "sha256": "76c070acab597b95e083053b9118939dbafbd2ff2cf4b9f8df2fa4e52c3dc001",
   "files": [
     {
       "file": ".gitattributes",
@@ -64,7 +64,7 @@
     {
       "file": "README.md",
       "bytes": 11597,
-      "sha256": "60f8d236ebe9b37f60b5ae13ab6553f61e2f959872561697f6f3941aa98fb016"
+      "sha256": "39aed110d6adb2a6c6686299bb9487c237cfd4ab57ffcb4474f9faf8746b5118"
     },
     {
       "file": "SECURITY.md",
@@ -314,12 +314,12 @@
     {
       "file": "package-lock.json",
       "bytes": 722,
-      "sha256": "aba35962166ea3385d5bee107737a60288dd24fef8002da748ce56fef14337c6"
+      "sha256": "51c9c0e478b64c96c10e567d8c3e41afb09ecabbf1ae74df2f56e2470b9d7c20"
     },
     {
       "file": "package.json",
       "bytes": 984,
-      "sha256": "a790e81273eafd7eb60d896748fc68ff70274d82a82944c267c1d4cbb5b9af26"
+      "sha256": "adcb6c2c4a9e9ee6377e6b4bf90e03ba6f85b0841ff991da6160f74cd7323f25"
     },
     {
       "file": "src/assets/icons/icon-128.png",
@@ -368,8 +368,8 @@
     },
     {
       "file": "src/css/workspace.css",
-      "bytes": 435340,
-      "sha256": "baec0916f1fb3faa8a9757bbbdd8026762358d969bb8f93fe70051667c8d3bec"
+      "bytes": 437947,
+      "sha256": "f1c9cb4fb92ef213e433fe12dfb3b27972fbcaea566852f4891e157c5dd374db"
     },
     {
       "file": "src/data/LICENSE-TIL.txt",
@@ -398,8 +398,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 317058,
-      "sha256": "5966fe94654cf5bcc1839e59cb8244a6287890441437e968c9ecbbd3ffa70cf3"
+      "bytes": 318579,
+      "sha256": "4fb82ea3a43ca54f8ecebd1c1914073bfeb387220aca175a8d2d98c94974c600"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -479,7 +479,7 @@
     {
       "file": "src/js/services/fenton-client.js",
       "bytes": 67579,
-      "sha256": "4448e53da8ed61e16454d44f7756061d9a34813c7b2feb7c8d34711c9535871f"
+      "sha256": "5dd796c5ea02fba4277f44abdbdb82c79dd3e20a12baeb976ef9b1704ca96231"
     },
     {
       "file": "src/js/services/fenton-wire.js",
@@ -578,8 +578,8 @@
     },
     {
       "file": "src/js/workspace-app.js",
-      "bytes": 352205,
-      "sha256": "f8954706bb37c30678b6011bac88dd292397c15a61fd3781dae8bb797f1b5f1f"
+      "bytes": 355310,
+      "sha256": "1ed4753e8efe2f7314993c8bdefb2cfcf57af548101bb55e03bac2db28bdc26c"
     },
     {
       "file": "src/js/workspace-bootstrap.js",

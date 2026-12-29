@@ -1,5 +1,14 @@
 {
   "fr": {
+    "profileFentonOnline": "Fenton 2025 (en ligne)",
+    "fentonEvaluationType": "Type d’évaluation",
+    "fentonModeGrowth": "Suivi de croissance",
+    "fentonModeBirth": "Taille à la naissance",
+    "fentonPmaDaysTitle": "Âge postmenstruel (jours)",
+    "fentonPmaWeeksTitle": "Âge postmenstruel (semaines + jours)",
+    "fentonBirthWeeksTitle": "Âge gestationnel à la naissance (semaines + jours)",
+    "fentonShortWeeks": "Semaines",
+    "fentonShortDays": "Jours (0–6)",
     "pdfOedemaSuspended": "Suspendu (œdèmes)",
     "pdfAgeShort": "Âge",
     "pdfSingleReport": "Résultats de dépistage nutritionnel",
@@ -1179,6 +1188,15 @@
     "fentonCollabUnverifiedNotice": "Résultat Fenton 2025 soumis par le client (non attesté par le serveur ; non recalculé localement)."
   },
   "en": {
+    "profileFentonOnline": "Fenton 2025 (online)",
+    "fentonEvaluationType": "Assessment type",
+    "fentonModeGrowth": "Growth monitoring",
+    "fentonModeBirth": "Birth size",
+    "fentonPmaDaysTitle": "Postmenstrual age (days)",
+    "fentonPmaWeeksTitle": "Postmenstrual age (weeks + days)",
+    "fentonBirthWeeksTitle": "Gestational age at birth (weeks + days)",
+    "fentonShortWeeks": "Weeks",
+    "fentonShortDays": "Days (0–6)",
     "pdfOedemaSuspended": "Withheld (oedema)",
     "pdfAgeShort": "Age",
     "pdfSingleReport": "Nutrition screening results",
@@ -2358,6 +2376,15 @@
     "fentonCollabUnverifiedNotice": "Client-submitted Fenton 2025 result (not server-attested; never recalculated locally)."
   },
   "ar": {
+    "profileFentonOnline": "فنتون 2025 (عبر الإنترنت)",
+    "fentonEvaluationType": "نوع التقييم",
+    "fentonModeGrowth": "متابعة النمو",
+    "fentonModeBirth": "القياسات عند الولادة",
+    "fentonPmaDaysTitle": "العمر التالي للحيض (أيام)",
+    "fentonPmaWeeksTitle": "العمر التالي للحيض (أسابيع + أيام)",
+    "fentonBirthWeeksTitle": "العمر الحملي عند الولادة (أسابيع + أيام)",
+    "fentonShortWeeks": "أسابيع",
+    "fentonShortDays": "أيام (0–6)",
     "pdfOedemaSuspended": "معلّق (الوذمة)",
     "pdfAgeShort": "العمر",
     "pdfSingleReport": "نتائج التحري التغذوي",
