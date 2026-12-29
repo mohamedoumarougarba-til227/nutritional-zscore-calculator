@@ -2089,13 +2089,16 @@ test('33. [R0.193 LOT C & D] Legal disclosures cover Fenton 2025 in FR/EN/AR, mi
         assert.ok(!html.includes('does not claim Fenton integration'), `Stale pre-activation notice in ${file}`);
     }
 
-    // B. Migration #54 and rollback script exist and enforce authentic referenceVersion
-    const mig54 = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261226000000_collaboration_fenton_2025.sql'), 'utf8');
+    // B. Reconciled Migration #54, Migration #55, and rollback scripts exist and enforce integrity
+    const mig54 = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261229023821_collaboration_fenton_2025.sql'), 'utf8');
     assert.ok(mig54.includes('shared_fenton_results'));
     assert.ok(mig54.includes("is distinct from 'Fenton 2025'"));
     const rollback54 = fs.readFileSync(path.join(__dirname, '../../docs/maintenance/rollback_migration_54_fenton.sql'), 'utf8');
     assert.ok(rollback54.includes('drop table if exists zscore_private.shared_fenton_results'));
     assert.ok(rollback54.includes('validate_shared_observation'));
+    const rollback55 = fs.readFileSync(path.join(__dirname, '../../docs/maintenance/rollback_migration_55_fenton.sql'), 'utf8');
+    assert.ok(rollback55.includes('drop trigger if exists require_fenton_event_evidence'));
+    assert.ok(!rollback55.includes('drop table if exists zscore_private.shared_fenton_results'));
 
     // C. Collaborative Fenton RPC client validation (collab_write/read/export)
     const u1 = '81000000-0000-4000-8000-000000000001';
@@ -2127,4 +2130,107 @@ test('33. [R0.193 LOT C & D] Legal disclosures cover Fenton 2025 in FR/EN/AR, mi
         assert.throws(() => validatedRpc('collab_write_fenton_observation', { ...writeArgs, fenton_result: badRes }), { code: 'invalid_input' });
     }
     assert.equal(typeof COLLAB_FENTON_ENABLED, 'boolean');
+});
+
+test('34. [R0.194 UX01-UX06 & COL01-COL04] Fenton age entry, accessible disclosure, collab nav toggle, settings profiles, unit conversion, and server gate errors', () => {
+    const vm = require('node:vm');
+    const tr = JSON.parse(fs.readFileSync(path.join(__dirname, '../../src/data/interface-translations.json'), 'utf8'));
+    let appJs = fs.readFileSync(path.join(__dirname, '../../src/js/workspace-app.js'), 'utf8');
+    appJs = appJs.slice(0, appJs.lastIndexOf("if (typeof module !== 'undefined'"));
+    class FormDataMock {
+        constructor(f) { this.entries = Object.entries(f.inputs).filter(([, v]) => !v.disabled).map(([k, v]) => [k, v.value]); }
+        [Symbol.iterator]() { return this.entries[Symbol.iterator](); }
+    }
+    const fentonStub = { isEnabled: () => true, isFentonProfile: p => ['fenton-growth', 'fenton-birthsize'].includes(p) };
+    const ctx = vm.createContext({
+        FentonClient: fentonStub,
+        ClinicalEngine: { today: () => '2026-12-29' },
+        GrowthProfile: { read: () => true },
+        FormData: FormDataMock,
+        navigator: { onLine: true }
+    });
+    vm.runInContext(appJs + '\nthis.App = WorkspaceApp;', ctx);
+    const App = ctx.App;
+
+    // 1. UX01/UX02: 18 markup variants (FR/EN/AR x Growth/BirthSize x single/batch/collab-entry) + strict accessibility (no button inside <summary>)
+    for (const language of ['fr', 'en', 'ar']) {
+        assert.ok(tr[language].fenton_evidence_required, `Missing fenton_evidence_required in ${language}`);
+        for (const growthProfile of ['fenton-growth', 'fenton-birthsize']) {
+            for (const prefix of ['single', 'batch', 'collab-entry']) {
+                const app = Object.create(App.prototype);
+                app.prefs = { language, dateFormat: 'auto', growthProfile };
+                app.translations = tr;
+                const d = app.emptyDraft(growthProfile);
+                d.postmenstrualDays = '231';
+                const markup = app.formHTML(prefix, d);
+                assert.ok(markup.includes('name="ageMode" value="pma"'));
+                assert.ok(!markup.includes('name="ageYears"'));
+                assert.ok(!markup.includes('name="birthDate"'));
+                assert.ok(markup.includes('data-fenton-format="weeks" hidden'));
+                assert.ok(markup.includes('data-fenton-notice role="status" hidden'));
+                assert.ok(markup.includes('data-info="fentonOnlineNotice"'));
+                assert.ok(markup.includes('</summary><span class="disclosure-help">'));
+                for (const s of markup.matchAll(/<summary\b[^>]*>([\s\S]*?)<\/summary>/gi)) {
+                    assert.doesNotMatch(s[1], /<(?:button|input|select|textarea|a)\b/i);
+                }
+            }
+        }
+    }
+
+    // 2. UX01 exact days <-> weeks+days conversion & hidden field disabling & invalid days rejection
+    const inputs = Object.fromEntries(Object.entries({
+        growthProfile: 'fenton-growth', ageMode: 'pma', fentonAgeFormat: 'days',
+        postmenstrualDays: '231', gestationalAgeWeeks: '', gestationalAgeDays: ''
+    }).map(([k, value]) => [k, { value, disabled: k.startsWith('gestational') }]));
+    const groups = ['days', 'weeks'].map(mode => ({
+        hidden: mode === 'weeks',
+        dataset: { fentonFormat: mode },
+        querySelectorAll: () => mode === 'days' ? [inputs.postmenstrualDays] : [inputs.gestationalAgeWeeks, inputs.gestationalAgeDays]
+    }));
+    const fakeForm = {
+        inputs, groups, dataset: { entryProfile: 'fenton-growth' },
+        elements: { namedItem: k => inputs[k] },
+        querySelector: () => groups.find(g => !g.hidden),
+        querySelectorAll: s => s === '[data-fenton-format]' ? groups : []
+    };
+    assert.equal(App.readFormFields(fakeForm).postmenstrualDays, '231');
+    inputs.fentonAgeFormat.value = 'weeks';
+    App.syncFentonAgeFields(fakeForm);
+    assert.equal(inputs.gestationalAgeWeeks.value, '33');
+    assert.equal(inputs.gestationalAgeDays.value, '0');
+    assert.equal(inputs.postmenstrualDays.disabled, true);
+    inputs.gestationalAgeWeeks.value = '34';
+    inputs.gestationalAgeDays.value = '2';
+    inputs.fentonAgeFormat.value = 'days';
+    App.syncFentonAgeFields(fakeForm);
+    assert.equal(App.readFormFields(fakeForm).postmenstrualDays, '240');
+    assert.equal(inputs.gestationalAgeWeeks.disabled, true);
+    inputs.fentonAgeFormat.value = 'weeks';
+    App.syncFentonAgeFields(fakeForm);
+    inputs.gestationalAgeDays.value = '7';
+    assert.equal(App.readFormFields(fakeForm).postmenstrualDays, '');
+
+    // 3. UX04/UX05/UX06: Settings profiles, profile family switch resets PMA, floating Z avoidance, batch Fenton correction
+    assert.ok(App.availableProfiles().includes('fenton-growth') && App.availableProfiles().includes('fenton-birthsize'));
+    const switched = App.draftForProfile({ growthProfile: 'fenton-growth', postmenstrualDays: '231', gestationalAgeWeeks: '33', gestationalAgeDays: '0', ageMode: 'pma' }, 'who');
+    assert.equal(switched.postmenstrualDays, '');
+    assert.equal(switched.ageMode, 'months');
+    const safePos = App.floatingClearPosition({ left: 8, right: 338, top: 8, bottom: 760 }, { x: 338, y: 8 }, [{ left: 340, right: 380, top: 8, bottom: 50 }]);
+    assert.ok(safePos.y >= 56 || safePos.x === 8);
+    const frApp = Object.create(App.prototype);
+    frApp.prefs = { language: 'fr', dateFormat: 'auto', growthProfile: 'fenton-growth' };
+    frApp.translations = tr;
+    const origF = { ...frApp.emptyDraft('fenton-growth'), postmenstrualDays: '231', gender: 'F' };
+    const corrHtml = frApp.batchOtherFieldsHTML({ draft: origF, entry: { child: origF } });
+    assert.ok(corrHtml.includes('value="fenton-growth" selected'));
+    assert.ok(!corrHtml.includes('value="who"'));
+
+    // 4. COL04: Collaborative Fenton unit conversion (kg->g, m->cm) + invalid unit rejection
+    const core = { decimal: Number, shiftDecimal: (n, p) => Number((n * (10 ** p)).toPrecision(12)) };
+    const rawCollab = { growthProfile: 'fenton-growth', ageMode: 'pma', postmenstrualDays: 231, measurementDate: '2026-12-29', gender: 'F', weight: '1.6', weightUnit: 'kg', height: '0.42', heightUnit: 'm', headCircumference: 28 };
+    const proj = projectSharedFentonObservation(rawCollab, null, core).observation;
+    assert.equal(proj.weight, 1600);
+    assert.equal(proj.height, 42);
+    assert.throws(() => projectSharedFentonObservation({ ...rawCollab, weightUnit: 'lb' }, null, core), { code: 'invalid_input' });
+    assert.throws(() => projectSharedFentonObservation({ ...rawCollab, heightUnit: 'in' }, null, core), { code: 'invalid_input' });
 });

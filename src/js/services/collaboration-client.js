@@ -33,7 +33,8 @@ const authError=e=>{
     return fail('authentication_failed');
 };
 const rpcError=e=>{
-    if(e?.code==='42501')return fail('forbidden');
+    if(e?.code==='42501')return fail(e?.message==='fenton_shared_unsupported'?'fenton_shared_unsupported':'forbidden');
+    if(e?.code==='23514'&&e?.message==='fenton_evidence_required')return fail('fenton_evidence_required');
     if(e?.code==='22023')return fail('invalid_input');
     if(e?.code==='23505')return fail('request_conflict');
     if(e?.code==='40001')return fail('revision_conflict');
@@ -231,7 +232,10 @@ function projectSharedFentonObservation(raw,result,core){
     let hasMeasure=false;
     for(const [k,min,max] of [['weight',100,15000],['height',15,100],['headCircumference',10,70]]){
         if(raw[k]!==undefined&&raw[k]!==null&&raw[k]!==''){
-            const n=core.decimal(raw[k],'invalid_input');
+            let n=core.decimal(raw[k],'invalid_input');
+            const u=k==='weight'?raw.weightUnit:k==='height'?raw.heightUnit:undefined;
+            if(k==='weight'){assert(u===undefined||u===''||u==='g'||u==='kg','invalid_input');if(u==='kg')n=typeof core.shiftDecimal==='function'?core.shiftDecimal(n,3):Number((n*1000).toPrecision(12));}
+            if(k==='height'){assert(u===undefined||u===''||u==='cm'||u==='m','invalid_input');if(u==='m')n=typeof core.shiftDecimal==='function'?core.shiftDecimal(n,2):Number((n*100).toPrecision(12));}
             assert(Number.isFinite(n)&&n>=min&&n<=max,'invalid_input');
             v[k]=n;hasMeasure=true;
         }
