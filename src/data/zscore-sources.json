@@ -3,8 +3,8 @@
   "version": "5.15.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14215372,
-  "sha256": "7a46f984ac98f885be0d43e15504ac2f5254046bce1b9cd97cd6ce27f24cc4af",
+  "bytes": 14215561,
+  "sha256": "ac45751a93c3011b143740b965cabdfce2dcf9ebb297785b662d3d0fcb129788",
   "files": [
     {
       "file": ".gitattributes",
@@ -578,8 +578,8 @@
     },
     {
       "file": "src/js/workspace-app.js",
-      "bytes": 352127,
-      "sha256": "15d2ff1ec8645e987e5e4b4ef23f3ece26a35a4647086a134675d1b4d8552649"
+      "bytes": 352205,
+      "sha256": "f8954706bb37c30678b6011bac88dd292397c15a61fd3781dae8bb797f1b5f1f"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
@@ -1183,8 +1183,8 @@
     },
     {
       "file": "tools/public-tests/fenton-integration.test.cjs",
-      "bytes": 137624,
-      "sha256": "1d67c4d1eac2f6792f59bcf706c9561378944040fef62bc44e8a51dc9ed8f24c"
+      "bytes": 137735,
+      "sha256": "164c2048ced2897f76c753cc62dba5250472f4617dbc27216501d14acce28f81"
     },
     {
       "file": "tools/public-tests/individual-report.test.cjs",

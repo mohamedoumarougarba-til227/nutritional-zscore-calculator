@@ -555,7 +555,7 @@ class WorkspaceApp {
         const button=document.querySelector?.('#menu-button'),bounds=this.floatingMenuBounds();
         if(!button||!bounds||button.classList.contains('is-dragging'))return;
         const desired=WorkspaceApp.floatingAnchor(bounds,this.floatingPosition());
-        const obstacles=Array.from(document.querySelectorAll('.field-info, .form-top-actions button, .footer-offline button')).filter(el=>el.getClientRects().length).map(el=>el.getBoundingClientRect());
+        const obstacles=Array.from(document.querySelectorAll('.field-info, .form-top-actions button, .workspace-view-nav button, .dashboard-toolbar button, .batch-actions button, .footer-offline button')).filter(el=>el.getClientRects().length).map(el=>el.getBoundingClientRect());
         const {x,y}=WorkspaceApp.floatingClearPosition(bounds,desired,obstacles);
         this.placeFloatingButton(button,x,y);
     }
