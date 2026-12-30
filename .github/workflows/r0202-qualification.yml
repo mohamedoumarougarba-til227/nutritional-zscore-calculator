@@ -51,6 +51,7 @@ jobs:
             a.goto('http://127.0.0.1:8858/')
             a.locator('[data-tour-language]').select_option('fr')
             a.locator('[data-tour=skip]').click()
+            if a.locator('[data-action=dismiss-update]').is_visible():a.locator('[data-action=dismiss-update]').click()
             a.locator('#single-growthProfile-picker').wait_for()
             choice('single-growthProfile','fenton-growth')
             choice('single-fentonMode','fenton-birthsize')
@@ -59,6 +60,7 @@ jobs:
              a.locator('#single-'+key).fill(val)
             a.locator('#measure-card [type=submit]:visible').first.click()
             a.wait_for_timeout(250);shot('invalid')
+            if a.locator('.zscore-notice-stack button:visible').count():a.locator('.zscore-notice-stack button:visible').first.click()
             assert not calls
             a.locator('#single-postmenstrualDays').fill('268')
             for width in [390,1280,1920,1440]:
