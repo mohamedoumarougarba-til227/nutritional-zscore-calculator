@@ -3,8 +3,8 @@
   "version": "5.18.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14324575,
-  "sha256": "70ce99aa9c38509651f227f09b3c6828ecabb406945f3bf1b77adb656ad1225b",
+  "bytes": 14348861,
+  "sha256": "06ab9651945e1aadbebfa3ac9b12327b086b2d7bb5e342b727f892fcd32e139e",
   "files": [
     {
       "file": ".gitattributes",
@@ -373,8 +373,8 @@
     },
     {
       "file": "src/css/workspace.css",
-      "bytes": 444644,
-      "sha256": "531720801cb0dc3cac531f311e6384a08ab85a9cc3381fd05a0e100fc0f94228"
+      "bytes": 446335,
+      "sha256": "1166333b44304b310a936b716e8e54002fcac3627c59d772677cdcedc725ac4c"
     },
     {
       "file": "src/data/LICENSE-TIL.txt",
@@ -403,8 +403,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 327894,
-      "sha256": "011121b49636aa913475363aae0609f0bdaf20e238749a96aacc7f0303ce16c1"
+      "bytes": 346883,
+      "sha256": "9e77620eba8f6a64d9d4f51b76bcdff6cd80d10dc7102e4eabb3d5d74f25f052"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -583,8 +583,8 @@
     },
     {
       "file": "src/js/workspace-app.js",
-      "bytes": 376896,
-      "sha256": "3a5c9de64b991a962c43f3330b071f4984b9935658cfab0f1d6bf5b87b382255"
+      "bytes": 380085,
+      "sha256": "df3cee37f850c04efe05f47aa99138b07e0bd9a13a124f473674f48abd87506b"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
@@ -1253,8 +1253,8 @@
     },
     {
       "file": "tools/public-tests/r0202-report-input.test.cjs",
-      "bytes": 5852,
-      "sha256": "c25d704360683bb569536f7e7516bfb59074db6c81ea06aa1e67bbdd09bce0db"
+      "bytes": 6269,
+      "sha256": "2ca10a627bdd78f7159e9f3412a5a48dbeb0260136c396e5407620e1c93372f7"
     },
     {
       "file": "tools/public-tests/reporting.test.cjs",
