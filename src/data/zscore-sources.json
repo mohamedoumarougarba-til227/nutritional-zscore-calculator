@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "version": "5.17.0",
+  "version": "5.18.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14283988,
-  "sha256": "fcc3d36c7424be3979c537e669d7cafd1c039145c74503ce87920c9cef865f72",
+  "bytes": 14324575,
+  "sha256": "70ce99aa9c38509651f227f09b3c6828ecabb406945f3bf1b77adb656ad1225b",
   "files": [
     {
       "file": ".gitattributes",
@@ -42,6 +42,11 @@
       "sha256": "8dbee6a93dd0114a4c846601efff466c71225c57bca69bd0301955cf3a4c3090"
     },
     {
+      "file": ".github/workflows/r0202-qualification.yml",
+      "bytes": 2248,
+      "sha256": "214ca3614af6c9c5241353284dd5fc88f3aa067933af54ba49706a9066adda51"
+    },
+    {
       "file": ".gitignore",
       "bytes": 14774,
       "sha256": "6ec3b86724a3ede3547f4883922cf02a4fd2a41cf1c7bd2577c7133199600fb1"
@@ -64,7 +69,7 @@
     {
       "file": "README.md",
       "bytes": 11597,
-      "sha256": "e29d803f38a51c69047299a748cdb7b0c9e0bf5c9f923e6c768111f745223bfe"
+      "sha256": "5bc800e43b799ac064ceddd7cdc5febfe02e6f497ac5ae61e6415ed764231f1f"
     },
     {
       "file": "SECURITY.md",
@@ -314,12 +319,12 @@
     {
       "file": "package-lock.json",
       "bytes": 722,
-      "sha256": "f3f566bec7b0c8934397e7647bcd1eba77acf782d7666206db2cb45cfcb3532c"
+      "sha256": "5f2a1d77f318243fa593fcfbedaa8cf3e67b7795f10a1ab02164aa401b6f5d32"
     },
     {
       "file": "package.json",
       "bytes": 984,
-      "sha256": "031ac3e33661aeb9b3c6b311e6e6d4833b1587de729f4268d0a80bc27b4ee200"
+      "sha256": "4b8b6bb03997ac0d0d040585f839128cff5bdfb6947317defec477cb6c14fd14"
     },
     {
       "file": "src/assets/icons/icon-128.png",
@@ -368,8 +373,8 @@
     },
     {
       "file": "src/css/workspace.css",
-      "bytes": 443514,
-      "sha256": "de375de54c15293d94b6360864cff1fcde352b33589d183ada2ed07aa7d6e37b"
+      "bytes": 444644,
+      "sha256": "531720801cb0dc3cac531f311e6384a08ab85a9cc3381fd05a0e100fc0f94228"
     },
     {
       "file": "src/data/LICENSE-TIL.txt",
@@ -398,8 +403,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 323763,
-      "sha256": "4cdcefcb9f4eef3937af3aed4fe0ddfefc53e46a8851a0b947a54c6c407885a1"
+      "bytes": 327894,
+      "sha256": "011121b49636aa913475363aae0609f0bdaf20e238749a96aacc7f0303ce16c1"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -458,8 +463,8 @@
     },
     {
       "file": "src/js/services/clinical-engine.js",
-      "bytes": 15589,
-      "sha256": "f4e866ca41e568f9a31a072768a81abad31fad3a07bc6a191f0ea3be13768387"
+      "bytes": 15983,
+      "sha256": "b56044059d3d1a502c65d0fecd2c95de1bcf8b3120377f0bac329808d28aa8bc"
     },
     {
       "file": "src/js/services/collaboration-client.js",
@@ -468,8 +473,8 @@
     },
     {
       "file": "src/js/services/csv-manager.js",
-      "bytes": 52835,
-      "sha256": "2d82525fdb928d7cefc09a39fcd24938502be8491e46e2b58d181b7719cc4792"
+      "bytes": 52852,
+      "sha256": "289159061d153cdf6839f38dd9534a7ca78aa444f3095cab991ae79423306d20"
     },
     {
       "file": "src/js/services/encrypted-backup.js",
@@ -478,8 +483,8 @@
     },
     {
       "file": "src/js/services/fenton-client.js",
-      "bytes": 69720,
-      "sha256": "7a586fa7bd35f9acf81e86a6d44a78d06ed41e5df176384dc424533110db0238"
+      "bytes": 70062,
+      "sha256": "cf2805a466e0eecbe5ea3dbe5445f0d1a386678d00c664c31fc936a36785bd7f"
     },
     {
       "file": "src/js/services/fenton-wire.js",
@@ -508,8 +513,8 @@
     },
     {
       "file": "src/js/services/intergrowth-visit.js",
-      "bytes": 11522,
-      "sha256": "e149ec81a0a57ff881324dde02dfd11e35073b1521270cc1f92db780ec3a34f8"
+      "bytes": 11566,
+      "sha256": "946dea17cfb9d9598910bdd988207714704fff4478c27274bdda6211519d8474"
     },
     {
       "file": "src/js/services/lot-quality.js",
@@ -533,8 +538,8 @@
     },
     {
       "file": "src/js/services/pdf-manager.js",
-      "bytes": 99474,
-      "sha256": "9ae41ff98765a88b39c1d00132d950220fbedfad5e5e6c85e0eccd50717bfcfa"
+      "bytes": 106283,
+      "sha256": "3b15fd63e47ee413e1389474d95f42463e770c4f0f5fc7bd1409291007ccd19d"
     },
     {
       "file": "src/js/services/percentile-display.js",
@@ -578,13 +583,13 @@
     },
     {
       "file": "src/js/workspace-app.js",
-      "bytes": 366393,
-      "sha256": "76e8062a73274fe1f246f4c6d1b8f61638ae57122dec8dbd1694d87029a8d7e8"
+      "bytes": 376896,
+      "sha256": "3a5c9de64b991a962c43f3330b071f4984b9935658cfab0f1d6bf5b87b382255"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
-      "bytes": 19421,
-      "sha256": "3b0e7700ea7619f0cf07f337a75e65326f0440f9af0b68afe6d53c7779187394"
+      "bytes": 19500,
+      "sha256": "d95a2d556050bb2c7f4167cd56cd5157dd2194f27aa79b2eb3b969bd58fa12e8"
     },
     {
       "file": "src/manifest.json",
@@ -1153,8 +1158,8 @@
     },
     {
       "file": "tools/git-sync-allowlist.json",
-      "bytes": 19461,
-      "sha256": "64703fc7a5d22b53121d096ec9d5c439cb087444312fde2af0205445710fc431"
+      "bytes": 19615,
+      "sha256": "fc1e91f42f80f8da1799b45aaa3c80e12d073604497b0d88791ddb3ab77b8a6d"
     },
     {
       "file": "tools/public-tests/batch-correction.test.cjs",
@@ -1240,6 +1245,16 @@
       "file": "tools/public-tests/r0201-field-audit-and-ux.test.cjs",
       "bytes": 25525,
       "sha256": "0176025e97fc1246635b6b605396a3111876f1b1bba80826dc34eced807f50e7"
+    },
+    {
+      "file": "tools/public-tests/r0202-pdf-annex.test.cjs",
+      "bytes": 8396,
+      "sha256": "129a67ac902576167bee2dac6184e6e6d239c967cf93c094ea442a4c63d7b906"
+    },
+    {
+      "file": "tools/public-tests/r0202-report-input.test.cjs",
+      "bytes": 5852,
+      "sha256": "c25d704360683bb569536f7e7516bfb59074db6c81ea06aa1e67bbdd09bce0db"
     },
     {
       "file": "tools/public-tests/reporting.test.cjs",
