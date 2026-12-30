@@ -26,7 +26,7 @@ jobs:
         run: |
           npm test
           npm run verify:public
-          npm run audit:clinical
+          if test -f tools/scripts/clinical-audit.cjs; then npm run audit:clinical; else echo "Private clinical audit not present in public checkout — NOT RUN"; fi
           npm run audit:licenses
           npm run check:release
           npm run check:public -- --tracked

@@ -2498,11 +2498,12 @@ class WorkspaceApp {
                 const previous=dialog.querySelector('#report-sections');
                 const choices=new Map([...previous.querySelectorAll('input')].map(input=>[input.value,input.checked]));
                 const malformed=[from,to].some(v=>v&&!WorkspaceApp.validCalendarInput(v)),invalid=malformed||!!(from&&to&&from>to);context.periodInvalid=invalid;
-                context.chartRangeFiltered=!!(from||to);context.charts=PDFManager.reportCharts(invalid?[]:visits.filter(e=>(!from||e.child.measurementDate>=from)&&(!to||e.child.measurementDate<=to)),engines);
+                context.fentonChartEligible=!invalid&&!this.state.stale&&entry.result.referenceFamily==='FENTON2025'&&entry.result.status==='complete'&&(!from||entry.child.measurementDate>=from)&&(!to||entry.child.measurementDate<=to);context.charts=PDFManager.reportCharts(invalid?[]:visits.filter(e=>(!from||e.child.measurementDate>=from)&&(!to||e.child.measurementDate<=to)),engines);
                 previous.innerHTML=PDFManager.reportSections.map((key,index)=>{
-                    const available=!index||context.charts.sections[key].length;
+                    const official=key==='pdfGrowthReport'&&context.fentonChartEligible;
+                    const available=!index||official||context.charts.sections[key].length;
                     const hint=available?'':this.t(index===2||index===4?'pdfTrendUnavailable':'pdfGrowthUnavailable');
-                    return `<div><label><input type="checkbox" value="${key}" ${available?'':`disabled aria-describedby="report-hint-${index}"`} ${available&&(choices.get(key)??!index)?'checked':''}> ${this.t(key)}</label>${hint?` <small id="report-hint-${index}">${hint}</small>`:''}</div>`;
+                    return `<div><label><input type="checkbox" value="${key}" ${available?'':`disabled aria-describedby="report-hint-${index}"`} ${available&&(choices.get(key)??(!index||official))?'checked':''}> ${this.t(key)}</label>${hint?` <small id="report-hint-${index}">${hint}</small>`:''}</div>`;
                 }).join('');
                 dialog.querySelector('#report-status').textContent=malformed?this.t('dateInvalid'):invalid?this.t('pdfPeriodInvalid'):'';
                 dialog.querySelector('[data-action="individual-report-confirm"]').disabled=!!invalid;
@@ -2522,7 +2523,7 @@ class WorkspaceApp {
         if(report.print&&!printWindow){this.toast('pdfPrintPopup',true);return;}
         if(printWindow){printWindow.opener=null;printWindow.document.body.textContent=this.t('pdfPreparing');}
         document.getElementById('workspace-dialog').close();
-        await this.exportPDF('detailed',{sections,charts:report.charts,chartRangeFiltered:report.chartRangeFiltered,printWindow});
+        await this.exportPDF('detailed',{sections,charts:report.charts,fentonChartEligible:report.fentonChartEligible,printWindow});
     }
     async openBatchChart(index){
         const entry=this.state.batch[index],workspace=this.state;
@@ -2572,11 +2573,19 @@ class WorkspaceApp {
         this.pdfBusy=true;this.toast('pdfPreparing');
         document.querySelectorAll('[data-action="export-pdf"]').forEach(button=>{button.disabled=true;});
         try{
-            if(mode==='single'&&!options.stale&&!report.chartRangeFiltered&&entries[0]?.result?.referenceFamily==='FENTON2025'){
+            if(mode==='single'&&!options.stale&&report.fentonChartEligible&&report.sections?.includes('pdfGrowthReport')&&entries[0]?.result?.referenceFamily==='FENTON2025'){
                 const key=WorkspaceApp.fentonChartIdentity(entries[0],options.language),record=this.fentonCharts?.get(key);
                 if(record?.pending)try{await record.pending;}catch(_){}
                 options.fentonChartJpg=this.cachedFentonChart(entries[0],options.language);
-                if(!options.fentonChartJpg)this.toast('fentonChartUnavailableReport',true);
+                if(!options.fentonChartJpg&&this.state===workspace&&this.prefs.language===options.language&&await this.confirmAction(this.t('fentonConfirmOnline'))){
+                    if(this.state!==workspace||this.prefs.language!==options.language)throw Error('pdfInvalid');
+                    try{options.fentonChartJpg=await this.requestFentonChart(entries[0],[entries[0].child],{confirmed:true});}catch(error){this.toast(error,true);}
+                }
+                if(!options.fentonChartJpg){
+                    this.toast('fentonChartUnavailableReport',true);
+                    if(!report.sections.includes('pdfSingleReport'))throw Error('pdfInvalid');
+                    options.sections=report.sections.filter(key=>key!=='pdfGrowthReport');
+                }
             }
             if(mode==='batch'&&report.includeCharts){
                 const pending=entries.filter(e=>e.result?.referenceFamily==='FENTON2025'&&e.result.status==='complete'&&!this.cachedFentonChart(e,options.language));

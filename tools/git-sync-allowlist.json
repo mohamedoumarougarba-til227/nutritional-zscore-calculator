@@ -371,6 +371,7 @@
     "tools/public-tests/fenton-integration.test.cjs",
     "tools/public-tests/r0201-field-audit-and-ux.test.cjs",
     ".github/workflows/r0202-qualification.yml",
-    "tools/public-tests/r0202-report-input.test.cjs"
+    "tools/public-tests/r0202-report-input.test.cjs",
+    "tools/public-tests/r0202-pdf-annex.test.cjs"
   ]
 }
