@@ -423,8 +423,8 @@ class WorkspaceApp {
             const parts=value.match(/^(.+?)\s*(\([^()]+\))$/);
             if(parts){
                 const birth=parts[1].includes(' à la naissance')&&lang==='fr';
-                const main=birth?parts[1].replace(' à la naissance','\nà la naissance'):parts[1];
-                const unit=birth&&select.value==='weeks'?parts[2].replace(' + ','\n+ '):parts[2];
+                const main=birth?this.t('fentonAgeCaption'):parts[1];
+                const unit=parts[2];
                 const lines=x=>x.split('\n').map(v=>'<span class="entry-label-line">'+this.esc(v)+'</span>').join(' ');
                 return '<span class="entry-age-caption'+(birth?' entry-age-birth':'')+'"><span>'+lines(main)+'</span> <span>'+lines(unit)+'</span></span>';
             }
@@ -1357,7 +1357,7 @@ class WorkspaceApp {
         const matching=filter==='all'&&!query?null:[];
         if(matching)for(let index=0;index<batch.length;index++){
             const {child,result}=batch[index];
-            if(!(filter==='all'||(filter==='quality'?signalled.has(index):filter==='pending'?!result:filter==='unclassified'?!!result&&!result.nutrition?.category:result?.nutrition?.category===filter)))continue;
+            if(!(filter==='all'||(filter==='quality'?signalled.has(index):filter==='pending'?!result:filter==='fentonSummary'?result?.referenceFamily==='FENTON2025':filter==='unclassified'?!!result&&!result.nutrition?.category&&result.referenceFamily!=='FENTON2025':result?.nutrition?.category===filter)))continue;
             if(query&&!this.historySearchKey([child.name,child.caseId,child.measurementDate].filter(Boolean).join(' ')).includes(query))continue;
             matching.push(index);
         }
@@ -1447,7 +1447,7 @@ class WorkspaceApp {
             const birth=child.ageMode==='dates'||fenton||!known(child.birthDate)?'':f('birthDate',this.esc(date(child.birthDate)));
             const gest=child.growthProfile==='intergrowth'&&child.ageMode!=='pma'?f('gestationalAgeWeeks',edit('gestationalAgeWeeks',num(child.gestationalAgeWeeks)))+f('gestationalAgeDays',edit('gestationalAgeDays',num(child.gestationalAgeDays))):'';
             const extras=SupplementaryUI.fields.filter(k=>known(child[k])&&(!fenton||k==='headCircumference')&&!inactive.has(k)).map(k=>f(k,edit(k,num(child[k],1)))).join('');
-            const scores=result?.referenceFamily==='FENTON2025'||fenton?['weightForAge','heightForAge','headCircumferenceForAge']:result?WorkspaceApp.resultIndicators(result):ClinicalEngine.indicators;
+            const scores=fenton||result?.referenceFamily==='FENTON2025'?['weightForAge','heightForAge','headCircumferenceForAge'].filter(k=>Number.isFinite(child[{weightForAge:'weight',heightForAge:'height',headCircumferenceForAge:'headCircumference'}[k]])):result?WorkspaceApp.resultIndicators(result):child.growthProfile==='intergrowth'?['weightForAge','heightForAge']:ClinicalEngine.indicators;
             const score=(key,v,additional=false)=>{
                 if(result?.referenceFamily==='FENTON2025'){
                     const zDisplay=v?.zText??v?.marker??'—';
@@ -1524,11 +1524,11 @@ class WorkspaceApp {
         const entries=this.state.batch,keys=['pending','nutritionModerateCriteria','nutritionSevere','nutritionNoCriteria','nutritionIncomplete','nutritionAgeUnsupported','intergrowthNoScreening'];
         const counts=new Map(keys.map(k=>[k,0]));let assessed=0;
         for(const {result} of entries){
-            const key=!result?'pending':result.nutrition?.category||'unclassified';
+            const key=!result?'pending':result.referenceFamily==='FENTON2025'?'fentonSummary':result.nutrition?.category||'unclassified';
             if(result?.nutrition?.category)assessed++;
             counts.set(key,(counts.get(key)||0)+1);
         }
-        return [...counts].map(([key,count])=>({key,count,disabled:!entries.length||(key!=='pending'&&key!=='unclassified'&&!assessed),label:key==='pending'?'notCalculated':key==='unclassified'?'unknown':this.t(key+'Short')===key+'Short'?key:key+'Short'}));
+        return [...counts].map(([key,count])=>({key,count,disabled:!entries.length||(key!=='pending'&&key!=='unclassified'&&key!=='fentonSummary'&&!assessed),label:key==='pending'?'notCalculated':key==='unclassified'?'unknown':this.t(key+'Short')===key+'Short'?key:key+'Short'}));
     }
     batchMobileFilterHTML(){
         const active=this.batchFilter||'all',opts=[{key:'all',count:this.state.batch.length,label:'uiAll',disabled:false},...this.batchKpiOptions()];
@@ -2136,7 +2136,16 @@ class WorkspaceApp {
     updateSaveStatus() { document.querySelectorAll('[data-save-state]').forEach(el=>{ el.textContent=this.t(this.saveState==='saved'?'savedShort':this.saveState);el.title=this.t(this.saveState);el.setAttribute('aria-label',this.t(this.saveState)); el.classList.toggle('error',this.saveState==='unsaved'); }); }
     formError(prefix,error) {
         const el=document.getElementById(prefix+'-error');if(el){el.hidden=true;el.textContent='';}
-        this.toast(error,true);
+        const key=WorkspaceApp.errorKey(error);
+        const field={fentonWeightInvalid:'weight',weightInvalid:'weight',fentonHeadInvalid:'headCircumference',fentonHeightInvalid:'height',heightInvalid:'height',fentonSexInvalid:'gender',fentonDaysRequired:'gestationalAgeDays',intergrowthBirthAgeInvalid:'gestationalAgeDays',fentonGaMissing:'postmenstrualDays',fentonBirthDomain:'postmenstrualDays',fentonGrowthDomain:'postmenstrualDays'}[key];
+        if(typeof field==='string'){
+            const form=document.getElementById(prefix+'-form');
+            const candidates=[field,...(field==='postmenstrualDays'?['gestationalAgeWeeks']:field==='gestationalAgeDays'?['gestationalAgeWeeks']:[])];
+            const inputs=candidates.map(k=>form?.querySelector?.('#'+prefix+'-'+k+'-picker')||form?.elements?.namedItem?.(k)).filter(e=>e&&!e.disabled&&e.getClientRects?.().length);
+            const target=inputs.find(e=>!e.value)||inputs[0];
+            if(target){target.setAttribute('aria-invalid','true');target.focus();const clear=()=>{target.removeAttribute('aria-invalid');globalThis.ZScoreNotices?.clear?.('validation-'+prefix);};target.addEventListener('input',clear,{once:true});target.addEventListener('change',clear,{once:true});}
+        }
+        this.toast(error,true,'validation-'+prefix);
     }
     syncImportNotice() {
         const result=this.page==='single'?this.state.single?.result:null;
@@ -2160,10 +2169,12 @@ class WorkspaceApp {
         this.updateImportNotice();
     }
     updateToast(){globalThis.ZScoreNotices?.refresh();}
-    toast(errorOrKey,error=false) {
+    toast(errorOrKey,error=false,scope='app') {
         // FentonWire errors carry a stable code plus a diagnostic suffix; never expose raw diagnostics.
         const key=WorkspaceApp.errorKey(errorOrKey),message=this.t(key);
-        globalThis.ZScoreNotices?.push(message===key?this.t('error'):message,{kind:error?'error':'info',scope:'app'});
+        const center=globalThis.ZScoreNotices;
+        if(key==='pdfReady'||key==='pdfUnavailable'||key==='pdfInvalid'||key==='batchChartPartial'||key==='fentonNoChart')center?.clear?.('pdf-progress');
+        center?.push(message===key||key==='error'?this.t('operationFailed'):message,{kind:error?'error':'info',scope:key==='pdfPreparing'?'pdf-progress':scope});
     }
     ensureCollaborationPanel(){
         if(!globalThis.CollaborationAccountPanel||!globalThis.supabase?.createClient||!globalThis.CollaborationClient)return;
@@ -2500,10 +2511,11 @@ class WorkspaceApp {
                 const malformed=[from,to].some(v=>v&&!WorkspaceApp.validCalendarInput(v)),invalid=malformed||!!(from&&to&&from>to);context.periodInvalid=invalid;
                 context.fentonChartEligible=!invalid&&!this.state.stale&&entry.result.referenceFamily==='FENTON2025'&&entry.result.status==='complete'&&(!from||entry.child.measurementDate>=from)&&(!to||entry.child.measurementDate<=to);context.charts=PDFManager.reportCharts(invalid?[]:visits.filter(e=>(!from||e.child.measurementDate>=from)&&(!to||e.child.measurementDate<=to)),engines);
                 previous.innerHTML=PDFManager.reportSections.map((key,index)=>{
+                    if(index>1&&entry.result.referenceFamily==='FENTON2025')return '';
                     const official=key==='pdfGrowthReport'&&context.fentonChartEligible;
                     const available=!index||official||context.charts.sections[key].length;
                     const hint=available?'':this.t(index===2||index===4?'pdfTrendUnavailable':'pdfGrowthUnavailable');
-                    return `<div><label><input type="checkbox" value="${key}" ${available?'':`disabled aria-describedby="report-hint-${index}"`} ${available&&(choices.get(key)??(!index||official))?'checked':''}> ${this.t(key)}</label>${hint?` <small id="report-hint-${index}">${hint}</small>`:''}</div>`;
+                    return `<div><label><input type="checkbox" value="${key}" ${available?'':`disabled aria-describedby="report-hint-${index}"`} ${available&&(choices.get(key)??(!index||official))?'checked':''}> ${this.t(!index&&(entry.result.referenceFamily==='FENTON2025'||child.growthProfile==='intergrowth')?'pdfGrowthIndicators':key)}</label>${hint?` <small id="report-hint-${index}">${hint}</small>`:''}</div>`;
                 }).join('');
                 dialog.querySelector('#report-status').textContent=malformed?this.t('dateInvalid'):invalid?this.t('pdfPeriodInvalid'):'';
                 dialog.querySelector('[data-action="individual-report-confirm"]').disabled=!!invalid;
@@ -2544,14 +2556,15 @@ class WorkspaceApp {
     batchReportDialog(print=false,chartsOnly=false){
         if(this.pdfBusy||!this.state.batch.length)return;
         this.batchReport={workspace:this.state,batch:this.state.batch,print,chartsOnly};
-        this.dialog(chartsOnly?'exportBatchCharts':'pdfReportOptions',`<label>${this.t('batchReportScope')}<select id="batch-report-scope"><option value="all">${this.t('batchReportAll')}</option><option value="selected"${this.batchSelectionSet().size?' selected':' disabled'}>${this.t('batchReportSelected')}</option><option value="visible">${this.t('batchReportVisible')}</option></select></label><fieldset class="report-choices"><legend>${this.t('pdfContent')}</legend>${chartsOnly?'':`<label><input type="checkbox" checked disabled> ${this.t('pdfSingleReport')}</label><label><input type="checkbox" id="batch-report-charts"> ${this.t('pdfGrowthReport')}</label>`}<label><input type="checkbox" id="batch-report-extra"> ${this.t('pdfAdditionalGrowth')}</label></fieldset><p class="hint">${this.t('batchChartScopeNote')}</p>`,`<button class="btn primary" data-action="batch-report-confirm">${this.t(print?'print':'exportPDF')}</button>`);
+        this.dialog(chartsOnly?'exportBatchCharts':'pdfReportOptions',`<label>${this.t('batchReportScope')}<select id="batch-report-scope"><option value="all">${this.t('batchReportAll')}</option><option value="selected"${this.batchSelectionSet().size?' selected':' disabled'}>${this.t('batchReportSelected')}</option><option value="visible">${this.t('batchReportVisible')}</option></select></label><fieldset class="report-choices"><legend>${this.t('pdfContent')}</legend>${chartsOnly?'':`<label><input type="checkbox" checked disabled> ${this.t('pdfSingleReport')}</label><label><input type="checkbox" id="batch-report-charts"> ${this.t('pdfGrowthReport')}</label>`}${this.state.batch.some(e=>e.child?.growthProfile!=='intergrowth'&&!FentonUI?.isFentonProfile(e.child?.growthProfile))?`<label><input type="checkbox" id="batch-report-extra"> ${this.t('pdfAdditionalGrowth')}</label>`:''}</fieldset><p class="hint">${this.t('batchChartScopeNote')}</p>`,`<button class="btn primary" data-action="batch-report-confirm">${this.t(print?'print':'exportPDF')}</button>`);
     }
     async confirmBatchReport(){
         const report=this.batchReport,dialog=document.getElementById('workspace-dialog');
         if(!report||report.workspace!==this.state||report.batch!==this.state.batch||this.pdfBusy)return;
         const scope=dialog.querySelector('#batch-report-scope').value;
         const indices=scope==='selected'?[...this.batchSelectionSet()].sort((a,b)=>a-b):scope==='visible'?this.batchDisplayView().indices:this.state.batch.map((_,i)=>i);
-        const includeCharts=report.chartsOnly||dialog.querySelector('#batch-report-charts')?.checked||dialog.querySelector('#batch-report-extra')?.checked;
+        const growth=!!(report.chartsOnly||dialog.querySelector('#batch-report-charts')?.checked);
+        const includeCharts=growth||dialog.querySelector('#batch-report-extra')?.checked;
         const extra=dialog.querySelector('#batch-report-extra')?.checked;
         if(!indices.length){this.toast('pdfInvalid',true);return;}
         if(includeCharts&&indices.length>50){this.toast('batchChartLimit',true);return;}
@@ -2559,7 +2572,7 @@ class WorkspaceApp {
         if(report.print&&!printWindow){this.toast('pdfPrintPopup',true);return;}
         if(printWindow){printWindow.opener=null;printWindow.document.body.textContent=this.t('pdfPreparing');}
         dialog.close();
-        await this.exportPDF('detailed',{indices,includeCharts,extra,chartsOnly:report.chartsOnly,printWindow});
+        await this.exportPDF('detailed',{indices,includeCharts,growth,extra,chartsOnly:report.chartsOnly,printWindow});
     }
     async exportPDF(layout='detailed',report={}){
         if(this.pdfBusy)return;
@@ -2582,13 +2595,13 @@ class WorkspaceApp {
                     try{options.fentonChartJpg=await this.requestFentonChart(entries[0],[entries[0].child],{confirmed:true});}catch(error){this.toast(error,true);}
                 }
                 if(!options.fentonChartJpg){
-                    this.toast('fentonChartUnavailableReport',true);
-                    if(!report.sections.includes('pdfSingleReport'))throw Error('pdfInvalid');
+                    if(report.sections.includes('pdfSingleReport'))this.toast('fentonChartUnavailableReport',true);
+                    if(!report.sections.includes('pdfSingleReport')){report.printWindow?.close();this.toast('fentonNoChart',true);return;}
                     options.sections=report.sections.filter(key=>key!=='pdfGrowthReport');
                 }
             }
             if(mode==='batch'&&report.includeCharts){
-                const pending=entries.filter(e=>e.result?.referenceFamily==='FENTON2025'&&e.result.status==='complete'&&!this.cachedFentonChart(e,options.language));
+                const pending=entries.filter(e=>report.growth&&e.result?.referenceFamily==='FENTON2025'&&e.result.status==='complete'&&!this.cachedFentonChart(e,options.language)&&!this.fentonCharts?.get(WorkspaceApp.fentonChartIdentity(e,options.language))?.pending);
                 const consent=!pending.length||await this.confirmAction(this.t('fentonConfirmOnline'));
                 options.chartOnly=!!report.chartsOnly;
                 options.chartAnnexes=[];
@@ -2597,7 +2610,10 @@ class WorkspaceApp {
                     if(this.state!==workspace||this.page!=='batch'||this.prefs.language!==options.language)throw Error('pdfInvalid');
                     const entry=entries[i],a={index:i,lotIndex:indices[i]+1,panels:[],image:null};
                     if(entry.result?.referenceFamily==='FENTON2025'){
-                        a.image=this.cachedFentonChart(entry,options.language);
+                        if(!report.growth)continue;
+                        const inFlight=this.fentonCharts?.get(WorkspaceApp.fentonChartIdentity(entry,options.language))?.pending;
+                        if(inFlight)try{a.image=await inFlight;}catch(error){a.error=WorkspaceApp.errorKey(error);stopped=true;}
+                        a.image=a.image||this.cachedFentonChart(entry,options.language);
                         if(!a.image&&consent&&!stopped&&entry.result.status==='complete'){
                             try{a.image=await this.requestFentonChart(entry,[entry.child],{confirmed:true});}
                             catch(error){const code=WorkspaceApp.errorKey(error);a.error=code;stopped=true;}
@@ -2605,11 +2621,16 @@ class WorkspaceApp {
                         if(!a.image)a.error=a.error||'pdfGrowthUnavailable';
                     }else if(entry.result){
                         const charts=PDFManager.reportCharts([entry],[...this.chartEngines([entry]),this.engine.additional].filter(Boolean));
-                        a.panels=[...(charts.sections.pdfGrowthReport||[]),...(report.extra?charts.sections.pdfAdditionalGrowth||[]:[])];
+                        a.panels=[...(report.growth?charts.sections.pdfGrowthReport||[]:[]),...(report.extra?charts.sections.pdfAdditionalGrowth||[]:[])];
+                        if(!a.panels.length&&!report.growth)continue;
                         if(!a.panels.length)a.error='pdfGrowthUnavailable';
                     }else a.error='notCalculated';
                     options.chartAnnexes.push(a);
                 }
+                if(!options.chartAnnexes.some(a=>a.image||a.panels.length)){
+                    this.toast('fentonNoChart',true);
+                    if(report.chartsOnly){report.printWindow?.close();return;}
+                }else if(options.chartAnnexes.some(a=>a.error))this.toast('batchChartPartial',true);
             }
             const fonts=this.pdfFonts||await PDFManager.loadFonts();this.pdfFonts=fonts;
             const now=new Date();
@@ -2619,7 +2640,7 @@ class WorkspaceApp {
                 report.printWindow.location.replace(url);
                 setTimeout(()=>URL.revokeObjectURL(url),60000);
             }else this.download(result.bytes,'zscore-'+mode+(report.chartsOnly?'-charts':mode==='batch'&&layout==='compact'?'-compact':'')+'-'+options.language+'-'+DateUI.exportFileStamp(now,this.prefs?.timeZone)+'.pdf','application/pdf');
-            this.toast('pdfReady');
+            if(!options.chartAnnexes?.some(a=>a.error)&&!(options.chartAnnexes&&!options.chartAnnexes.length))this.toast('pdfReady');
         }catch(error){report.printWindow?.close();this.toast(error.message==='pdfInvalid'?'pdfInvalid':'pdfUnavailable',true);}
         finally{this.pdfBusy=false;document.querySelectorAll('[data-action="export-pdf"]').forEach(button=>{button.disabled=this.page==='batch'&&!this.state.batch.length;});}
     }
