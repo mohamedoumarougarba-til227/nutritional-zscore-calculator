@@ -15,6 +15,7 @@ jobs:
       - name: Local synthetic tests
         run: |
           mkdir -p /tmp/evidence
+          git show HEAD:src/release-manifest.json > /tmp/test-manifest
           python -m pip install --quiet playwright==1.55.0
           export BROWSER=$(which google-chrome)
           python -m http.server 8858 --directory src --bind 127.0.0.1 > /tmp/server-log 2>&1 &
@@ -48,6 +49,8 @@ jobs:
             a.screenshot(path='/tmp/evidence/'+name+'.png')
            try:
             a.goto('http://127.0.0.1:8858/')
+            a.locator('[data-tour-language]').select_option('fr')
+            a.locator('[data-tour=skip]').click()
             a.locator('#single-growthProfile-picker').wait_for()
             choice('single-growthProfile','fenton-growth')
             choice('single-fentonMode','fenton-birthsize')
