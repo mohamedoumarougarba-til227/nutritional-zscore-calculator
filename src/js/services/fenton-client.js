@@ -298,7 +298,7 @@
         };
     }
 
-    function buildResultRecord(visit, parsedRow, { mode, appVersion = '5.16.0', apiVersion = '2.1.3.0', language = 'fr', series = null }) {
+    function buildResultRecord(visit, parsedRow, { mode, appVersion = '5.17.0', apiVersion = '2.1.3.0', language = 'fr', series = null }) {
         const status = parsedRow.gaOutOfRange ? 'out_of_range' : 'complete';
         return Object.freeze({
             referenceFamily: 'FENTON2025',
@@ -353,6 +353,7 @@
     class FentonClient {
         static get PUBLIC_ENABLED() { return PUBLIC_ENABLED; }
         static get PROFILES() { return PROFILES; }
+        static get VALIDATION_REVISION() { return 'fenton-validation-r0201-v2'; }
         static isFentonProfile(profile) { return isFentonProfile(profile); }
         static modeFromProfile(profile) { return modeFromProfile(profile); }
 
@@ -369,14 +370,19 @@
          * HistoryManager, TransferManager, EncryptedBackup, PDFManager, and CSVManager.
          * Never stores weightUnit/heightUnit (canonical grams & cm).
          */
-        static normalizeChild(raw) {
+        static normalizeChild(raw, { legacyRead = false } = {}) {
             if (!raw || typeof raw !== 'object') fail('importInvalid');
             const profile = raw.growthProfile;
             if (!isFentonProfile(profile)) fail('fentonProfileInvalid', String(profile));
             if (!['M', 'F'].includes(raw.gender)) fail('fentonSexInvalid', String(raw.gender));
 
             const gaDays = computeGaDays(raw);
-            FentonWire.formatGaWeeksDays(gaDays); // Validates 154..350 inclusive
+            // New calculations: use the mode-specific F11-qualified API domain.
+            // The wire codec and stored-entry validator retain their wider legacy domain.
+            if (!legacyRead && (gaDays < 160 || gaDays > (profile === 'fenton-birthsize' ? 295 : 350))) {
+                fail(profile === 'fenton-birthsize' ? 'fentonBirthDomain' : 'fentonGrowthDomain');
+            }
+            FentonWire.formatGaWeeksDays(gaDays);
 
             const weightG = raw.weight !== undefined && raw.weight !== null && raw.weight !== ''
                 ? Number(toWeightGrams(raw.weight, raw.weightUnit || 'g'))
@@ -395,10 +401,18 @@
             if (lengthCm !== null && (lengthCm < 15 || lengthCm > 100)) fail('fentonMeasureOutOfRange', 'height');
             if (headCm !== null && (headCm < 10 || headCm > 70)) fail('fentonMeasureOutOfRange', 'headCircumference');
 
+            const birthGaExplicit = Number.isSafeInteger(raw.birthGestationalDays) && raw.birthGestationalDaysSource !== 'first_measurement_fallback';
             const birthGa = Number.isSafeInteger(raw.birthGestationalDays) ? raw.birthGestationalDays : gaDays;
+            const birthGaSource = raw.birthGestationalDaysSource === 'explicit' || raw.birthGestationalDaysSource === 'first_measurement_fallback'
+                ? raw.birthGestationalDaysSource
+                : (birthGaExplicit ? 'explicit' : 'first_measurement_fallback');
             const gaWeeks = Math.floor(gaDays / 7);
             const gaRemDays = gaDays % 7;
-            const date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.measurementDate || '')) ? String(raw.measurementDate) : todayIso();
+            const date = raw.measurementDate == null || raw.measurementDate === '' ? todayIso() : String(raw.measurementDate);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail('dateInvalid');
+            const timestamp=Date.parse(date+'T00:00:00Z');
+            if (!Number.isFinite(timestamp)||new Date(timestamp).toISOString().slice(0,10)!==date) fail('dateInvalid');
+            if (!legacyRead && date>todayIso()) fail('dateFuture');
             const id = typeof raw.id === 'string' && raw.id ? raw.id : 'child_' + uuid();
             const visitId = typeof raw.visitId === 'string' && raw.visitId ? raw.visitId : 'visit_' + uuid();
 
@@ -417,6 +431,7 @@
                 gestationalAgeWeeks: gaWeeks,
                 gestationalAgeDays: gaRemDays,
                 birthGestationalDays: birthGa,
+                birthGestationalDaysSource: birthGaSource,
                 ageDays: gaDays,
                 weight: weightG,
                 height: lengthCm,
@@ -481,7 +496,8 @@
                     version: 1,
                     profile: child.growthProfile,
                     gaDays: computeGaDays(child),
-                    sex: child.gender
+                    sex: child.gender,
+                    birthGaSource: child.birthGestationalDaysSource || 'first_measurement_fallback'
                 },
                 nutrition: null,
                 bmi: null,
@@ -653,7 +669,7 @@
             enabledOverride,
             previewToken,
             signal,
-            appVersion = '5.16.0'
+            appVersion = '5.17.0'
         } = {}) {
             if (!this.isEnabled({ enabledOverride })) fail('fentonDisabled');
             if (explicit !== true) fail('fentonExplicitConfirmationRequired');
@@ -728,7 +744,7 @@
             enabledOverride,
             previewToken,
             signal,
-            appVersion = '5.16.0'
+            appVersion = '5.17.0'
         } = {}) {
             if (!this.isEnabled({ enabledOverride })) fail('fentonDisabled');
             if (explicit !== true) fail('fentonExplicitConfirmationRequired');
@@ -851,7 +867,7 @@
             enabledOverride,
             previewToken,
             signal,
-            appVersion = '5.16.0'
+            appVersion = '5.17.0'
         } = {}) {
             if (typeof localCalculator !== 'function') fail('localCalculatorRequired');
             const { local, fentonGrowth, fentonBirthsize } = this.partitionBatch(items);
@@ -1174,6 +1190,9 @@
             const fmt = (m) => !m || m.status === 'missing' ? '--' : m.status === 'ok'
                 ? `Z ${m.z}${m.percentile ? ` (P ${m.percentile})` : ''}${m.deltaZ ? ` · ΔZ ${m.deltaZ}` : ''}`
                 : (m.marker || m.status);
+            const deltaZNote = (r.fentonMode || 'growth') === 'growth' && r?.profileContext?.birthGaSource !== 'explicit' && t('fentonDeltaZBaselineNote') !== 'fentonDeltaZBaselineNote'
+                ? t('fentonDeltaZBaselineNote')
+                : null;
             return Object.freeze({
                 referenceFamily: 'FENTON2025',
                 referenceVersion: r.referenceVersion || 'Fenton 2025',
@@ -1183,6 +1202,7 @@
                 status: r.status || 'unknown',
                 observationId: r.observationId || null,
                 gaWeeks: r.gaWeeksRaw || '--',
+                birthGaSource: r?.profileContext?.birthGaSource || 'first_measurement_fallback',
                 language: lang,
                 rows: [
                     { key: 'wfa', labelKey: 'weightForAge', value: ind.wfa?.value ?? '--', summary: fmt(ind.wfa), metric: ind.wfa || null },
@@ -1190,6 +1210,7 @@
                     { key: 'lhfa', labelKey: 'heightForAge', value: ind.lhfa?.value ?? '--', summary: fmt(ind.lhfa), metric: ind.lhfa || null }
                 ],
                 attribution: t('fentonAttribution'),
+                deltaZNote,
                 offlineNotice: r.status === 'offline' ? t('fentonOfflineNotice') : null,
                 nutrition: null
             });
@@ -1201,13 +1222,16 @@
         static renderSummaryHTML(result, t = k => k, esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))) {
             const m = this.pdfModel(result, result?.language || 'fr', t);
             const rowsHtml = m.rows.map(r => `<div class="fenton-metric" data-metric="${esc(r.key)}"><strong>${esc(t(r.labelKey) !== r.labelKey ? t(r.labelKey) : r.key.toUpperCase())}</strong>: <span><bdi dir="ltr">${esc(r.summary)}</bdi></span></div>`).join('');
-            return `<section class="fenton-result" data-reference="FENTON2025" data-status="${esc(m.status)}"><p class="fenton-meta">${esc(m.referenceVersion)} · ${esc(m.fentonMode)} · GA ${esc(m.gaWeeks)} · API ${esc(m.apiVersion)}</p>${m.offlineNotice ? `<p class="fenton-offline notice warn">${esc(m.offlineNotice)}</p>` : rowsHtml}<p class="fenton-attribution hint">${esc(m.attribution)}</p></section>`;
+            return `<section class="fenton-result" data-reference="FENTON2025" data-status="${esc(m.status)}"><p class="fenton-meta">${esc(m.referenceVersion)} · ${esc(m.fentonMode)} · GA ${esc(m.gaWeeks)} · API ${esc(m.apiVersion)}</p>${m.offlineNotice ? `<p class="fenton-offline notice warn">${esc(m.offlineNotice)}</p>` : rowsHtml}${m.deltaZNote ? `<p class="fenton-deltaz-note hint">${esc(m.deltaZNote)}</p>` : ''}<p class="fenton-attribution hint">${esc(m.attribution)}</p></section>`;
         }
 
         static renderChartSectionHTML(result, t = k => k, esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))) {
             const disabled = result?.status !== 'complete' ? ' disabled' : '';
             const mode = result?.fentonMode || 'growth';
-            return `<div class="fenton-charts" data-reference="FENTON2025" data-fenton-mode="${esc(mode)}"><div class="toolbar"><button type="button" class="btn primary" data-action="fenton-chart" data-format="jpg"${disabled}>${esc(t('fentonChartJpg'))}</button><button type="button" class="btn" data-action="fenton-chart" data-format="pdf"${disabled}>${esc(t('fentonChartPdf'))}</button></div><div data-fenton-chart-preview class="fenton-chart-preview" aria-live="polite"></div><p class="fenton-attribution hint">${esc(t('fentonAttribution'))}</p></div>`;
+            const deltaZNote = mode === 'growth' && result?.profileContext?.birthGaSource !== 'explicit' && t('fentonDeltaZBaselineNote') !== 'fentonDeltaZBaselineNote'
+                ? `<p class="fenton-deltaz-note hint">${esc(t('fentonDeltaZBaselineNote'))}</p>`
+                : '';
+            return `<div class="fenton-charts" data-reference="FENTON2025" data-fenton-mode="${esc(mode)}"><div class="toolbar"><button type="button" class="btn primary" data-action="fenton-chart" data-format="jpg"${disabled}>${esc(t('fentonChartJpg'))}</button><button type="button" class="btn" data-action="fenton-chart" data-format="pdf"${disabled}>${esc(t('fentonChartPdf'))}</button></div><div data-fenton-chart-preview class="fenton-chart-preview" aria-live="polite"></div>${deltaZNote}<p class="fenton-attribution hint">${esc(t('fentonAttribution'))}</p></div>`;
         }
 
         /**

@@ -26,7 +26,7 @@ function ui(state,draft,store=new MemoryHistory()){
     const buttons=[{disabled:false}],form={inert:false},progress={textContent:''},dialog={querySelectorAll:()=>buttons,setAttribute(){},removeAttribute(){},close(){app.closed=true;}};
     const before=global.document;global.document={getElementById:id=>({'workspace-dialog':dialog,'correction-form':form,'correction-progress':progress}[id])};
     app.readBatchCorrection=()=>{};app.updateSaveStatus=()=>{};app.checkpoint=()=>{};
-    app.formError=(prefix,key)=>{app.error={prefix,key};};app.render=id=>{app.focus=id;};app.toast=(key,error)=>{app.notice={key,error};};
+    app.formError=(prefix,error)=>{app.error={prefix,key:WorkspaceApp.errorKey(error),raw:error};};app.render=id=>{app.focus=id;};app.toast=(key,error)=>{app.notice={key:WorkspaceApp.errorKey(key),error};};
     return {app,store,form,buttons,restore:()=>{global.document=before;}};
 }
 
@@ -177,7 +177,9 @@ test('display unit conversions are exact and never mutate stored measurements; i
     assert.equal(JSON.stringify(state),before);assert.throws(()=>WorkspaceApp.inlineCorrectedBatch(state,0,'weight','bad','kg',engine));
     for(const language of ['fr','en','ar']){
         const app=Object.assign(Object.create(WorkspaceApp.prototype),{state,prefs:{language},translations,batchWeightUnit:'kg',batchHeightUnit:'m'});
-        const html=app.batchRecordsHTML([pending],[0]);assert.ok(html.includes('data-field="weight"'));assert.ok(html.includes(translations[language].birthDate));assert.ok(html.includes(translations[language].position));
+        const html=app.batchRecordsHTML([pending],[0]);assert.ok(html.includes('data-field="weight"'));assert.ok(!html.includes(translations[language].birthDate));assert.ok(html.includes(translations[language].position));
+        const dated=engine.calculate(input({ageMode:'dates',birthDate:'2025-10-28',ageDays:''}));
+        assert.ok(app.batchRecordsHTML([{child:dated.child,result:null}],[0]).includes(translations[language].birthDate));
         const table=app.tableHTML([pending],{compact:true,editable:true,indices:[0]});assert.ok(table.includes('data-batch-unit="weight"'));assert.ok(table.includes('data-field="height"'));
         assert.ok(!app.tableHTML([pending]).includes('data-batch-unit'));
     }
