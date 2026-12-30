@@ -12,6 +12,13 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - run: |
+          unzip -p src/data/zscore-sources.zip .github/workflows/r0202-qualification.yml > .github/workflows/r0202-qualification.yml
+          node tools/scripts/build-release.cjs
+          sha256sum src/data/zscore-sources.zip
       - name: Local synthetic tests
         run: |
           mkdir -p /tmp/evidence
@@ -60,9 +67,14 @@ jobs:
              a.locator('#single-'+key).fill(val)
             a.locator('#measure-card [type=submit]:visible').first.click()
             a.wait_for_timeout(250);shot('invalid')
-            if a.locator('.zscore-notice-stack button:visible').count():a.locator('.zscore-notice-stack button:visible').first.click()
+            if a.locator('.zscore-notice-stack [role=button]:visible').count():a.locator('.zscore-notice-stack [role=button]:visible').first.click()
             assert not calls
             a.locator('#single-postmenstrualDays').fill('268')
+            a.locator("#single-weight").fill("3 10")
+            a.locator("#measure-card [type=submit]:visible").first.click()
+            a.wait_for_timeout(230);shot("invalid-weight")
+            assert not calls and not a.locator("[data-confirm-accept]:visible").count()
+            a.locator("#single-weight").fill("3 100")
             for width in [390,1280,1920,1440]:
              a.set_viewport_size(dict(width=width,height=900));a.wait_for_timeout(230);shot('form'+str(width))
              assert a.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
@@ -96,6 +108,9 @@ jobs:
             a.locator('[data-scope=batch][data-view=results]:visible').first.click()
             a.locator('.batch-record:visible').first.wait_for()
             shot('batch')
+            a.locator("[data-action=calculate-batch]:visible").first.click()
+            a.wait_for_timeout(450);shot("batchcomputed")
+            assert len(calls)==2
             print('PASS IG',errors)
             assert not errors
            finally:
@@ -108,3 +123,30 @@ jobs:
           name: synthetic-browser
           path: /tmp/evidence
           retention-days: 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: staged-public-archive
+          path: src/data/zscore-sources.zip
+          retention-days: 1
+  stage:
+    needs: browser
+    if: github.ref == 'refs/heads/qa/r0202-chromium'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: staged-public-archive
+          path: /tmp/release
+      - run: |
+          echo 'cfa23799c9fa42886d41f9dd74c4595d96303a38bb323dacd292da13afe88f24  /tmp/release/zscore-sources.zip' | sha256sum -c -
+          cp /tmp/release/zscore-sources.zip src/data/zscore-sources.zip
+          git add -- src/data/zscore-sources.zip
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build: stage qualified source archive'
+          git push origin HEAD:refs/heads/qa/r0202-chromium
+          git rev-parse HEAD

@@ -65,3 +65,11 @@ test('notification queue expires and dismisses on demand',()=>{
     assert.equal(q.live().length,1);q.dismiss(id);assert.equal(q.live().length,0);
     q.push('ok',{kind:'success'});now=10000;assert.equal(q.live().length,0);
 });
+test('Fenton validation messages exist in every interface language',()=>{
+    const translations=require('../../src/data/interface-translations.json');
+    for(const locale of ['fr','en','ar']){
+        for(const key of ['fentonWeightInvalid','fentonSexInvalid','fentonGaMissing','fentonBirthDomain','fentonGrowthDomain']){
+            assert.ok(translations[locale][key]?.trim(),locale+' '+key);
+        }
+    }
+});
