@@ -142,7 +142,7 @@ jobs:
           name: staged-public-archive
           path: /tmp/release
       - run: |
-          echo 'cfa23799c9fa42886d41f9dd74c4595d96303a38bb323dacd292da13afe88f24  /tmp/release/zscore-sources.zip' | sha256sum -c -
+          echo '06ab9651945e1aadbebfa3ac9b12327b086b2d7bb5e342b727f892fcd32e139e  /tmp/release/zscore-sources.zip' | sha256sum -c -
           cp /tmp/release/zscore-sources.zip src/data/zscore-sources.zip
           git add -- src/data/zscore-sources.zip
           git config user.name 'github-actions[bot]'

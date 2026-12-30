@@ -2143,9 +2143,9 @@ class WorkspaceApp {
             const candidates=[field,...(field==='postmenstrualDays'?['gestationalAgeWeeks']:field==='gestationalAgeDays'?['gestationalAgeWeeks']:[])];
             const inputs=candidates.map(k=>form?.querySelector?.('#'+prefix+'-'+k+'-picker')||form?.elements?.namedItem?.(k)).filter(e=>e&&!e.disabled&&e.getClientRects?.().length);
             const target=inputs.find(e=>!e.value)||inputs[0];
-            if(target){target.setAttribute('aria-invalid','true');target.focus();const clear=()=>target.removeAttribute('aria-invalid');target.addEventListener('input',clear,{once:true});target.addEventListener('change',clear,{once:true});}
+            if(target){target.setAttribute('aria-invalid','true');target.focus();const clear=()=>{target.removeAttribute('aria-invalid');globalThis.ZScoreNotices?.clear?.('validation-'+prefix);};target.addEventListener('input',clear,{once:true});target.addEventListener('change',clear,{once:true});}
         }
-        this.toast(error,true);
+        this.toast(error,true,'validation-'+prefix);
     }
     syncImportNotice() {
         const result=this.page==='single'?this.state.single?.result:null;
@@ -2169,12 +2169,12 @@ class WorkspaceApp {
         this.updateImportNotice();
     }
     updateToast(){globalThis.ZScoreNotices?.refresh();}
-    toast(errorOrKey,error=false) {
+    toast(errorOrKey,error=false,scope='app') {
         // FentonWire errors carry a stable code plus a diagnostic suffix; never expose raw diagnostics.
         const key=WorkspaceApp.errorKey(errorOrKey),message=this.t(key);
         const center=globalThis.ZScoreNotices;
         if(key==='pdfReady'||key==='pdfUnavailable'||key==='pdfInvalid'||key==='batchChartPartial'||key==='fentonNoChart')center?.clear?.('pdf-progress');
-        center?.push(message===key||key==='error'?this.t('operationFailed'):message,{kind:error?'error':'info',scope:key==='pdfPreparing'?'pdf-progress':'app'});
+        center?.push(message===key||key==='error'?this.t('operationFailed'):message,{kind:error?'error':'info',scope:key==='pdfPreparing'?'pdf-progress':scope});
     }
     ensureCollaborationPanel(){
         if(!globalThis.CollaborationAccountPanel||!globalThis.supabase?.createClient||!globalThis.CollaborationClient)return;

@@ -3882,3 +3882,7 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
  .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid.entry-flow-fenton>.field{inline-size:100%;width:100%;grid-column:auto}
  .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid.entry-flow-fenton>.field:is([data-field="weight"],[data-field="height"],[data-field="headCircumference"]){max-inline-size:135px}
 }
+/* Preserve the full identity width when chart actions are available. */
+.batch-record>.batch-record-identity{grid-template-columns:auto minmax(0,1fr)}
+.batch-record-identity>.batch-record-tools{grid-column:2/-1;justify-content:flex-start;flex-wrap:wrap}
+.batch-record-identity>.batch-record-tools .btn{white-space:normal}
