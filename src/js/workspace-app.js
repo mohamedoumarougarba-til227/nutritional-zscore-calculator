@@ -78,7 +78,7 @@ class WorkspaceApp {
         return raw.split(':',1)[0]||'error';
     }
     compactFieldLabel(key,text){
-        if(this.prefs.language==='fr'){
+        if(this.prefs?.language==='fr'){
             const breaks={measurementDate:['Date de','mesure'],headCircumference:['Périmètre','crânien (cm)']};
             if(breaks[key])return breaks[key].map(part=>'<span class="entry-label-line">'+this.esc(part)+'</span>').join(' ');
         }
@@ -418,18 +418,18 @@ class WorkspaceApp {
         return value;
     }
     choiceDisplayHTML(select){
-        const value=this.choiceDisplay(select);
+        const value=this.choiceDisplay(select),lang=this.prefs?.language;
         if(/-fentonAgeFormat$/.test(select.id)){
             const parts=value.match(/^(.+?)\s*(\([^()]+\))$/);
             if(parts){
-                const birth=parts[1].includes(' à la naissance')&&this.prefs.language==='fr';
+                const birth=parts[1].includes(' à la naissance')&&lang==='fr';
                 const main=birth?parts[1].replace(' à la naissance','\nà la naissance'):parts[1];
                 const unit=birth&&select.value==='weeks'?parts[2].replace(' + ','\n+ '):parts[2];
                 const lines=x=>x.split('\n').map(v=>'<span class="entry-label-line">'+this.esc(v)+'</span>').join(' ');
                 return '<span class="entry-age-caption'+(birth?' entry-age-birth':'')+'"><span>'+lines(main)+'</span> <span>'+lines(unit)+'</span></span>';
             }
         }
-        if(this.prefs.language==='fr'&&/-heightUnit$/.test(select.id)){
+        if(lang==='fr'&&/-heightUnit$/.test(select.id)){
             return '<span class="entry-label-line">Longueur /</span> <span class="entry-label-line">'+this.esc('taille ('+select.value+')')+'</span>';
         }
         return this.esc(value);
@@ -502,7 +502,7 @@ class WorkspaceApp {
             if(![...select.options].some(o=>o.value===value&&!o.disabled))return;
             if(select.value===value){this.closeChoice(true);return;}
             select.value=value;
-            const display=document.getElementById(active.buttonId+'-value');if(display)display.innerHTML=this.choiceDisplayHTML(select);
+            const display=document.getElementById(active.buttonId+'-value');if(display){const html=this.choiceDisplayHTML(select);if(html.includes('<'))display.innerHTML=html;else display.textContent=this.choiceDisplay(select);}
             this.closeChoice(true);
             select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));
         }else{this.closeChoice();this.setPreference(active.kind,value);}

@@ -2,11 +2,11 @@
 const RELEASE = {
   "format": 1,
   "version": "5.17.0",
-  "revision": "c0d897add2b7fd478789fdae70868fc144d2f4a4e957e1c71fddd264318d1e3c",
+  "revision": "ed3ead8998d583db782d94d512ff945087565d727b3dc054cbbbb718fffd6189",
   "updateSeverity": "normal",
   "assets": {
-    "./": "0bb81a3f1ec49173e92e1565c54b0d898229e8c0913a55b5ebd2ce6bf641e120",
-    "index.html": "0bb81a3f1ec49173e92e1565c54b0d898229e8c0913a55b5ebd2ce6bf641e120",
+    "./": "452c301dc120757064e5353f028c9612f1c64eb52ab13c0abb3571cb05eceb6c",
+    "index.html": "452c301dc120757064e5353f028c9612f1c64eb52ab13c0abb3571cb05eceb6c",
     "robots.txt": "dee3e612d442359183376a1dfe9f04c9334786bf0ffe5f87c170ea1e77f9d459",
     "sitemap.xml": "09e69596fdf0dd9a13750e66074b62836b2276800a2bbf80be611e848b6d5036",
     "manifest.json": "6d6f5493c56069d6d4f94760656330e45b9b86384c031db4114b94b1e463c5e2",
@@ -16,7 +16,7 @@ const RELEASE = {
     "data/interface-translations.json": "4cdcefcb9f4eef3937af3aed4fe0ddfefc53e46a8851a0b947a54c6c407885a1",
     "data/LICENSE-anthro.txt": "589ed823e9a84c56feb95ac58e7cf384626b9cbf4fda2a907bc36e103de1bad2",
     "js/workspace-bootstrap.js": "3b0e7700ea7619f0cf07f337a75e65326f0440f9af0b68afe6d53c7779187394",
-    "js/workspace-app.js": "b346b85985d331b87717f0b79e234606c8353cc9b13cbe39cb5df1b35fb75f73",
+    "js/workspace-app.js": "76e8062a73274fe1f246f4c6d1b8f61638ae57122dec8dbd1694d87029a8d7e8",
     "js/services/clinical-engine.js": "f4e866ca41e568f9a31a072768a81abad31fad3a07bc6a191f0ea3be13768387",
     "js/services/history-manager.js": "9e20f41ba65fcaa74b4310eea92f83d38be5484d709fcc93dd9c720fef6eca92",
     "js/services/transfer-manager.js": "66026a316be5d818fa7dd7d8217ef5416f255782f917779a12cb4c9a6dfc4eeb",
@@ -55,8 +55,8 @@ const RELEASE = {
     "data/LICENSE-TIL.txt": "60ab90104a6fce406ad678d3b5dc8492dc7f0165912152d013723d4e37cb9b3b",
     "data/who-data-sources.zip": "b1af0334e74603f1825193f2a8d0bd1cffcce285fe0ad422e14541150a760b37",
     "data/who-data-sources.json": "641eb776f3dee5894bb19649c55c79ed38060d1346c61e8e917a65c5bafbd8cc",
-    "data/zscore-sources.zip": "4abb9d4cb543d7bf2a87cfba1c45e070928f1fd50c18f7a015e657da55205347",
-    "data/zscore-sources.json": "73cfecea2cc879f96d5b9ce39123c67159dedc5331ca25e226cd1fa16ee76c4d",
+    "data/zscore-sources.zip": "fcc3d36c7424be3979c537e669d7cafd1c039145c74503ce87920c9cef865f72",
+    "data/zscore-sources.json": "3b428c4a31ae91c1a2e18a4fdff0b8253bd28c7be4c72f5668ba550dfc8b44a1",
     "vendor/pdf/NOTICE-report.txt": "62737eead55cce21047c84826116418612d79ee09ee686d25ae4279ba528b4e0",
     "vendor/pdf/report-provenance.json": "3772c55fc0cea5d50363d27dcad524f3aa0481c7831a514ff43cbed5e67c8652",
     "js/services/pcima-niger-2025.js": "7b6d69fb8027cd7ca5c0b387de07c34e822ce47a85e4900ad489dc980501a602",
@@ -86,7 +86,7 @@ const RELEASE = {
     "js/components/collaboration-account.js": "11c7af1486a179c21245d9af2451008c6d8bf0776e61b5099943262b85588d31"
   },
   "workerTemplateSHA256": "c3772557650e1c554eb8a1597cc44a4a8dddb82336bdeae19284e8008cdef233",
-  "id": "5619a02e42c46d3efb473f9792c6f1f2be07c2165c9579efb421fea0e524dac3"
+  "id": "e0869d6b6fdc3a1dd12dc1cd14fe9e0b4930f4ccc742078a0c198b179ff7a57e"
 };
 /** Verified release cache. Earlier caches, journals and patient archives are never deleted. */
 const STATIC_CACHE_NAME = 'zscore-release-' + RELEASE.id + '-' + self.registration.scope;

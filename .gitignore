@@ -363,6 +363,7 @@
 !/supabase/tests/workspace_discovery.sql
 !/src/js/components/collaboration-account.js
 !/tools/public-tests/collaboration-account.test.cjs
+!/tools/public-tests/r0201-field-audit-and-ux.test.cjs
 !/docs/maintenance/COLLABORATION_AUTH_EMAILS.md
 
 !/docs/maintenance/auth-email-templates/

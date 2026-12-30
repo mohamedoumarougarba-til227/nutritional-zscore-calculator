@@ -3,8 +3,8 @@
   "version": "5.17.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14258079,
-  "sha256": "4abb9d4cb543d7bf2a87cfba1c45e070928f1fd50c18f7a015e657da55205347",
+  "bytes": 14283988,
+  "sha256": "fcc3d36c7424be3979c537e669d7cafd1c039145c74503ce87920c9cef865f72",
   "files": [
     {
       "file": ".gitattributes",
@@ -43,8 +43,8 @@
     },
     {
       "file": ".gitignore",
-      "bytes": 14719,
-      "sha256": "719cac8fe61549a86b80f87fa0991ad83cbce5ce9224552ccc042b131668e70b"
+      "bytes": 14774,
+      "sha256": "6ec3b86724a3ede3547f4883922cf02a4fd2a41cf1c7bd2577c7133199600fb1"
     },
     {
       "file": "CONTRIBUTING.md",
@@ -578,8 +578,8 @@
     },
     {
       "file": "src/js/workspace-app.js",
-      "bytes": 366304,
-      "sha256": "b346b85985d331b87717f0b79e234606c8353cc9b13cbe39cb5df1b35fb75f73"
+      "bytes": 366393,
+      "sha256": "76e8062a73274fe1f246f4c6d1b8f61638ae57122dec8dbd1694d87029a8d7e8"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
@@ -1153,8 +1153,8 @@
     },
     {
       "file": "tools/git-sync-allowlist.json",
-      "bytes": 19401,
-      "sha256": "f6fd230b02480f6cec42cdaa6dce22b7e090e447d0e07a6948c60d192ed6d331"
+      "bytes": 19461,
+      "sha256": "64703fc7a5d22b53121d096ec9d5c439cb087444312fde2af0205445710fc431"
     },
     {
       "file": "tools/public-tests/batch-correction.test.cjs",
@@ -1235,6 +1235,11 @@
       "file": "tools/public-tests/public.test.cjs",
       "bytes": 87259,
       "sha256": "158b68de220d8d91904c7de87ef6cee2cf0884cc9b599e0fb3c0403c53f84f44"
+    },
+    {
+      "file": "tools/public-tests/r0201-field-audit-and-ux.test.cjs",
+      "bytes": 25525,
+      "sha256": "0176025e97fc1246635b6b605396a3111876f1b1bba80826dc34eced807f50e7"
     },
     {
       "file": "tools/public-tests/reporting.test.cjs",
