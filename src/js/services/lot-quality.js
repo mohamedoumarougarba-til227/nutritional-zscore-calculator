@@ -31,28 +31,39 @@ class LotQuality {
         const identities=new Map(),dates=new Map(),duplicates=new Map();
         const signal=(index,code)=>{if(!rows[index].codes.includes(code))rows[index].codes.push(code);};
         entries.forEach(({child:c,result:r},index)=>{
-            const id=this.key(c),date=this.validDate(c.measurementDate);
+            const id=this.key(c),date=this.validDate(c.measurementDate),profile=this.profile(c),isFenton=['fenton-growth','fenton-birthsize'].includes(profile);
             if(!id)signal(index,'qualityNoCaseId');else this.add(identities,id,index);
             if(['months','totalMonths'].includes(c.ageMode))signal(index,'qualityEstimatedAge');
-            if(this.profile(c)==='intergrowth'&&c.ageMode==='pma')signal(index,'qualityPmaOnly');
-            if(!['n','y'].includes(c.oedema))signal(index,'qualityUnknownOedema');
+            if(profile==='intergrowth'&&c.ageMode==='pma')signal(index,'qualityPmaOnly');
+            if(!isFenton&&!['n','y'].includes(c.oedema))signal(index,'qualityUnknownOedema');
             if(!this.present(c.measurementDate))signal(index,'qualityMissingDate');else if(!date)signal(index,'qualityInvalidDate');
             if(this.present(c.birthDate)&&!this.validDate(c.birthDate))signal(index,'qualityInvalidDate');
             if(!['M','F'].includes(c.gender))signal(index,'qualityInvalidSex');
-            const usableAge=c.ageMode==='pma'?((this.profile(c)==='intergrowth'&&Number.isInteger(c.postmenstrualDays)&&c.postmenstrualDays>=189&&c.postmenstrualDays<=448)||(['fenton-growth','fenton-birthsize'].includes(this.profile(c))&&Number.isInteger(c.postmenstrualDays)&&c.postmenstrualDays>=154&&c.postmenstrualDays<=350)):
+            const fentonMax=profile==='fenton-birthsize'?295:350,fentonMin=r?154:160;
+            const usableAge=c.ageMode==='pma'?((profile==='intergrowth'&&Number.isInteger(c.postmenstrualDays)&&c.postmenstrualDays>=189&&c.postmenstrualDays<=448)||(isFenton&&Number.isInteger(c.postmenstrualDays)&&c.postmenstrualDays>=fentonMin&&c.postmenstrualDays<=fentonMax)):
                 c.ageMode==='totalMonths'?Number.isFinite(c.totalAgeMonths)&&c.totalAgeMonths>=0:c.ageMode==='months'?this.integer(c.ageYears,0)&&this.integer(c.ageMonths,0,11):
                 ['days','dates'].includes(c.ageMode)&&Number.isInteger(c.ageDays)&&c.ageDays>=0&&(c.ageMode!=='dates'||date&&this.validDate(c.birthDate));
             if(!usableAge)signal(index,'qualityAgeUnusable');
             if(this.measures.some(k=>this.present(c[k])&&(!Number.isFinite(c[k])||c[k]<=0)))signal(index,'qualityInvalidMeasure');
             if(!r)signal(index,'qualityNotCalculated');else{
                 if(r.imported)signal(index,'qualityImported');
-                const keys=[...(r.applicableIndicators||['weightForAge','heightForAge','weightForHeight','bmiForAge']),...Object.keys(r.additionalGrowth?.indicators||{})];
-                for(const key of new Set(keys)){
-                    const v=this.score(r,key);if(v?.notApplicable)continue;
-                    if(!v||!Number.isFinite(v.zscore)||v.error)signal(index,'qualityUnavailableScore');
-                    if(v?.flagged===true)signal(index,'qualityFlaggedScore');
-                    if(v?.chartRange==='outsidePrintedChart')signal(index,'qualityOutsidePrintedChart');
-                    if(Number.isFinite(v?.zscore)&&v.reference!==this.reference(r,key))signal(index,'qualityReferenceMismatch');
+                if(r.referenceFamily==='FENTON2025'){
+                    if(r.status!=='complete')signal(index,'qualityUnavailableScore');
+                    for(const [measureKey,indKey] of [['weight','weightForAge'],['height','heightForAge'],['headCircumference','headCircumferenceForAge']]){
+                        const v=this.score(r,indKey);
+                        if(this.present(c[measureKey])&&(!v||!Number.isFinite(v.zscore)||v.error))signal(index,'qualityUnavailableScore');
+                        if(v?.flagged===true)signal(index,'qualityFlaggedScore');
+                        if(Number.isFinite(v?.zscore)&&v.reference&&v.reference!==r.referenceVersion)signal(index,'qualityReferenceMismatch');
+                    }
+                }else{
+                    const keys=[...(r.applicableIndicators||['weightForAge','heightForAge','weightForHeight','bmiForAge']),...Object.keys(r.additionalGrowth?.indicators||{})];
+                    for(const key of new Set(keys)){
+                        const v=this.score(r,key);if(v?.notApplicable)continue;
+                        if(!v||!Number.isFinite(v.zscore)||v.error)signal(index,'qualityUnavailableScore');
+                        if(v?.flagged===true)signal(index,'qualityFlaggedScore');
+                        if(v?.chartRange==='outsidePrintedChart')signal(index,'qualityOutsidePrintedChart');
+                        if(Number.isFinite(v?.zscore)&&v.reference!==this.reference(r,key))signal(index,'qualityReferenceMismatch');
+                    }
                 }
             }
             if(id&&date){
@@ -100,8 +111,8 @@ class LotQuality {
             this.validDate(c.measurementDate)?c.measurementDate.slice(0,7):'',
             present(c.ageMode),r?.profileContext?.agePrecision||r?.intergrowthContext?.age.precision||(['months','totalMonths'].includes(c.ageMode)?'estimatedMonths':c.ageMode==='pma'?'postmenstrualOnly':['days','dates'].includes(c.ageMode)?'exact':'unknown'),finite(c.ageDays),finite(c.totalAgeMonths),finite(r?.ageInMonths),
             finite(r?.intergrowthContext?.age.birthGestationDays),finite(c.postmenstrualDays),present(c.gender),
-            ...['weight','height'].map(k=>finite(c[k])),finite(r?.correctedHeight),finite(r?.bmi),present(c.position),present(c.oedema),
-            ...['muac','headCircumference','tricepsSkinfold','subscapularSkinfold'].map(k=>finite(c[k])),
+            ...['weight','height'].map(k=>finite(c[k])),finite(r?.correctedHeight),finite(r?.bmi),['fenton-growth','fenton-birthsize'].includes(this.profile(c))?'':present(c.position),['fenton-growth','fenton-birthsize'].includes(this.profile(c))?'':present(c.oedema),
+            ...['muac','headCircumference','tricepsSkinfold','subscapularSkinfold'].map(k=>['fenton-growth','fenton-birthsize'].includes(this.profile(c))&&k!=='headCircumference'?'':finite(c[k])),
             ...this.indicators.flatMap(k=>{const v=this.score(r,k);return [finite(v?.zscoreRaw),finite(v?.zscore),finite(v?.percentile),
                 typeof v?.flagged==='boolean'?v.flagged:'',v?.error||'',v?.reference||'',v?.method||'',
                 typeof v?.biologicalPlausibilityAssessed==='boolean'?v.biologicalPlausibilityAssessed:'',v?.chartRange||''];}),

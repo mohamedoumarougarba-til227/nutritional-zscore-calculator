@@ -30,7 +30,7 @@ class ReportingExport {
         for(const {child:c,result:r}of entries){
             if(this.measurementPeriod(c?.measurementDate)!==period){excluded++;continue;}
             counts.rows++;
-            const eligible=c.growthProfile!=='intergrowth'&&Number.isFinite(c.totalAgeMonths)&&c.totalAgeMonths>=6&&c.totalAgeMonths<60;
+            const eligible=!['intergrowth','fenton-growth','fenton-birthsize'].includes(c.growthProfile)&&Number.isFinite(c.totalAgeMonths)&&c.totalAgeMonths>=6&&c.totalAgeMonths<60;
             if(eligible)counts.eligible6to59++;
             const n=r?.nutrition;
             if(n?.reference)assessmentReferences.add(n.reference);

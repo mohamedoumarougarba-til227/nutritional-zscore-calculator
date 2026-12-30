@@ -1267,6 +1267,12 @@ function createFentonGatewayHandler({
         let expectedBirthGaDays = null;
         let expectedRows = [];
         let opaqueToCallerId = null;
+        const assertModeAgeDomain = (modeName, days) => {
+            if (!Number.isSafeInteger(days) || days < 160 || days > (modeName === 'birthsize' ? 295 : 350)) {
+                const code = modeName === 'birthsize' ? 'fentonBirthDomain' : 'fentonGrowthDomain';
+                throw Object.assign(new Error(code), { code });
+            }
+        };
         try {
             normMode = FentonWire.normalizeMode(body.mode);
             if (body.kind === 'bulk') {
@@ -1296,6 +1302,7 @@ function createFentonGatewayHandler({
                         if (!obs || typeof obs !== 'object' || Array.isArray(obs)) {
                             return sendJson(res, 400, { ok: false, error: 'fentonInputInvalid' });
                         }
+                        assertModeAgeDomain(normMode, obs.ageDays);
                         const callerId = String(obs.observationId || inf.infantId || `ROW_${seq + 1}`).trim();
                         if (!callerId || seenCallerIds.has(callerId)) {
                             return sendJson(res, 400, { ok: false, error: 'duplicateObservationId' });
@@ -1339,6 +1346,7 @@ function createFentonGatewayHandler({
                     if (!obs || typeof obs !== 'object' || Array.isArray(obs)) {
                         throw Object.assign(new Error('fentonInputInvalid'), { code: 'fentonInputInvalid' });
                     }
+                    assertModeAgeDomain(normMode, obs.ageDays);
                     const opaqueId = makeServerOpaqueId(idx);
                     expectedRows.push({
                         opaqueId,
@@ -1356,6 +1364,9 @@ function createFentonGatewayHandler({
                         lengthCm: obs.lengthCm
                     };
                 });
+                if (body.birthGestationalDays !== undefined && body.birthGestationalDays !== null) {
+                    assertModeAgeDomain(normMode, body.birthGestationalDays);
+                }
                 expectedBirthGaDays = Number.isSafeInteger(body.birthGestationalDays)
                     ? body.birthGestationalDays
                     : expectedRows[0]?.ageDays ?? null;

@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "version": "5.16.0",
+  "version": "5.17.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14227913,
-  "sha256": "76c070acab597b95e083053b9118939dbafbd2ff2cf4b9f8df2fa4e52c3dc001",
+  "bytes": 14283988,
+  "sha256": "fcc3d36c7424be3979c537e669d7cafd1c039145c74503ce87920c9cef865f72",
   "files": [
     {
       "file": ".gitattributes",
@@ -43,8 +43,8 @@
     },
     {
       "file": ".gitignore",
-      "bytes": 14719,
-      "sha256": "719cac8fe61549a86b80f87fa0991ad83cbce5ce9224552ccc042b131668e70b"
+      "bytes": 14774,
+      "sha256": "6ec3b86724a3ede3547f4883922cf02a4fd2a41cf1c7bd2577c7133199600fb1"
     },
     {
       "file": "CONTRIBUTING.md",
@@ -64,7 +64,7 @@
     {
       "file": "README.md",
       "bytes": 11597,
-      "sha256": "39aed110d6adb2a6c6686299bb9487c237cfd4ab57ffcb4474f9faf8746b5118"
+      "sha256": "e29d803f38a51c69047299a748cdb7b0c9e0bf5c9f923e6c768111f745223bfe"
     },
     {
       "file": "SECURITY.md",
@@ -78,8 +78,8 @@
     },
     {
       "file": "api/fenton-gateway.js",
-      "bytes": 81777,
-      "sha256": "360e509ab464c713ddc8c1d56017219606ffe9997ab4c568cb902e514ce8e9bc"
+      "bytes": 82463,
+      "sha256": "c592dd3a36ceff99250e43613b4282d0527896fd7d269a0bdcedb80f7f1271a4"
     },
     {
       "file": "docs/README.md",
@@ -314,12 +314,12 @@
     {
       "file": "package-lock.json",
       "bytes": 722,
-      "sha256": "51c9c0e478b64c96c10e567d8c3e41afb09ecabbf1ae74df2f56e2470b9d7c20"
+      "sha256": "f3f566bec7b0c8934397e7647bcd1eba77acf782d7666206db2cb45cfcb3532c"
     },
     {
       "file": "package.json",
       "bytes": 984,
-      "sha256": "adcb6c2c4a9e9ee6377e6b4bf90e03ba6f85b0841ff991da6160f74cd7323f25"
+      "sha256": "031ac3e33661aeb9b3c6b311e6e6d4833b1587de729f4268d0a80bc27b4ee200"
     },
     {
       "file": "src/assets/icons/icon-128.png",
@@ -368,8 +368,8 @@
     },
     {
       "file": "src/css/workspace.css",
-      "bytes": 437947,
-      "sha256": "f1c9cb4fb92ef213e433fe12dfb3b27972fbcaea566852f4891e157c5dd374db"
+      "bytes": 443514,
+      "sha256": "de375de54c15293d94b6360864cff1fcde352b33589d183ada2ed07aa7d6e37b"
     },
     {
       "file": "src/data/LICENSE-TIL.txt",
@@ -398,8 +398,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 318579,
-      "sha256": "4fb82ea3a43ca54f8ecebd1c1914073bfeb387220aca175a8d2d98c94974c600"
+      "bytes": 323763,
+      "sha256": "4cdcefcb9f4eef3937af3aed4fe0ddfefc53e46a8851a0b947a54c6c407885a1"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -438,8 +438,8 @@
     },
     {
       "file": "src/js/components/collaboration-account.js",
-      "bytes": 682379,
-      "sha256": "71f13ebb62d43bfe5f34e6e705a6b04df9acc8de921bbe1e45297e0c91057fcf"
+      "bytes": 683145,
+      "sha256": "11c7af1486a179c21245d9af2451008c6d8bf0776e61b5099943262b85588d31"
     },
     {
       "file": "src/js/components/growth-chart.js",
@@ -478,8 +478,8 @@
     },
     {
       "file": "src/js/services/fenton-client.js",
-      "bytes": 67579,
-      "sha256": "5dd796c5ea02fba4277f44abdbdb82c79dd3e20a12baeb976ef9b1704ca96231"
+      "bytes": 69720,
+      "sha256": "7a586fa7bd35f9acf81e86a6d44a78d06ed41e5df176384dc424533110db0238"
     },
     {
       "file": "src/js/services/fenton-wire.js",
@@ -513,8 +513,8 @@
     },
     {
       "file": "src/js/services/lot-quality.js",
-      "bytes": 10041,
-      "sha256": "497cb93706f5835b88604e6374bdcda14e3cb6d88ad8387672574a943ca56f53"
+      "bytes": 11201,
+      "sha256": "19df6ec08886a23fc798b67f554c78377569af9ba39a49260a313ae981c414b7"
     },
     {
       "file": "src/js/services/nutrition-assessment.js",
@@ -533,8 +533,8 @@
     },
     {
       "file": "src/js/services/pdf-manager.js",
-      "bytes": 96192,
-      "sha256": "e531bd8524d680560106b1b179d1dc0d005db763dfdc54ee58a56f36e7ae2a29"
+      "bytes": 99474,
+      "sha256": "9ae41ff98765a88b39c1d00132d950220fbedfad5e5e6c85e0eccd50717bfcfa"
     },
     {
       "file": "src/js/services/percentile-display.js",
@@ -558,8 +558,8 @@
     },
     {
       "file": "src/js/services/reporting-export.js",
-      "bytes": 5686,
-      "sha256": "a3bfc5687930f4bef5ac9e6f1eb5721c718551fc44e99c5199eca35a06bf11d1"
+      "bytes": 5732,
+      "sha256": "af024aa303147042cb502cd7f87de23fea14261aa9d6fe4fbfd5b654203c7a35"
     },
     {
       "file": "src/js/services/storage-manager.js",
@@ -578,8 +578,8 @@
     },
     {
       "file": "src/js/workspace-app.js",
-      "bytes": 355310,
-      "sha256": "1ed4753e8efe2f7314993c8bdefb2cfcf57af548101bb55e03bac2db28bdc26c"
+      "bytes": 366393,
+      "sha256": "76e8062a73274fe1f246f4c6d1b8f61638ae57122dec8dbd1694d87029a8d7e8"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
@@ -1153,13 +1153,13 @@
     },
     {
       "file": "tools/git-sync-allowlist.json",
-      "bytes": 19401,
-      "sha256": "f6fd230b02480f6cec42cdaa6dce22b7e090e447d0e07a6948c60d192ed6d331"
+      "bytes": 19461,
+      "sha256": "64703fc7a5d22b53121d096ec9d5c439cb087444312fde2af0205445710fc431"
     },
     {
       "file": "tools/public-tests/batch-correction.test.cjs",
-      "bytes": 39813,
-      "sha256": "569979c210beb08fa42776dff7fd8495bd342c6c581302bb2a083a547fa3146e"
+      "bytes": 40103,
+      "sha256": "d83ca972adc5ff219353958353d39d6bd08b5280c76ec8e63103add13d20fe04"
     },
     {
       "file": "tools/public-tests/cdc.test.cjs",
@@ -1168,8 +1168,8 @@
     },
     {
       "file": "tools/public-tests/collaboration-account.test.cjs",
-      "bytes": 211972,
-      "sha256": "299177c5f35d38e7b2dace72ad182e2d3d5b3d8f045ef683e76ab0e41233cd8a"
+      "bytes": 212022,
+      "sha256": "544c5e11990fec3b985b874624ee07b5e809c500a3b904e4fd8b4a05815a7383"
     },
     {
       "file": "tools/public-tests/collaboration-client.test.cjs",
@@ -1235,6 +1235,11 @@
       "file": "tools/public-tests/public.test.cjs",
       "bytes": 87259,
       "sha256": "158b68de220d8d91904c7de87ef6cee2cf0884cc9b599e0fb3c0403c53f84f44"
+    },
+    {
+      "file": "tools/public-tests/r0201-field-audit-and-ux.test.cjs",
+      "bytes": 25525,
+      "sha256": "0176025e97fc1246635b6b605396a3111876f1b1bba80826dc34eced807f50e7"
     },
     {
       "file": "tools/public-tests/reporting.test.cjs",
