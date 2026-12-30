@@ -1,5 +1,9 @@
 {
   "fr": {
+    "careProfileLimited": "Cadres PCIMA disponibles uniquement avec le référentiel OMS 2006 / 2007.",
+    "intergrowthContextOnly": "Les quatre signes de danger influencent l’orientation. Le PB est conservé sans seuil de dépistage. Les autres observations déjà saisies restent consultables, sans effet sur le résultat INTERGROWTH.",
+    "screeningAgeScope": "Le dépistage dépend de l’âge, des mesures et du cadre sélectionné. Les champs facultatifs ne constituent pas à eux seuls un résultat clinique.",
+    "additionalAgeScope": "Périmètre crânien : avant 5 ans. PB pour l’âge et plis cutanés : à partir de 91 jours et avant 5 ans (référence OMS 2006).",
     "profileFentonOnline": "Fenton 2025 (en ligne)",
     "fentonEvaluationType": "Type d’évaluation",
     "fentonModeGrowth": "Suivi de croissance",
@@ -1149,7 +1153,7 @@
     "crossOriginForbidden": "Origine de requête non autorisée pour la passerelle Fenton.",
     "fentonPiiRejected": "Transmission refusée : aucun identifiant personnel ne doit être envoyé à Fenton.",
     "fentonMeasuresMissing": "Renseignez au moins une mesure (poids, taille ou périmètre crânien) pour Fenton 2025.",
-    "fentonAgeOutOfRange": "Âge gestationnel hors limites Fenton 2025 (154 à 350 jours / 22 à 50 semaines).",
+    "fentonAgeOutOfRange": "Âge invalide pour Fenton 2025. Vérifiez le type d’évaluation et la saisie en jours ou en semaines + jours (0–6).",
     "fentonMeasureOutOfRange": "Mesure hors limites plausibles pour Fenton 2025.",
     "fentonGaConflict": "Conflit entre les semaines+jours et les jours PMA saisis pour Fenton 2025. Corrigez un seul des deux champs.",
     "fentonDistributedQuotaRequired": "Passerelle Fenton suspendue en production : le stockage distribué de quota inter-instances n’est pas configuré.",
@@ -1185,9 +1189,17 @@
     "fentonCanonicalHostsInvalid": "La liste des hôtes canoniques de production Fenton 2025 est invalide ; accès refusé.",
     "fentonPreviewIssuedAtMissing": "La date d'émission du jeton Preview Fenton 2025 est absente ; accès refusé.",
     "previewTokenIssuedInvalid": "La date d'émission du jeton Preview Fenton 2025 est invalide ; accès refusé.",
-    "fentonCollabUnverifiedNotice": "Résultat Fenton 2025 soumis par le client (non attesté par le serveur ; non recalculé localement)."
+    "fentonCollabUnverifiedNotice": "Résultat Fenton 2025 soumis par le client (non attesté par le serveur ; non recalculé localement).",
+    "fentonGrowthDomain": "Suivi de croissance : âge postmenstruel de 160 à 350 jours (22 semaines + 6 jours à 50 semaines).",
+    "fentonBirthDomain": "Taille à la naissance : âge gestationnel de 160 à 295 jours (22 semaines + 6 jours à 42 semaines + 1 jour). Les domaines peuvent différer selon la mesure.",
+    "fentonDeltaZBaselineNote": "Âge gestationnel à la naissance non renseigné séparément : le ΔZ affiché prend la première mesure comme origine de référence (manuel Fenton 2025, p. 5) et ne doit pas être assimilé à un changement depuis la naissance réelle.",
+    "usCdcScreeningNote": "À partir de 24 mois, le profil américain utilise CDC 2000 (sans P/T) : le PB et les œdèmes restent consultables, sans déclarer « aucun critère » en l’absence de P/T valide. Avant 24 mois, l’IMC/âge OMS n’est pas recommandé pour la surveillance US."
   },
   "en": {
+    "careProfileLimited": "PCIMA screening is available only with the WHO 2006 / 2007 growth profile.",
+    "intergrowthContextOnly": "The four danger signs affect orientation. MUAC is retained without a screening threshold. Previously entered other observations remain available, without affecting INTERGROWTH results.",
+    "screeningAgeScope": "Screening depends on age, measurements and the selected framework. Optional fields alone do not establish a clinical result.",
+    "additionalAgeScope": "Head circumference: under 5 years. MUAC-for-age and skinfolds: from 91 days to under 5 years (WHO 2006 reference).",
     "profileFentonOnline": "Fenton 2025 (online)",
     "fentonEvaluationType": "Assessment type",
     "fentonModeGrowth": "Growth monitoring",
@@ -2337,7 +2349,7 @@
     "crossOriginForbidden": "Request origin not allowed for the Fenton gateway.",
     "fentonPiiRejected": "Transmission rejected: no personal identifiers may be sent to Fenton.",
     "fentonMeasuresMissing": "Enter at least one measurement (weight, length, or head circumference) for Fenton 2025.",
-    "fentonAgeOutOfRange": "Gestational age out of Fenton 2025 bounds (154 to 350 days / 22 to 50 weeks).",
+    "fentonAgeOutOfRange": "Invalid age for Fenton 2025. Check the evaluation type and the days or weeks + days (0–6) entry.",
     "fentonMeasureOutOfRange": "Measurement outside plausible bounds for Fenton 2025.",
     "fentonGaConflict": "Conflict between gestational weeks+days and PMA days entered for Fenton 2025. Edit only one of the two fields.",
     "fentonDistributedQuotaRequired": "Fenton gateway paused in production: cross-instance distributed quota storage is not configured.",
@@ -2373,9 +2385,17 @@
     "fentonCanonicalHostsInvalid": "Production canonical hosts configuration for Fenton 2025 is invalid; access denied.",
     "fentonPreviewIssuedAtMissing": "The Fenton 2025 Preview token issuance timestamp is missing; access denied.",
     "previewTokenIssuedInvalid": "The Fenton 2025 Preview token issuance timestamp is invalid; access denied.",
-    "fentonCollabUnverifiedNotice": "Client-submitted Fenton 2025 result (not server-attested; never recalculated locally)."
+    "fentonCollabUnverifiedNotice": "Client-submitted Fenton 2025 result (not server-attested; never recalculated locally).",
+    "fentonGrowthDomain": "Growth monitoring: postmenstrual age 160–350 days (22 weeks + 6 days to 50 weeks).",
+    "fentonBirthDomain": "Size at birth: gestational age 160–295 days (22 weeks + 6 days to 42 weeks + 1 day). Measurement-specific limits may differ.",
+    "fentonDeltaZBaselineNote": "Birth gestational age not entered separately: displayed ΔZ uses the first recorded measurement as baseline (Fenton 2025 manual, p. 5) and must not be equated to change from true birth.",
+    "usCdcScreeningNote": "From 24 months, the US profile uses CDC 2000 (no weight-for-height): MUAC and oedema remain reviewable, without declaring 'no criteria' when valid WHZ is absent. Under 24 months, WHO BMI-for-age is not recommended for US surveillance."
   },
   "ar": {
+    "careProfileLimited": "يتاح إطار PCIMA فقط مع مرجع النمو لمنظمة الصحة العالمية 2006 / 2007.",
+    "intergrowthContextOnly": "تؤثر علامات الخطر الأربع في التوجيه. يُحفظ محيط العضد دون عتبة للتحري. تبقى الملاحظات الأخرى المدخلة سابقًا متاحة دون تأثير في نتائج INTERGROWTH.",
+    "screeningAgeScope": "يعتمد التحري على العمر والقياسات والإطار المختار. لا تكفي الحقول الاختيارية وحدها لتحديد نتيجة سريرية.",
+    "additionalAgeScope": "محيط الرأس: دون خمس سنوات. محيط العضد بالنسبة للعمر وثنيات الجلد: من 91 يومًا إلى أقل من خمس سنوات (مرجع منظمة الصحة العالمية 2006).",
     "profileFentonOnline": "فنتون 2025 (عبر الإنترنت)",
     "fentonEvaluationType": "نوع التقييم",
     "fentonModeGrowth": "متابعة النمو",
@@ -3525,7 +3545,7 @@
     "crossOriginForbidden": "مصدر الطلب غير مسموح به لبوابة فينتون.",
     "fentonPiiRejected": "تم رفض الإرسال: يمنع إرسال أي بيانات تعريف شخصية إلى فينتون.",
     "fentonMeasuresMissing": "أدخل قياسًا واحدًا على الأقل (الوزن أو الطول أو محيط الرأس) لحساب فينتون 2025.",
-    "fentonAgeOutOfRange": "العمر الحملي خارج حدود فينتون 2025 (154 إلى 350 يومًا).",
+    "fentonAgeOutOfRange": "العمر غير صالح لفينتون 2025. تحقق من نوع التقييم وإدخال الأيام أو الأسابيع والأيام (0–6).",
     "fentonMeasureOutOfRange": "القياس خارج الحدود المنطقية لمرجع فينتون 2025.",
     "fentonGaConflict": "يوجد تعارض بين الأسابيع والأيام وأيام العمر بعد آخر دورة شهرية لفينتون 2025. يرجى تعديل حقل واحد فقط.",
     "fentonDistributedQuotaRequired": "تم إيقاف بوابة فينتون في الإنتاج مؤقتًا: مخزن الحصص الموزع غير مهيأ.",
@@ -3561,6 +3581,10 @@
     "fentonCanonicalHostsInvalid": "قائمة المضيفين المعتمدين لإنتاج فينتون 2025 غير صالحة؛ تم رفض الوصول.",
     "fentonPreviewIssuedAtMissing": "تاريخ إصدار رمز معاينة فينتون 2025 مفقود؛ تم رفض الوصول.",
     "previewTokenIssuedInvalid": "تاريخ إصدار رمز معاينة فينتون 2025 غير صالح؛ تم رفض الوصول.",
-    "fentonCollabUnverifiedNotice": "نتيجة فينتون 2025 مقدمة من العميل (غير مصدّقة من الخادم؛ ولا يُعاد حسابها محلياً)."
+    "fentonCollabUnverifiedNotice": "نتيجة فينتون 2025 مقدمة من العميل (غير مصدّقة من الخادم؛ ولا يُعاد حسابها محلياً).",
+    "fentonGrowthDomain": "متابعة النمو: العمر بعد الحيض من 160 إلى 350 يومًا (22 أسبوعًا و6 أيام إلى 50 أسبوعًا).",
+    "fentonBirthDomain": "القياسات عند الولادة: العمر الحملي من 160 إلى 295 يومًا (22 أسبوعًا و6 أيام إلى 42 أسبوعًا ويوم واحد). قد تختلف الحدود حسب القياس.",
+    "fentonDeltaZBaselineNote": "لم يُدخل العمر الحملي عند الولادة بشكل منفصل: يعتمد ΔZ المعروض على أول قياس كمرجع ابتدائي (دليل فينتون 2025، ص 5) ولا يُعادل تغيرًا منذ الولادة الفعلية.",
+    "usCdcScreeningNote": "بدءًا من 24 شهرًا يعتمد الملف الأمريكي على CDC 2000 (دون وزن مقابل الطول): يبقى محيط العضد والوذمات قابلين للمراجعة دون إعلان عدم وجود معايير عند غياب الوزن للطول الصالح. وقبل 24 شهرًا لا يُوصى بمؤشر كتلة الجسم للعمر لمنظمة الصحة العالمية للمراقبة الأمريكية."
   }
 }

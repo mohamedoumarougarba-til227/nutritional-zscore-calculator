@@ -3786,3 +3786,67 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
  .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid.entry-flow-fenton{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px}
  .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid.entry-flow-fenton>.fenton-identity-stack,.clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid.entry-flow-fenton>.fenton-age-entry{grid-column:1/-1}
 }
+
+/* R0.200 — compact aligned input rows. Width is based on the actual card,
+   not the viewport; numeric capacity/validation stays in the engine. */
+@media screen {
+ .individual-compact-form .entry-flow-grid .entry-label-line{display:block;line-height:1.12}
+ .individual-compact-form .entry-flow-grid .entry-age-caption{display:grid;gap:2px;line-height:1.12}
+ .individual-compact-form .entry-flow-grid .entry-age-birth{grid-template-columns:auto auto;column-gap:6px;align-items:center}
+ .individual-compact-form .entry-flow-grid .entry-age-birth>span{min-inline-size:0}
+ .individual-compact-form .entry-flow-grid .title-choice .choice-value{min-inline-size:0;overflow:visible;white-space:normal}
+}
+@container measure-panel (min-width:720px){
+ .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid:not(.entry-flow-preterm),
+ .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid.entry-flow-preterm,
+ .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid.entry-flow-fenton{
+   display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end;justify-content:flex-start;
+ }
+ .clinical-workspace .individual-compact-form .entry-flow-grid>.entry-primary-row,
+ .clinical-workspace .individual-compact-form .entry-flow-grid>.entry-measure-row{display:contents}
+ .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid>.field,
+ .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid>.entry-primary-row>.field,
+ .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid>.entry-measure-row>.field{
+   flex:0 0 var(--compact-w,125px);inline-size:var(--compact-w,125px);min-inline-size:0;max-inline-size:100%;grid-column:auto;
+ }
+ .clinical-workspace .individual-compact-form .entry-flow-grid [data-field="caseId"]{--compact-w:110px}
+ .clinical-workspace .individual-compact-form .entry-flow-grid [data-field="name"]{--compact-w:190px}
+ .clinical-workspace .individual-compact-form .entry-flow-grid [data-field="ageMode"]{--compact-w:162px}
+ .clinical-workspace .individual-compact-form .entry-flow-grid .fenton-age-entry{--compact-w:248px}
+ .clinical-workspace .individual-compact-form .entry-flow-grid [data-field="measurementDate"]{--compact-w:152px}
+ .clinical-workspace .individual-compact-form .entry-flow-grid [data-field="gender"]{--compact-w:120px}
+ .clinical-workspace .individual-compact-form .entry-flow-grid [data-field="weight"]{--compact-w:100px}
+ .clinical-workspace .individual-compact-form .entry-flow-grid [data-field="height"]{--compact-w:112px}
+ .clinical-workspace .individual-compact-form .entry-flow-grid [data-field="headCircumference"]{--compact-w:108px}
+ .clinical-workspace .individual-compact-form .entry-flow-grid [data-field="muac"]{--compact-w:85px}
+ .clinical-workspace .individual-compact-form .entry-flow-grid [data-field="oedema"]{--compact-w:178px}
+ .clinical-workspace .individual-compact-form .entry-flow-grid [data-field="position"]{--compact-w:150px}
+ .clinical-workspace .individual-compact-form .entry-flow-grid>.age-fields[data-gestation]{display:flex;flex:0 0 232px;inline-size:232px;gap:8px;align-items:end}
+ .clinical-workspace .individual-compact-form .entry-flow-grid>.age-fields[data-gestation]>.field{flex:1 1 0;inline-size:auto;min-inline-size:0}
+ .clinical-workspace .individual-compact-form .entry-flow-grid .field>.field-label{min-block-size:36px;align-items:center;line-height:1.12;margin-block-end:4px}
+ .clinical-workspace .individual-compact-form .entry-flow-grid .field>.field-label>label:not(.sr-only){line-height:1.12}
+ .clinical-workspace .individual-compact-form .entry-flow-grid .title-age .age-fields>.field>.field-label,
+ .clinical-workspace .individual-compact-form .entry-flow-grid .fenton-age-values>.field>.field-label{min-block-size:0;margin:0}
+ .clinical-workspace .individual-compact-form .entry-flow-grid .title-age .age-fields{inline-size:100%;max-inline-size:100%}
+ .clinical-workspace .individual-compact-form .entry-flow-grid .title-age .age-fields>.field{inline-size:100%;min-inline-size:0}
+ .clinical-workspace .individual-compact-form .entry-flow-grid .field>input,
+ .clinical-workspace .individual-compact-form .entry-flow-grid .field>.choice-trigger:not(.title-choice){inline-size:100%;min-inline-size:0}
+}
+@container measure-panel (max-width:719px){
+ .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid.entry-flow-fenton{
+   grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;
+ }
+ .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid.entry-flow-fenton>.fenton-age-entry{grid-column:1/-1}
+ .clinical-workspace .individual-compact-form .entry-flow-grid .entry-age-birth{grid-template-columns:auto auto}
+ .clinical-workspace .individual-compact-form .reference-profile>.form-grid{grid-template-columns:minmax(0,1fr)}
+ .clinical-workspace .individual-compact-form .reference-profile .choice-value{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+}
+
+/* R0.201 — mobile selectors must remain fully legible. */
+@media screen and (max-width:680px){
+ .clinical-workspace .clinical-entry-form .reference-profile>.form-grid,
+ .settings-clinical .settings-grid{grid-template-columns:minmax(0,1fr)}
+ .clinical-workspace .clinical-entry-form .reference-profile>.form-grid>.field{grid-column:auto}
+ .clinical-workspace .clinical-entry-form .reference-profile .choice-value,
+ .settings-clinical .choice-value{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+}

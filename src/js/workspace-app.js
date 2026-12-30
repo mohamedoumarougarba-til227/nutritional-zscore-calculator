@@ -12,7 +12,7 @@ const DraftHistoryUI=typeof module!=='undefined'&&module.exports?require('./serv
 const LanguageUI=typeof module!=='undefined'&&module.exports?require('./workspace-bootstrap.js').ReleaseGuard:globalThis.ReleaseGuard;
 const FentonUI=typeof module!=='undefined'&&module.exports?require('./services/fenton-client.js'):globalThis.FentonClient;
 class WorkspaceApp {
-    static version = '5.16.0';
+    static version = '5.17.0';
     static resultIndicators(result) { return result?.applicableIndicators||ClinicalEngine.indicators; }
     static profileLabelKey(profile) {
         if(profile==='fenton-growth')return 'profileFentonGrowth';
@@ -27,6 +27,63 @@ class WorkspaceApp {
     static profileChoices(profile){
         return [['who','profileWHO'],['us','profileUS'],['intergrowth','profileINTERGROWTH'],...(FentonUI?.isEnabled?.()?[[WorkspaceApp.fentonProfileMode(profile),'profileFentonOnline']]:[])];
     }
+    // The engine accepts national PCIMA only with the explicit WHO profile.
+    // A legacy incompatible choice remains visible until the user explicitly corrects it.
+    static careChoices(profile,current){
+        return [['','careWHO'],...([['niger2025','careNiger2025'],['niger2023','careNiger2023']].filter(([id])=>profile==='who'||id===current))];
+    }
+    static careConflict(profile,current){return profile!=='who'&&['niger2023','niger2025'].includes(current);}
+    static showIntergrowthContextField(data,key){return data.growthProfile!=='intergrowth'||Boolean(data[key]);}
+    // Only hide empty, demonstrably inapplicable observations. Unknown age/weight never implies a clinical branch.
+    static inactiveEntryFields(raw){
+        const inactive=new Set(),profile=raw?.growthProfile||'who';
+        if(!['who','us'].includes(profile))return inactive;
+        let days,months;
+        try{
+            const num=(v,min,max)=>ClinicalEngine.numeric(v,min,max,'ageInvalid');
+            if(raw.ageMode==='days'){days=num(raw.ageDays,0,7305);months=days/30.4375;}
+            else if(raw.ageMode==='dates'){days=ClinicalEngine.dateDays(raw.measurementDate)-ClinicalEngine.dateDays(raw.birthDate);months=days/30.4375;}
+            else if(raw.ageMode==='months'){months=num(raw.ageYears,0,19)*12+num(raw.ageMonths,0,11);days=Math.floor(months*30.4375+.5);}
+            else if(raw.ageMode==='totalMonths'){months=num(ClinicalEngine.decimal(raw.ageTotalMonths,'ageInvalid'),0,240);days=Math.floor(months*30.4375+.5);}
+            if(!Number.isFinite(months)||!Number.isFinite(days)||months<0)return inactive;
+        }catch(_){return inactive;}
+        if(days<91||months>=60||days>1826){inactive.add('tricepsSkinfold');inactive.add('subscapularSkinfold');}
+        if(months>=60||days>1826)inactive.add('headCircumference');
+        if(months>=60){
+            for(const k of NutritionUI.observationsFor(raw))inactive.add(k);
+            inactive.add('muac');
+        }else if(raw.careProtocol==='niger2025'||raw.careProtocol==='niger2023'){
+            let infant=months<6;
+            if(!infant){try{infant=ClinicalEngine.decimal(raw.weight,'weightInvalid')*(raw.weightUnit==='kg'?1000:1)<3000;}catch(_){return inactive;}}
+            if(infant)for(const k of ['previousSevereWasting','moderateRelapse','notRecovering','comorbidity','highRiskContext'])inactive.add(k);
+            else for(const k of ['breastfeeding','prematureOrLowBirthWeight','maternalRisk','maternalDanger'])inactive.add(k);
+        }
+        return inactive;
+    }
+    static entryEmpty(raw,key){return raw[key]===undefined||raw[key]===null||raw[key]==='';}
+    static syncEntryScope(form,raw){
+        const profile=raw?.growthProfile||'who';
+        if(!['who','us'].includes(profile))return;
+        const inactive=WorkspaceApp.inactiveEntryFields(raw);
+        for(const node of form.querySelectorAll('[data-field]')){
+            const key=node.dataset.field;
+            if(!['headCircumference','tricepsSkinfold','subscapularSkinfold',...(NutritionUI?.inputFields||[])].includes(key)||key==='careProtocol')continue;
+            node.hidden=inactive.has(key)&&WorkspaceApp.entryEmpty(raw,key);
+        }
+        const section=form.querySelector('.additional-fields, .other-fields-supplements');
+        if(section){const fields=[...section.querySelectorAll('[data-field]')];if(fields.length)section.hidden=fields.every(f=>f.hidden);}
+    }
+    static errorKey(errorOrKey){
+        const raw=typeof errorOrKey==='string'?errorOrKey:String(errorOrKey?.code||errorOrKey?.message||'error');
+        return raw.split(':',1)[0]||'error';
+    }
+    compactFieldLabel(key,text){
+        if(this.prefs.language==='fr'){
+            const breaks={measurementDate:['Date de','mesure'],headCircumference:['Périmètre','crânien (cm)']};
+            if(breaks[key])return breaks[key].map(part=>'<span class="entry-label-line">'+this.esc(part)+'</span>').join(' ');
+        }
+        return this.esc(text);
+    }
     static fentonModeChoices(){return [['fenton-growth','fentonModeGrowth'],['fenton-birthsize','fentonModeBirth']];}
     fentonModeHTML(prefix,profile){
         return `<div class="field fenton-mode-field"><div class="field-label"><label for="${prefix}-fentonMode">${this.t('fentonEvaluationType')}</label></div><select id="${prefix}-fentonMode">${WorkspaceApp.fentonModeChoices().map(([value,key])=>`<option value="${value}"${value===profile?' selected':''}>${this.esc(this.t(key))}</option>`).join('')}</select></div>`;
@@ -40,7 +97,7 @@ class WorkspaceApp {
             // PMA is never an interchangeable chronological age.
             return {...draft,growthProfile:profile,ageMode:profile==='intergrowth'?'days':'months',careProtocol:'',postmenstrualDays:'',gestationalAgeWeeks:'',gestationalAgeDays:'',ageDays:'',ageYears:'',ageMonths:'',ageTotalMonths:'',birthDate:'',birthGestationalDays:undefined,fentonAgeFormat:undefined};
         }
-        return {...draft,growthProfile:profile,
+        return {...draft,growthProfile:profile,careProtocol:profile==='who'?draft.careProtocol:'',
             ageMode:profile==='intergrowth'&&['months','totalMonths'].includes(draft.ageMode)||profile!=='intergrowth'&&draft.ageMode==='pma'?'days':draft.ageMode};
     }
     static draftForAgeMode(draft,mode) {
@@ -360,6 +417,23 @@ class WorkspaceApp {
         if(select.dataset?.choiceBirthLabel&&select.value==='dates')return select.dataset.choiceBirthLabel;
         return value;
     }
+    choiceDisplayHTML(select){
+        const value=this.choiceDisplay(select);
+        if(/-fentonAgeFormat$/.test(select.id)){
+            const parts=value.match(/^(.+?)\s*(\([^()]+\))$/);
+            if(parts){
+                const birth=parts[1].includes(' à la naissance')&&this.prefs.language==='fr';
+                const main=birth?parts[1].replace(' à la naissance','\nà la naissance'):parts[1];
+                const unit=birth&&select.value==='weeks'?parts[2].replace(' + ','\n+ '):parts[2];
+                const lines=x=>x.split('\n').map(v=>'<span class="entry-label-line">'+this.esc(v)+'</span>').join(' ');
+                return '<span class="entry-age-caption'+(birth?' entry-age-birth':'')+'"><span>'+lines(main)+'</span> <span>'+lines(unit)+'</span></span>';
+            }
+        }
+        if(this.prefs.language==='fr'&&/-heightUnit$/.test(select.id)){
+            return '<span class="entry-label-line">Longueur /</span> <span class="entry-label-line">'+this.esc('taille ('+select.value+')')+'</span>';
+        }
+        return this.esc(value);
+    }
     enhanceSelects(document=globalThis.document) {
         if(typeof document.querySelectorAll!=='function')return;
         for(const p of document.querySelectorAll('#single-form>p.hint,#batch-form>p.hint'))p.style.marginBlock='8px';
@@ -373,7 +447,7 @@ class WorkspaceApp {
             button.setAttribute('aria-haspopup','listbox');button.setAttribute('aria-controls','choice-popup');button.setAttribute('aria-expanded','false');
             button.setAttribute('aria-labelledby',[label?.id,valueId].filter(Boolean).join(' '));
             if(select.hasAttribute('aria-describedby'))button.setAttribute('aria-describedby',select.getAttribute('aria-describedby'));
-            button.innerHTML=`<span id="${valueId}" class="choice-value">${this.esc(this.choiceDisplay(select))}</span><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>`;
+            button.innerHTML=`<span id="${valueId}" class="choice-value">${this.choiceDisplayHTML(select)}</span><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>`;
             select.before(button);select.hidden=true;
         }
     }
@@ -398,7 +472,7 @@ class WorkspaceApp {
         const select=selectId?document.getElementById(selectId):null;
         if(!select&&!['language','theme','growthProfile','careProtocol','fentonMode'].includes(kind))return;
         const names={fr:'Français',en:'English',ar:'العربية'};
-        const options=select?[...select.options].map(o=>({value:o.value,label:o.textContent,disabled:o.disabled})):kind==='growthProfile'?WorkspaceApp.profileChoices(this.prefs.growthProfile).map(([value,key])=>({value,label:this.t(key),disabled:false})):kind==='fentonMode'?WorkspaceApp.fentonModeChoices().map(([value,key])=>({value,label:this.t(key),disabled:false})):(kind==='language'?['fr','en','ar']:kind==='careProtocol'?['','niger2025','niger2023']:['system','light','dark']).map(value=>({value,label:kind==='language'?names[value]:this.t(kind==='careProtocol'?value==='niger2025'?'careNiger2025':value==='niger2023'?'careNiger2023':'careWHO':value),disabled:kind==='careProtocol'&&!!value&&this.prefs.growthProfile!=='who'}));
+        const options=select?[...select.options].map(o=>({value:o.value,label:o.textContent,disabled:o.disabled})):kind==='growthProfile'?WorkspaceApp.profileChoices(this.prefs.growthProfile).map(([value,key])=>({value,label:this.t(key),disabled:false})):kind==='fentonMode'?WorkspaceApp.fentonModeChoices().map(([value,key])=>({value,label:this.t(key),disabled:false})):(kind==='language'?['fr','en','ar']:kind==='careProtocol'?(this.prefs.growthProfile==='who'?['','niger2025','niger2023']:['']):['system','light','dark']).map(value=>({value,label:kind==='language'?names[value]:this.t(kind==='careProtocol'?value==='niger2025'?'careNiger2025':value==='niger2023'?'careNiger2023':'careWHO':value),disabled:kind==='careProtocol'&&!!value&&this.prefs.growthProfile!=='who'}));
         // Inactive placeholder, without creating a second visible Fenton reference.
         if(select&&['single-growthProfile','batch-growthProfile'].includes(select.id)&&!FentonUI?.isEnabled?.()&&!options.some(o=>o.value==='fenton-unavailable')){
             options.push({value:'fenton-unavailable',label:this.t('profileFentonUnavailable'),disabled:false});
@@ -428,7 +502,7 @@ class WorkspaceApp {
             if(![...select.options].some(o=>o.value===value&&!o.disabled))return;
             if(select.value===value){this.closeChoice(true);return;}
             select.value=value;
-            const display=document.getElementById(active.buttonId+'-value');if(display)display.textContent=this.choiceDisplay(select);
+            const display=document.getElementById(active.buttonId+'-value');if(display)display.innerHTML=this.choiceDisplayHTML(select);
             this.closeChoice(true);
             select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));
         }else{this.closeChoice();this.setPreference(active.kind,value);}
@@ -1040,7 +1114,7 @@ class WorkspaceApp {
         const label=kind=>kind==='growthProfile'?'growthProfileDefault':kind==='careProtocol'?'careProtocolDefault':kind==='fentonMode'?'fentonEvaluationType':kind;
         const value=kind=>kind==='language'?names[this.prefs.language]:this.t(kind==='growthProfile'?(FentonUI?.isFentonProfile(this.prefs.growthProfile)?'profileFentonOnline':WorkspaceApp.profileLabelKey(this.prefs.growthProfile)):kind==='fentonMode'?(this.prefs.growthProfile==='fenton-birthsize'?'fentonModeBirth':'fentonModeGrowth'):kind==='careProtocol'?this.prefs.careProtocol==='niger2025'?'careNiger2025':this.prefs.careProtocol==='niger2023'?'careNiger2023':'careWHO':this.prefs.theme);
         const picker=kind=>`<div class="setting-row${kind==='fentonMode'?' fenton-mode-field':''}"><label id="${kind}-label" for="${kind}-button">${this.t(label(kind))}</label><button id="${kind}-button" class="choice-trigger" data-action="header-panel" data-kind="${kind}" aria-haspopup="listbox" aria-controls="choice-popup" aria-expanded="false" aria-labelledby="${kind}-label ${kind}-value">${this.icon(kind==='theme'?this.prefs.theme:kind==='careProtocol'?'references':'language')}<span class="choice-value" id="${kind}-value"${kind==='language'?' dir="auto"':''}>${this.esc(value(kind))}</span><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>`;
-        return `<div class="settings-layout"><section class="card settings-card settings-preferences" aria-labelledby="settings-preferences-title"><h2 id="settings-preferences-title">${this.icon('settings')}${this.t('settingsPreferences')}</h2><p class="hint">${this.t('settingsHelp')}</p><div class="settings-grid">${picker('language')}${picker('theme')}${this.dateSettingsHTML()}</div></section><section class="card settings-card settings-clinical" aria-labelledby="settings-clinical-title"><h2 id="settings-clinical-title">${this.icon('references')}${this.t('settingsClinical')}</h2><div class="settings-grid">${picker('growthProfile')}${picker(FentonUI?.isFentonProfile(this.prefs.growthProfile)?'fentonMode':'careProtocol')}</div><p class="hint">${this.t('growthProfileDefaultHelp')}</p> ${FentonUI?.isFentonProfile(this.prefs.growthProfile)?'':`<p class="hint">${this.t('careProtocolDefaultHelp')}</p>`}</section><section class="card settings-update" aria-labelledby="settings-update-title"><h2 id="settings-update-title">${this.icon('history')}${this.t('settingsUpdates')}</h2><p class="settings-version">${this.t('updateCurrent').replace('{version}',WorkspaceApp.version)}</p><p class="hint">${this.t('settingsUpdateHelp')}</p><div id="settings-update-status">${this.updateSettingsHTML()}</div></section><div id="install-status">${this.installHTML()}</div><section class="card settings-tour"><h2>${this.icon('info')}${this.t('tourLaunch')}</h2><p class="hint">${this.t('tourReplayHelp')}</p><button class="btn" type="button" data-action="start-context-tour">${this.t('tourLaunch')}</button></section></div>`;
+        return `<div class="settings-layout"><section class="card settings-card settings-preferences" aria-labelledby="settings-preferences-title"><h2 id="settings-preferences-title">${this.icon('settings')}${this.t('settingsPreferences')}</h2><p class="hint">${this.t('settingsHelp')}</p><div class="settings-grid">${picker('language')}${picker('theme')}${this.dateSettingsHTML()}</div></section><section class="card settings-card settings-clinical" aria-labelledby="settings-clinical-title"><h2 id="settings-clinical-title">${this.icon('references')}${this.t('settingsClinical')}</h2><div class="settings-grid">${picker('growthProfile')}${(FentonUI?.isFentonProfile(this.prefs.growthProfile)?picker('fentonMode'):this.prefs.growthProfile==='who'?picker('careProtocol'):'')}</div><p class="hint">${this.t('growthProfileDefaultHelp')}</p> ${FentonUI?.isFentonProfile(this.prefs.growthProfile)?'':`<p class="hint">${this.t('careProtocolDefaultHelp')}</p>`}</section><section class="card settings-update" aria-labelledby="settings-update-title"><h2 id="settings-update-title">${this.icon('history')}${this.t('settingsUpdates')}</h2><p class="settings-version">${this.t('updateCurrent').replace('{version}',WorkspaceApp.version)}</p><p class="hint">${this.t('settingsUpdateHelp')}</p><div id="settings-update-status">${this.updateSettingsHTML()}</div></section><div id="install-status">${this.installHTML()}</div><section class="card settings-tour"><h2>${this.icon('info')}${this.t('tourLaunch')}</h2><p class="hint">${this.t('tourReplayHelp')}</p><button class="btn" type="button" data-action="start-context-tour">${this.t('tourLaunch')}</button></section></div>`;
     }
     resultHeadingHTML(entry) {
         const child=entry?.child;
@@ -1051,12 +1125,13 @@ class WorkspaceApp {
         const e=v=>this.esc(v),t=k=>e(this.t(k)),context=result?.profileContext;
         if(result?.referenceFamily==='FENTON2025'){
             const modeKey=result.fentonMode==='birthsize'?'profileFentonBirthsize':'profileFentonGrowth';
-            return `<div class="profile-context"><p>${t(modeKey)}</p><p>${t('postmenstrualDays')} : ${e(result.gaWeeksRaw||child.postmenstrualDays||this.t('unknown'))}</p><p>${t('fentonAttribution')}</p></div>`;
+            const deltaZNote=(result.fentonMode||'growth')==='growth'&&result.profileContext?.birthGaSource!=='explicit'?`<p class="hint">${t('fentonDeltaZBaselineNote')}</p>`:'';
+            return `<div class="profile-context"><p>${t(modeKey)}</p><p>${t(result.fentonMode==='birthsize'?'fentonBirthAgeDays':'postmenstrualDays')} : ${e(result.gaDays??child.postmenstrualDays??this.t('unknown'))}</p>${deltaZNote}<p>${t('fentonAttribution')}</p></div>`;
         }
-        if(result?.intergrowthContext){const a=result.intergrowthContext.age;return `<div class="profile-context"><p>${t('profileINTERGROWTH')}</p><p>${t('postmenstrualDays')} : ${e(a.postmenstrualDays)} · ${t('ageDays')} : ${e(a.chronologicalDays??this.t('unknown'))} · ${t('birthGestationDays')} : ${e(a.birthGestationDays??this.t('unknown'))}</p><p>${t('intergrowthDescriptive')}</p></div>`;}
+        if(result?.intergrowthContext){const a=result.intergrowthContext.age;return `<div class="profile-context"><p>${t('profileINTERGROWTH')}</p><p>${t('postmenstrualDays')} : ${e(a.postmenstrualDays)}${Number.isFinite(a.chronologicalDays)?' · '+t('ageDays')+' : '+e(a.chronologicalDays):''}${Number.isFinite(a.birthGestationDays)?' · '+t('birthGestationDays')+' : '+e(a.birthGestationDays):''}</p><p>${t('intergrowthDescriptive')}</p></div>`;}
         const policy=child.growthProfile==='us'||context?.profile==='us'?'profileUS':'profileWHO';
         const ages=context?`<p>${t('reportedAgeMonths')} : ${e(this.number(context.reportedAgeInMonths,3))} · ${t('calculationAgeMonths')} : ${e(this.number(result.ageInMonths,3))} · ${t('agePrecision')} : ${t(context.agePrecision)}</p>`:'';
-        const methods=result?.referenceFamily==='CDC2000'?`<p>${t('cdcInterpretation')}</p>${['weightForAge','heightForAge','bmiForAge'].filter(k=>result[k]?.method).map(k=>`<p>${t(k)} : ${e(result[k].method)} · ${t('modifiedZscore')} : ${e(this.number(result[k].modifiedZscore,3))}</p>`).join('')}${Number.isFinite(result.bmiForAge?.percentOfP95)?`<p>${t('percentOfP95')} : ${e(this.number(result.bmiForAge.percentOfP95,1))} %</p>`:''}`:'';
+        const methods=result?.referenceFamily==='CDC2000'?`<p>${t('cdcInterpretation')}</p><p class="hint">${t('usCdcScreeningNote')}</p>${['weightForAge','heightForAge','bmiForAge'].filter(k=>result[k]?.method).map(k=>`<p>${t(k)} : ${e(result[k].method)} · ${t('modifiedZscore')} : ${e(this.number(result[k].modifiedZscore,3))}</p>`).join('')}${Number.isFinite(result.bmiForAge?.percentOfP95)?`<p>${t('percentOfP95')} : ${e(this.number(result.bmiForAge.percentOfP95,1))} %</p>`:''}`:child.growthProfile==='us'?`<p class="hint">${t('usCdcScreeningNote')}</p>`:'';
         return `<div class="profile-context"><p>${t('growthProfile')} : ${t(policy)}</p>${ages}${methods}</div>`;
     }
     resultActionsHTML(child) {
@@ -1078,8 +1153,8 @@ class WorkspaceApp {
     }
     fentonAgeEntryHTML(prefix,data,field,compact){
         const mode=data.fentonAgeFormat==='weeks'||(!data.fentonAgeFormat&&!data.postmenstrualDays&&data.gestationalAgeWeeks!==''&&data.gestationalAgeWeeks!=null)?'weeks':'days';
-        const dayAttrs='min="154" max="350" step="1" inputmode="numeric"'+(mode==='weeks'?' disabled':'');
-        const weekAttrs='min="22" max="50" step="1" inputmode="numeric" placeholder="'+this.esc(this.t('fentonShortWeeks'))+'"'+(mode==='days'?' disabled':'');
+        const dayAttrs='min="160" max="'+(data.growthProfile==='fenton-birthsize'?295:350)+'" step="1" inputmode="numeric"'+(mode==='weeks'?' disabled':'');
+        const weekAttrs='min="22" max="'+(data.growthProfile==='fenton-birthsize'?42:50)+'" step="1" inputmode="numeric" placeholder="'+this.esc(this.t('fentonShortWeeks'))+'"'+(mode==='days'?' disabled':'');
         const remAttrs='min="0" max="6" step="1" inputmode="numeric" placeholder="'+this.esc(this.t('fentonShortDays'))+'"'+(mode==='days'?' disabled':'');
         return `<div class="field fenton-age-entry"><input type="hidden" name="ageMode" value="pma"><div class="field-label"><label class="sr-only" for="${prefix}-fentonAgeFormat">${this.t(data.growthProfile==='fenton-birthsize'?'fentonBirthAgeFormat':'fentonGrowthAgeFormat')}</label><select id="${prefix}-fentonAgeFormat" name="fentonAgeFormat" data-title-choice><option value="days"${mode==='days'?' selected':''}>${this.t(data.growthProfile==='fenton-birthsize'?'fentonBirthAgeDays':'fentonPmaDaysTitle')}</option><option value="weeks"${mode==='weeks'?' selected':''}>${this.t(data.growthProfile==='fenton-birthsize'?'fentonBirthWeeksTitle':'fentonPmaWeeksTitle')}</option></select>${this.infoButton('fentonGaHelp','fentonAgeFormat',prefix+'-fenton-age-info')}</div><div class="fenton-age-values" data-fenton-format="days"${mode==='days'?'':' hidden'}>${field('postmenstrualDays','number',dayAttrs)}</div><div class="fenton-age-values fenton-age-weeks" data-fenton-format="weeks"${mode==='weeks'?'':' hidden'}>${field('gestationalAgeWeeks','number',weekAttrs)}${field('gestationalAgeDays','number',remAttrs)}</div></div>`;
     }
@@ -1090,12 +1165,14 @@ class WorkspaceApp {
         const hasSkinfolds=skinfolds.some(key=>SupplementaryUI.present(data[key]));
         if(ig&&!hasSkinfolds)return '';
         const open=WorkspaceApp.desktopSingleSections(prefix)||(ig?hasSkinfolds:SupplementaryUI.fields.some(key=>SupplementaryUI.present(data[key])));
+        const inactive=WorkspaceApp.inactiveEntryFields(data);
+        const hidden=!ig&&['headCircumference',...skinfolds].every(k=>inactive.has(k)&&WorkspaceApp.entryEmpty(data,k));
         const summaryKey=!ig&&data.growthProfile==='us'?'additionalMeasuresWho':'additionalMeasures';
         const numeric='min="1.8" max="40" step="0.1" inputmode="decimal"';
         const fields=(ig?'':field('headCircumference','number','min="25" max="64" step="0.1" inputmode="decimal"'))
             +field('tricepsSkinfold','number',numeric)+field('subscapularSkinfold','number',numeric);
         const clear=ig?`<button type="button" class="btn" data-action="clear-unsupported-skinfolds" data-prefix="${prefix}">${this.t('clearUnsupportedSkinfolds')}</button>`:'';
-        return `<details class="additional-fields"${open?' open':''}>${WorkspaceApp.compactEntryForm(prefix)?this.formSectionSummary(prefix,summaryKey,ig?'intergrowthUnsupportedMeasures':'additionalMeasureHelp',ig?'intergrowthUnsupportedMeasures':''):`<summary>${this.t(summaryKey)}</summary><p class="hint">${this.t(ig?'intergrowthUnsupportedMeasures':'additionalMeasureHelp')}</p>`}<div class="form-grid">${fields}</div>${clear}</details>`;
+        return `<details class="additional-fields"${open?' open':''}${hidden?' hidden':''}>${WorkspaceApp.compactEntryForm(prefix)?this.formSectionSummary(prefix,summaryKey,ig?'intergrowthUnsupportedMeasures':'additionalMeasureHelp',ig?'intergrowthUnsupportedMeasures':''):`<summary>${this.t(summaryKey)}</summary><p class="hint">${this.t(ig?'intergrowthUnsupportedMeasures':'additionalMeasureHelp')}</p>`}${ig?'':`<p class="hint">${this.esc(this.t('additionalAgeScope'))}</p>`}<div class="form-grid">${fields}</div>${clear}</details>`;
     }
     // This bridge receives only markup from the existing clinical renderers. Parse into an
     // inert template, then reconstruct allowed nodes; never attach the parsed tree itself.
@@ -1153,17 +1230,20 @@ class WorkspaceApp {
         const shared=prefix==='collab-entry';
         const fenton=Boolean(FentonUI?.isFentonProfile(data.growthProfile));
         const ig=data.growthProfile==='intergrowth',compact=WorkspaceApp.compactEntryForm(prefix);
+        const contextField=key=>WorkspaceApp.showIntergrowthContextField(data,key);
+        const inactive=WorkspaceApp.inactiveEntryFields(data);
+        const scopeHidden=key=>inactive.has(key)&&WorkspaceApp.entryEmpty(data,key)?' hidden':'';
         const clinicalHelp=fenton?'fentonNoScreening':data.careProtocol==='niger2025'?'pcima2025Help':data.careProtocol==='niger2023'?'pcimaHelp':ig?'intergrowthNoScreening':'clinicalHelp';
         const clinicalBrief=ig||fenton?'uiClinicalPretermBrief':data.careProtocol==='niger2023'||data.careProtocol==='niger2025'?'uiClinicalPcimaBrief':'uiClinicalWhoBrief';
         const ageHelp=fenton?'fentonGaHelp':ig?'intergrowthAgeHelp':data.growthProfile==='us'?'usAgeHelp':'ageHint',positionHelp=ig?'intergrowthLengthRequired':'positionHint';
         const profileOptions=shared?WorkspaceApp.availableProfiles().map(id=>[id,WorkspaceApp.profileLabelKey(id)]):WorkspaceApp.profileChoices(data.growthProfile);
         const labelKey=key=>({caseId:'caseShort',name:'nameShort',oedema:'oedemaShort',ageMode:'ageShort',...(compact?{ageMonths:'uiMonthsShort'}:{}),growthProfile:'growthProfileVisit',...(fenton?{gestationalAgeWeeks:'fentonWeeksLabel',gestationalAgeDays:'fentonDaysLabel',postmenstrualDays:data.growthProfile==='fenton-birthsize'?'fentonBirthAgeDays':'postmenstrualDays'}:{})}[key]||key);
-        const label=(key,hint='')=>`<div class="field-label"><label for="${prefix}-${key}">${this.t(labelKey(key))}${['caseId','name'].includes(key)?` <small>(${this.t('optional')})</small>`:''}</label>${hint?this.infoButton(hint,key,`${prefix}-${key}-info`):''}</div>`;
+        const label=(key,hint='')=>`<div class="field-label"><label for="${prefix}-${key}">${compact?this.compactFieldLabel(key,this.t(labelKey(key))):this.t(labelKey(key))}${['caseId','name'].includes(key)?` <small>(${this.t('optional')})</small>`:''}</label>${hint?this.infoButton(hint,key,`${prefix}-${key}-info`):''}</div>`;
         const field = (key, type = 'text', attrs = '', hint = '') => {
             const input=`<input id="${prefix}-${key}" name="${key}" ${type==='date'?this.calendarInputAttrs(data[key]):`type="${type}" value="${this.esc(data[key])}" ${attrs}`}${compact&&['ageYears','ageMonths'].includes(key)?` placeholder="${this.esc(this.t(labelKey(key)))}"`:''}${hint?` aria-describedby="${prefix}-${key}-hint"`:''}>`;
-            return `<div class="field" data-field="${key}">${label(key,hint)}${type==='date'?this.calendarControl(input,this.t(labelKey(key)),false,ClinicalEngine.today()):input}${hint?`<p id="${prefix}-${key}-hint" class="sr-only">${this.t(hint)}</p>`:''}</div>`;
+            return `<div class="field" data-field="${key}"${scopeHidden(key)}>${label(key,hint)}${type==='date'?this.calendarControl(input,this.t(labelKey(key)),false,ClinicalEngine.today()):input}${hint?`<p id="${prefix}-${key}-hint" class="sr-only">${this.t(hint)}</p>`:''}</div>`;
         };
-        const select = (key, options, hint = '') => `<div class="field" data-field="${key}">${label(key,hint)}<select id="${prefix}-${key}" name="${key}"${hint ? ` aria-describedby="${prefix}-${key}-hint"` : ''}>${options.map(([value,text]) => `<option value="${value}" ${data[key] === value ? 'selected' : ''}>${this.t(text)}</option>`).join('')}</select>${hint ? `<p id="${prefix}-${key}-hint" class="sr-only">${this.t(hint)}</p>` : ''}</div>`;
+        const select = (key, options, hint = '') => `<div class="field" data-field="${key}"${scopeHidden(key)}>${label(key,hint)}<select id="${prefix}-${key}" name="${key}"${hint ? ` aria-describedby="${prefix}-${key}-hint"` : ''}>${options.map(([value,text,disabled]) => `<option value="${value}" ${data[key] === value || key==='careProtocol'&&value===''&&data[key]==='who2023' ? 'selected' : ''}${disabled?' disabled':''}>${this.t(text)}</option>`).join('')}</select>${hint ? `<p id="${prefix}-${key}-hint" class="sr-only">${this.t(hint)}</p>` : ''}</div>`;
         const measurement=(key,base,alternative,labelKey)=>{
             const unit=data[key+'Unit']||base;
             const input=`<input id="${prefix}-${key}" name="${key}" type="text" inputmode="decimal" autocomplete="off" value="${this.esc(data[key])}">`;
@@ -1172,7 +1252,7 @@ class WorkspaceApp {
             return compact?`<div class="field title-measurement" data-field="${key}"><div class="field-label"><label class="sr-only" for="${prefix}-${key}">${this.t(labelKey)}</label>${units}${info}</div>${input}</div>`:`<div class="field" data-field="${key}"><div class="field-label"><label for="${prefix}-${key}">${this.t(labelKey)}</label>${info}</div><div class="measurement-entry">${input}${units}</div></div>`;
         };
         return `<form id="${prefix}-form" data-entry-profile="${this.esc(data.growthProfile)}" class="clinical-entry-form${compact?' individual-compact-form':''}" novalidate><div class="form-grid entry-core-grid${compact?' entry-flow-grid':''}${compact&&(ig||fenton)?' entry-flow-preterm':''}${compact&&fenton?' entry-flow-fenton':''}">${compact||shared?'':`<h3 class="entry-group-title">${this.t('uiIdentity')}</h3>`}${compact&&!ig&&!fenton?'<div class="entry-primary-row">':''}
-            ${shared?'':(compact&&fenton?'<div class="fenton-identity-stack">':'')+field('caseId', 'text', 'maxlength="100" autocomplete="off"')+field('name', 'text', `maxlength="100" autocomplete="off" placeholder="${this.t('namePlaceholder')}"`)+(compact&&fenton?'</div>':'')}
+            ${shared?'':field('caseId', 'text', 'maxlength="100" autocomplete="off"')+field('name', 'text', `maxlength="100" autocomplete="off" placeholder="${this.t('namePlaceholder')}"`)}
             ${fenton?this.fentonAgeEntryHTML(prefix,data,field,compact):`            ${compact?'':`<h3 class="entry-group-title">${this.t('uiAgeSex')}</h3>`}<div class="field${compact?' title-age':''}" data-field="ageMode">${compact?`<div class="field-label"><label class="sr-only" for="${prefix}-ageMode">${this.t('ageShort')}</label>`:label('ageMode',ageHelp)}<select id="${prefix}-ageMode" name="ageMode" aria-describedby="${prefix}-ageMode-hint"${compact?` data-title-choice data-choice-birth-label="${this.esc(this.t('birthDate'))}"`:''}>${(ig?['days','dates','pma']:['days','totalMonths','months','dates']).map(mode => `<option value="${mode}" ${data.ageMode === mode ? 'selected' : ''}>${this.t(mode)}</option>`).join('')}</select>${compact?this.infoButton(ageHelp,'ageMode',`${prefix}-ageMode-info`)+'</div>':''}<p id="${prefix}-ageMode-hint" class="sr-only">${this.t(ageHelp)}</p>${compact?'':'</div>'}
             <div class="age-fields" data-age="months" ${data.ageMode !== 'months' ? 'hidden' : ''}>${field('ageYears','number','min="0" max="19" step="1" inputmode="numeric"')}${field('ageMonths','number','min="0" max="11" step="1" inputmode="numeric"')}</div>
             <div class="age-fields" data-age="totalMonths" ${data.ageMode!=='totalMonths'?'hidden':''}>${field('ageTotalMonths','text','inputmode="decimal" autocomplete="off"')}</div>
@@ -1183,7 +1263,7 @@ class WorkspaceApp {
             ${field('measurementDate','date',`max="${ClinicalEngine.today()}"`)}
             ${select('gender',[['','choose'],['M','male'],['F','female']])}${compact&&!ig&&!fenton?'</div><div class="entry-measure-row">':''}${compact?'':`<h3 class="entry-group-title">${this.t('uiAnthropometry')}</h3>`}${measurement('weight','g','kg','weightMeasure')}${measurement('height','cm','m','heightMeasure')}${ig||fenton?field('headCircumference','number','min="0" step="any" inputmode="decimal"'):''}
             ${ig||fenton?'':`${field('muac','number','min="50" max="400" step="0.1" inputmode="decimal"',data.careProtocol==='niger2025'?'pcima2025MuacHelp':data.careProtocol==='niger2023'?'pcimaMuacHelp':'muacHelp')}`}${fenton?'':select('oedema',[['','unknown'],['n','no'],['y','yes']])}${fenton?'':select('position',(ig?[['','choose'],['L','lying']]:[['','choose'],['L','lying'],['H','standing']]),positionHelp)}${compact&&!ig&&!fenton?'</div>':''}
-            </div>${fenton?`<p class="notice warn fenton-online-notice" data-fenton-notice role="status"${typeof navigator!=='undefined'&&navigator.onLine===false?'':' hidden'}>${this.esc(this.t('fentonOfflineNotice'))}</p>`:''}<details class="reference-profile" open>${this.formSectionSummary(prefix,'settingsClinical','growthProfileVisitHelp')}<div class="form-grid">${select('growthProfile',profileOptions,fenton?'fentonOnlineNotice':'')}${fenton?(shared?'':this.fentonModeHTML(prefix,data.growthProfile)):select('careProtocol',[['','careWHO'],['niger2025','careNiger2025'],['niger2023','careNiger2023']])}</div>${compact?'':`<p class="hint">${this.t('growthProfileVisitHelp')}</p>`}</details>${fenton?'':`<details class="clinical-fields"${(WorkspaceApp.desktopSingleSections(prefix)||NutritionUI.inputFields.some(k=>!['careProtocol','muac'].includes(k)&&data[k]!==undefined&&data[k]!==''))?' open':''}>${compact?this.formSectionSummary(prefix,'clinicalSection',clinicalHelp,clinicalBrief):`<summary>${this.t('clinicalSection')}</summary><p class="hint">${this.t(clinicalHelp)}</p>`}<div class="form-grid">${ig?`${field('muac','number','min="50" max="400" step="0.1" inputmode="decimal"',data.careProtocol==='niger2025'?'pcima2025MuacHelp':data.careProtocol==='niger2023'?'pcimaMuacHelp':'muacHelp')}`:''}${select('oedemaGrade',[['','unknown'],['1','grade1'],['2','grade2'],['3','grade3']])}${NutritionUI.dangerFields.map(key=>select(key,[['','unknown'],['n','no'],['y','yes']])).join('')}${select('acuteProblem',[['','unknown'],['n','no'],['y','yes']])}${select('appetite',[['','unknown'],['good',data.careProtocol==='niger2025'?'pcima2025AppetitePassed':data.careProtocol==='niger2023'?'pcimaAppetitePassed':'appetiteGood'],['poor','appetitePoor']])}${select('furtherAssessment',[['','unknown'],['n','assessmentNone'],['y','assessmentNeeded'],['cleared','assessmentCleared']])}${NutritionUI.observationsFor(data).map(key=>select(key,[['','unknown'],['n','no'],['y','yes']])).join('')}</div></details>${this.additionalFormHTML(prefix,data,ig,field)}`}<div id="${prefix}-fenton-status" class="fenton-status" aria-live="polite" hidden></div><div id="${prefix}-error" class="notice error" role="alert" tabindex="-1" hidden></div></form>`;
+            </div>${fenton?`<p class="notice warn fenton-online-notice" data-fenton-notice role="status"${typeof navigator!=='undefined'&&navigator.onLine===false?'':' hidden'}>${this.esc(this.t('fentonOfflineNotice'))}</p>`:''}<details class="reference-profile" open>${this.formSectionSummary(prefix,'settingsClinical','growthProfileVisitHelp')}<div class="form-grid">${select('growthProfile',profileOptions,fenton?'fentonOnlineNotice':'')}${fenton?(shared?'':this.fentonModeHTML(prefix,data.growthProfile)):(data.growthProfile==='who'||WorkspaceApp.careConflict(data.growthProfile,data.careProtocol)?select('careProtocol',WorkspaceApp.careChoices(data.growthProfile,data.careProtocol)):'<input type="hidden" name="careProtocol" value="">')}</div>${!fenton&&WorkspaceApp.careConflict(data.growthProfile,data.careProtocol)?`<p class="notice warn" role="status">${this.esc(this.t('pcimaProfileRequired'))}</p>`:''}${!fenton&&data.growthProfile!=='who'?`<p class="hint">${this.esc(this.t('careProfileLimited'))}</p>`:''}${fenton?`<p class="hint">${this.esc(this.t(data.growthProfile==='fenton-birthsize'?'fentonBirthDomain':'fentonGrowthDomain'))}</p>`:''}${compact?'':`<p class="hint">${this.t('growthProfileVisitHelp')}</p>`}</details>${fenton?'':`<details class="clinical-fields"${(WorkspaceApp.desktopSingleSections(prefix)||NutritionUI.inputFields.some(k=>!['careProtocol','muac'].includes(k)&&data[k]!==undefined&&data[k]!==''))?' open':''}>${compact?this.formSectionSummary(prefix,'clinicalSection',clinicalHelp,clinicalBrief):`<summary>${this.t('clinicalSection')}</summary><p class="hint">${this.t(clinicalHelp)}</p>`}<p class="hint">${this.esc(this.t(ig?'intergrowthContextOnly':'screeningAgeScope'))}</p><div class="form-grid">${ig?`${field('muac','number','min="50" max="400" step="0.1" inputmode="decimal"',data.careProtocol==='niger2025'?'pcima2025MuacHelp':data.careProtocol==='niger2023'?'pcimaMuacHelp':'muacHelp')}`:''}${contextField('oedemaGrade')?select('oedemaGrade',[['','unknown'],['1','grade1'],['2','grade2'],['3','grade3']]):''}${NutritionUI.dangerFields.map(key=>select(key,[['','unknown'],['n','no'],['y','yes']])).join('')}${contextField('acuteProblem')?select('acuteProblem',[['','unknown'],['n','no'],['y','yes']]):''}${contextField('appetite')?select('appetite',[['','unknown'],['good',data.careProtocol==='niger2025'?'pcima2025AppetitePassed':data.careProtocol==='niger2023'?'pcimaAppetitePassed':'appetiteGood'],['poor','appetitePoor']]):''}${contextField('furtherAssessment')?select('furtherAssessment',[['','unknown'],['n','assessmentNone'],['y','assessmentNeeded'],['cleared','assessmentCleared']]):''}${NutritionUI.observationsFor(data).map(key=>select(key,[['','unknown'],['n','no'],['y','yes']])).join('')}</div></details>${this.additionalFormHTML(prefix,data,ig,field)}`}<div id="${prefix}-fenton-status" class="fenton-status" aria-live="polite" hidden></div><div id="${prefix}-error" class="notice error" role="alert" tabindex="-1" hidden></div></form>`;
     }
     viewNav(scope,items,active){
         return `<nav class="workspace-view-nav" aria-label="${this.esc(this.t(scope==='single'?'resultsTitle':scope==='history'?'history':'batch'))}">${items.map(([key,label,icon])=>`<button type="button" data-action="workspace-view" data-scope="${scope}" data-view="${key}" aria-controls="${scope==='batch'&&key==='entry'?'measure-card':scope+'-view-'+key}" aria-pressed="${key===active}">${this.icon(icon)}<span>${this.esc(this.t(label))}</span></button>`).join('')}</nav>`;
@@ -1222,12 +1302,13 @@ class WorkspaceApp {
             return `<div class="indicator ${severe ? 'severe' : result.referenceFamily!=='INTERGROWTH2015'&&!['withinReference','bmiWithin','cdcHealthyWeight','cdcBetween3And97'].includes(category) ? 'caution' : ''}"><div><div class="label">${this.t(key)}${key==='bmiForAge'?this.infoButton(result.referenceFamily==='CDC2000'?'cdcInterpretation':'bmiHelp','bmiForAge',preview?'preview-bmi-info':'result-bmi-info'):''}</div><div class="category">${this.esc(hasValue ? this.t(category||'intergrowthDescriptive') : this.t('notCalculated'))}</div></div><div class="indicator-values"><div class="score" aria-label="${this.esc(this.t('zscoreLabel')+' : '+(hasValue?this.number(v.zscore):this.t('notCalculated')))}" title="${this.esc(this.t('zscoreHelp'))}"><span class="score-prefix" aria-hidden="true">Z</span> ${hasValue ? this.number(v.zscore) : '—'}</div>${this.percentileHTML(v,result)}</div>${v?.flagged ? `<div class="flag">${this.t('flagged')}</div>` : ''}${v?.error ? `<div class="flag">${this.esc(this.t(v.error))}</div>` : ''}</div>`;
           }).join('');
         const warnings=`${(result.warnings || []).map(w => `<p class="notice warn">${this.esc(this.t(w))}</p>`).join('')}${['WHO2007','CDC2000'].includes(result.referenceFamily)?`<p class="hint">${this.t(result.referenceFamily==='CDC2000'?'cdcCoverage':'coverage2007')}</p>`:''}`;
-        const measures=`<div class="meta result-measures"><p>${this.t('caseId')} : ${this.esc(child.caseId || this.t('unknown'))} · ${this.t('measurementDate')} : ${this.calendarDate(child.measurementDate)}</p><p>${this.t('ageDays')} : ${this.esc(child.ageDays ?? this.t('unknown'))} · ${this.t('weight')} : ${this.number(child.weight,0)} · ${this.t('height')} : ${this.number(child.height,1)}${result.schemaVersion===4&&Number.isFinite(result.bmi)?` · ${this.t('bmi')} : ${this.number(result.bmi,2)} kg/m²`:''}</p><p>${this.t('gender')} : ${this.t(child.gender === 'M' ? 'male' : child.gender === 'F' ? 'female' : 'unknown')} · ${this.t('position')} : ${this.t(child.position === 'L' ? 'lying' : child.position === 'H' ? 'standing' : 'unknown')} · ${this.t('oedema')} : ${this.t(child.oedema === 'y' ? 'yes' : child.oedema === 'n' ? 'no' : 'unknown')}</p>${result.correctedHeight ? `<p>${this.t('adjustedHeight')} : ${this.number(result.correctedHeight,1)} ${this.t('unitCm')}</p>` : ''}<p>${this.t('calculatedAt')} : ${this.date(result.calculatedAt)}</p><p>${this.t('referenceVersion')} : ${this.esc(result.referenceVersion || 'unknown')} · ${this.t('engineVersion')} : ${this.esc(result.engineVersion || this.t('unknown'))}</p>${this.profileDetailsHTML(child,result)}</div>`;
+        const measures=result.referenceFamily==='FENTON2025'?`<div class="meta result-measures">${this.profileDetailsHTML(child,result)}${['weight','height','headCircumference'].filter(k=>Number.isFinite(child[k])).map(k=>`<p>${this.t(k)} : ${this.number(child[k],k==='weight'?0:1)}</p>`).join('')}<p>${this.t('measurementDate')} : ${this.calendarDate(child.measurementDate)}</p></div>`:`<div class="meta result-measures"><p>${this.t('caseId')} : ${this.esc(child.caseId || this.t('unknown'))} · ${this.t('measurementDate')} : ${this.calendarDate(child.measurementDate)}</p><p>${this.t('ageDays')} : ${this.esc(child.ageDays ?? this.t('unknown'))} · ${this.t('weight')} : ${this.number(child.weight,0)} · ${this.t('height')} : ${this.number(child.height,1)}${result.schemaVersion===4&&Number.isFinite(result.bmi)?` · ${this.t('bmi')} : ${this.number(result.bmi,2)} kg/m²`:''}</p><p>${this.t('gender')} : ${this.t(child.gender === 'M' ? 'male' : child.gender === 'F' ? 'female' : 'unknown')} · ${this.t('position')} : ${this.t(child.position === 'L' ? 'lying' : child.position === 'H' ? 'standing' : 'unknown')} · ${this.t('oedema')} : ${this.t(child.oedema === 'y' ? 'yes' : child.oedema === 'n' ? 'no' : 'unknown')}</p>${result.correctedHeight ? `<p>${this.t('adjustedHeight')} : ${this.number(result.correctedHeight,1)} ${this.t('unitCm')}</p>` : ''}<p>${this.t('calculatedAt')} : ${this.date(result.calculatedAt)}</p><p>${this.t('referenceVersion')} : ${this.esc(result.referenceVersion || 'unknown')} · ${this.t('engineVersion')} : ${this.esc(result.engineVersion || this.t('unknown'))}</p>${this.profileDetailsHTML(child,result)}</div>`;
         if(preview)return `<div class="record-preview">${status}${notices}${this.nutritionHTML(child,result,true)}${warnings}<h3 class="growth-heading">${this.t(result.referenceFamily==='CDC2000'?'growthResultsCdc':'growthResults')}</h3><div class="indicator-grid">${indicators}</div>${this.additionalResultsHTML(result,true)}<details class="result-record" open><summary>${this.t('calculationDetails')}</summary>${measures}</details></div>`;
         const value=v=>this.esc(v??this.t('unknown'));
-        const pairs=[['measurementDate',this.calendarDate(child.measurementDate)],...(result.intergrowthContext?[['postmenstrualDays',result.intergrowthContext.age.postmenstrualDays]]:[['ageDays',child.ageDays]]),['gender',this.t(child.gender==='M'?'male':child.gender==='F'?'female':'unknown')],['weight',this.number(child.weight,0)],['height',this.number(child.height,1)],['muac',result.nutrition?.muacMm==null?this.t('unknown'):this.number(result.nutrition.muacMm,1)+' mm'],...(Number.isFinite(result.bmi)?[['bmi',this.number(result.bmi,2)+' kg/m²']]:[]),['oedemaShort',this.t(child.oedema==='y'?'yes':child.oedema==='n'?'no':'unknown')],['position',this.t(child.position==='L'?'lying':child.position==='H'?'standing':'unknown')]];
+        const fentonResult=result.referenceFamily==='FENTON2025';
+        const pairs=fentonResult?[['measurementDate',this.calendarDate(child.measurementDate)],[result.fentonMode==='birthsize'?'fentonBirthAgeDays':'postmenstrualDays',result.gaDays??child.postmenstrualDays],['gender',this.t(child.gender==='M'?'male':child.gender==='F'?'female':'unknown')],...['weight','height','headCircumference'].filter(k=>Number.isFinite(child[k])).map(k=>[k,this.number(child[k],k==='weight'?0:1)])]:[['measurementDate',this.calendarDate(child.measurementDate)],...(result.intergrowthContext?[['postmenstrualDays',result.intergrowthContext.age.postmenstrualDays]]:[['ageDays',child.ageDays]]),['gender',this.t(child.gender==='M'?'male':child.gender==='F'?'female':'unknown')],['weight',this.number(child.weight,0)],['height',this.number(child.height,1)],...(result.referenceFamily==='INTERGROWTH2015'&&result.nutrition?.muacMm==null?[]:[['muac',result.nutrition?.muacMm==null?this.t('unknown'):this.number(result.nutrition.muacMm,1)+' mm']]),...(Number.isFinite(result.bmi)?[['bmi',this.number(result.bmi,2)+' kg/m²']]:[]),['oedemaShort',this.t(child.oedema==='y'?'yes':child.oedema==='n'?'no':'unknown')],['position',this.t(child.position==='L'?'lying':child.position==='H'?'standing':'unknown')]];
         const detailMeasures=[['caseId',child.caseId||this.t('unknown')],...pairs,...(result.correctedHeight?[['adjustedHeight',this.number(result.correctedHeight,1)+' '+this.t('unitCm')]]:[])];
-        const detailReferences=[['calculatedAt',this.date(result.calculatedAt)],['referenceVersion',result.referenceVersion],...(result.additionalGrowth?[['additionalReferenceVersion',result.additionalGrowth.referenceVersion]]:[]),['engineVersion',result.engineVersion]];
+        const detailReferences=[['calculatedAt',this.date(result.calculatedAt)],['referenceVersion',result.referenceVersion],...(result.additionalGrowth&&result.referenceFamily!=='INTERGROWTH2015'?[['additionalReferenceVersion',result.additionalGrowth.referenceVersion]]:[]),['engineVersion',result.engineVersion]];
         const detailRow=(items,kind)=>`<dl class="measurement-snapshot detail-snapshot detail-${kind}">${items.map(([key,v])=>`<div><dt>${this.t(key)}</dt><dd><bdi>${value(v)}</bdi></dd></div>`).join('')}</dl>`;
         const detailGrid=detailRow(detailMeasures,'measures')+detailRow(detailReferences,'references');
         const active=['summary','charts','details'].includes(this.singleView)?this.singleView:'summary';
@@ -1360,11 +1441,12 @@ class WorkspaceApp {
         const splitLabel=(key)=>this.prefs.language==='fr'?({oedemaShort:'Œdèmes bilatéraux\nau godet',headCircumference:'Périmètre\ncrânien (cm)'}[key]||this.t(key)):this.t(key);
         return '<div class="batch-record-list" role="list">'+entries.map(({child,result},i)=>{
             const index=indices[i],edit=(key,display,label=key)=>this.batchEditable(child,index,key,this.t(label),String(display??'—')),date=v=>known(v)?this.calendarDate(v):'—',f=(key,value)=>field(splitLabel(key),value);
-            const age=child.ageMode==='dates'?f('birthDate',edit('birthDate',date(child.birthDate)))+f('ageDays',this.esc(num(child.ageDays))):child.ageMode==='pma'?f('postmenstrualDays',edit('postmenstrualDays',num(child.postmenstrualDays))):child.ageMode==='months'?f('ageYears',edit('ageYears',num(child.ageYears)))+f('ageMonths',edit('ageMonths',num(child.ageMonths))):child.ageMode==='totalMonths'?f('ageTotalMonths',edit('ageTotalMonths',num(child.ageTotalMonths??child.totalAgeMonths,2))):f('ageDays',edit('ageDays',num(child.ageDays)));
-            const birth=child.ageMode==='dates'?'':f('birthDate',this.esc(date(child.birthDate)));
+            const fenton=FentonUI?.isFentonProfile(child.growthProfile),inactive=WorkspaceApp.inactiveEntryFields(child);
+            const age=child.ageMode==='dates'?f('birthDate',edit('birthDate',date(child.birthDate)))+f('ageDays',this.esc(num(child.ageDays))):child.ageMode==='pma'?f(child.growthProfile==='fenton-birthsize'?'fentonBirthAgeDays':'postmenstrualDays',edit('postmenstrualDays',num(child.postmenstrualDays))):child.ageMode==='months'?f('ageYears',edit('ageYears',num(child.ageYears)))+f('ageMonths',edit('ageMonths',num(child.ageMonths))):child.ageMode==='totalMonths'?f('ageTotalMonths',edit('ageTotalMonths',num(child.ageTotalMonths??child.totalAgeMonths,2))):f('ageDays',edit('ageDays',num(child.ageDays)));
+            const birth=child.ageMode==='dates'||fenton||!known(child.birthDate)?'':f('birthDate',this.esc(date(child.birthDate)));
             const gest=child.growthProfile==='intergrowth'&&child.ageMode!=='pma'?f('gestationalAgeWeeks',edit('gestationalAgeWeeks',num(child.gestationalAgeWeeks)))+f('gestationalAgeDays',edit('gestationalAgeDays',num(child.gestationalAgeDays))):'';
-            const extras=SupplementaryUI.fields.filter(k=>known(child[k])).map(k=>f(k,edit(k,num(child[k],1)))).join('');
-            const scores=result?WorkspaceApp.resultIndicators(result):ClinicalEngine.indicators;
+            const extras=SupplementaryUI.fields.filter(k=>known(child[k])&&(!fenton||k==='headCircumference')&&!inactive.has(k)).map(k=>f(k,edit(k,num(child[k],1)))).join('');
+            const scores=result?WorkspaceApp.resultIndicators(result):fenton?['weightForAge','heightForAge']:ClinicalEngine.indicators;
             const score=(key,v,additional=false)=>{
                 if(result?.referenceFamily==='FENTON2025'){
                     const zDisplay=v?.zText??v?.marker??'—';
@@ -1383,7 +1465,7 @@ class WorkspaceApp {
             const noteHTML=notes.length?'<div class="batch-record-notes">'+[...new Set(notes)].map(k=>'<p>'+t(k)+'</p>').join('')+'</div>':'';
 
             const heightLabel=this.prefs.language==='fr'?'Longueur /\ntaille ('+this.batchUnit('height',child)+')':this.t('pdfHeightShort')+' ('+this.batchUnit('height',child)+')';
-            return '<article class="batch-record" role="listitem"><div class="batch-record-delete">'+this.toolButton('batchDeleteRow','trash','batch-delete-row',{attrs:'data-index="'+index+'" id="batch-delete-'+index+'"'})+'</div><div class="batch-record-identity"><div class="batch-record-select"><input type="checkbox" data-batch-select="'+index+'" aria-label="'+t('batchSelectRow')+' '+this.esc(num(index+1))+'"'+(this.batchSelectionSet().has(index)?' checked':'')+'><span class="batch-record-index">'+this.esc(num(index+1))+'</span></div><div class="batch-record-person">'+edit('name',child.name||this.t('unknown'))+'<div class="batch-record-id-date">'+edit('caseId',child.caseId||this.t('unknown'))+'<span aria-hidden="true">·</span>'+edit('measurementDate',date(child.measurementDate))+'</div></div><div class="batch-record-tools"><button type="button" class="btn row-correction" id="batch-correct-'+index+'" data-action="batch-correct" data-index="'+index+'" title="'+t('batchOtherFields')+'" aria-label="'+t('batchOtherFields')+'">'+t('batchOtherFields')+'</button></div>'+noteHTML+'</div><div class="batch-record-body"><div class="batch-record-measures">'+age+birth+gest+f('gender',edit('gender',this.t(child.gender==='M'?'male':child.gender==='F'?'female':'unknown')))+field(this.t('pdfWeightShort')+' ('+this.batchUnit('weight',child)+')',this.batchMeasureHTML(child,index,'weight'))+field(heightLabel,this.batchMeasureHTML(child,index,'height'))+f('muac',edit('muac',num(child.muac,1)))+f('position',edit('position',this.t(child.position==='L'?'lying':child.position==='H'?'standing':'unknown')))+f('oedemaShort',edit('oedema',this.t(child.oedema==='y'?'yes':child.oedema==='n'?'no':'unknown')))+(Number.isFinite(result?.bmi)?f('bmi',this.esc(num(result.bmi,2))+' kg/m²'):'')+extras+scores.map(k=>score(k,result?.[k])).join('')+extraScores+(result?field(this.t('uiScreening'),screening):'')+'</div></div></article>';
+            return '<article class="batch-record" role="listitem"><div class="batch-record-delete">'+this.toolButton('batchDeleteRow','trash','batch-delete-row',{attrs:'data-index="'+index+'" id="batch-delete-'+index+'"'})+'</div><div class="batch-record-identity"><div class="batch-record-select"><input type="checkbox" data-batch-select="'+index+'" aria-label="'+t('batchSelectRow')+' '+this.esc(num(index+1))+'"'+(this.batchSelectionSet().has(index)?' checked':'')+'><span class="batch-record-index">'+this.esc(num(index+1))+'</span></div><div class="batch-record-person">'+edit('name',child.name||this.t('unknown'))+'<div class="batch-record-id-date">'+edit('caseId',child.caseId||this.t('unknown'))+'<span aria-hidden="true">·</span>'+edit('measurementDate',date(child.measurementDate))+'</div></div><div class="batch-record-tools"><button type="button" class="btn row-correction" id="batch-correct-'+index+'" data-action="batch-correct" data-index="'+index+'" title="'+t('batchOtherFields')+'" aria-label="'+t('batchOtherFields')+'">'+t('batchOtherFields')+'</button></div>'+noteHTML+'</div><div class="batch-record-body"><div class="batch-record-measures">'+age+birth+gest+f('gender',edit('gender',this.t(child.gender==='M'?'male':child.gender==='F'?'female':'unknown')))+field(this.t('pdfWeightShort')+' ('+this.batchUnit('weight',child)+')',this.batchMeasureHTML(child,index,'weight'))+field(heightLabel,this.batchMeasureHTML(child,index,'height'))+(!fenton&&!inactive.has('muac')&&(child.growthProfile!=='intergrowth'||known(child.muac))?f('muac',edit('muac',num(child.muac,1))):'')+(!fenton?f('position',edit('position',this.t(child.position==='L'?'lying':child.position==='H'?'standing':'unknown')))+f('oedemaShort',edit('oedema',this.t(child.oedema==='y'?'yes':child.oedema==='n'?'no':'unknown'))):'')+(Number.isFinite(result?.bmi)?f('bmi',this.esc(num(result.bmi,2))+' kg/m²'):'')+extras+scores.map(k=>score(k,result?.[k])).join('')+extraScores+(result&&!fenton?field(this.t('uiScreening'),screening):'')+'</div></div></article>';
         }).join('')+'</div>';
     }
     batchBrowserHTML(){
@@ -1570,18 +1652,20 @@ class WorkspaceApp {
     }
     batchOtherFieldsHTML(context){
         const d=context.draft,original=context.entry.child,ig=d.growthProfile==='intergrowth',fenton=Boolean(FentonUI?.isFentonProfile(d.growthProfile)),t=k=>this.esc(this.t(k));
-        const group=(key,content,kind)=>'<section class="other-fields-group other-fields-'+kind+'"><h3>'+t(key)+'</h3><div class="other-fields-grid">'+content+'</div></section>';
+        const inactive=fenton?new Set():WorkspaceApp.inactiveEntryFields(d);
+        const scopeHidden=key=>['headCircumference','tricepsSkinfold','subscapularSkinfold',...(NutritionUI?.inputFields||[])].includes(key)&&key!=='careProtocol'&&inactive.has(key)&&WorkspaceApp.entryEmpty(d,key)?' hidden':'';
+        const group=(key,content,kind,hidden=false)=>'<section class="other-fields-group other-fields-'+kind+'"'+(hidden?' hidden':'')+'><h3>'+t(key)+'</h3><div class="other-fields-grid">'+content+'</div></section>';
         const field=(key,type='text',attrs='')=>{
             const input='<input id="correction-'+key+'" name="'+key+'" '+(type==='date'?this.calendarInputAttrs(d[key]):'type="'+type+'" value="'+this.esc(d[key])+'" '+attrs)+'>';
-            return '<div class="field"><label for="correction-'+key+'">'+t(key)+'</label>'+(type==='date'?this.calendarControl(input,this.t(key),false,ClinicalEngine.today()):input)+'</div>';
+            return '<div class="field" data-field="'+key+'"'+scopeHidden(key)+'><label for="correction-'+key+'">'+t(key)+'</label>'+(type==='date'?this.calendarControl(input,this.t(key),false,ClinicalEngine.today()):input)+'</div>';
         };
-        const select=(key,options,current=d[key],label=key)=>'<div class="field"><label for="correction-'+key+'">'+t(label)+'</label><select id="correction-'+key+'" name="'+key+'">'+options.map(([value,text])=>'<option value="'+this.esc(value)+'"'+(String(current??'')===value?' selected':'')+'>'+this.esc(this.t(text))+'</option>').join('')+'</select></div>';
+        const select=(key,options,current=d[key],label=key)=>'<div class="field" data-field="'+key+'"'+scopeHidden(key)+'><label for="correction-'+key+'">'+t(label)+'</label><select id="correction-'+key+'" name="'+key+'">'+options.map(([value,text,disabled])=>'<option value="'+this.esc(value)+'"'+(String(current??'')===value?' selected':'')+(disabled?' disabled':'')+'>'+this.esc(this.t(text))+'</option>').join('')+'</select></div>';
         const tri=[['','unknown'],['n','no'],['y','yes']],profile=select('growthProfile',fenton?[[d.growthProfile,'profileFentonOnline']]:['who','us','intergrowth'].map(p=>[p,WorkspaceApp.profileLabelKey(p)]),d.growthProfile,'growthProfileVisit');
         if(fenton){
             const ageField=(key,type,attrs)=>field(key,type,attrs).replace(t(key),t(key==='gestationalAgeWeeks'?'fentonWeeksLabel':key==='gestationalAgeDays'?'fentonDaysLabel':d.growthProfile==='fenton-birthsize'?'fentonBirthAgeDays':'postmenstrualDays'));
             return '<form id="correction-form" data-entry-profile="'+this.esc(d.growthProfile)+'" class="clinical-entry-form batch-other-fields" novalidate>'+group('settingsClinical',profile+this.fentonModeHTML('correction',d.growthProfile),'references')+group('ageMode',this.fentonAgeEntryHTML('correction',d,ageField,false),'age')+group('batchDisplayUnit',select('displayWeightUnit',[['g','g'],['kg','kg']],context.units?.weight||this.batchUnit('weight',original),'weightUnit')+select('displayHeightUnit',[['cm','cm'],['m','m']],context.units?.height||this.batchUnit('height',original),'heightUnit'),'units')+group('additionalMeasures',field('headCircumference','text','inputmode="decimal"'),'supplements')+'<div id="correction-error" class="notice error" role="alert" tabindex="-1" hidden></div></form>';
         }
-        const protocol=select('careProtocol',[['','careWHO'],['niger2025','careNiger2025'],['niger2023','careNiger2023']],d.careProtocol==='who2023'?'':d.careProtocol);
+        const protocol=(d.growthProfile==='who'||WorkspaceApp.careConflict(d.growthProfile,d.careProtocol)?select('careProtocol',WorkspaceApp.careChoices(d.growthProfile,d.careProtocol),d.careProtocol==='who2023'?'':d.careProtocol):'<input type="hidden" name="careProtocol" value="">')+(WorkspaceApp.careConflict(d.growthProfile,d.careProtocol)?'<p class="notice warn" role="status">'+t('pcimaProfileRequired')+'</p>':'');
         const modes=(ig?['days','dates','pma']:['days','totalMonths','months','dates']).map(k=>[k,k]);
         const ageMode=select('ageMode',modes,d.ageMode).replace('<label for="correction-ageMode">','<label class="sr-only" for="correction-ageMode">');
         const ageOldKeys=WorkspaceApp.correctionAgeFields(original.ageMode);
@@ -1594,7 +1678,7 @@ class WorkspaceApp {
             const value=WorkspaceApp.batchDisplayMeasure(original[key],key,u);
             return [u,(value===null?'—':value.toLocaleString(this.prefs.language,{maximumFractionDigits:6}))+' '+u];
         }),context.units?.[key]||this.batchUnit(key,original),label);
-        const clinical=select('oedemaGrade',[['','unknown'],['1','grade1'],['2','grade2'],['3','grade3']])+NutritionUI.dangerFields.map(k=>select(k,tri)).join('')+select('acuteProblem',tri)+select('appetite',[['','unknown'],['good',d.careProtocol==='niger2025'?'pcima2025AppetitePassed':d.careProtocol==='niger2023'?'pcimaAppetitePassed':'appetiteGood'],['poor','appetitePoor']])+select('furtherAssessment',[['','unknown'],['n','assessmentNone'],['y','assessmentNeeded'],['cleared','assessmentCleared']])+NutritionUI.observationsFor(d).map(k=>select(k,tri)).join('');
+        const clinical=(WorkspaceApp.showIntergrowthContextField(d,'oedemaGrade')?select('oedemaGrade',[['','unknown'],['1','grade1'],['2','grade2'],['3','grade3']]):'')+NutritionUI.dangerFields.map(k=>select(k,tri)).join('')+(WorkspaceApp.showIntergrowthContextField(d,'acuteProblem')?select('acuteProblem',tri):'')+(WorkspaceApp.showIntergrowthContextField(d,'appetite')?select('appetite',[['','unknown'],['good',d.careProtocol==='niger2025'?'pcima2025AppetitePassed':d.careProtocol==='niger2023'?'pcimaAppetitePassed':'appetiteGood'],['poor','appetitePoor']]):'')+(WorkspaceApp.showIntergrowthContextField(d,'furtherAssessment')?select('furtherAssessment',[['','unknown'],['n','assessmentNone'],['y','assessmentNeeded'],['cleared','assessmentCleared']]):'')+NutritionUI.observationsFor(d).map(k=>select(k,tri)).join('');
         const supplements=field('headCircumference','text','inputmode="decimal"')+(!ig||SupplementaryUI.present(d.tricepsSkinfold)||SupplementaryUI.present(d.subscapularSkinfold)?field('tricepsSkinfold','text','inputmode="decimal"')+field('subscapularSkinfold','text','inputmode="decimal"'):'');
         const position=ig&&d.position==='H'?select('position',[['','unknown'],['L','lying'],['H','standing']]):'';
         return '<form id="correction-form" class="clinical-entry-form batch-other-fields" novalidate>'+group('settingsClinical',profile+protocol,'references')+group('ageMode',ageMode+oldAgeHTML+ageInputs+gestation,'age')+group('batchDisplayUnit',unit('weight',['g','kg'],'weightUnit')+unit('height',['cm','m'],'heightUnit'),'units')+group('additionalMeasures',supplements+position,'supplements')+(ig&&(SupplementaryUI.present(d.tricepsSkinfold)||SupplementaryUI.present(d.subscapularSkinfold))?'<p class="notice warn">'+t('intergrowthUnsupportedMeasures')+'</p>':'')+group('clinicalSection',clinical,'clinical')+'<div id="correction-error" class="notice error" role="alert" tabindex="-1" hidden></div></form>';
@@ -1614,7 +1698,9 @@ class WorkspaceApp {
         dialog.innerHTML=this.batchCorrectionDialogHTML(context);
         if(!dialog.open)dialog.showModal();
         const form=document.getElementById('correction-form');
+        WorkspaceApp.syncEntryScope(form,context.draft);
         form.addEventListener('submit',event=>{event.preventDefault();this.saveBatchCorrection();});
+        form.addEventListener('input',()=>{this.readBatchCorrection();WorkspaceApp.syncEntryScope(form,context.draft);});
         form.addEventListener('change',event=>{
             if(event.target.name==='fentonAgeFormat'){WorkspaceApp.syncFentonAgeFields(form);this.readBatchCorrection();return;}
             if(event.target.id==='correction-fentonMode'){
@@ -1623,7 +1709,7 @@ class WorkspaceApp {
                 context.draft=WorkspaceApp.draftForProfile({...context.draft,growthProfile:previousProfile},event.target.value);
                 this.renderBatchCorrection('correction-fentonMode');return;
             }
-            if(!['ageMode','growthProfile','careProtocol'].includes(event.target.name))return;
+            if(!['ageMode','growthProfile','careProtocol'].includes(event.target.name)){this.readBatchCorrection();WorkspaceApp.syncEntryScope(form,context.draft);return;}
             this.readBatchCorrection();
             if(event.target.name==='growthProfile'){
                 const next=WorkspaceApp.draftForProfile({...context.draft,growthProfile:previousProfile},event.target.value);
@@ -1657,7 +1743,7 @@ class WorkspaceApp {
             if(changed){this.batchPane='results';this.batchSearch='';this.batchFilter='all';this.batchPage=Math.floor(context.index/8);this.saveState='saved';this.checkpoint(false);}
             dialog.close();this.render('batch-correct-'+context.index);
             this.toast(changed?'batchOtherFieldsSaved':'batchDisplaySaved');
-        }catch(error){if(form)form.inert=false;if(current())this.formError('correction',error.message);else this.toast(error.message,true);}
+        }catch(error){if(form)form.inert=false;if(current())this.formError('correction',error);else this.toast(error.message,true);}
         finally{context.busy=false;dialog.removeAttribute('aria-busy');buttons.forEach(b=>{b.disabled=false;});if(form)form.inert=false;const progress=document.getElementById('correction-progress');if(progress)progress.textContent='';}
     }
     preparePrint() {
@@ -1666,7 +1752,7 @@ class WorkspaceApp {
     }
     tableHTML(entries, {compact=false,editable=false,offset=0,indices=null} = {}) {
         const indicators = ClinicalEngine.indicators.filter(key=>entries.some(e=>WorkspaceApp.resultIndicators(e.result).includes(key)));
-        const visual=compact&&editable;const columns = ['name','weight','height',...(visual?['muac','uiScreening']:[]),...indicators];
+        const visual=compact&&editable,clinicalColumns=visual&&entries.some(e=>!FentonUI?.isFentonProfile(e.child.growthProfile));const columns = ['name','weight','height',...(clinicalColumns?['muac','uiScreening']:[]),...indicators];
         const number = (value,digits=2) => `<bdi class="score-number" dir="ltr">${this.number(value,digits)}</bdi>`;
         const note = key => `<div class="${compact&&key==='withinReference'?'sr-only':'item-sub'}">${this.esc(this.t(key))}</div>`;
         const cell = (key,value) => `<td role="cell"${indicators.includes(key)?' class="score"':''}><span class="cell-label" aria-hidden="true">${this.esc(visual&&['weight','height'].includes(key)?this.t(key==='weight'?'pdfWeightShort':'pdfHeightShort')+' ('+this.batchUnit(key)+')':this.t(key))}</span><div class="cell-value">${value}</div></td>`;
@@ -1675,7 +1761,7 @@ class WorkspaceApp {
             const identity=`<bdi dir="auto" class="item-title">${this.esc(child.name||child.caseId||this.t('unknown'))}</bdi><div class="item-sub"><bdi dir="auto">${this.esc(child.name?child.caseId||'':'')}</bdi></div>${child.measurementDate?`<div class="${compact?'sr-only':'item-sub'}">${this.esc(this.t('measurementDate'))} : <bdi>${this.esc(this.calendarDate(child.measurementDate))}</bdi></div>`:''}${result?.nutrition?`<div class="item-sub">${this.t('muac')} : ${result.nutrition.muacMm==null?this.t('unknown'):this.esc(this.number(result.nutrition.muacMm,1))+' mm'}</div>${compact?`<details class="row-assessment ${result.nutrition.category==='nutritionSevere'||['orientationUrgent','orientationInpatient'].includes(result.nutrition.orientation)?'clinical-urgent':''}"><summary>${this.esc(this.t(result.nutrition.category+'Short'))} · ${this.esc(this.t(result.nutrition.orientation+'Short'))}</summary><p>${this.esc(this.t(result.nutrition.category))}</p><p>${this.esc(this.t(result.nutrition.orientation))}</p><p>${(result.nutrition.criteria||[]).map(k=>this.esc(this.t(k))).join(' · ')}</p>${result.referenceFamily==='INTERGROWTH2015'?(result.warnings||[]).map(note).join(''):''}</details>`:`<div class="item-sub">${this.esc(this.t(result.nutrition.category))} · ${this.esc(this.t(result.nutrition.orientation))}</div>`}`:''}${this.additionalResultsHTML(result)}${!result?note('notCalculated'):''}${result?.imported&&!compact?note('importedResult'):''}${(result?.warnings||[]).filter(key=>!compact||result?.referenceFamily!=='INTERGROWTH2015'&&key!=='estimatedAge').map(note).join('')}`;
             const displayIdentity=visual?`<bdi dir="auto" class="item-title">${this.esc(child.name||child.caseId||this.t('unknown'))}</bdi><div class="item-sub"><bdi>${this.esc(child.name?child.caseId||'':'')}</bdi> · ${this.esc(this.calendarDate(child.measurementDate))}</div>${result?.imported?note('importedResult'):''}${(result?.warnings||[]).filter(k=>k!=='estimatedAge').map(note).join('')}`:identity;
             const n=result?.nutrition,screening=n?`<div class="batch-screening ${n.category==='nutritionSevere'||['orientationUrgent','orientationInpatient'].includes(n.orientation)?'clinical-urgent':''}"><strong>${this.esc(this.t(n.category+'Short'))}</strong><div>${this.esc(this.t(n.orientation+'Short'))}</div>${(n.criteria||[]).map(k=>`<div class="item-sub">${this.esc(this.t(k))}</div>`).join('')}</div>`:note(result?(result.referenceFamily==='INTERGROWTH2015'?'pdfScreeningNA':'unknown'):'notCalculated');
-            return `<tr role="row"${visual&&!result?' class="pending-batch-row"':''}>${cell('name',displayIdentity+(visual?`<button class="btn row-preview" data-action="quality-view" data-index="${index}">${this.icon('info')}${this.t('preview')}</button>`:'')+(editable?`<button type="button" id="batch-correct-${index}" class="btn row-correction" data-action="batch-correct" data-index="${index}" aria-label="${this.esc(this.t('batchCorrectionEdit')+' · '+this.t('qualityRecord')+' '+this.number(index+1,0)+' · '+(child.name||child.caseId||this.t('unknown')))}">${this.icon('edit')}<span>${this.t('batchCorrectionEdit')}</span></button>`:''))}${cell('weight',visual?this.batchMeasureHTML(child,index,'weight'):number(child.weight,0))}${cell('height',visual?this.batchMeasureHTML(child,index,'height'):number(child.height,1))}${visual?cell('muac',this.batchEditable(child,index,'muac',this.t('muac'),this.number(child.muac,1)))+cell('uiScreening',screening):''}${indicators.map(key=>{
+            return `<tr role="row"${visual&&!result?' class="pending-batch-row"':''}>${cell('name',displayIdentity+(visual?`<button class="btn row-preview" data-action="quality-view" data-index="${index}">${this.icon('info')}${this.t('preview')}</button>`:'')+(editable?`<button type="button" id="batch-correct-${index}" class="btn row-correction" data-action="batch-correct" data-index="${index}" aria-label="${this.esc(this.t('batchCorrectionEdit')+' · '+this.t('qualityRecord')+' '+this.number(index+1,0)+' · '+(child.name||child.caseId||this.t('unknown')))}">${this.icon('edit')}<span>${this.t('batchCorrectionEdit')}</span></button>`:''))}${cell('weight',visual?this.batchMeasureHTML(child,index,'weight'):number(child.weight,0))}${cell('height',visual?this.batchMeasureHTML(child,index,'height'):number(child.height,1))}${clinicalColumns?(FentonUI?.isFentonProfile(child.growthProfile)?cell('muac','—')+cell('uiScreening','—'):cell('muac',this.batchEditable(child,index,'muac',this.t('muac'),this.number(child.muac,1)))+cell('uiScreening',screening)):''}${indicators.map(key=>{
                 if(visual&&!result)return cell(key,`<span class="pending-score" title="${this.esc(this.t('notCalculated'))}"><span aria-hidden="true">—</span><span class="sr-only">${this.esc(this.t('notCalculated'))}</span></span>`);
                 const value=key==='bmiForAge'&&result?.schemaVersion!==4?null:result?.[key],hasValue=typeof value?.zscore==='number'&&Number.isFinite(value.zscore);
                 const category=value?.classification;
@@ -1857,7 +1943,7 @@ class WorkspaceApp {
                     if (this.state.batch.length >= CSVManager.batchSize) throw new Error('batchLimit');
                     this.state.batch.push({ child, result: null }); this.batchPage=Math.floor((this.state.batch.length-1)/8);this.batchPane='entry';this.batchSearch='';this.batchFilter='all';this.state.batchDraft = this.emptyDraft(); await this.saveImmediate('automatic'); this.render('batch-caseId');
                 }
-            } catch (error) { this.formError(event.target.id.startsWith('batch') ? 'batch' : 'single',error.message); }
+            } catch (error) { this.formError(event.target.id.startsWith('batch') ? 'batch' : 'single',error); }
         });
         document.getElementById('app-root').addEventListener('keydown',event=>{
             if(!event.target.matches?.('[data-inline-input]')||event.isComposing)return;
@@ -1935,6 +2021,8 @@ class WorkspaceApp {
                 this.renderEntryProfile(prefix,prefix+'-growthProfile-picker');this.scheduleSave();
             } else if (event.target.name === 'careProtocol') {
                 this.readForms();const prefix=event.target.closest('form').id==='single-form'?'single':'batch';
+                const draft=prefix==='single'?this.state.draft:this.state.batchDraft;
+                if(WorkspaceApp.careConflict(draft.growthProfile,draft.careProtocol)){this.toast('pcimaProfileRequired',true);}
                 this.renderEntryProfile(prefix,prefix+'-careProtocol-picker');this.scheduleSave();
             } else if (event.target.id === 'backup-file') {
                 const file = event.target.files[0]; if (file) await this.previewImport(file); event.target.value = '';
@@ -1989,6 +2077,7 @@ class WorkspaceApp {
             const key = prefix === 'single' ? 'draft' : 'batchDraft';
             this.state[key] = {...this.state[key],...WorkspaceApp.readFormFields(form)};
             if(this.state[key].growthProfile==='intergrowth'&&this.state[key].ageMode!=='pma')this.state[key].postmenstrualDays='';
+            WorkspaceApp.syncEntryScope(form,this.state[key]);
         }
         const paste = document.getElementById('paste-data'); if (paste && !this.csvBusy && !this.csvReading) this.state.paste = paste.value;
         this.state.mode = this.page === 'batch' ? 'batch' : this.page === 'single' ? 'single' : this.state.mode;
@@ -2042,7 +2131,10 @@ class WorkspaceApp {
     }
     async saveImmediate(reason='automatic',force=false) { clearTimeout(this.saveTimer); this.checkpoint(false); return this.queueSave(reason,force); }
     updateSaveStatus() { document.querySelectorAll('[data-save-state]').forEach(el=>{ el.textContent=this.t(this.saveState==='saved'?'savedShort':this.saveState);el.title=this.t(this.saveState);el.setAttribute('aria-label',this.t(this.saveState)); el.classList.toggle('error',this.saveState==='unsaved'); }); }
-    formError(prefix,key) { const el=document.getElementById(prefix+'-error'); if(el){ el.textContent=this.t(key)===key?this.t('error'):this.t(key); el.hidden=false; el.focus({preventScroll:true}); el.scrollIntoView({block:'nearest'}); } else this.toast(key,true); }
+    formError(prefix,error) {
+        const el=document.getElementById(prefix+'-error');if(el){el.hidden=true;el.textContent='';}
+        this.toast(error,true);
+    }
     syncImportNotice() {
         const result=this.page==='single'?this.state.single?.result:null;
         if(!result?.imported){clearTimeout(this.importNoticeTimer);this.importNoticeResult=null;this.importNoticeOpen=false;}
@@ -2065,7 +2157,11 @@ class WorkspaceApp {
         this.updateImportNotice();
     }
     updateToast(){globalThis.ZScoreNotices?.refresh();}
-    toast(key,error=false) { const message=this.t(key);globalThis.ZScoreNotices?.push(message===key?this.t('error'):message,{kind:error?'error':'info',scope:'app'}); }
+    toast(errorOrKey,error=false) {
+        // FentonWire errors carry a stable code plus a diagnostic suffix; never expose raw diagnostics.
+        const key=WorkspaceApp.errorKey(errorOrKey),message=this.t(key);
+        globalThis.ZScoreNotices?.push(message===key?this.t('error'):message,{kind:error?'error':'info',scope:'app'});
+    }
     ensureCollaborationPanel(){
         if(!globalThis.CollaborationAccountPanel||!globalThis.supabase?.createClient||!globalThis.CollaborationClient)return;
         const dialog=document.getElementById('collaboration-dialog');if(!dialog)return;
@@ -2073,6 +2169,8 @@ class WorkspaceApp {
                 empty:()=>({...this.emptyDraft('who'),careProtocol:''}),
                 form:d=>WorkspaceApp.collaborationFragment(this.formHTML('collab-entry',d)),
                 read:f=>WorkspaceApp.readFormFields(f),
+                syncEntryScope:(f,d)=>WorkspaceApp.syncEntryScope(f,d),
+                errorKey:e=>WorkspaceApp.errorKey(e),
                 syncFentonAgeFields:f=>WorkspaceApp.syncFentonAgeFields(f),
                 openCalendar:b=>this.openCalendar(b),
                 calendarValue:(value,format)=>WorkspaceApp.validCalendarInput(value)?WorkspaceApp.displayCalendarInput(value,format):null,
@@ -2096,7 +2194,7 @@ class WorkspaceApp {
                 },
                 fentonResultEntry:(obs,stored)=>{
                     if(!FentonUI||!stored?.result_payload)throw Error('invalid_response');
-                    const child=FentonUI.normalizeChild({...obs,weightUnit:'g',heightUnit:'cm',id:stored.contribution_id||'collab',visitId:stored.contribution_id||'collab'});
+                    const child=FentonUI.normalizeChild({...obs,weightUnit:'g',heightUnit:'cm',id:stored.contribution_id||'collab',visitId:stored.contribution_id||'collab'},{legacyRead:true});
                     const rec={...stored.result_payload,referenceFamily:'FENTON2025',referenceVersion:stored.reference_version||'Fenton 2025',fentonMode:stored.fenton_mode,apiVersion:stored.api_version,source:stored.source||'fenton-official-api',status:stored.status,gaDays:stored.ga_days,observationId:stored.contribution_id,visitId:stored.contribution_id,recalculateLocally:false,nutrition:null};
                     return {child,result:FentonUI.toEntryResult(child,rec)};
                 },
@@ -2665,7 +2763,7 @@ class WorkspaceApp {
         try{
             const growthProfile=this.state.batchDraft.growthProfile||'who';
             children=!options&&text.length<100000?CSVManager.parse(text,{extended:!!this.engine?.older,growthProfile}):await CSVManager.parseAsync(text,{...options,extended:!!this.engine?.older,growthProfile,cancelled:()=>!current(),progress:count=>{const target=document.getElementById('csv-progress');if(target)target.textContent=this.t('csvChecking')+' '+this.number(count,0);}});
-        }catch(error){this.csvBusy=false;this.updateCSVControls();if(current()){this.toast(['csvTooLarge','csvRowsLimit','csvMappingInvalid','csvCancelled'].includes(error.message)?error.message:'csvInvalid',true);const target=globalThis.document?.getElementById('csv-dialog-status')||globalThis.document?.getElementById('csv-progress');if(target&&error.csvLine)target.textContent=this.t('csvErrorLine').replace('{line}',error.csvLine)+' · '+this.t(error.message);}return;}
+        }catch(error){this.csvBusy=false;this.updateCSVControls();if(current()){const code=WorkspaceApp.errorKey(error);this.toast(['csvTooLarge','csvRowsLimit','csvMappingInvalid','csvCancelled','fentonGrowthDomain','fentonBirthDomain','fentonAgeOutOfRange','dateInvalid','dateFuture','pcimaProfileRequired'].includes(code)?code:'csvInvalid',true);const target=globalThis.document?.getElementById('csv-dialog-status')||globalThis.document?.getElementById('csv-progress');if(target&&error.csvLine)target.textContent=this.t('csvErrorLine').replace('{line}',error.csvLine)+' · '+(this.t(code)===code?this.t('csvInvalid'):this.t(code));}return;}
         try{
             if(options)document.getElementById('workspace-dialog')?.close();
             const entries=children.map(child=>({child,result:null}));
@@ -2804,8 +2902,11 @@ class WorkspaceApp {
         if(charts)charts.innerHTML=this.chartsHTML(entries.length?entries:[entry]);
         const history=target.querySelector('[data-single-history]');
         if(history){
-            const rows=entries.length?entries:[entry],e=v=>this.esc(v),allPreterm=rows.every(row=>row.result?.intergrowthContext||row.result?.referenceFamily==='FENTON2025');
-            history.innerHTML=`<div class="table-scroll"><table class="visit-history-table"><thead><tr>${['measurementDate',allPreterm?'postmenstrualDays':'ageDays','weight','height','muac','referenceVersion'].map(k=>`<th scope="col">${e(this.t(k))}</th>`).join('')}</tr></thead><tbody>${rows.map(({child:c,result:r})=>`<tr><td>${e(this.calendarDate(c.measurementDate))}</td><td>${e((allPreterm?(r?.gaWeeksRaw||r?.intergrowthContext?.age.postmenstrualDays||c.postmenstrualDays):c.ageDays)??this.t('unknown'))}</td><td>${e(this.number(c.weight,0))}</td><td>${e(this.number(c.height,1))}</td><td>${e(r?.nutrition?.muacMm==null?this.t('unknown'):this.number(r.nutrition.muacMm,1)+' mm')}</td><td>${e(r?.referenceVersion||this.t('unknown'))}</td></tr>`).join('')}</tbody></table></div>`;
+            const rows=entries.length?entries:[entry],e=v=>this.esc(v);
+            const ageKey=row=>row.result?.fentonMode==='birthsize'?'fentonBirthAgeDays':row.result?.intergrowthContext||row.result?.referenceFamily==='FENTON2025'?'postmenstrualDays':'ageDays';
+            const types=new Set(rows.map(ageKey)),singleType=types.size===1,showPb=rows.some(row=>!FentonUI?.isFentonProfile(row.child.growthProfile)&&Number.isFinite(row.result?.nutrition?.muacMm));
+            const rowAge=(c,r)=>{const key=ageKey({child:c,result:r});const value=key==='ageDays'?c.ageDays:r?.gaDays??r?.intergrowthContext?.age.postmenstrualDays??c.postmenstrualDays;return (singleType?'':this.t(key)+' : ')+(value??this.t('unknown'));};
+            history.innerHTML=`<div class="table-scroll"><table class="visit-history-table"><thead><tr>${['measurementDate',singleType?[...types][0]:'ageShort','weight','height',...(showPb?['muac']:[]),'referenceVersion'].map(k=>`<th scope="col">${e(this.t(k))}</th>`).join('')}</tr></thead><tbody>${rows.map(({child:c,result:r})=>`<tr><td>${e(this.calendarDate(c.measurementDate))}</td><td>${e(rowAge(c,r))}</td><td>${e(this.number(c.weight,0))}</td><td>${e(this.number(c.height,1))}</td>${showPb?`<td>${e(r?.nutrition?.muacMm==null?'—':this.number(r.nutrition.muacMm,1)+' mm')}</td>`:''}<td>${e(r?.referenceVersion||this.t('unknown'))}</td></tr>`).join('')}</tbody></table></div>`;
         }
     }
     updateConnection(){
@@ -2858,7 +2959,7 @@ class WorkspaceApp {
         if(!FentonUI?.isEnabled()){this.toast('fentonNotActivated',true);return;}
         if(typeof navigator!=='undefined'&&navigator.onLine===false){this.formError('single','fentonOfflineNotice');return;}
         const workspace=this.state;
-        const child=FentonUI.normalizeChild(workspace.draft);
+        let child;try{child=FentonUI.normalizeChild(workspace.draft);}catch(error){this.formError('single',error);return;}
         this.fentonAbortController?.abort();
         const controller=new AbortController();
         this.fentonAbortController=controller;
@@ -2894,8 +2995,7 @@ class WorkspaceApp {
             this.render('results-title');
         }catch(error){
             if(!isCurrent())return;
-            const code=error?.code||error?.message||'fentonUpstreamFailed';
-            this.formError('single',code);
+            this.formError('single',error);
         }finally{
             if(this.fentonAbortController===controller)this.fentonAbortController=null;
             if(this.fentonSingleSeq===seq)this.setFentonBusy('single',false);

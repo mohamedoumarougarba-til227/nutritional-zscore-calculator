@@ -33,6 +33,7 @@ class PDFManager {
         const rows = entries.map((entry, i) => {
             if (!entry?.child || typeof entry.child !== 'object') throw new Error('pdfInvalid');
             const {child: c, result: r} = entry;
+            const fenton=FentonPDF?.isFentonProfile(c.growthProfile)||r?.referenceFamily==='FENTON2025';
             if(r&&r.schemaVersion!==4)throw new Error('importVersion');
             const field = (label, value) => t(label) + ' : ' + this.clean(value === undefined || value === '' ? t('unknown') : value);
             const identity = [field('name', c.name), field('caseId', c.caseId), field('measurementDate', c.measurementDate)];
@@ -61,8 +62,9 @@ class PDFManager {
             else {
                 if (r.schemaVersion===4) notes.push(t(r.referenceFamily==='FENTON2025'?'fentonAttribution':r.referenceFamily==='INTERGROWTH2015'?'intergrowthDescriptive':r.referenceFamily==='CDC2000'?'cdcCoverage':'bmiReportHelp'));
                 if(r.referenceFamily==='FENTON2025'){
-                    measures.push(field('growthProfile',t(r.fentonMode==='birthsize'?'profileFentonBirthsize':'profileFentonGrowth')),field('postmenstrualDays',r.gaWeeksRaw||number(c.postmenstrualDays,0)));
+                    measures.push(field('growthProfile',t(r.fentonMode==='birthsize'?'profileFentonBirthsize':'profileFentonGrowth')),field(r.fentonMode==='birthsize'?'fentonBirthAgeDays':'postmenstrualDays',number(r.gaDays??c.postmenstrualDays,0)));
                     notes.push(t('fentonNoScreening'));
+                    if((r.fentonMode||'growth')==='growth'&&r.profileContext?.birthGaSource!=='explicit'&&t('fentonDeltaZBaselineNote')!=='fentonDeltaZBaselineNote')notes.push(t('fentonDeltaZBaselineNote'));
                     const hc=r.indicators?.hcfa;
                     if(hc&&hc.status!=='missing'){
                         const hcText=hc.status==='ok'?'Z = '+hc.z+(hc.percentile?' | P '+hc.percentile:'')+(hc.deltaZ?' | ΔZ '+hc.deltaZ:''):(hc.marker||t('notCalculated'));
@@ -128,6 +130,13 @@ class PDFManager {
             if(r?.schemaVersion===4 && typeof r.bmi==='number' && Number.isFinite(r.bmi))briefMeasures.push(field('bmi',number(r.bmi,2)+' kg/m²'));
             if(c.muac!==undefined&&c.muac!==''){const pb=field('muac',number(c.muac,1)+' mm');compactMeasures.push(pb);briefMeasures.push(pb);}
             if(!r)for(const key of SupplementaryPDF.fields)if(SupplementaryPDF.present(c[key]))briefMeasures.push(field(key,number(c[key],1)));
+            if(fenton){
+                const ageLabel=c.growthProfile==='fenton-birthsize'||r?.fentonMode==='birthsize'?'fentonBirthAgeDays':'postmenstrualDays';
+                const applicable=[field(ageLabel,number(r?.gaDays??c.postmenstrualDays,0)),field('gender',t(c.gender==='M'?'male':c.gender==='F'?'female':'unknown')),
+                    ...[['weight',0,'g'],['height',1,'cm'],['headCircumference',1,'cm']].filter(([key])=>Number.isFinite(c[key])).map(([key,precision,unit])=>field(key,number(c[key],precision)+' '+unit))];
+                for(const list of [measures,compactMeasures,briefMeasures])list.splice(0,list.length,...applicable);
+                measures.push(field('growthProfile',t(ageLabel==='fentonBirthAgeDays'?'profileFentonBirthsize':'profileFentonGrowth')));
+            }
             const screening=!r?t('notCalculated'):r.nutrition?t(r.nutrition.category+'Short')===r.nutrition.category+'Short'?t(r.nutrition.category):t(r.nutrition.category+'Short'):['INTERGROWTH2015','FENTON2025'].includes(r.referenceFamily)?t('pdfScreeningNA'):t('unknown');
             return {index:i+1,screening,identity,measures,compactMeasures,briefMeasures,briefIdentity:[this.clean(c.name||t('unknown')),this.clean(c.caseId||t('unknown'))],measurementDate:this.clean(c.measurementDate||t('unknown')),scores,percentiles,notes:[...new Set(notes.filter(Boolean))],provenance,calculatedAt:this.clean(r?.calculatedAt||t('unknown'))};
         });
@@ -278,6 +287,10 @@ class PDFManager {
     }
     static detailedRow(entry,row,model) {
         const {language,t}=model,{child:c,result:r}=entry,l=this.detailedLabels(language);
+        if(FentonPDF?.isFentonProfile(c.growthProfile)||r?.referenceFamily==='FENTON2025'){
+            const values=row.briefMeasures;
+            return {identity:[...row.briefIdentity,this.detailedDate(row.measurementDate,language,model.dateFormat)].join('\n'),measures:values.join('\n'),bmi:'',primaryMeasures:values.slice(0,2),otherMeasures:values.slice(2),notes:row.notes.join('\n')||'—'};
+        }
         const n=(v,d=0)=>Number.isFinite(v)?this.numberFormatter(language,d).format(v):t('unknown');
         const flexible=v=>Number.isFinite(v)?this.numberFormatter(language,3,true).format(v):t('unknown');
         const u=(v,d,unit)=>Number.isFinite(v)?n(v,d)+' '+unit:t('unknown');
@@ -342,18 +355,20 @@ class PDFManager {
         const {t,language,dateFormat}=model;
         const body=model.rows.map((row,index)=>{
             const entry=entries[index],{child,result}=entry,assessment=result?.nutrition;
+            const isFenton=Boolean(FentonPDF?.isFentonProfile(child.growthProfile)||result?.referenceFamily==='FENTON2025');
             const detail=this.detailedRow(entry,row,model);
             const measured=child.measurementDate?this.detailedDate(child.measurementDate,language,dateFormat):t('unknown');
             const pb=detail.otherMeasures.find(line=>line.startsWith(t('pdfMuacShort')+':'));
-            const measures=[...detail.primaryMeasures,pb||t('pdfMuacShort')+': '+t('unknown')];
-            if(child.ageMode==='dates'&&Number.isFinite(child.ageDays))measures.push(t('pdfAgeShort')+': '+child.ageDays+' '+t('pdfDaysUnit'));
-            if(Number.isFinite(result?.correctedHeight)&&Math.abs(result.correctedHeight-child.height)>.01){
+            const measures=isFenton?[...detail.primaryMeasures,...detail.otherMeasures]:[...detail.primaryMeasures,...(pb||!result?.intergrowthContext?[pb||t('pdfMuacShort')+': '+t('unknown')]:[])];
+            if(!isFenton&&child.ageMode==='dates'&&Number.isFinite(child.ageDays))measures.push(t('pdfAgeShort')+': '+child.ageDays+' '+t('pdfDaysUnit'));
+            if(!isFenton&&Number.isFinite(result?.correctedHeight)&&Math.abs(result.correctedHeight-child.height)>.01){
                 measures.push(detail.otherMeasures.find(line=>line.startsWith(t('adjustedHeight')+':')));
             }
             const scores=model.indicators.map((key,i)=>{
                 const score=result?.[key];
                 if(!result)return t('notCalculated');
                 if(result.referenceFamily==='FENTON2025'){
+                    if(!result.applicableIndicators?.includes(key))return t('pdfScoreNotApplicable');
                     if(score?.zText)return ['Z '+score.zText+(row.percentiles[i]?' | '+row.percentiles[i]:'')+(score.deltaZ?' | ΔZ '+score.deltaZ:''),t('fentonDescriptive')].join('\n');
                     return score?.marker||t(score?.error||'pdfScoreUnavailable');
                 }
@@ -572,7 +587,7 @@ class PDFManager {
             child.ageMode==='totalMonths'&&Number.isFinite(totalMonths)?this.numberFormatter(language,3,true).format(totalMonths)+' '+labels.month+' ('+ageDays+')':ageDays;
         const identity=()=>{
             fields([[t('pdfNameShort'),child.name?.trim()],[t('pdfCaseShort'),child.caseId?.trim()]],[1,1]);
-            fields([[t(estimated?'referenceEstimated':'pdfAgeShort'),ageText],[t('gender'),t(child.gender==='M'?'male':child.gender==='F'?'female':'unknown')],[t('measurementDate'),date(child.measurementDate)]],[1.35,.8,1]);
+            fields([[t(result?.fentonMode==='birthsize'||child.growthProfile==='fenton-birthsize'?'fentonBirthAgeDays':FentonPDF?.isFentonProfile(child.growthProfile)||result?.intergrowthContext?'postmenstrualDays':estimated?'referenceEstimated':'pdfAgeShort'),result?.intergrowthContext?unit(result.intergrowthContext.age.postmenstrualDays,0,t('pdfDaysUnit')):ageText],[t('gender'),t(child.gender==='M'?'male':child.gender==='F'?'female':'unknown')],[t('measurementDate'),date(child.measurementDate)]],[1.35,.8,1]);
         };
         if(selected.has(this.reportSections[0])){
             identity();
@@ -602,14 +617,19 @@ class PDFManager {
                 y=top+boxHeight+4.5;
             }
             heading(t('pdfMeasures'),'01');
+            const fentonMeasures=FentonPDF?.isFentonProfile(child.growthProfile)||result?.referenceFamily==='FENTON2025';
+            if(fentonMeasures){
+                fields([['weight',t('pdfWeightShort'),0,'g'],['height',t('pdfHeightShort'),1,'cm'],['headCircumference',t('headCircumference'),1,'cm']].filter(([key])=>Number.isFinite(child[key])).map(([key,label,precision,units])=>[label,unit(child[key],precision,units)]));
+            }else{
             fields([[t('pdfWeightShort'),unit(child.weight,0,'g')],[t('pdfHeightShort'),unit(child.height,1,'cm')],
-                ...(assessment||Number.isFinite(child.muac)?[[t('pdfMuacShort'),Number.isFinite(child.muac)?unit(child.muac,1,'mm'):t('unknown')]]:[]),
+                ...((assessment&&!result?.intergrowthContext)||Number.isFinite(child.muac)?[[t('pdfMuacShort'),Number.isFinite(child.muac)?unit(child.muac,1,'mm'):t('unknown')]]:[]),
                 ...(Number.isFinite(result?.bmi)?[[t('bmi'),unit(result.bmi,2,'kg/m²')]]:[])]);
             fields([[t('position'),t(child.position==='L'?'lying':child.position==='H'?'standing':'unknown')],
                 [t('pdfOedemaShort'),t(child.oedema==='y'?'yes':child.oedema==='n'?'no':'unknown')],
                 ...(Number.isFinite(result?.correctedHeight)&&Math.abs(result.correctedHeight-child.height)>.01?[[t('adjustedHeight'),unit(result.correctedHeight,1,'cm')]]:[])],undefined,9.5);
+            }
             const age=result?.intergrowthContext?.age;
-            if(age)line([field('postmenstrualDays',number(age.postmenstrualDays)),field('birthGestationDays',number(age.birthGestationDays))].join('  |  '));
+            if(age)line([field('postmenstrualDays',number(age.postmenstrualDays)),...(Number.isFinite(age.birthGestationDays)?[field('birthGestationDays',number(age.birthGestationDays))]:[])].join('  |  '));
             const score=value=>Number.isFinite(value?.zscore)?number(value.zscore,2):'—';
             const interpretation=value=>[value?.classification?t(value.classification):(!value?.error?t(Number.isFinite(value?.zscore)?'intergrowthDescriptive':'notCalculated'):''),value?.error?t(value.error==='oedemaWarning'?'pdfOedemaSuspended':value.error):'',value?.flagged?t('flagged'):''].filter(Boolean).join(' · ');
             if(result?.referenceFamily==='FENTON2025'){
@@ -639,7 +659,7 @@ class PDFManager {
                 table([t('pdfIndicator'),t('pdfMeasureShort'),'Z','P',t('pdfInterpretation')],extra.map(([key,value])=>[t(key),unit(value.measure,1,value.unit),score(value),centile(CentilePDF.text(value)),interpretation(value)]));
 
             }
-            const rawExtra=SupplementaryPDF.fields.filter(key=>SupplementaryPDF.present(child[key])&&
+            const rawExtra=SupplementaryPDF.fields.filter(key=>!fentonMeasures&&SupplementaryPDF.present(child[key])&&
                 !extra.some(([indicator])=>SupplementaryPDF.definitions[indicator]?.field===key));
             if(rawExtra.length)line(rawExtra.map(key=>field(key,number(child[key],1))).join('  |  '),{size:9.5});
             const observed=assessment?NutritionPDF.inputFields.filter(key=>!['muac','careProtocol'].includes(key)&&child[key]&&child[key]!=='unknown'&&child[key]!=='u')
@@ -649,6 +669,8 @@ class PDFManager {
                 observed.join('  |  '),...(result?.warnings||[]).map(t),age?t('intergrowthNoScreening'):'',
                 result?.referenceFamily==='FENTON2025'?t('fentonNoScreening'):'',
                 result?.referenceFamily==='FENTON2025'?t('fentonAttribution'):'',
+                result?.referenceFamily==='FENTON2025'&&(result.fentonMode||'growth')==='growth'&&result.profileContext?.birthGaSource!=='explicit'&&t('fentonDeltaZBaselineNote')!=='fentonDeltaZBaselineNote'?t('fentonDeltaZBaselineNote'):'',
+                child.growthProfile==='us'&&t('usCdcScreeningNote')!=='usCdcScreeningNote'?t('usCdcScreeningNote'):'',
                 result?.referenceFamily==='CDC2000'?t('cdcInterpretation'):''].filter(Boolean);
             if(vigilance.length){heading(labels.vigilance,'04');for(const value of new Set(vigilance))note(value,'info',true,vigilance.length>=4);}
             if(result){
@@ -841,7 +863,7 @@ class PDFManager {
         doc.text=(value,x,y,options={})=>drawText(Array.isArray(value)?value.map(visual):visual(value),x,y,{...options,isInputVisual:true,isOutputVisual:true,isOutputRtl:false});
         // Display unsupported characters explicitly rather than silently losing identity text.
         const glyph = doc.getFont().metadata.characterToGlyph.bind(doc.getFont().metadata);
-        const safe = value => Array.from(this.clean(value), char => char === '\n' || glyph(char.codePointAt(0)) ? char : ({'≥':'>=','≤':'<='}[char] || '[U+' + char.codePointAt(0).toString(16).toUpperCase() + ']')).join('')
+        const safe = value => Array.from(this.clean(value), char => char === '\n' || glyph(char.codePointAt(0)) ? char : ({'≥':'>=','≤':'<=','Δ':'d','↑':'>','↓':'<'}[char] || '[U+' + char.codePointAt(0).toString(16).toUpperCase() + ']')).join('')
             .replace(/\b\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)?\b/g, value => '\u200E'+value+'\u200E');
         const width = doc.internal.pageSize.getWidth(), height = doc.internal.pageSize.getHeight(), margin = batch?8:12;
         const compact=batch&&options.layout==='compact';
@@ -850,7 +872,7 @@ class PDFManager {
         doc.setLanguage(language); doc.setCreationDate(now);
         if(!batch){
             // Standard PDF sans-serif for Western text; keep the embedded Arabic Unicode font for RTL and identities outside WinAnsi.
-            const normalize=value=>this.clean(value).replace(/[\u202f\u00a0]/g,' ').replace(/−/g,'-').replace(/≥/g,'>=').replace(/≤/g,'<=');
+            const normalize=value=>this.clean(value).replace(/[\u202f\u00a0]/g,' ').replace(/−/g,'-').replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/Δ/g,'d').replace(/↑/g,'>').replace(/↓/g,'<');
             const western=value=>/^[\x20-\x7e\xa0-\xff\nœŒ‘’“”–—…€]*$/u.test(normalize(value));
             const strings=[...Object.values(options.translations[language]),...rows.flatMap(r=>[...r.identity,...r.measures,...r.scores,...r.percentiles,...r.notes])];
             const individualFont=!rtl&&strings.every(western)?'helvetica':'Amiri';
@@ -863,7 +885,7 @@ class PDFManager {
             return {bytes:doc.output('arraybuffer'),pages:doc.getNumberOfPages(),entries:1};
         }
         // Both reports read stored results. The synthesis puts comparisons in a single table.
-        const normalize=value=>this.clean(value).replace(/[\u202f\u00a0]/g,' ').replace(/−/g,'-').replace(/≥/g,'>=').replace(/≤/g,'<=');
+        const normalize=value=>this.clean(value).replace(/[\u202f\u00a0]/g,' ').replace(/−/g,'-').replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/Δ/g,'d').replace(/↑/g,'>').replace(/↓/g,'<');
         const western=value=>/^[\x20-\x7e\xa0-\xff\nœŒ‘’“”–—…€]*$/u.test(normalize(value));
         const strings=[...Object.values(options.translations[language]),...rows.flatMap(r=>[...r.identity,...r.measures,...r.scores,...r.percentiles,...r.notes])];
         const font=!rtl&&strings.every(western)?'helvetica':'Amiri',render=font==='helvetica'?normalize:safe;
