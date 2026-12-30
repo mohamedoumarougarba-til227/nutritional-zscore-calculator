@@ -3,8 +3,8 @@
   "version": "5.18.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14348861,
-  "sha256": "06ab9651945e1aadbebfa3ac9b12327b086b2d7bb5e342b727f892fcd32e139e",
+  "bytes": 14349570,
+  "sha256": "a9faff8e3b6ac9d841413858ba13a1b232424cb4c932da4d9e7c4f36a33a4c42",
   "files": [
     {
       "file": ".gitattributes",
@@ -1173,8 +1173,8 @@
     },
     {
       "file": "tools/public-tests/collaboration-account.test.cjs",
-      "bytes": 212022,
-      "sha256": "544c5e11990fec3b985b874624ee07b5e809c500a3b904e4fd8b4a05815a7383"
+      "bytes": 212731,
+      "sha256": "7bed54c3143ee023e91c5acba82963f320d4df4e1f06ca365ed0e20853da7a4e"
     },
     {
       "file": "tools/public-tests/collaboration-client.test.cjs",
