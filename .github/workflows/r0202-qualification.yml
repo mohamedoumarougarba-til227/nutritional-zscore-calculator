@@ -71,8 +71,7 @@ jobs:
           files=(src/index.html src/sw.js src/release-manifest.json src/data/zscore-sources.json src/data/zscore-sources.zip src/legal.html src/legal-en.html src/legal-ar.html)
           for file in "${files[@]}"; do cp "/tmp/r0202-release/$file" "$file"; done
           sha256sum -c /tmp/r0202-release/SHA256SUMS
-          sed -i '/^  commit-generated:/,$d' .github/workflows/r0202-qualification.yml
-          git add -- "${files[@]}" .github/workflows/r0202-qualification.yml
+          git add -- "${files[@]}"
           if git diff --cached --quiet; then echo 'Generated release already committed'; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
