@@ -132,8 +132,10 @@ class NoticeCenter {
                 const card=this.doc.createElement('div');card.className='zscore-notice zscore-notice-'+item.kind;
                 const icon=this.doc.createElement('span');icon.className='zscore-notice-icon';icon.setAttribute('aria-hidden','true');icon.textContent=({success:'✓',info:'i',warning:'!',error:'!'})[item.kind];
                 const message=this.doc.createElement('span');message.className='zscore-notice-text';message.textContent=item.message;message.setAttribute('role',item.kind==='error'?'alert':'status');message.setAttribute('aria-atomic','true');
-                const close=this.doc.createElement('button');close.type='button';close.className='zscore-notice-close';close.textContent='×';close.setAttribute('aria-label',closeLabel);close.title=closeLabel;close.addEventListener('click',()=>this.dismiss(item.id));
-                card.append(icon,message,close);this.host.append(card);
+                card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label',item.message+' — '+closeLabel);
+                card.addEventListener('click',()=>this.dismiss(item.id));
+                card.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();this.dismiss(item.id);}});
+                card.append(icon,message);this.host.append(card);
             }
         }
         this.timer=setTimeout(()=>this.refresh(),Math.max(1,Math.min(...items.map(n=>n.until))-this.queue.clock()));

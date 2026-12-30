@@ -1,0 +1,49 @@
+name: R0.202 isolated qualification
+on:
+  push:
+    branches: ['codex/r0202-qualification']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: r0202-qualification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund --include=dev
+      - name: Rebuild candidate release without deployment
+        run: npm run build:release
+      - name: Full public qualification
+        run: |
+          npm test
+          npm run verify:public
+          npm run audit:clinical
+          npm run audit:licenses
+          npm run check:release
+          npm run check:public -- --tracked
+      - name: Double build
+        run: |
+          git diff --binary > /tmp/release-before.patch
+          npm run build:release
+          git diff --binary > /tmp/release-after.patch
+          cmp /tmp/release-before.patch /tmp/release-after.patch
+          npm run check:release
+      - name: Package generated artifacts
+        run: |
+          mkdir -p /tmp/r0202-release
+          git diff --binary > /tmp/r0202-release/generated.patch
+          sha256sum src/index.html src/sw.js src/release-manifest.json src/data/zscore-sources.json src/data/zscore-sources.zip src/legal.html src/legal-en.html src/legal-ar.html > /tmp/r0202-release/SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r0202-generated-release
+          path: /tmp/r0202-release
+          retention-days: 1

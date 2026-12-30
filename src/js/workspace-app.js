@@ -12,7 +12,7 @@ const DraftHistoryUI=typeof module!=='undefined'&&module.exports?require('./serv
 const LanguageUI=typeof module!=='undefined'&&module.exports?require('./workspace-bootstrap.js').ReleaseGuard:globalThis.ReleaseGuard;
 const FentonUI=typeof module!=='undefined'&&module.exports?require('./services/fenton-client.js'):globalThis.FentonClient;
 class WorkspaceApp {
-    static version = '5.17.0';
+    static version = '5.18.0';
     static resultIndicators(result) { return result?.applicableIndicators||ClinicalEngine.indicators; }
     static profileLabelKey(profile) {
         if(profile==='fenton-growth')return 'profileFentonGrowth';
@@ -786,7 +786,7 @@ class WorkspaceApp {
             fields.ageMode='pma';
             if(fields.fentonAgeFormat==='weeks'){
                 const w=fields.gestationalAgeWeeks,d=fields.gestationalAgeDays;
-                fields.postmenstrualDays=w!==''&&w!==undefined&&/^\d+$/.test(w)&&/^\d+$/.test(d||'0')&&Number(d||0)<=6?String(Number(w)*7+Number(d||0)):'';
+                fields.postmenstrualDays=w!==''&&w!==undefined&&/^\d+$/.test(w)&&/^\d+$/.test(d||'')&&Number(d)<=6?String(Number(w)*7+Number(d)):'';
             }else{fields.gestationalAgeWeeks='';fields.gestationalAgeDays='';}
         }
         return fields;
@@ -804,7 +804,7 @@ class WorkspaceApp {
                 week.value=Number.isSafeInteger(n)?String(Math.floor(n/7)):'';
                 day.value=Number.isSafeInteger(n)?String(n%7):'';
             }else{
-                const w=/^\d+$/.test(week.value)?Number(week.value):NaN,d=/^\d+$/.test(day.value||'0')?Number(day.value||0):NaN;
+                const w=/^\d+$/.test(week.value)?Number(week.value):NaN,d=/^\d+$/.test(day.value||'')?Number(day.value):NaN;
                 pma.value=Number.isSafeInteger(w)&&Number.isSafeInteger(d)&&d<=6?String(w*7+d):'';
             }
         }
@@ -1237,9 +1237,10 @@ class WorkspaceApp {
         const clinicalBrief=ig||fenton?'uiClinicalPretermBrief':data.careProtocol==='niger2023'||data.careProtocol==='niger2025'?'uiClinicalPcimaBrief':'uiClinicalWhoBrief';
         const ageHelp=fenton?'fentonGaHelp':ig?'intergrowthAgeHelp':data.growthProfile==='us'?'usAgeHelp':'ageHint',positionHelp=ig?'intergrowthLengthRequired':'positionHint';
         const profileOptions=shared?WorkspaceApp.availableProfiles().map(id=>[id,WorkspaceApp.profileLabelKey(id)]):WorkspaceApp.profileChoices(data.growthProfile);
-        const labelKey=key=>({caseId:'caseShort',name:'nameShort',oedema:'oedemaShort',ageMode:'ageShort',...(compact?{ageMonths:'uiMonthsShort'}:{}),growthProfile:'growthProfileVisit',...(fenton?{gestationalAgeWeeks:'fentonWeeksLabel',gestationalAgeDays:'fentonDaysLabel',postmenstrualDays:data.growthProfile==='fenton-birthsize'?'fentonBirthAgeDays':'postmenstrualDays'}:{})}[key]||key);
+        const labelKey=key=>({...(ig?{gestationalAgeWeeks:'fentonShortWeeks',gestationalAgeDays:'fentonShortDays'}:{}),caseId:'caseShort',name:'nameShort',oedema:'oedemaShort',ageMode:'ageShort',...(compact?{ageMonths:'uiMonthsShort'}:{}),growthProfile:'growthProfileVisit',...(fenton?{gestationalAgeWeeks:'fentonWeeksLabel',gestationalAgeDays:'fentonDaysLabel',postmenstrualDays:data.growthProfile==='fenton-birthsize'?'fentonBirthAgeDays':'postmenstrualDays'}:{})}[key]||key);
         const label=(key,hint='')=>`<div class="field-label"><label for="${prefix}-${key}">${compact?this.compactFieldLabel(key,this.t(labelKey(key))):this.t(labelKey(key))}${['caseId','name'].includes(key)?` <small>(${this.t('optional')})</small>`:''}</label>${hint?this.infoButton(hint,key,`${prefix}-${key}-info`):''}</div>`;
         const field = (key, type = 'text', attrs = '', hint = '') => {
+            if(type==='number'&&/inputmode="decimal"/.test(attrs))type='text';
             const input=`<input id="${prefix}-${key}" name="${key}" ${type==='date'?this.calendarInputAttrs(data[key]):`type="${type}" value="${this.esc(data[key])}" ${attrs}`}${compact&&['ageYears','ageMonths'].includes(key)?` placeholder="${this.esc(this.t(labelKey(key)))}"`:''}${hint?` aria-describedby="${prefix}-${key}-hint"`:''}>`;
             return `<div class="field" data-field="${key}"${scopeHidden(key)}>${label(key,hint)}${type==='date'?this.calendarControl(input,this.t(labelKey(key)),false,ClinicalEngine.today()):input}${hint?`<p id="${prefix}-${key}-hint" class="sr-only">${this.t(hint)}</p>`:''}</div>`;
         };
@@ -1258,7 +1259,7 @@ class WorkspaceApp {
             <div class="age-fields" data-age="totalMonths" ${data.ageMode!=='totalMonths'?'hidden':''}>${field('ageTotalMonths','text','inputmode="decimal" autocomplete="off"')}</div>
             <div class="age-fields" data-age="dates" ${data.ageMode !== 'dates' ? 'hidden' : ''}>${field('birthDate','date',`max="${ClinicalEngine.today()}"`)}</div>
             <div class="age-fields" data-age="days" ${data.ageMode !== 'days' ? 'hidden' : ''}>${field('ageDays','number',`min="0" max="${ig?448:data.growthProfile==='us'?7304:6970}" step="1" inputmode="numeric"`)}</div>
-            ${ig?`<div class="age-fields" data-age="pma" ${data.ageMode!=='pma'?'hidden':''}>${field('postmenstrualDays','number','min="189" max="448" step="1" inputmode="numeric"')}</div>${compact?'</div>':''}<div class="age-fields" data-gestation ${data.ageMode==='pma'?'hidden':''}>${field('gestationalAgeWeeks','number','min="0" max="36" step="1" inputmode="numeric"')}${field('gestationalAgeDays','number','min="0" max="6" step="1" inputmode="numeric"')}</div>${compact?'':`</div><p class="hint">${this.t('intergrowthAgeHelp')}</p><div class="form-grid">`}`:compact?'</div>':''}
+            ${ig?`<div class="age-fields" data-age="pma" ${data.ageMode!=='pma'?'hidden':''}>${field('postmenstrualDays','number','min="189" max="448" step="1" inputmode="numeric"')}</div>${compact?'</div>':''}<div class="age-fields gestation-group" data-gestation ${data.ageMode==='pma'?'hidden':''}><div class="gestation-heading">${this.esc(this.t('gestationGroupTitle'))}<span>${this.esc(this.t('gestationGroupUnits'))}</span></div>${field('gestationalAgeWeeks','number','min="0" max="36" step="1" inputmode="numeric"')}${field('gestationalAgeDays','number','min="0" max="6" step="1" inputmode="numeric"')}</div>${compact?'':`</div><p class="hint">${this.t('intergrowthAgeHelp')}</p><div class="form-grid">`}`:compact?'</div>':''}
 `}
             ${field('measurementDate','date',`max="${ClinicalEngine.today()}"`)}
             ${select('gender',[['','choose'],['M','male'],['F','female']])}${compact&&!ig&&!fenton?'</div><div class="entry-measure-row">':''}${compact?'':`<h3 class="entry-group-title">${this.t('uiAnthropometry')}</h3>`}${measurement('weight','g','kg','weightMeasure')}${measurement('height','cm','m','heightMeasure')}${ig||fenton?field('headCircumference','number','min="0" step="any" inputmode="decimal"'):''}
@@ -1446,7 +1447,7 @@ class WorkspaceApp {
             const birth=child.ageMode==='dates'||fenton||!known(child.birthDate)?'':f('birthDate',this.esc(date(child.birthDate)));
             const gest=child.growthProfile==='intergrowth'&&child.ageMode!=='pma'?f('gestationalAgeWeeks',edit('gestationalAgeWeeks',num(child.gestationalAgeWeeks)))+f('gestationalAgeDays',edit('gestationalAgeDays',num(child.gestationalAgeDays))):'';
             const extras=SupplementaryUI.fields.filter(k=>known(child[k])&&(!fenton||k==='headCircumference')&&!inactive.has(k)).map(k=>f(k,edit(k,num(child[k],1)))).join('');
-            const scores=result?WorkspaceApp.resultIndicators(result):fenton?['weightForAge','heightForAge']:ClinicalEngine.indicators;
+            const scores=result?.referenceFamily==='FENTON2025'||fenton?['weightForAge','heightForAge','headCircumferenceForAge']:result?WorkspaceApp.resultIndicators(result):ClinicalEngine.indicators;
             const score=(key,v,additional=false)=>{
                 if(result?.referenceFamily==='FENTON2025'){
                     const zDisplay=v?.zText??v?.marker??'—';
@@ -1460,12 +1461,12 @@ class WorkspaceApp {
             const n=result?.nutrition,urgent=n&&(n.category==='nutritionSevere'||['orientationUrgent','orientationInpatient'].includes(n.orientation));
             const screening=n?'<div class="batch-record-screening'+(urgent?' clinical-urgent':'')+'"><strong>'+t(n.category+'Short')+'</strong><span>'+t(n.orientation+'Short')+'</span>'+((n.criteria||[]).length?'<small>'+n.criteria.map(t).join(' · ')+'</small>':'')+'</div>':'<div class="batch-record-screening"><strong>'+t(result?(['INTERGROWTH2015','FENTON2025'].includes(result.referenceFamily)?'pdfScreeningNA':'unknown'):'notCalculated')+'</strong></div>';
             const extraScores=Object.entries(result?.additionalGrowth?.indicators||{}).map(([key,v])=>score(key,v,true)).join('');
-            const notes=[...(result?.imported?['importedResult']:[]),...(result?.warnings||[])];
+            const notes=[...(result?.status==='incomplete'?['calculationPartial']:[]),...(result?.imported?['importedResult']:[]),...(result?.warnings||[])];
             if(result&&[...scores.map(k=>result[k]),...Object.values(result.additionalGrowth?.indicators||{})].some(v=>!Number.isFinite(v?.zscore)&&v?.error==='oedemaWarning'))notes.push('oedemaWarning');
             const noteHTML=notes.length?'<div class="batch-record-notes">'+[...new Set(notes)].map(k=>'<p>'+t(k)+'</p>').join('')+'</div>':'';
 
             const heightLabel=this.prefs.language==='fr'?'Longueur /\ntaille ('+this.batchUnit('height',child)+')':this.t('pdfHeightShort')+' ('+this.batchUnit('height',child)+')';
-            return '<article class="batch-record" role="listitem"><div class="batch-record-delete">'+this.toolButton('batchDeleteRow','trash','batch-delete-row',{attrs:'data-index="'+index+'" id="batch-delete-'+index+'"'})+'</div><div class="batch-record-identity"><div class="batch-record-select"><input type="checkbox" data-batch-select="'+index+'" aria-label="'+t('batchSelectRow')+' '+this.esc(num(index+1))+'"'+(this.batchSelectionSet().has(index)?' checked':'')+'><span class="batch-record-index">'+this.esc(num(index+1))+'</span></div><div class="batch-record-person">'+edit('name',child.name||this.t('unknown'))+'<div class="batch-record-id-date">'+edit('caseId',child.caseId||this.t('unknown'))+'<span aria-hidden="true">·</span>'+edit('measurementDate',date(child.measurementDate))+'</div></div><div class="batch-record-tools"><button type="button" class="btn row-correction" id="batch-correct-'+index+'" data-action="batch-correct" data-index="'+index+'" title="'+t('batchOtherFields')+'" aria-label="'+t('batchOtherFields')+'">'+t('batchOtherFields')+'</button></div>'+noteHTML+'</div><div class="batch-record-body"><div class="batch-record-measures">'+age+birth+gest+f('gender',edit('gender',this.t(child.gender==='M'?'male':child.gender==='F'?'female':'unknown')))+field(this.t('pdfWeightShort')+' ('+this.batchUnit('weight',child)+')',this.batchMeasureHTML(child,index,'weight'))+field(heightLabel,this.batchMeasureHTML(child,index,'height'))+(!fenton&&!inactive.has('muac')&&(child.growthProfile!=='intergrowth'||known(child.muac))?f('muac',edit('muac',num(child.muac,1))):'')+(!fenton?f('position',edit('position',this.t(child.position==='L'?'lying':child.position==='H'?'standing':'unknown')))+f('oedemaShort',edit('oedema',this.t(child.oedema==='y'?'yes':child.oedema==='n'?'no':'unknown'))):'')+(Number.isFinite(result?.bmi)?f('bmi',this.esc(num(result.bmi,2))+' kg/m²'):'')+extras+scores.map(k=>score(k,result?.[k])).join('')+extraScores+(result&&!fenton?field(this.t('uiScreening'),screening):'')+'</div></div></article>';
+            return '<article class="batch-record" role="listitem"><div class="batch-record-delete">'+this.toolButton('batchDeleteRow','trash','batch-delete-row',{attrs:'data-index="'+index+'" id="batch-delete-'+index+'"'})+'</div><div class="batch-record-identity"><div class="batch-record-select"><input type="checkbox" data-batch-select="'+index+'" aria-label="'+t('batchSelectRow')+' '+this.esc(num(index+1))+'"'+(this.batchSelectionSet().has(index)?' checked':'')+'><span class="batch-record-index">'+this.esc(num(index+1))+'</span></div><div class="batch-record-person">'+edit('name',child.name||this.t('unknown'))+'<div class="batch-record-id-date">'+edit('caseId',child.caseId||this.t('unknown'))+'<span aria-hidden="true">·</span>'+edit('measurementDate',date(child.measurementDate))+'</div></div><div class="batch-record-tools"><button type="button" class="btn row-correction" id="batch-correct-'+index+'" data-action="batch-correct" data-index="'+index+'" title="'+t('batchOtherFields')+'" aria-label="'+t('batchOtherFields')+'">'+t('batchOtherFields')+'</button>'+(result?'<button type="button" class="btn" data-action="batch-chart" data-index="'+index+'">'+t('viewBatchChart')+'</button>':'')+'</div>'+noteHTML+'</div><div class="batch-record-body"><div class="batch-record-measures">'+age+birth+gest+f('gender',edit('gender',this.t(child.gender==='M'?'male':child.gender==='F'?'female':'unknown')))+field(this.t('pdfWeightShort')+' ('+this.batchUnit('weight',child)+')',this.batchMeasureHTML(child,index,'weight'))+field(heightLabel,this.batchMeasureHTML(child,index,'height'))+(!fenton&&!inactive.has('muac')&&(child.growthProfile!=='intergrowth'||known(child.muac))?f('muac',edit('muac',num(child.muac,1))):'')+(!fenton?f('position',edit('position',this.t(child.position==='L'?'lying':child.position==='H'?'standing':'unknown')))+f('oedemaShort',edit('oedema',this.t(child.oedema==='y'?'yes':child.oedema==='n'?'no':'unknown'))):'')+(Number.isFinite(result?.bmi)?f('bmi',this.esc(num(result.bmi,2))+' kg/m²'):'')+extras+scores.map(k=>score(k,result?.[k])).join('')+extraScores+(result&&!fenton?field(this.t('uiScreening'),screening):'')+'</div></div></article>';
         }).join('')+'</div>';
     }
     batchBrowserHTML(){
@@ -1564,7 +1565,7 @@ class WorkspaceApp {
         const overview=this.batchKpisHTML();
         const nav=this.viewNav('batch',[['entry','uiEntry','plus'],['results','batchList','batch'],['quality','qualityTitle','check'],['statistics','uiStatistics','chart']],active);
         return `<div class="workspace-grid batch-workspace clinical-workspace">${nav}<section class="card" id="measure-card" data-workspace-panel="batch" data-view="entry"${hide('entry')}><div class="card-top"><h2>${this.t('formTitle')}</h2><div class="toolbar compact-toolbar form-top-actions">${this.toolButton('addBatch','plus','',{primary:true,submit:true,showLabel:true,attrs:'form="batch-form"'})}</div></div>${this.formHTML('batch',this.state.batchDraft,true)}<section class="csv-tools" aria-labelledby="csv-tools-toggle"><div class="csv-tools-heading"><div class="csv-heading-label"><button type="button" class="csv-tools-toggle" id="csv-tools-toggle" data-action="toggle-csv" aria-expanded="${!!this.state.paste}" aria-controls="csv-tools-body csv-heading-actions"><span>${this.t('csvTools')}</span></button>${this.infoButton('csvHelp','csvTools','csv-help-button')}</div><div id="csv-heading-actions" class="toolbar compact-toolbar csv-heading-actions"${this.state.paste?'':' hidden'}><label class="icon-button action-with-label file-label desktop-format-action" title="${this.esc(this.t('importCSV'))}">${this.icon('csv')}${this.actionLabelHTML('importCSV',true)}<input class="file-input" type="file" id="csv-file" aria-label="${this.esc(this.t('importCSV'))}" accept=".csv,text/csv"></label>${this.toolButton('csvTemplate','csv','csv-template',{showLabel:true,labelKey:'csvTemplateShort'})}<button id="csv-parse-button" class="btn" data-action="parse-csv">${this.t('parseCSV')}</button><button class="btn" data-action="mass-csv">${this.t('massCsvTitle')}</button></div></div><div id="csv-tools-body" class="csv-tools-body"${this.state.paste?'':' hidden'}><div class="field"><label for="paste-data">${this.t('pasteLabel')}</label><textarea id="paste-data" rows="3">${this.esc(this.state.paste)}</textarea></div><p id="csv-progress" role="status" aria-live="polite"></p></div></section></section>
-          <section class="card batch-results-card" id="batch-results-card"${active==='entry'?' hidden':''}><div class="card-top"><div class="batch-heading"><h2 id="batch-results-title" class="flow-focus" tabindex="-1">${this.t('batchList')} <span class="batch-count">(${this.number(view.total,0)})</span></h2>${this.batchContextNotes().length?this.infoButton('batchContext','batchList','batch-context-info'):''}</div><div class="batch-filter-bar batch-header-filters" data-workspace-panel="batch" data-view="results"${hide('results')}><label><span class="sr-only">${this.t('uiSearchLot')}</span><input placeholder="${this.esc(this.t('uiSearchLot'))}" id="batch-search" type="search" value="${this.esc(this.batchSearch||'')}" autocomplete="off"></label></div><div class="toolbar compact-toolbar batch-actions">${this.toolButton('computeBatch','run','calculate-batch',{primary:true,disabled,showLabel:true,labelKey:'calculateShort'})}${this.toolButton('exportCSV','csv','csv-results',{disabled,showLabel:true,labelKey:'csvShort'})}${this.toolButton('exportPDF','pdf','export-pdf',{disabled:disabled||this.pdfBusy,showLabel:true,labelKey:'pdfShort'})}${this.toolButton('exportPDFCompact','compact','export-pdf',{disabled:disabled||this.pdfBusy,attrs:'data-layout="compact"',showLabel:true,labelKey:'pdfCompactShort'})}${this.toolButton('print','print','print',{disabled,showLabel:true})}${this.toolButton('saveNow','save','save',{showLabel:true,labelKey:'saveShort'})}</div></div><div id="batch-view-results" data-workspace-panel="batch" data-view="results"${hide('results')}>${overview}<div class="batch-browser" id="batch-browser-live">${this.batchBrowserHTML()}</div></div><div id="batch-view-quality" data-workspace-panel="batch" data-view="quality"${hide('quality')}><div data-lot-quality>${view.total?this.qualityHTML({open:true}):`<p class="hint">${this.t('emptyBatch')}</p>`}</div></div><div id="batch-view-statistics" data-workspace-panel="batch" data-view="statistics"${hide('statistics')}>${view.total?this.lotSummaryHTML({compactHelp:true}):`<p class="hint">${this.t('emptyBatch')}</p>`}</div></section></div><div id="batch-print" class="print-only"></div>`;
+          <section class="card batch-results-card" id="batch-results-card"${active==='entry'?' hidden':''}><div class="card-top"><div class="batch-heading"><h2 id="batch-results-title" class="flow-focus" tabindex="-1">${this.t('batchList')} <span class="batch-count">(${this.number(view.total,0)})</span></h2>${this.batchContextNotes().length?this.infoButton('batchContext','batchList','batch-context-info'):''}</div><div class="batch-filter-bar batch-header-filters" data-workspace-panel="batch" data-view="results"${hide('results')}><label><span class="sr-only">${this.t('uiSearchLot')}</span><input placeholder="${this.esc(this.t('uiSearchLot'))}" id="batch-search" type="search" value="${this.esc(this.batchSearch||'')}" autocomplete="off"></label></div><div class="toolbar compact-toolbar batch-actions">${this.toolButton('computeBatch','run','calculate-batch',{primary:true,disabled,showLabel:true,labelKey:'calculateShort'})}${this.toolButton('exportCSV','csv','csv-results',{disabled,showLabel:true,labelKey:'csvShort'})}${this.toolButton('exportPDF','pdf','export-pdf',{disabled:disabled||this.pdfBusy,showLabel:true,labelKey:'pdfShort'})}${this.toolButton('exportPDFCompact','compact','export-pdf',{disabled:disabled||this.pdfBusy,attrs:'data-layout="compact"',showLabel:true,labelKey:'pdfCompactShort'})}${this.toolButton('exportBatchCharts','chart','batch-chart-export',{disabled:disabled||this.pdfBusy,showLabel:true})}${this.toolButton('print','print','print',{disabled,showLabel:true})}${this.toolButton('saveNow','save','save',{showLabel:true,labelKey:'saveShort'})}</div></div><div id="batch-view-results" data-workspace-panel="batch" data-view="results"${hide('results')}>${overview}<div class="batch-browser" id="batch-browser-live">${this.batchBrowserHTML()}</div></div><div id="batch-view-quality" data-workspace-panel="batch" data-view="quality"${hide('quality')}><div data-lot-quality>${view.total?this.qualityHTML({open:true}):`<p class="hint">${this.t('emptyBatch')}</p>`}</div></div><div id="batch-view-statistics" data-workspace-panel="batch" data-view="statistics"${hide('statistics')}>${view.total?this.lotSummaryHTML({compactHelp:true}):`<p class="hint">${this.t('emptyBatch')}</p>`}</div></section></div><div id="batch-print" class="print-only"></div>`;
     }
     qualityHTML({open=false}={}) {
         if(this.qualityWorkspace!==this.state||this.qualityBatch!==this.state.batch){this.qualityWorkspace=this.state;this.qualityBatch=this.state.batch;this.qualityPage=0;this.qualityFilter='';}
@@ -1656,6 +1657,7 @@ class WorkspaceApp {
         const scopeHidden=key=>['headCircumference','tricepsSkinfold','subscapularSkinfold',...(NutritionUI?.inputFields||[])].includes(key)&&key!=='careProtocol'&&inactive.has(key)&&WorkspaceApp.entryEmpty(d,key)?' hidden':'';
         const group=(key,content,kind,hidden=false)=>'<section class="other-fields-group other-fields-'+kind+'"'+(hidden?' hidden':'')+'><h3>'+t(key)+'</h3><div class="other-fields-grid">'+content+'</div></section>';
         const field=(key,type='text',attrs='')=>{
+            if(type==='number'&&['headCircumference','muac','tricepsSkinfold','subscapularSkinfold'].includes(key)){type='text';attrs+=' inputmode="decimal"';}
             const input='<input id="correction-'+key+'" name="'+key+'" '+(type==='date'?this.calendarInputAttrs(d[key]):'type="'+type+'" value="'+this.esc(d[key])+'" '+attrs)+'>';
             return '<div class="field" data-field="'+key+'"'+scopeHidden(key)+'><label for="correction-'+key+'">'+t(key)+'</label>'+(type==='date'?this.calendarControl(input,this.t(key),false,ClinicalEngine.today()):input)+'</div>';
         };
@@ -1941,6 +1943,7 @@ class WorkspaceApp {
                     if(this.csvBusy||this.csvReading||this.batchComputing)return;
                     const child = FentonUI?.isFentonProfile(this.state.batchDraft.growthProfile) ? FentonUI.normalizeChild(this.state.batchDraft) : GrowthEngine.normalize(this.state.batchDraft);
                     if (this.state.batch.length >= CSVManager.batchSize) throw new Error('batchLimit');
+                    if(child.growthProfile==='intergrowth'&&((child.weight!==''&&child.weight!=null&&child.oedema!=='n')||(child.height!==''&&child.height!=null&&child.position!=='L')))this.toast('intergrowthPartialWarning',true);
                     this.state.batch.push({ child, result: null }); this.batchPage=Math.floor((this.state.batch.length-1)/8);this.batchPane='entry';this.batchSearch='';this.batchFilter='all';this.state.batchDraft = this.emptyDraft(); await this.saveImmediate('automatic'); this.render('batch-caseId');
                 }
             } catch (error) { this.formError(event.target.id.startsWith('batch') ? 'batch' : 'single',error); }
@@ -2260,6 +2263,7 @@ class WorkspaceApp {
         if(['new','page'].includes(action))button.closest?.('.mobile-navigation-dialog')?.close();
         if(action==='workspace-view')this.selectWorkspaceView(button.dataset.scope,button.dataset.view);
         else if(action==='dismiss-import-notice')this.dismissImportNotice();
+        else if(action==='dismiss-update'){this.dismissedUpdateKey=this.updateNoticeState().key;this.updateUpdateStatus();}
         else if(action==='toggle-sidebar'){this.prefs.navCollapsed=!this.prefs.navCollapsed;this.persistPreferences();this.applyPreferences();this.render('sidebar-button');}
         else if(action==='open-select')this.openChoice(button.id,'field',button.dataset.select);
         else if(action==='choice-value')this.chooseValue(button.dataset.value);
@@ -2321,12 +2325,16 @@ class WorkspaceApp {
         else if(action==='view-case'){this.historyFilter='all';this.search=button.dataset.caseId;this.historyPage=0;await this.openHistoryPage('versions','history-search');}
         else if(action==='fenton-cancel'){this.fentonAbortController?.abort();this.toast('fentonCancelledNotice');}
         else if(action==='fenton-retry'){await this.submitFentonSingle();}
-        else if(action==='fenton-chart'){await this.handleFentonChart(button.dataset.format==='jpg'?'jpg':'pdf',button);}
+        else if(action==='fenton-chart'){await this.handleFentonChart('jpg',button);}
+        else if(action==='fenton-chart-zoom'){const view=button.closest('.fenton-chart-view'),expanded=view?.classList.toggle('chart-zoomed');button.setAttribute('aria-pressed',String(!!expanded));button.textContent=this.t(expanded?'chartFit':'chartZoom');}
+        else if(action==='batch-chart'){await this.openBatchChart(Number(button.dataset.index));}
+        else if(action==='batch-chart-export'){this.batchReportDialog(false,true);}
+        else if(action==='batch-report-confirm'){await this.confirmBatchReport();}
         else if(action==='calculate-batch'){
             if(this.batchComputing||this.csvBusy||this.csvReading)return;
             if(this.state.batch.some(e=>FentonUI?.isFentonProfile(e.child?.growthProfile))){await this.calculateMixedBatch(this.state,button);return;}
             button.disabled=true;const workspace=this.state,entries=[];this.batchComputing=true;
-            try { for(let i=0;i<workspace.batch.length;i++){if(this.state!==workspace||this.page!=='batch')return;const entry=workspace.batch[i];entries.push(WorkspaceApp.retainCalculation(entry,this.engine.calculate(entry.child)));if(i%100===99)await new Promise(resolve=>setTimeout(resolve,0));}if(this.state!==workspace||this.page!=='batch')return;workspace.batch=entries;this.batchPane='results';await this.saveImmediate('calculated');this.render('batch-results-title'); }
+            try { for(let i=0;i<workspace.batch.length;i++){if(this.state!==workspace||this.page!=='batch')return;const entry=workspace.batch[i];entries.push(WorkspaceApp.retainCalculation(entry,this.engine.calculate(entry.child)));if(i%100===99)await new Promise(resolve=>setTimeout(resolve,0));}if(this.state!==workspace||this.page!=='batch')return;workspace.batch=entries;this.batchPane='results';await this.saveImmediate('calculated');this.render('batch-results-title');this.notifyBatchCalculation(entries); }
             finally {this.batchComputing=false;button.disabled=false;}
         }
         else if(action==='parse-csv') await this.addCSV(this.state.paste);
@@ -2378,13 +2386,10 @@ class WorkspaceApp {
         else if(action==='print'){
             if(this.page==='single')await this.individualReportDialog(true);
             else if(this.page==='batch'&&this.state.batch.length&&!this.pdfBusy){
-                const printWindow=window.open('about:blank','_blank');
-                if(!printWindow){this.toast('pdfPrintPopup',true);return;}
-                printWindow.opener=null;printWindow.document.body.textContent=this.t('pdfPreparing');
-                await this.exportPDF('detailed',{printWindow});
+                this.batchReportDialog(true,false);
             }else if(this.page!=='batch')window.print();
         }
-        else if(action==='export-pdf'){if(this.page==='single')await this.individualReportDialog(false);else await this.exportPDF(button.dataset.layout);}
+        else if(action==='export-pdf'){if(this.page==='single')await this.individualReportDialog(false);else if(button.dataset.layout==='compact')await this.exportPDF('compact');else this.batchReportDialog(false,false);}
         else if(action==='individual-report-confirm')await this.confirmIndividualReport();
         else if(action==='password-export')this.passwordDialog();
         else if(action==='confirm-encrypted-export')await this.passwordOperation(false,button);
@@ -2493,7 +2498,7 @@ class WorkspaceApp {
                 const previous=dialog.querySelector('#report-sections');
                 const choices=new Map([...previous.querySelectorAll('input')].map(input=>[input.value,input.checked]));
                 const malformed=[from,to].some(v=>v&&!WorkspaceApp.validCalendarInput(v)),invalid=malformed||!!(from&&to&&from>to);context.periodInvalid=invalid;
-                context.charts=PDFManager.reportCharts(invalid?[]:visits.filter(e=>(!from||e.child.measurementDate>=from)&&(!to||e.child.measurementDate<=to)),engines);
+                context.chartRangeFiltered=!!(from||to);context.charts=PDFManager.reportCharts(invalid?[]:visits.filter(e=>(!from||e.child.measurementDate>=from)&&(!to||e.child.measurementDate<=to)),engines);
                 previous.innerHTML=PDFManager.reportSections.map((key,index)=>{
                     const available=!index||context.charts.sections[key].length;
                     const hint=available?'':this.t(index===2||index===4?'pdfTrendUnavailable':'pdfGrowthUnavailable');
@@ -2517,17 +2522,86 @@ class WorkspaceApp {
         if(report.print&&!printWindow){this.toast('pdfPrintPopup',true);return;}
         if(printWindow){printWindow.opener=null;printWindow.document.body.textContent=this.t('pdfPreparing');}
         document.getElementById('workspace-dialog').close();
-        await this.exportPDF('detailed',{sections,charts:report.charts,printWindow});
+        await this.exportPDF('detailed',{sections,charts:report.charts,chartRangeFiltered:report.chartRangeFiltered,printWindow});
+    }
+    async openBatchChart(index){
+        const entry=this.state.batch[index],workspace=this.state;
+        if(!entry?.result||this.batchComputing)return;
+        const current=()=>this.state===workspace&&this.state.batch[index]===entry&&this.page==='batch';
+        let html='';
+        if(entry.result.referenceFamily==='FENTON2025'){
+            try{
+                if(!this.cachedFentonChart(entry)&&!this.fentonCharts?.get(WorkspaceApp.fentonChartIdentity(entry,this.prefs.language))?.pending){
+                    if(!await this.confirmAction(this.t('fentonConfirmOnline'))||!current())return;
+                }
+                await this.requestFentonChart(entry,[entry.child],{confirmed:true});
+                html=this.fentonPreviewHTML(entry);
+            }catch(error){this.toast(error,true);return;}
+        }else html=this.chartsHTML([entry]);
+        if(current())this.dialog('viewBatchChart',`<p><strong>${this.esc(entry.child.name||this.t('unknown'))}</strong> · #${index+1} · ${this.esc(entry.child.caseId||'')} · ${this.esc(entry.child.measurementDate)}</p>${html||'<p>'+this.esc(this.t('pdfGrowthUnavailable'))+'</p>'}`);
+    }
+    batchReportDialog(print=false,chartsOnly=false){
+        if(this.pdfBusy||!this.state.batch.length)return;
+        this.batchReport={workspace:this.state,batch:this.state.batch,print,chartsOnly};
+        this.dialog(chartsOnly?'exportBatchCharts':'pdfReportOptions',`<label>${this.t('batchReportScope')}<select id="batch-report-scope"><option value="all">${this.t('batchReportAll')}</option><option value="selected"${this.batchSelectionSet().size?' selected':' disabled'}>${this.t('batchReportSelected')}</option><option value="visible">${this.t('batchReportVisible')}</option></select></label><fieldset class="report-choices"><legend>${this.t('pdfContent')}</legend>${chartsOnly?'':`<label><input type="checkbox" checked disabled> ${this.t('pdfSingleReport')}</label><label><input type="checkbox" id="batch-report-charts"> ${this.t('pdfGrowthReport')}</label>`}<label><input type="checkbox" id="batch-report-extra"> ${this.t('pdfAdditionalGrowth')}</label></fieldset><p class="hint">${this.t('batchChartScopeNote')}</p>`,`<button class="btn primary" data-action="batch-report-confirm">${this.t(print?'print':'exportPDF')}</button>`);
+    }
+    async confirmBatchReport(){
+        const report=this.batchReport,dialog=document.getElementById('workspace-dialog');
+        if(!report||report.workspace!==this.state||report.batch!==this.state.batch||this.pdfBusy)return;
+        const scope=dialog.querySelector('#batch-report-scope').value;
+        const indices=scope==='selected'?[...this.batchSelectionSet()].sort((a,b)=>a-b):scope==='visible'?this.batchDisplayView().indices:this.state.batch.map((_,i)=>i);
+        const includeCharts=report.chartsOnly||dialog.querySelector('#batch-report-charts')?.checked||dialog.querySelector('#batch-report-extra')?.checked;
+        const extra=dialog.querySelector('#batch-report-extra')?.checked;
+        if(!indices.length){this.toast('pdfInvalid',true);return;}
+        if(includeCharts&&indices.length>50){this.toast('batchChartLimit',true);return;}
+        const printWindow=report.print?window.open('about:blank','_blank'):null;
+        if(report.print&&!printWindow){this.toast('pdfPrintPopup',true);return;}
+        if(printWindow){printWindow.opener=null;printWindow.document.body.textContent=this.t('pdfPreparing');}
+        dialog.close();
+        await this.exportPDF('detailed',{indices,includeCharts,extra,chartsOnly:report.chartsOnly,printWindow});
     }
     async exportPDF(layout='detailed',report={}){
         if(this.pdfBusy)return;
-        const mode=this.page==='batch'?'batch':'single',entries=HistoryManager.clone(mode==='batch'?this.state.batch:this.state.single?[this.state.single]:[]);
+        const mode=this.page==='batch'?'batch':'single',workspace=this.state;
+        const indices=mode==='batch'?(report.indices||this.state.batch.map((_,i)=>i)):[0];
+        const original=mode==='batch'?indices.map(i=>this.state.batch[i]):this.state.single?[this.state.single]:[];
+        const entries=HistoryManager.clone(original);
         const options={mode,layout,language:this.prefs.language,translations:this.translations,dateFormat:this.prefs.dateFormat,timeZone:this.prefs.timeZone,stale:mode==='single'&&this.state.stale,
-            sections:report.sections,charts:report.charts,print:!!report.printWindow,fentonChartJpg:mode==='single'&&entries[0]?.result?.referenceFamily==='FENTON2025'?this.lastFentonChartJpg||null:null};
+            sections:report.sections,charts:report.charts,print:!!report.printWindow,fentonChartJpg:null};
         if(!entries.length)throw new Error('pdfInvalid');
         this.pdfBusy=true;this.toast('pdfPreparing');
         document.querySelectorAll('[data-action="export-pdf"]').forEach(button=>{button.disabled=true;});
         try{
+            if(mode==='single'&&!options.stale&&!report.chartRangeFiltered&&entries[0]?.result?.referenceFamily==='FENTON2025'){
+                const key=WorkspaceApp.fentonChartIdentity(entries[0],options.language),record=this.fentonCharts?.get(key);
+                if(record?.pending)try{await record.pending;}catch(_){}
+                options.fentonChartJpg=this.cachedFentonChart(entries[0],options.language);
+                if(!options.fentonChartJpg)this.toast('fentonChartUnavailableReport',true);
+            }
+            if(mode==='batch'&&report.includeCharts){
+                const pending=entries.filter(e=>e.result?.referenceFamily==='FENTON2025'&&e.result.status==='complete'&&!this.cachedFentonChart(e,options.language));
+                const consent=!pending.length||await this.confirmAction(this.t('fentonConfirmOnline'));
+                options.chartOnly=!!report.chartsOnly;
+                options.chartAnnexes=[];
+                let stopped=false;
+                for(let i=0;i<entries.length;i++){
+                    if(this.state!==workspace||this.page!=='batch'||this.prefs.language!==options.language)throw Error('pdfInvalid');
+                    const entry=entries[i],a={index:i,lotIndex:indices[i]+1,panels:[],image:null};
+                    if(entry.result?.referenceFamily==='FENTON2025'){
+                        a.image=this.cachedFentonChart(entry,options.language);
+                        if(!a.image&&consent&&!stopped&&entry.result.status==='complete'){
+                            try{a.image=await this.requestFentonChart(entry,[entry.child],{confirmed:true});}
+                            catch(error){const code=WorkspaceApp.errorKey(error);a.error=code;stopped=true;}
+                        }
+                        if(!a.image)a.error=a.error||'pdfGrowthUnavailable';
+                    }else if(entry.result){
+                        const charts=PDFManager.reportCharts([entry],[...this.chartEngines([entry]),this.engine.additional].filter(Boolean));
+                        a.panels=[...(charts.sections.pdfGrowthReport||[]),...(report.extra?charts.sections.pdfAdditionalGrowth||[]:[])];
+                        if(!a.panels.length)a.error='pdfGrowthUnavailable';
+                    }else a.error='notCalculated';
+                    options.chartAnnexes.push(a);
+                }
+            }
             const fonts=this.pdfFonts||await PDFManager.loadFonts();this.pdfFonts=fonts;
             const now=new Date();
             const result=PDFManager.build(entries,options,{jsPDF:window.jspdf?.jsPDF,autoTable:window.autoTable,fonts,now});
@@ -2535,7 +2609,7 @@ class WorkspaceApp {
                 const url=URL.createObjectURL(new Blob([result.bytes],{type:'application/pdf'}));
                 report.printWindow.location.replace(url);
                 setTimeout(()=>URL.revokeObjectURL(url),60000);
-            }else this.download(result.bytes,'zscore-'+mode+(mode==='batch'&&layout==='compact'?'-compact':'')+'-'+options.language+'-'+DateUI.exportFileStamp(now,this.prefs?.timeZone)+'.pdf','application/pdf');
+            }else this.download(result.bytes,'zscore-'+mode+(report.chartsOnly?'-charts':mode==='batch'&&layout==='compact'?'-compact':'')+'-'+options.language+'-'+DateUI.exportFileStamp(now,this.prefs?.timeZone)+'.pdf','application/pdf');
             this.toast('pdfReady');
         }catch(error){report.printWindow?.close();this.toast(error.message==='pdfInvalid'?'pdfInvalid':'pdfUnavailable',true);}
         finally{this.pdfBusy=false;document.querySelectorAll('[data-action="export-pdf"]').forEach(button=>{button.disabled=this.page==='batch'&&!this.state.batch.length;});}
@@ -2870,7 +2944,7 @@ class WorkspaceApp {
     chartsHTML(entries){
         const fentonEntries=entries.filter(e=>e.result?.referenceFamily==='FENTON2025');
         const localEntries=entries.filter(e=>e.result?.referenceFamily!=='FENTON2025');
-        const fentonHtml=fentonEntries.length&&FentonUI?FentonUI.renderChartSectionHTML(fentonEntries[fentonEntries.length-1].result,k=>this.t(k),v=>this.esc(v)):'';
+        const fentonHtml=fentonEntries.length&&FentonUI?FentonUI.renderChartSectionHTML(fentonEntries[fentonEntries.length-1].result,k=>this.t(k),v=>this.esc(v)).replace('<div data-fenton-chart-preview class="fenton-chart-preview" aria-live="polite"></div>','<div data-fenton-chart-preview class="fenton-chart-preview" aria-live="polite">'+this.fentonPreviewHTML(fentonEntries[fentonEntries.length-1])+'</div>'):'';
         if(!localEntries.length)return fentonHtml;
         const additional=localEntries.filter(e=>e.result?.additionalGrowth?.referenceVersion.startsWith('WHO-child-additional-'));
         return fentonHtml+this.chartEngines(localEntries).map(engine=>GrowthChart.referenceHTML(localEntries.filter(e=>e.result?.referenceVersion===engine.data.referenceVersion),engine,this,{compactHelp:true})+GrowthChart.html(localEntries,engine.data.referenceVersion,this)).join('')
@@ -2899,7 +2973,7 @@ class WorkspaceApp {
         const target=document.getElementById('single-results');if(!target)return;
         const visits=target.querySelector('[data-single-visits]'),charts=target.querySelector('[data-single-charts]');
         if(visits&&child.caseId)visits.innerHTML=identityConflict?`<p class="notice warn">${this.t('followupIdentityWarning')}</p>`:'';
-        if(charts)charts.innerHTML=this.chartsHTML(entries.length?entries:[entry]);
+        if(charts)charts.innerHTML=this.chartsHTML(entry.result.referenceFamily==='FENTON2025'?[entry]:(entries.length?entries:[entry]));
         const history=target.querySelector('[data-single-history]');
         if(history){
             const rows=entries.length?entries:[entry],e=v=>this.esc(v);
@@ -2938,6 +3012,7 @@ class WorkspaceApp {
             const c=e.child;
             if(String(c.caseId||'').trim()!==caseId)continue;
             if(c.gender!==child.gender||c.growthProfile!==child.growthProfile)continue;
+            if(String(c.name||'').trim()!==String(child.name||'').trim()||String(c.birthDate||'')!==String(child.birthDate||''))continue;
             const vid=c.visitId||c.id;
             const oid=c.observationId||vid;
             if(!vid)continue;
@@ -2945,7 +3020,7 @@ class WorkspaceApp {
             if(!includeCurrent&&(vid===currentVisitId||oid===currentObsId))continue;
             if(!byVisit.has(vid))byVisit.set(vid,c);
         }
-        if(includeCurrent&&!byVisit.has(currentVisitId))byVisit.set(currentVisitId,child);
+        if(includeCurrent)byVisit.set(currentVisitId,child);
         return [...byVisit.values()];
     }
     setFentonBusy(prefix, busy) {
@@ -2988,11 +3063,18 @@ class WorkspaceApp {
             this.state.single={child,result};
             this.state.draft.visitId=child.visitId;
             this.state.stale=false;
-            this.lastFentonChartJpg=null;
+            
             await this.saveImmediate('calculated');
             if(!isCurrent())return;
             this.singleEditing=false;this.singleView='summary';
             this.render('results-title');
+            const entry=this.state.single;
+            if(result.status==='complete'&&!workspace.stale)void this.requestFentonChart(entry,[entry.child],{confirmed:true,signal:controller.signal}).then(()=>{
+                if(this.state===workspace&&this.state.single===entry&&!workspace.stale&&this.page==='single'){
+                    const target=document.querySelector('[data-fenton-chart-preview]');
+                    if(target)target.innerHTML=this.fentonPreviewHTML(entry);
+                }
+            }).catch(error=>{if(this.state===workspace&&this.state.single===entry&&!workspace.stale)this.toast(error,true);});
         }catch(error){
             if(!isCurrent())return;
             this.formError('single',error);
@@ -3033,59 +3115,65 @@ class WorkspaceApp {
             this.render('batch-results-title');
             if(res.summary.fentonStatus==='partial')this.toast('fentonPartialNotice',true);
             else if(res.summary.fentonStatus==='failed'&&res.summary.fentonRequested>0)this.toast(typeof navigator!=='undefined'&&navigator.onLine===false?'fentonOfflineNotice':'fentonUpstreamFailed',true);
+            this.notifyBatchCalculation(workspace.batch);
         }finally{
             if(this.fentonAbortController===controller)this.fentonAbortController=null;
             if(this.fentonBatchSeq===seq){this.batchComputing=false;button.disabled=false;}
         }
     }
+    notifyBatchCalculation(entries) {
+        const partial=entries.filter(e=>e.result?.status==='incomplete').length;
+        if(partial)this.toast('batchPartialResults',true);
+    }
+    static fentonChartIdentity(entry, language) {
+        const c=entry?.child,r=entry?.result;
+        if(!c||r?.referenceFamily!=='FENTON2025'||!r.id||!(c.visitId||c.id))return null;
+        return JSON.stringify([r.id,r.referenceVersion,r.apiVersion,r.fentonMode,c.visitId||c.id,c.observationId||'',c.id,c.measurementDate,c.birthGestationalDaysSource,c.gender,c.growthProfile,c.postmenstrualDays,c.birthGestationalDays,c.weight,c.height,c.headCircumference,language]);
+    }
+    cachedFentonChart(entry, language=this.prefs.language) {
+        return this.fentonCharts?.get(WorkspaceApp.fentonChartIdentity(entry,language))?.image||null;
+    }
+    async requestFentonChart(entry, visits, {confirmed=false, signal}={}) {
+        const language=this.prefs.language,key=WorkspaceApp.fentonChartIdentity(entry,language);
+        if(!key||!confirmed||!FentonUI?.isEnabled())return null;
+        // An individual chart is always scoped to this exact calculated visit.
+        visits=[entry.child];
+        this.fentonCharts??=new Map();
+        const cached=this.fentonCharts.get(key);
+        if(cached?.image)return cached.image;
+        if(cached?.pending)return cached.pending;
+        const record={pending:null,image:null};
+        // Limit retained image bytes and never evict an in-flight request.
+        for(const [old,item] of this.fentonCharts){if(this.fentonCharts.size<12)break;if(!item.pending)this.fentonCharts.delete(old);}
+        if(this.fentonCharts.size>=12)throw Error('fentonChartBusy');
+        this.fentonCharts.set(key,record);
+        record.pending=(async()=>{
+            const chart=await FentonUI.fetchOfficialChart(visits,{format:'jpg',language,explicit:true,signal});
+            if(typeof chart.dataBase64!=='string'||!chart.dataBase64||chart.dataBase64.length>4*1024*1024)throw Error('fentonChartFailed');
+            record.image=chart.dataBase64;return record.image;
+        })();
+        try{return await record.pending;}catch(error){if(this.fentonCharts.get(key)===record)this.fentonCharts.delete(key);throw error;}
+        finally{record.pending=null;}
+    }
+    fentonPreviewHTML(entry) {
+        const image=this.cachedFentonChart(entry);
+        if(!image)return '';
+        return `<div class="fenton-chart-view"><button type="button" class="btn" data-action="fenton-chart-zoom" aria-pressed="false">${this.esc(this.t("chartZoom"))}</button><figure class="fenton-chart-figure"><img class="fenton-chart-img" src="data:image/jpeg;base64,${this.esc(image)}" alt="${this.esc(this.t('fentonChartJpg'))}"></figure></div>`;
+    }
     async handleFentonChart(format, button) {
-        const workspace=this.state;
-        const entry=workspace.single;
-        if(!entry||entry.result?.referenceFamily!=='FENTON2025')return;
-        if(!FentonUI?.isEnabled()){this.toast('fentonNotActivated',true);return;}
-        if(typeof navigator!=='undefined'&&navigator.onLine===false){this.toast('fentonOfflineNotice',true);return;}
-        this.fentonChartAbortController?.abort();
-        const controller=new AbortController();
-        this.fentonChartAbortController=controller;
-        const seq=this.fentonChartSeq=(this.fentonChartSeq||0)+1;
-        const isCurrent=()=>this.fentonChartSeq===seq&&!controller.signal.aborted&&this.state===workspace&&this.state.single===entry;
-        const confirmed=await this.confirmAction(this.t('fentonConfirmOnline'));
-        if(!isCurrent())return;
-        if(!confirmed){this.toast('fentonCancelledNotice');return;}
-        button.disabled=true;
-        const preview=document.querySelector('[data-fenton-chart-preview]');
-        if(preview)preview.innerHTML=`<p class="notice" role="status">${this.esc(this.t('fentonLoading'))}</p>`;
-        try{
-            let visits=[entry.child];
-            if(entry.child.caseId){
-                try{
-                    const hist=await this.history.caseVisits(entry.child.caseId,entry.child.gender,entry.child.birthDate||'');
-                    if(!isCurrent())return;
-                    const matching=WorkspaceApp.collectFentonSeries(entry.child,hist.entries,{includeCurrent:true});
-                    if(matching.length>1)visits=matching;
-                }catch(_){}
-            }
-            if(!isCurrent())return;
-            const chart=await FentonUI.fetchOfficialChart(visits,{format,language:this.prefs.language,explicit:true,signal:controller.signal});
-            if(!isCurrent())return;
-            if(format==='pdf'){
-                this.download(chart.arrayBuffer||chart.blob,chart.filename,'application/pdf');
-                if(preview)preview.innerHTML=`<p class="notice">${this.esc(this.t('pdfReady'))} · ${this.esc(chart.filename)}</p>`;
-                this.toast('pdfReady');
-            }else{
-                this.lastFentonChartJpg=chart.dataBase64;
-                const dataUrl='data:image/jpeg;base64,'+chart.dataBase64;
-                if(preview)preview.innerHTML=`<figure class="fenton-chart-figure"><img class="fenton-chart-img" src="${dataUrl}" alt="${this.esc(this.t('fentonChartJpg'))} (${this.esc(chart.referenceVersion)})"><figcaption class="hint">${this.esc(chart.referenceVersion)} · ${this.esc(chart.filename)}</figcaption></figure>`;
-            }
-        }catch(error){
-            if(!isCurrent())return;
-            const code=error?.code||error?.message||'fentonChartFailed';
-            if(preview)preview.innerHTML=`<p class="notice error" role="alert">${this.esc(this.t(code))}</p>`;
-            this.toast(code,true);
-        }finally{
-            if(this.fentonChartAbortController===controller)this.fentonChartAbortController=null;
-            if(this.fentonChartSeq===seq)button.disabled=false;
+        const workspace=this.state,entry=workspace.single;
+        if(!entry||entry.result?.referenceFamily!=='FENTON2025'||workspace.stale)return;
+        const current=()=>this.state===workspace&&this.state.single===entry&&!workspace.stale&&this.page==='single';
+        if(!this.cachedFentonChart(entry)&&!this.fentonCharts?.get(WorkspaceApp.fentonChartIdentity(entry,this.prefs.language))?.pending){
+            if(!await this.confirmAction(this.t('fentonConfirmOnline'))||!current())return;
         }
+        button.disabled=true;
+        try{
+            const cached=this.cachedFentonChart(entry);
+            const image=cached||await this.requestFentonChart(entry,[entry.child],{confirmed:true});
+            if(current()&&image){const target=document.querySelector('[data-fenton-chart-preview]');if(target)target.innerHTML=this.fentonPreviewHTML(entry);}
+        }catch(error){if(current())this.toast(error,true);}
+        finally{button.disabled=false;}
     }
     updateOfflineStatus(){document.querySelectorAll('[data-offline-status]').forEach(el=>{el.textContent=this.t(this.offlineState);});document.querySelectorAll('[data-mobile-offline-status]').forEach(el=>{el.textContent=this.t(this.offlineState==='offlineFailed'?'mobileOfflineFailed':this.offlineState);});this.updateInstallStatus();}
     releaseRevision(){const value=globalThis.document?.querySelector?.('meta[name="zscore-release-revision"]')?.content;return typeof value==='string'&&/^[a-f0-9]{64}$/.test(value)?value:null;}
@@ -3162,10 +3250,10 @@ class WorkspaceApp {
         return {available,error,stage,title,help,severity:this.pendingUpdate?.severity??'normal',busy:!!this.updateApplying||!!this.updateChecking||installing||this.updateRetryTimer!=null,key:stage?JSON.stringify([stage,error,this.pendingUpdate?.target,this.updateAssetError||'']):''};
     }
     updateHTML(){
-        const {available,error,stage,title,help,severity,busy}=this.updateNoticeState();if(!stage)return '';
+        const {available,error,stage,title,help,severity,busy,key}=this.updateNoticeState();if(!stage||this.dismissedUpdateKey===key)return '';
         const warning=error||stage==='offline'||severity!=='normal',action=available?'apply-update':'check-update';
         const button=this.updateApplying?'updateSaving':available?'updateApply':stage==='downloading'?'updateDownloading':'updateRetry';
-        return `<div class="notice update-toast ${warning?'warn':'recovery'}" role="${error||severity==='critical'?'alert':'status'}"><div class="update-toast-heading"><strong>${this.t(title)}</strong></div><p>${this.t(help)}</p>${stage==='downloading'?this.updateProgressHTML():''}${severity!=='normal'?`<p>${this.t(severity==='critical'?'updateCriticalNotice':'updateImportantNotice')}</p>`:''}${error&&error!=='updateFailedHelp'?`<p>${this.esc(this.t(error))}</p>`:''}<button class="btn" data-action="${action}" ${busy?'disabled':''}>${this.t(button)}</button></div>`;
+        return `<div class="notice update-toast ${warning?'warn':'recovery'}" role="${error||severity==='critical'?'alert':'status'}"><div class="update-toast-heading"><strong>${this.t(title)}</strong></div><p>${this.t(help)}</p>${stage==='downloading'?this.updateProgressHTML():''}${severity!=='normal'?`<p>${this.t(severity==='critical'?'updateCriticalNotice':'updateImportantNotice')}</p>`:''}${error&&error!=='updateFailedHelp'?`<p>${this.esc(this.t(error))}</p>`:''}<button class="btn" data-action="${action}" ${busy?'disabled':''}>${this.t(button)}</button><button class="btn" data-action="dismiss-update">${this.t('updateLater')}</button></div>`;
     }
     updateSettingsHTML(){
         const {available,error,stage,title,help,severity,busy}=this.updateNoticeState();

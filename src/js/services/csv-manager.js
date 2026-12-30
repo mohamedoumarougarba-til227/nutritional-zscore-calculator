@@ -1,3 +1,4 @@
+const csvDecimal=value=>(typeof module!=='undefined'&&module.exports?require('./clinical-engine.js').ClinicalEngine:ClinicalEngine).decimal(value,'csvInvalid');
 const NutritionCSV=typeof module!=='undefined'&&module.exports?require('./nutrition-assessment.js').NutritionAssessment:NutritionAssessment;
 const SupplementaryCSV=typeof module!=='undefined'&&module.exports?require('./supplementary-growth.js').SupplementaryGrowth:SupplementaryGrowth;
 const FentonCSV=typeof module!=='undefined'&&module.exports?require('./fenton-client.js'):globalThis.FentonClient;
@@ -50,7 +51,7 @@ class CSVManager {
             const raw=Object.fromEntries(Object.entries(options.mapping).filter(([,h])=>h).map(([k,h])=>[k,values[options.headers.indexOf(h)].trim()]));
             // A row can explicitly select its reference policy. Never infer it from language or units.
             raw.growthProfile=raw.growthProfile||options.growthProfile||'who';
-            const numeric=value=>{const v=String(value).replace(/[\s\u00a0\u202f]/g,'').replace(',','.');if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(v))throw Error('csvInvalid');return Number(v);};
+            const numeric=value=>csvDecimal(value);
             for(const k of ['weight','height','muac','ageYears','ageMonths','ageTotalMonths','ageDays','postmenstrualDays','gestationalAgeWeeks','gestationalAgeDays',...SupplementaryCSV.fields])if(raw[k]!==undefined&&raw[k]!=='')raw[k]=numeric(raw[k]);
             if(raw.weight!==undefined&&raw.weight!=='')raw.weight*=options.weightUnit==='kg'?1000:1;if(raw.height!==undefined&&raw.height!=='')raw.height*=options.heightUnit==='m'?100:options.heightUnit==='mm'?.1:1;
             if(raw.muac!==undefined&&raw.muac!=='')raw.muac*=options.muacUnit==='cm'?10:1;

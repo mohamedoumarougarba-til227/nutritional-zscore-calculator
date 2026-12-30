@@ -3850,3 +3850,16 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
  .clinical-workspace .clinical-entry-form .reference-profile .choice-value,
  .settings-clinical .choice-value{white-space:normal;overflow:visible;overflow-wrap:anywhere}
 }
+
+/* R0.202: grouped age entry, native notification dismissal and bounded chart. */
+.clinical-workspace .age-fields.gestation-group:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:4px 8px}
+.gestation-heading{grid-column:1/-1;font-size:.82rem;line-height:1.15;font-weight:600}
+.gestation-heading span{display:block;font-weight:500}
+.fenton-chart-figure{display:flex;justify-content:center;overflow:auto;max-width:100%}
+.fenton-chart-img{width:auto;max-height:76dvh;object-fit:contain}
+.zscore-notice-stack .zscore-notice[role="button"]{cursor:pointer}
+.zscore-notice-stack .zscore-notice[role="button"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:760px){.clinical-workspace .reference-profile .form-grid,.clinical-workspace .settings-reference .form-grid{grid-template-columns:minmax(0,1fr)}}
+
+.fenton-charts:has(.fenton-chart-img) > .toolbar { display:none; }
+.fenton-chart-view.chart-zoomed .fenton-chart-figure{justify-content:flex-start}.fenton-chart-view.chart-zoomed .fenton-chart-img{width:auto;max-width:none;max-height:none}

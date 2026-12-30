@@ -35,9 +35,10 @@ class ClinicalEngine {
     static decimal(value,error) {
         if(typeof value==='number'){if(Number.isFinite(value))return value;throw Error(error);}
         if(typeof value!=='string')throw Error(error);
-        const text=value.trim().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c<='٩'?0x660:0x6f0))).replace(/[٫,]/g,'.');
-        if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)||!Number.isFinite(Number(text)))throw Error(error);
-        return Number(text);
+        const text=value.trim().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c<='٩'?0x660:0x6f0))).replace(/٬/g,' ').replace(/[٫,]/g,'.');
+        const normalized=/^[+-]?\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:\.\d+)?$/.test(text)?text.replace(/[ \u00a0\u202f]/g,''):text;
+        if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)||!Number.isFinite(Number(normalized)))throw new Error(error);
+        return Number(normalized);
     }
     static shiftDecimal(value,places){const [coefficient,exponent]=String(value).split('e');return Number(coefficient+'e'+(Number(exponent||0)+places));}
     static measurements(raw) {
@@ -47,6 +48,7 @@ class ClinicalEngine {
         for(const [field,factor,error]of [['weight',weightUnit==='kg'?1000:1,'weightInvalid'],['height',heightUnit==='m'?100:1,'heightInvalid']]){
             if(raw[field]!==undefined&&raw[field]!==null&&raw[field]!=='')next[field]=this.shiftDecimal(this.decimal(raw[field],error),factor===1000?3:factor===100?2:0);
         }
+        for(const field of ['headCircumference','muac','tricepsSkinfold','subscapularSkinfold'])if(raw[field]!==undefined&&raw[field]!==null&&raw[field]!=='')next[field]=this.decimal(raw[field],'additionalMeasureInvalid');
         delete next.weightUnit;delete next.heightUnit;return next;
     }
     static estimatedAge(child){return ['months','totalMonths'].includes(child.ageMode);}

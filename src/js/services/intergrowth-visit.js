@@ -53,7 +53,7 @@ class IntergrowthVisit {
         const values = {};
         for (const {field, scale} of Object.values(this.definitions)) {
             if (!this.present(raw[field])) continue;
-            values[field] = Input.numeric(raw[field], Number.MIN_VALUE, Number.MAX_VALUE, 'intergrowthMeasureInvalid');
+            values[field] = Input.numeric(Input.decimal(raw[field], 'intergrowthMeasureInvalid'), Number.MIN_VALUE, Number.MAX_VALUE, 'intergrowthMeasureInvalid');
             if (!(values[field] > 0)) throw Error('intergrowthMeasureInvalid');
             if (!(values[field] * scale > 0)) throw Error('intergrowthMeasureInvalid');
         }

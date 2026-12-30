@@ -99,7 +99,7 @@ class PDFManager {
                         if(v.flagged)parts.push(t('flagged'));
                         return parts.join('\n');
                     }
-                    return [v?.marker||t('notCalculated'),v?.error?t(v.error):''].filter(Boolean).join('\n');
+                    return [r.applicableIndicators?.includes(key)?v?.marker||t('notCalculated'):t('pdfScoreNotApplicable'),v?.error?t(v.error):''].filter(Boolean).join('\n');
                 }
                 const lines = [valid ? 'Z = ' + v.zscore.toFixed(2) : t('notCalculated')];
                 if (valid) lines.push(t(v.classification || (r.referenceFamily==='INTERGROWTH2015'?'intergrowthDescriptive':'unknown')));
@@ -379,6 +379,12 @@ class PDFManager {
                 return ['Z '+score.zscore.toFixed(2)+(row.percentiles[i]?' | '+row.percentiles[i]:''),classification,score.flagged?t('flagged'):'',score.error?t(score.error):''].filter(Boolean).join('\n');
             });
             const context=[row.screening];
+            if(['FENTON2025','INTERGROWTH2015'].includes(result?.referenceFamily)){
+                const hc=result.headCircumferenceForAge||result.additionalGrowth?.indicators?.headCircumferenceForAge;
+                if(Number.isFinite(child.headCircumference)&&!isFenton)measures.push(t('headCircumference')+': '+child.headCircumference+' cm');
+                const z=hc?.zText??(Number.isFinite(hc?.zscore)?hc.zscore.toFixed(2):null);
+                context.unshift(t('headCircumferenceForAge')+': '+(z===null?t(hc?.error||'pdfScoreUnavailable'):'Z '+z+(hc?.percentileText?' | P '+hc.percentileText:CentilePDF.text(hc)?' | P '+CentilePDF.text(hc):'')));
+            }
             if(assessment?.orientation)context.push(t(assessment.orientation));
             if(assessment?.missing?.length&&assessment.category!=='nutritionIncomplete')context.push(t('pdfClinicalMissing'));
             if(Array.isArray(result?.warnings))context.push(...result.warnings.map(t));
@@ -646,8 +652,12 @@ class PDFManager {
                 if(options.fentonChartJpg&&typeof doc.addImage==='function'){
                     doc.addPage();header();y=23;
                     heading(t('chartsDashboard'),'03');
-                    doc.addImage('data:image/jpeg;base64,'+options.fentonChartJpg,'JPEG',margin,y,width,Math.min(230,width*1.25));
-                    y+=Math.min(235,width*1.25+5);
+                    const image='data:image/jpeg;base64,'+options.fentonChartJpg;
+                    const dimensions=doc.getImageProperties(image);
+                    const scale=Math.min(width/dimensions.width,230/dimensions.height);
+                    const iw=dimensions.width*scale,ih=dimensions.height*scale;
+                    doc.addImage(image,'JPEG',margin+(width-iw)/2,y,iw,ih);
+                    y+=ih+5;
                 }
             }else if(result){
                 heading(t('pdfGrowthIndicators'),'02');
@@ -1183,6 +1193,36 @@ class PDFManager {
                 if(y+bandHeight(heading)+bandHeight(detail)>limit)nextPage();
                 const top=y;y=drawBand(heading,0,heading.length,y);y=drawBand(detail,0,detail.length,y);closeFragment(top,y);
             }
+        }
+        if(!compact&&Array.isArray(options.chartAnnexes)&&options.chartAnnexes.length){
+            // For charts-only, discard the numerical report pages already constructed.
+            if(options.chartOnly)while(doc.getNumberOfPages()>1)doc.deletePage(doc.getNumberOfPages());
+            const chartPage=(a,continuation=false)=>{
+                doc.addPage();doc.setFont(font,'normal');
+                const entry=entries[a.index],c=entry.child;
+                let y=12;
+                y=text(t('pdfGrowthReport')+' · #'+a.lotIndex+(continuation?' · '+t('pdfRowContinuation').replace('{number}',a.lotIndex):''),y,13,true);
+                y=text([c.name||t('unknown'),c.caseId||t('unknown'),c.measurementDate,entry.result?.referenceVersion].filter(Boolean).join(' · '),y,10,true);
+                return y+4;
+            };
+            for(const a of options.chartAnnexes){
+                if(!Number.isInteger(a.index)||!entries[a.index])throw Error('pdfInvalid');
+                let y=chartPage(a);
+                if(a.image){
+                    const img='data:image/jpeg;base64,'+a.image,d=doc.getImageProperties(img);
+                    const scale=Math.min(usable/d.width,(height-y-18)/d.height),iw=d.width*scale,ih=d.height*scale;
+                    doc.addImage(img,'JPEG',(width-iw)/2,y,iw,ih);
+                }else if(a.panels?.length){
+                    const panelWidth=(usable-8)/2;
+                    const place=(v,x,yy,{size=8,bold=false,align=rtl?'right':'left'}={})=>{doc.setFont(font,bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(40);doc.text(render(v),x,yy,{align});};
+                    for(let i=0;i<a.panels.length;i++){
+                        if(i&&i%2===0)y+=65;
+                        if(y+57>height-18)y=chartPage(a,true);
+                        this.drawReportChart(doc,a.panels[i],margin+(i%2)* (panelWidth+8),y,panelWidth,{place,t,number:(n,d=0)=>Number(n).toFixed(d),rtl});
+                    }
+                }else text(t(a.error||'pdfGrowthUnavailable'),y,10);
+            }
+            if(options.chartOnly)doc.deletePage(1);
         }
         const pages=doc.getNumberOfPages();
         for(let i=1;i<=pages;i++){
