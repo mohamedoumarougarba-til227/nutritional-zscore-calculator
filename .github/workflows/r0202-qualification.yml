@@ -42,6 +42,7 @@ jobs:
           mkdir -p /tmp/r0202-release
           git diff --binary > /tmp/r0202-release/generated.patch
           sha256sum src/index.html src/sw.js src/release-manifest.json src/data/zscore-sources.json src/data/zscore-sources.zip src/legal.html src/legal-en.html src/legal-ar.html > /tmp/r0202-release/SHA256SUMS
+          while read -r hash file; do mkdir -p "/tmp/r0202-release/$(dirname "$file")"; cp "$file" "/tmp/r0202-release/$file"; done < /tmp/r0202-release/SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: r0202-generated-release
