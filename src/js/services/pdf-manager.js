@@ -5,6 +5,60 @@ const NutritionPDF=typeof module!=='undefined'&&module.exports?require('./nutrit
 const FentonPDF=typeof module!=='undefined'&&module.exports?require('./fenton-client.js'):globalThis.FentonClient;
 class PDFManager {
     static fontPaths = ['vendor/pdf/Amiri-Regular.ttf', 'vendor/pdf/Amiri-Bold.ttf'];
+    // The vendored report-only jsPDF intentionally excludes image decoders. Embed
+    // an existing authenticated JPEG as a PDF DCT stream, without decoding it or
+    // enabling HTML, canvas, remote loading or other general-purpose plugins.
+    static jpegRegistry = new WeakMap();
+    static jpegMetadata(base64) {
+        if(typeof base64!=='string'||base64.length>4*1024*1024||!base64.length)throw Error('pdfInvalid');
+        let data;try{data=atob(base64);}catch(_){throw Error('pdfInvalid');}
+        const b=i=>data.charCodeAt(i),u=i=>b(i)*256+b(i+1);
+        if(data.length<12||u(0)!==0xffd8||u(data.length-2)!==0xffd9)throw Error('pdfInvalid');
+        for(let pos=2;pos+4<data.length;){
+            if(b(pos++)!==255)throw Error('pdfInvalid');
+            while(b(pos)===255)pos++;
+            const marker=b(pos++);
+            if(marker===0xda||marker===0xd9)break;
+            if(marker===0x01||marker>=0xd0&&marker<=0xd7)continue;
+            const length=u(pos);
+            if(length<2||pos+length>data.length)throw Error('pdfInvalid');
+            if(marker===0xc0||marker===0xc1||marker===0xc2){
+                if(length<8||b(pos+2)!==8)throw Error('pdfInvalid');
+                const height=u(pos+3),width=u(pos+5),components=b(pos+7);
+                if(!height||!width||height>12000||width>12000||height*width>36000000||![1,3].includes(components)||length!==8+3*components)throw Error('pdfInvalid');
+                return {data,height,width,components};
+            }
+            pos+=length;
+        }
+        throw Error('pdfInvalid');
+    }
+    static embedJpeg(doc,base64,x,y,width,height,metadata=this.jpegMetadata(base64)) {
+        if(![x,y,width,height].every(Number.isFinite)||width<=0||height<=0)throw Error('pdfInvalid');
+        const internal=doc.internal;
+        let registry=this.jpegRegistry.get(doc);
+        if(!registry){
+            registry=new Map();this.jpegRegistry.set(doc,registry);
+            internal.events.subscribe('putResources',()=>{
+                for(const item of registry.values()){
+                    const objectId=internal.newObject();item.objectId=objectId;
+                    internal.putStream({data:item.data,filters:[],alreadyAppliedFilters:['/DCTDecode'],objectId,
+                        additionalKeyValues:[{key:'Type',value:'/XObject'},{key:'Subtype',value:'/Image'},
+                            {key:'Width',value:item.width},{key:'Height',value:item.height},
+                            {key:'ColorSpace',value:item.components===1?'/DeviceGray':'/DeviceRGB'},
+                            {key:'BitsPerComponent',value:8}]});
+                    internal.write('endobj');
+                }
+            });
+            internal.events.subscribe('putXobjectDict',()=>{
+                for(const item of registry.values())internal.write('/'+item.name+' '+item.objectId+' 0 R');
+            });
+        }
+        let item=registry.get(base64);
+        if(!item){item={...metadata,name:'ZSJpeg'+registry.size};registry.set(base64,item);}
+        const scale=internal.scaleFactor;
+        internal.write('q',internal.f3(width*scale),'0 0',internal.f3(height*scale),
+            internal.getCoordinateString(x),internal.getVerticalCoordinateString(y+height),'cm /'+item.name+' Do Q');
+    }
     static async loadFonts(fetcher = fetch, pins = JSON.parse(document.querySelector('meta[name="zscore-data-integrity"]')?.content || '{}')) {
         const responses = await Promise.all(this.fontPaths.map(path => fetcher(path)));
         const bytes = await Promise.all(responses.map(async (response, i) => {
@@ -688,11 +742,11 @@ class PDFManager {
             if(key==='pdfGrowthReport'&&fentonImage){
                 if(selected.has(this.reportSections[0]))doc.addPage();
                 title='pdfGrowthReport';sectionReference=t('fentonAttribution');header();y=26;identity();
-                const image='data:image/jpeg;base64,'+fentonImage,dimensions=doc.getImageProperties(image);
+                const dimensions=this.jpegMetadata(fentonImage);
                 const scale=Math.min(width/dimensions.width,(bottom-y-4)/dimensions.height);
                 if(!Number.isFinite(scale)||scale<=0)throw Error('pdfInvalid');
                 const iw=dimensions.width*scale,ih=dimensions.height*scale;
-                doc.addImage(image,'JPEG',margin+(width-iw)/2,y,iw,ih);y+=ih+4;
+                this.embedJpeg(doc,fentonImage,margin+(width-iw)/2,y,iw,ih,dimensions);y+=ih+4;
                 continue;
             }
             const panels=chartData.sections[key];
@@ -1212,9 +1266,9 @@ class PDFManager {
                 if(!Number.isInteger(a.index)||!entries[a.index])throw Error('pdfInvalid');
                 let y=chartPage(a);
                 if(a.image){
-                    const img='data:image/jpeg;base64,'+a.image,d=doc.getImageProperties(img);
+                    const d=this.jpegMetadata(a.image);
                     const scale=Math.min(usable/d.width,(height-y-18)/d.height),iw=d.width*scale,ih=d.height*scale;
-                    doc.addImage(img,'JPEG',(width-iw)/2,y,iw,ih);
+                    this.embedJpeg(doc,a.image,(width-iw)/2,y,iw,ih,d);
                 }else if(a.panels?.length){
                     const panelWidth=(usable-8)/2;
                     const place=(v,x,yy,{size=8,bold=false,align=rtl?'right':'left'}={})=>{doc.setFont(font,bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(40);doc.text(render(v),x,yy,{align});};
