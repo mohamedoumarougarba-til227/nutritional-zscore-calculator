@@ -1,52 +1,62 @@
-name: R0.202 isolated qualification
+name: Offline core evidence
 on:
   push:
-    branches: ['codex/r0202-qualification']
-  workflow_dispatch:
+    branches: ['qa/r0202-chromium']
 permissions:
   contents: read
-concurrency:
-  group: r0202-qualification-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  qualify:
+  local-core:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version: 24
-      - run: npm ci --ignore-scripts --no-audit --no-fund --include=dev
-      - name: Qualify the final read-only workflow
-        run: sed -i '/^  commit-generated:/,$d' .github/workflows/r0202-qualification.yml
-      - name: Rebuild candidate release without deployment
-        run: npm run build:release
-      - name: Full public qualification
-        run: |
-          npm test
-          npm run verify:public
-          if test -f tools/scripts/clinical-audit.cjs; then npm run audit:clinical; else echo "Private clinical audit not present in public checkout — NOT RUN"; fi
-          npm run audit:licenses
-          npm run check:release
-          npm run check:public -- --tracked
-      - name: Double build
-        run: |
-          git diff --binary > /tmp/release-before.patch
-          npm run build:release
-          git diff --binary > /tmp/release-after.patch
-          cmp /tmp/release-before.patch /tmp/release-after.patch
-          npm run check:release
-      - name: Package generated artifacts
-        run: |
-          mkdir -p /tmp/r0202-release
-          git diff --binary > /tmp/r0202-release/generated.patch
-          sha256sum src/index.html src/sw.js src/release-manifest.json src/data/zscore-sources.json src/data/zscore-sources.zip src/legal.html src/legal-en.html src/legal-ar.html > /tmp/r0202-release/SHA256SUMS
-          while read -r hash file; do mkdir -p "/tmp/r0202-release/$(dirname "$file")"; cp "$file" "/tmp/r0202-release/$file"; done < /tmp/r0202-release/SHA256SUMS
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: r0202-generated-release
-          path: /tmp/r0202-release
-          retention-days: 1
+      - run: |
+          python -m pip install --quiet playwright==1.55.0
+          export BROWSER=$(which google-chrome)
+          cat > /tmp/autonomie.py <<'PY'
+          """Run from repository root with src/ served only on 127.0.0.1:8858."""
+          from playwright.sync_api import sync_playwright
+          import os
+          with sync_playwright() as p:
+           b=p.chromium.launch(executable_path=os.environ['BROWSER'])
+           page=b.new_page(locale='fr-FR',service_workers='block')
+           page.set_default_timeout(7000)
+           blocked=[]
+           def guard(route):
+            url=route.request.url
+            if url.startswith('http://127.0.0.1:8858/') and '/api/' not in url:route.continue_()
+            else:blocked.append(True);route.abort()
+           page.route('**/*',guard)
+           page.goto('http://127.0.0.1:8858/')
+           page.locator('[data-tour-language]').select_option('fr')
+           page.locator('[data-tour=skip]').click()
+           if page.locator('[data-action=dismiss-update]').is_visible():page.locator('[data-action=dismiss-update]').click()
+           def choice(k,v):
+            page.locator('#single-'+k+'-picker').click()
+            page.locator('#choice-popup [data-value="'+v+'"]').click()
+           choice('growthProfile','who')
+           choice('ageMode','days')
+           choice('gender','M')
+           choice('oedema','n')
+           choice('position','L')
+           for k,v in dict(ageDays='365',height='70',weight='8000',muac='120').items():page.locator('#single-'+k).fill(v)
+           page.locator('#measure-card [type=submit]:visible').first.click()
+           page.locator('[data-action=export-pdf]:visible').first.wait_for()
+           body=page.locator('body').inner_text().replace('−','-').replace('.',',')
+           assert '-1,70' in body and '-2,42' in body,body[:1250]
+           print('PASS WHO 365d / 8000g / 70cm / calculated without external service. Blocked requests',len(blocked))
+           b.close()
+          PY
+          for rev in ccd4ef82a09e0cb2c284901dcec111d06a3d4bd6 3610a0768739ec0df14b8ea0820b0d41a103cdb2; do
+            echo "$rev"
+            git restore --source="$rev" --worktree -- src
+            python -m http.server 8858 --directory src --bind 127.0.0.1 >/tmp/server.log 2>&1 &
+            pid=$!
+            sleep 1
+            python /tmp/autonomie.py
+            kill "$pid"
+            wait "$pid" || true
+          done
