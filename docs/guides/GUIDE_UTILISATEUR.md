@@ -1,4 +1,4 @@
-# Guide utilisateur — Z-score Niger 5.9.1
+# Guide utilisateur — Z-score Niger 5.18.0
 
 ## Créer une copie après un échec de sauvegarde
 
@@ -27,7 +27,7 @@ Télécharger le contrôle des lignes pour retrouver leurs numéros dans ce trav
 Sélectionner explicitement ce profil dans les réglages pour les nouveaux travaux, ou dans la référence de la visite. Entrer le PMA exact en jours (189–448), ou l’âge gestationnel à la naissance et l’âge chronologique exact (jours/deux dates). Les mois estimés ne sont pas convertis. Renseigner au moins un poids en g, une longueur couchée en cm ou un périmètre crânien en cm. Les âges inconnus restent inconnus. Les résultats décrivent une position dans cette référence postnatale, sans catégorie de diagnostic OMS ni admission/prescription. Naissance, perte/reprise de poids et PMA avant 32 semaines demandent une interprétation particulière avec le soignant. Voir [méthode et limites](../references/INTERGROWTH.md).
 
 
-## Profil américain explicite — sources 5.9.1 / moteur 4.5.0
+## Profil américain explicite — sources 5.18.0 / moteur 4.7.0
 
 Réglages propose OMS 2006/2007 ou OMS avant deux ans puis CDC 2000/IMC étendu 2022. Ce choix est conservé par visite et modifiable explicitement dans le formulaire ; la préférence seule ne réécrit pas les travaux existants. Les imports peuvent indiquer `growthProfile` (`who`/`us`). CDC couvre 24 à moins de 240 mois sans poids/taille. Catégories, courbes et résumés sont séparés des références OMS ; âge déclaré, âge utilisé et méthode figurent dans les sorties. Voir [méthode CDC](../references/CDC.md).
 
@@ -38,7 +38,7 @@ Contrôles numériques et modèles de sortie testés sur données fictives ; la 
 
 Ouvrir l’application par HTTPS ou avec le serveur local. Dans **Réglages**, choisir français, anglais ou arabe et le thème. Cliquer sur le logo Z pour ouvrir/rétracter le menu sur ordinateur. Le bandeau supérieur et le menu de gauche restent visibles pendant le défilement ; sur une fenêtre basse, le menu possède son propre défilement. Le mode hors ligne est disponible après le chargement complet signalé en bas. Conserver la même adresse et le même profil de navigateur pour retrouver les dossiers.
 
-L’application calcule localement, sans compte ni transmission des dossiers. Utiliser un identifiant ou pseudonyme. Le stockage dans le navigateur n’est pas chiffré et peut être effacé par le navigateur ou une personne ayant accès au profil. Faire des copies sur un support protégé.
+En mode personnel, OMS, CDC et INTERGROWTH calculent localement. Fenton et le partage utilisent des services distants. Utiliser un identifiant ou pseudonyme. Le stockage dans le navigateur n’est pas chiffré et peut être effacé par le navigateur ou une personne ayant accès au profil. Faire des copies sur un support protégé.
 
 ## Calcul individuel
 
@@ -81,7 +81,7 @@ Ajouter les mesures à gauche, voir les fiches à droite. Le tableau présente h
 
 Ouvrir **Importer ou coller un CSV** pour choisir le fichier ou coller les lignes. Télécharger le modèle. Colonnes possibles : name, caseId, ageMode, ageYears, ageMonths, ageDays, birthDate, measurementDate, weight, height, gender (M/F), position (L/H), oedema (n/y), muac et observations cliniques. Pour leurs valeurs techniques, consulter le code du modèle ou le [guide PB](../references/EVALUATION_NUTRITIONNELLE.md). Tout le fichier est validé avant ajout ; un fichier invalide n’ajoute aucune ligne. Limites CSV : 50 Mio et 50 000 lignes de données. Le lot actif contient au maximum 5 000 fiches. Au-delà, l’import crée automatiquement plusieurs travaux dans Sauvegardes et ouvre le premier lot. Tous les travaux sont ajoutés ensemble : un échec d’enregistrement n’en conserve pas seulement une partie. Les colonnes personnalisées ouvrent un assistant : vérifier les correspondances, les unités de poids/taille/PB, les dates et le codage des œdèmes. Les colonnes non utilisées peuvent être ignorées ; une réponse obligatoire absente doit être renseignée dans le fichier, jamais supposée négative. Une ligne erronée est signalée pour correction avant ajout. Le calcul des grands lots progresse par tranches sans extrapoler les références scientifiques.
 
-Sous le tableau, **Résumé du lot** décrit les fiches et leurs résultats utilisables, avec dénominateur propre à chaque indicateur. Une visite répétée reste une fiche ; ce n’est pas une estimation de prévalence ou un nombre de patients distincts. **Rapport agrégé / DHIS2** exporte des comptes sans noms ni identifiants et prépare, avec un profil validé, un fichier pour le destinataire. Aucun envoi automatique : voir [interopérabilité](../references/INTEROPERABILITE.md).
+Sous le tableau, **Statistiques** décrit les fiches et leurs résultats utilisables, avec dénominateur propre à chaque indicateur. Une visite répétée reste une fiche ; ce n’est pas une estimation de prévalence ou un nombre de patients distincts. **Rapport agrégé / DHIS2** exporte des comptes sans noms ni identifiants et prépare, avec un profil validé, un fichier pour le destinataire. Aucun envoi automatique : voir [interopérabilité](../references/INTEROPERABILITE.md).
 
 ## Sauvegardes et transfert
 
@@ -123,3 +123,13 @@ Avant six mois, renseigner les observations du couple mère–nourrisson ; celle
 De six à moins de 60 mois et à partir de 3 kg, compléter les risques MAM constatés, les signes de danger et le test d’appétit professionnel. « Sans risque » n’est jamais déduit d’une donnée absente ; une incohérence du tableau source est expliquée dans le [guide détaillé](../references/PCIMA_NIGER_2025.md). Les critères affichés ne constituent ni diagnostic ni admission. Le contrôle maternel est une observation synthétique du soignant, pas un questionnaire psychiatrique calculé.
 
 Chaque visite garde son contexte. Ouvrir une ancienne visite ne la convertit pas ; pour une nouvelle évaluation, créer une nouvelle visite et vérifier le cadre. PDF, CSV et sauvegarde conservent cette distinction. Les tableaux arrondis du protocole ne remplacent pas les LMS du moteur.
+
+## Fenton 2025 et dossier partagé
+
+En saisie individuelle ou dans un lot, choisir Fenton dans Référentiels et dépistage. Pour une naissance saisir le terme à la naissance, pour le suivi l’âge postmenstruel. En semaines et jours, saisir explicitement zéro pour une semaine complète. Exemple fictif féminin, 38 semaines et 2 jours, 3 100 g, 49 cm, périmètre crânien 34 cm. La confirmation couvre les mesures et la courbe. Quitter sans confirmer si la transmission n’est pas autorisée. Une panne ne déclenche aucune substitution de référence.
+
+La synthèse individuelle lance le chargement de la courbe de la visite. Dans Courbes et évolution, agrandir ou ajuster. Le PDF et l’impression réutilisent l’image disponible en mémoire. Une nouvelle autorisation peut être nécessaire si elle manque. Dans Enfants du lot, ouvrir les courbes par fiche, choisir les annexes du PDF détaillé ou exporter les courbes seules par sélection, page ou lot (50 fiches par export avec courbes). Contrôler le numéro de ligne et le dossier, surtout en cas de doublon. Le PDF compact reste tabulaire. Le chargement d’une courbe en lot est facultatif.
+
+Avec INTERGROWTH, 30 jours de vie et 34 semaines + 0 jour à la naissance donnent 268 jours postmenstruels. Ne pas remplacer une valeur inconnue par zéro. Position inconnue ou non couchée et œdèmes non renseignés peuvent empêcher certains résultats. Les cadres PCIMA sont réservés au profil OMS. Les alertes temporaires se ferment au toucher ou au clavier. Vérifier aussi les avertissements persistants.
+
+La connexion au compte collaboratif ne sauvegarde pas tout votre appareil. Vérifier le service, le destinataire et les droits avant toute opération partagée. Utiliser des données fictives pour une démonstration.

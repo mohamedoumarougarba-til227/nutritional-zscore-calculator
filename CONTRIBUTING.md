@@ -1,6 +1,6 @@
 # Contribuer
 
-Z-score Niger ([site officiel](https://zscore.tilniger.com/), [éditeur TIL](https://tilniger.com/), contact [contact@tilniger.com](mailto:contact@tilniger.com)) est une application statique, local-first, sans compte ni serveur de dossiers patients. Les contributions doivent préserver cette architecture et la GPLv3. La maintenance se fait selon les disponibilités ; aucune réponse immédiate n’est garantie.
+Z-score Niger ([site officiel](https://zscore.tilniger.com/), [éditeur TIL](https://tilniger.com/), contact [contact@tilniger.com](mailto:contact@tilniger.com)) est une application statique, local-first, avec un mode local sans compte et des fonctions distantes facultatives. Les contributions doivent préserver cette architecture et la GPLv3. La maintenance se fait selon les disponibilités ; aucune réponse immédiate n’est garantie.
 
 ## Lancer et vérifier
 
@@ -51,3 +51,9 @@ Avant une PR, vérifier les impacts :
 Publier uniquement des exemples inventés. Pour une vulnérabilité, suivre [SECURITY.md](SECURITY.md), pas une issue publique contenant des données sensibles. Une correction ne doit jamais transformer un message logiciel en diagnostic ou prescription automatique.
 
 Les liens Markdown locaux doivent viser des fichiers de la sélection publique. Ne créez pas de lien cliquable vers `.local/`, `docs/projet/` ou une preuve privée absente d’un clone ; mentionnez si nécessaire son statut interne sans la publier. Un test public contrôle ces cibles à partir de l’allowlist, y compris dans l’archive de sources sans `.git`. Les URL distantes et les ancres restent à relire séparément.
+
+## Conduite et signalement
+
+Respecter les personnes dans les contributions et les espaces partagés. Sont interdits harcèlement, discrimination, menaces, usurpation, contenu illicite et divulgation de dossiers. Ne jamais joindre de données de santé aux tickets. Signaler en privé au responsable du service ou à contact@tilniger.com avec date, contexte et référence minimale. Si le responsable est en cause, utiliser l’autre canal. Sur GitHub, choisir aussi les fonctions de blocage et de signalement de la plateforme.
+
+Procédure proposée aux responsables. Recueillir uniquement les éléments nécessaires, évaluer le risque, limiter l’accès selon les pouvoirs disponibles, examiner contradictoirement si cela est sûr, masquer ou retirer le contenu lorsque permis, préserver les obligations d’intégrité des dossiers médicaux et documenter la suite. Une correction clinique suit le circuit habilité. Prévoir réexamen par une autre personne si possible. Aucun filtrage automatique ou délai garanti. Pour les failles voir SECURITY.md.
