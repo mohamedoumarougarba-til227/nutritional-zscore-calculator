@@ -1,6 +1,6 @@
 # Présentation publique et images
 
-CURRENT — état public vérifié les 4–5 novembre 2026. Les captures ci-dessous restent celles de l’interface 5.7.1 / moteur 4.4.0, datées du 29 octobre ; elles ne sont pas présentées comme des essais rejoués sur chaque release.
+Archive — état public vérifié les 4–5 novembre 2026. Les captures ci-dessous restent celles de l’interface 5.7.1 / moteur 4.4.0, datées du 29 octobre ; elles ne sont pas présentées comme des essais rejoués sur chaque release.
 
 ## Réglages appliqués et release identifiable
 

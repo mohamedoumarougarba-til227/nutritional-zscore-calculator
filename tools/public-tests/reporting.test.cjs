@@ -62,3 +62,60 @@ test('DHIS2 requires an explicit mapping for either national edition and retains
         assert.equal(R.dhis2(report,{...profile(),assessmentReferences:report.assessmentReferences}).dataValues[0].value,String(selected.length));
     }
 });
+
+test('SNIS/DHIS2 B07-B15 detailed disaggregations, zero vs missing, small-cell warnings, printable summary, zeroIsSignificant and Event separation',()=>{
+    const entries=[
+        {child:{name:'FICTIF-A',caseId:'DUP-1',gender:'M',measurementDate:'2026-02-10',totalAgeMonths:4},result:{referenceFamily:'WHO2006',nutrition:{version:1,muac:'muacNotLow',category:'nutritionNotSevere',reasons:[]}}},
+        {child:{name:'FICTIF-B',caseId:'DUP-1',gender:'M',measurementDate:'2026-02-10',totalAgeMonths:4},result:{referenceFamily:'WHO2006',nutrition:{version:1,muac:'muacNotLow',category:'nutritionNotSevere',reasons:[]}}},
+        {child:{name:'FICTIF-C',caseId:'ID-2',gender:'F',measurementDate:'2026-02-15',totalAgeMonths:18},result:{referenceFamily:'WHO2006',nutrition:{version:1,muac:'muacSevere',category:'nutritionSevere',reasons:[]}}},
+        {child:{name:'FICTIF-D',caseId:'ID-3',gender:'M',measurementDate:'2026-02-20',totalAgeMonths:36},result:{referenceFamily:'WHO2006',nutrition:{version:1,muac:'muacModerate',category:'nutritionModerateCriteria',reasons:[]}}},
+        {child:{name:'FICTIF-OUT',caseId:'ID-4',gender:'F',measurementDate:'2026-03-01',totalAgeMonths:12},result:null}
+    ];
+    const detailed=R.aggregateDetailed(entries,'202602',{smallCellThreshold:5});
+    assert.equal(detailed.format,'zscore-measurement-aggregate-detailed');
+    assert.equal(detailed.unit,'measurement-rows');
+    assert.equal(detailed.counts.rows,4);
+    assert.equal(detailed.excluded,1);
+    assert.equal(detailed.duplicateCandidates,1);
+    assert.equal(detailed.disaggregations.lt6m.M,2);
+    assert.equal(detailed.disaggregations['6to23m'].F,1);
+    assert.equal(detailed.disaggregations['24to59m'].M,1);
+    assert.equal(detailed.disaggregations['6to59m'].total,2);
+    assert.ok(detailed.smallCellWarnings.length>0);
+    assert.doesNotMatch(JSON.stringify(detailed),/FICTIF|DUP-1|ID-2/);
+
+    // B11-B13 printable summary clearly distinct from DHIS2 import
+    const printable=R.printableSummary(detailed,'fr');
+    assert.equal(printable.kind,'printable-review-not-dhis2-import');
+    assert.ok(printable.text.includes('non importable DHIS2'));
+
+    // B14 Aggregate zeroIsSignificant=false omits zeros, true retains zeros
+    const aggProfile={...profile(),mappings:[{metric:'rows',dataElement:'A0000000003',categoryOptionCombo:'A0000000004'},{metric:'dangerPresent',dataElement:'A0000000005',categoryOptionCombo:'A0000000006'}]};
+    assert.equal(R.dhis2Aggregate(detailed,{...aggProfile,zeroIsSignificant:true}).dataValues.length,2);
+    assert.equal(R.dhis2Aggregate(detailed,{...aggProfile,zeroIsSignificant:false}).dataValues.length,1);
+
+    // B15 Event/Tracker draft strictly separate and rejects PII fields
+    const eventProfile={format:'zscore-dhis2-event-mapping',version:1,orgUnit:'A0000000001',program:'A0000000010',programStage:'A0000000011',dataElements:[{field:'gender',dataElement:'A0000000012'},{field:'ageMonths',dataElement:'A0000000013'},{field:'nutritionCategory',dataElement:'A0000000014'}]};
+    const evDraft=R.dhis2EventDraft(entries,eventProfile);
+    assert.equal(evDraft.format,'zscore-dhis2-event-draft');
+    assert.equal(evDraft.events.length,5);
+    assert.doesNotMatch(JSON.stringify(evDraft),/FICTIF|DUP-1|ID-2/);
+    assert.throws(()=>R.dhis2EventDraft(entries,{...eventProfile,dataElements:[{field:'name',dataElement:'A0000000015'}]}),/reportEventPiiForbidden/);
+    assert.throws(()=>R.dhis2EventDraft(entries,{...eventProfile,dataElements:[{field:'caseId',dataElement:'A0000000015'}]}),/reportEventPiiForbidden/);
+});
+
+test('Mixed reports keep screening denominators separate and reject ambiguous mapping',()=>{
+    const rows=['fenton-growth','fenton-birthsize','intergrowth','who'].map(growthProfile=>({child:{growthProfile,totalAgeMonths:9,measurementDate:'2026-10-01'}}));
+    const d=R.aggregateDetailed(rows,'202610');
+    assert.equal(d.counts.rows,4);
+    assert.equal(d.counts.eligible6to59,1);
+    assert.equal(d.disaggregations['6to59m'].total,4);
+    assert.ok(d.smallCellWarnings.some(s=>s.key==='6to59m:unknown'));
+    assert.throws(()=>R.aggregateDetailed(rows,'202610',{smallCellThreshold:0}));
+    assert.throws(()=>R.dhis2Aggregate({...d,version:3},profile()));
+    assert.throws(()=>R.dhis2Aggregate(d,{...profile(),zeroIsSignificant:'false'}));
+    const p={format:'zscore-dhis2-event-mapping',version:1,orgUnit:'A0000000001',program:'A0000000010',programStage:'A0000000011',dataElements:[{field:'gender',dataElement:'A0000000012'}]};
+    assert.equal(R.dhis2EventDraft(rows,p).mode,'offline-draft-sensitive');
+    assert.throws(()=>R.dhis2EventDraft(rows,{...p,dataElements:[...p.dataElements,...p.dataElements]}));
+    assert.throws(()=>R.dhis2EventDraft(rows,{...p,dataElements:[{field:'freeText',dataElement:'A0000000013'}]}));
+});

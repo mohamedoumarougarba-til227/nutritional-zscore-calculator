@@ -2,11 +2,11 @@
 
 **[Essayer l’application](https://zscore.tilniger.com/) · [Versions et sources](https://github.com/mohamedoumarougarba-til227/nutritional-zscore-calculator/releases) · [Méthode et limites](docs/references/METHODE.md) · [Contribuer](CONTRIBUTING.md)**
 
-Application web gratuite et sans compte pour calculer les indicateurs de croissance OMS selon l’âge, conserver le travail localement et exporter les résultats. Interface français, anglais et arabe, thèmes clair/sombre et fonctionnement hors ligne après chargement.
+Application web avec un cœur local gratuit sans compte pour calculer les indicateurs de croissance OMS selon l’âge, conserver le travail localement et exporter les résultats. Interface français, anglais et arabe, thèmes clair/sombre et fonctionnement hors ligne après chargement.
 
-*Offline-first WHO / CDC growth Z-score calculator — local records, FR/EN/AR, no account.*
+*Offline-first WHO / CDC growth Z-score calculator — local records, FR/EN/AR. Local use requires no account. Online Fenton 2025 and shared workspaces are optional.*
 
-**Site officiel :** [zscore.tilniger.com](https://zscore.tilniger.com/) · **Éditeur :** [Tout Informatique Lazaret](https://tilniger.com/) · **Contact :** [contact@tilniger.com](mailto:contact@tilniger.com). Les anciennes URL `vercel.app` ne constituent plus les adresses publiques officielles. Cette migration de domaine ne transfère pas les dossiers enregistrés dans le navigateur : aucun compte ni synchronisation n'est proposé.
+**Site officiel :** [zscore.tilniger.com](https://zscore.tilniger.com/) · **Éditeur :** [Tout Informatique Lazaret](https://tilniger.com/) · **Contact :** [contact@tilniger.com](mailto:contact@tilniger.com). Les anciennes URL `vercel.app` ne constituent plus les adresses publiques officielles. Cette migration de domaine ne transfère pas les dossiers enregistrés dans le navigateur : la connexion à un espace partagé ne récupère pas les dossiers locaux.
 
 Le cadre facultatif [PCIMA Niger janvier 2023](docs/references/PCIMA_NIGER_2023.md) ajoute une aide limitée au dépistage pédiatrique et un circuit particulier pour les nourrissons/enfants de moins de 3 kg. Les règles OMS générales et les anciennes visites sont conservées. Ce lot de développement ne constitue pas une prise en charge PCIMA intégrale ni une validation clinique ; l’édition nationale applicable reste à confirmer.
 
@@ -16,12 +16,18 @@ Un [profil INTERGROWTH postnatal](docs/references/INTERGROWTH.md) explicite ajou
 
 Le lot propose aussi une revue technique sans déduplication automatique et un CSV de préparation d’analyse sans noms/identifiants, avec plan de sondage explicitement non fourni. Voir [interopérabilité](docs/references/INTEROPERABILITE.md).
 
-Le calcul, les sauvegardes, les courbes et les résumés de lots restent locaux ; aucun serveur de dossiers patients n’est configuré. Un seul format de sauvegarde complète est pris en charge : `.zscore`, avec protection facultative `.zscore.enc`. L’application comprend PB et aide à l’orientation OMS 6–59 mois, observations cliniques explicites et export agrégé préparatoire DHIS2 sans envoi automatique. Les recommandations proposées restent distinctes des décisions et prescriptions du soignant.
+En usage personnel, les profils OMS, CDC et INTERGROWTH se calculent localement. L’option Fenton 2025 utilise une passerelle distante après confirmation. Les espaces collaboratifs emploient un compte et une base distante distincte. Un seul format de sauvegarde complète est pris en charge : `.zscore`, avec protection facultative `.zscore.enc`. L’application comprend PB et aide à l’orientation OMS 6–59 mois, observations cliniques explicites et export agrégé préparatoire DHIS2 sans envoi automatique. Les recommandations proposées restent distinctes des décisions et prescriptions du soignant.
 
 L’hébergeur peut traiter les requêtes HTTP et journaux techniques. Le stockage reste accessible aux personnes utilisant le même profil de navigateur ; protéger le poste et les exports. **Cet outil ne remplace ni l’examen, ni le protocole applicable, ni une décision du professionnel. Aucune certification OMS ou validation clinique indépendante n’est revendiquée.**
 
 
+## Périmètre et usages
+
+[Guide des flux et de la conduite](docs/guides/GUIDE_ADMINISTRATEUR.md) · [Portabilité](docs/references/INTEROPERABILITE.md) · [Droits](NOTICE.md). Le logiciel soutient la cible [2.2](https://sdgs.un.org/goals/goal2) par le calcul des indicateurs de croissance et la cible [3.8](https://sdgs.un.org/goals/goal3) par l’accès hors ligne à un outil de suivi. Ces usages ne démontrent ni impact sanitaire ni adoption nationale. Les fonctions distantes sont facultatives et les références conservent leurs conditions propres.
+
 ## Aperçu avec données fictives
+
+Ces vues illustrent des parcours antérieurs. Se référer au guide pour les commandes actuelles.
 
 Interface 5.7.1, moteur 4.4.0 : exemples réellement calculés dans le navigateur, sans dossier patient. Les captures illustrent l’interface ; elles ne constituent pas une validation clinique. [Cas et provenance des images](docs/maintenance/PRESENTATION_PUBLIQUE.md).
 
@@ -83,7 +89,7 @@ L’[audit des droits tiers et services](docs/references/AUDIT_DROITS_DISTRIBUTI
 
 ### Distribution GPL — 21 octobre 2026
 
-Voir [COPYING](COPYING), [NOTICE.md](NOTICE.md) et [Distribution GPL](docs/references/DISTRIBUTION_GPL.md). Les mentions donnent accès aux **sources de la version exacte sur GitHub**, avec archive, instructions de reconstruction et empreintes. Le volet ZIP local a été retiré ; les archives et licences restent embarquées dans la distribution hors ligne. Les ouvrages PCIMA ne sont pas redistribués ; guides, provenance et règles originales sont publics. Aucun dossier d’enfant, secret ou audit local n’y figure. Le stockage navigateur peut être perdu après effacement du profil, perte de l’appareil ou problème de quota : conserver une sauvegarde sur un support protégé. Les PDF/CSV et sauvegardes ordinaires restent en clair ; `.zscore.enc` protège le fichier exporté, pas la base du navigateur.
+Voir [COPYING](COPYING), [NOTICE.md](NOTICE.md) et [Distribution GPL](docs/references/DISTRIBUTION_GPL.md). Les mentions ciblent la release GitHub correspondant à la version. Vérifier la publication effective du tag avant de citer cette page. Pour reconstruire la version, utiliser les sources du commit associé, avec archive, instructions de reconstruction et empreintes. Le volet ZIP local a été retiré ; les archives et licences restent embarquées dans la distribution hors ligne. Les ouvrages PCIMA ne sont pas redistribués ; guides, provenance et règles originales sont publics. Aucun dossier d’enfant, secret ou audit local n’y figure. Le stockage navigateur peut être perdu après effacement du profil, perte de l’appareil ou problème de quota : conserver une sauvegarde sur un support protégé. Les PDF/CSV et sauvegardes ordinaires restent en clair ; `.zscore.enc` protège le fichier exporté, pas la base du navigateur.
 
 La variante PDF conserve les rapports FR/EN/AR et utilise les sources épinglées dans `tools/reference/pdf-report`. `node tools/scripts/build-pdf-report.cjs` permet sa reconstruction optionnelle avec esbuild 0.27.2 déjà installé, via `ZSCORE_ESBUILD_PATH` ; aucune dépendance n’est installée par ce script.
 

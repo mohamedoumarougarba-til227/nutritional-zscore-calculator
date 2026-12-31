@@ -1,6 +1,6 @@
 # Administrer et mettre à jour Z-score Niger
 
-Guide actuel pour les sources 5.9.1 et le moteur combiné 4.5.0. L'application publique est gratuite et sans compte. Son interface consulte les références en lecture seule ; aucune API distante d'édition ou de dossier patient n'est présente. L'administration consiste à préparer une version et à contrôler le compte de l'hébergement. Aucun module d'administration côté navigateur n'est distribué ; les références publiques ne sont modifiables que par une nouvelle publication du titulaire.
+Guide actuel pour les sources 5.18.0 et le moteur combiné 4.7.0. Le cœur local est gratuit et sans compte. Les espaces partagés requièrent une authentification. Son interface consulte les références en lecture seule ; aucune API distante d'édition ou de dossier patient n'est présente. L'administration consiste à préparer une version et à contrôler le compte de l'hébergement. Aucun module d'administration côté navigateur n'est distribué ; les références publiques ne sont modifiables que par une nouvelle publication du titulaire.
 
 ## Environnement et propriété
 
@@ -36,7 +36,7 @@ Les empreintes SHA-256/SRI contrôlent la cohérence des fichiers avec la page r
 
 ## Déploiement, mise à jour et retour arrière
 
-La publication actuelle a été autorisée par le titulaire. Vercel est relié à `main` ; chaque push sur cette branche déclenche le build contrôlé et la publication sur https://zscore.tilniger.com/. Les préversions restent protégées. Contrôler le SHA Git, l'état READY et les octets réellement servis à chaque livraison. Désactiver toute transformation automatique des fichiers JavaScript/CSS. Conserver l'ancienne version et l'adresse stable. Vérifier HTTPS, en-têtes, identité de release reçue et protection réelle des droits de publication.
+La publication est contrôlée par une garde Vercel. Un changement de main ne prouve pas un déploiement. Vérifier la cible, le manifeste et le retour arrière. Préserver les protections.
 
 Dans l'application, une version téléchargée attend l'adoption. **Sauvegarder et mettre à jour** conserve d'abord le travail, puis active la version ; les autres onglets doivent être sauvegardés et fermés. Une incohérence doit laisser l'ancienne version disponible. Une correction/retour arrière est préparée comme une autre version complète, sans effacer caches, journaux ou archives. Confirmer la version après adoption ; remettre des fichiers sur le serveur ne remplace pas automatiquement les sessions déjà ouvertes.
 
@@ -46,7 +46,7 @@ Ne pas changer d'adresse sans prévoir le déplacement volontaire des sauvegarde
 
 Le sélecteur de fichiers et le retour de focus après confirmation/annulation sont vérifiés sur PC dans les trois langues ; les parcours physiques Android restent distincts. Parcours natif PC (référence interne non distribuée).
 
-Les dossiers restent dans le navigateur ; sauvegarder le code du serveur ne sauvegarde pas le travail des utilisateurs. Rappeler l'export complet sur support indépendant. Le format complet courant est `.zscore`, avec une option chiffrée `.zscore.enc` par mot de passe. Les anciens formats JSON ne sont plus acceptés. Seul le fichier exporté chiffré est protégé : données du navigateur, imports préparés, sauvegardes ordinaires, CSV et PDF restent en clair, sans synchronisation patient dans le cloud. Aucun mot de passe n'est conservé et il n'existe pas de récupération si celui-ci est perdu. Une copie locale et son original restent sur le même appareil ; les deux peuvent être perdus avec celui-ci.
+Les dossiers personnels locaux restent dans le navigateur ; sauvegarder le code du serveur ne sauvegarde pas le travail des utilisateurs. Rappeler l'export complet sur support indépendant. Le format complet courant est `.zscore`, avec une option chiffrée `.zscore.enc` par mot de passe. Les anciens formats JSON ne sont plus acceptés. Seul le fichier exporté chiffré est protégé : données du navigateur, imports préparés, sauvegardes ordinaires, CSV et PDF restent en clair, sans synchronisation patient dans le cloud. Aucun mot de passe n'est conservé et il n'existe pas de récupération si celui-ci est perdu. Une copie locale et son original restent sur le même appareil ; les deux peuvent être perdus avec celui-ci.
 
 Demander un cas fictif reproductible, version, appareil/navigateur, date, message et étapes. Conserver les preuves ; ne pas collecter un historique réel par défaut. Avant un import ou une récupération, consulter l'aperçu et garder l'export original. Le même fichier importé peut être signalé ; des exports différents du même travail ne constituent pas nécessairement le même fichier.
 
@@ -59,3 +59,20 @@ Les quotas réellement disponibles, fermeture forcée, redémarrage, import via 
 ## Contrôles actuels
 
 `npm test` lance le socle public autonome ; `npm run test:private` conserve la suite locale distincte. Voir [CONTRIBUTING](../../CONTRIBUTING.md), [Méthode](../references/METHODE.md) et [releases](../maintenance/COMPOSANTS_ET_RELEASES.md). Une ancienne livraison signée ne démontre pas l’état du workspace courant.
+
+## Exécution autonome et responsabilités
+
+À partir du dépôt à la révision choisie, servir le seul dossier src sur la boucle locale avec `python3 -m http.server 8858 --directory src --bind 127.0.0.1`, puis ouvrir http://127.0.0.1:8858/ dans un profil neuf. Un serveur statique local suffit. Sur un réseau partagé, employer HTTPS et un serveur administré. Ne jamais publier le répertoire de travail, des sauvegardes ou des secrets. Essai reproductible du [socle](https://github.com/mohamedoumarougarba-til227/nutritional-zscore-calculator/actions/runs/52893376748) sur les sources 5.17 et 5.18 avant harmonisation documentaire.
+
+Pour une borne autonome, n’exposer aucune route API, ne fournir aucune clé et limiter les connexions du navigateur à cette origine par politique réseau. En complément, une politique HTTP restrictive avec connect-src 'self' et frame-src 'none' peut bloquer les fonctions distantes. Qualifier cette configuration séparément. Le SDK Supabase reste empaqueté. Un bouton visible ne garantit pas un accès. Sans réseau, pas d’authentification distante, d’envoi de retours, de nouveaux calculs Fenton, de courbes distantes ni de mise à jour. Les profils locaux, lots locaux, sauvegardes et exports locaux restent disponibles avec leurs ressources. Vérifier la disponibilité hors ligne avant le terrain. Aucun remplacement ouvert de l’API Fenton ou de l’ensemble du service collaboratif n’a été qualifié.
+
+| Flux | Traitement, limites et contrôle |
+|---|---|
+| Personnel | Dossier, pseudonyme éventuel, âge, dates, sexe, mesures, observations de santé mère/enfant et résultats dans le profil local. IndexedDB, préférences et reprise, cache de ressources. Ne pas confondre un profil partagé avec un espace privé. Chiffrer le poste, contrôler les accès et sauvegarder avant transfert. |
+| Collaboration | Compte Supabase, adresses, invitations, affectations, historiques et observations transmises au service selon action. Propriétaires et administrateurs gèrent les accès selon habilitation. Contributeurs et lecteurs restent limités au périmètre accordé. Vérifier les droits côté serveur et les révocations. Les résultats Fenton partagés restent déclarés par le client. Pas de validation clinique par le serveur. |
+| Courrier et connexion | Le fournisseur SMTP configuré pour Supabase reçoit destinataire et contenu des messages de compte. Vérifier la configuration Brevo, les sous-traitants et les journaux. Ne pas inclure de mesures. Cloudflare Turnstile peut traiter des signaux techniques de connexion. |
+| Accès et quotas | Vercel reçoit requêtes et métadonnées de connexion. Les compteurs Upstash de la passerelle ne sont pas une base de dossiers. Ne pas journaliser le corps des requêtes. Tally reçoit les réponses saisies volontairement. |
+| Fenton | Après confirmation, sexe, âge, terme si utile, poids, longueur, périmètre crânien disponibles et identifiants techniques. Réponse de scores ou courbe. Les liens temporaires sont sensibles. Ne pas transmettre les noms et ne pas réutiliser de lien. |
+| Conservation et droits | Le responsable du traitement détermine la finalité et la base licite, documente les protections des mineurs, durées, lieux, transferts et droits. Supprimer séparément les exports et copies inutiles selon cette politique. La révocation d’un accès n’efface pas une copie téléchargée. Pour un dossier contacter le service détenteur. Pour le service technique contacter TIL sans données médicales. Respecter les obligations de conservation. |
+
+Avant déploiement institutionnel, confirmer les responsabilités, contrats, transferts et mécanismes d’effacement. Aucun hébergement exclusivement nigérien ni délai uniforme de purge n’est garanti. Consulter les [règles de conduite](../../CONTRIBUTING.md) et [limites de sécurité](../../SECURITY.md).

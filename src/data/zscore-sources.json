@@ -3,8 +3,8 @@
   "version": "5.18.0",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14349570,
-  "sha256": "a9faff8e3b6ac9d841413858ba13a1b232424cb4c932da4d9e7c4f36a33a4c42",
+  "bytes": 14378900,
+  "sha256": "1bdb5f70a60bc3651667cefc31545e28b1c9ddb34630479a80bde75b6c7b4d78",
   "files": [
     {
       "file": ".gitattributes",
@@ -53,8 +53,8 @@
     },
     {
       "file": "CONTRIBUTING.md",
-      "bytes": 4560,
-      "sha256": "996de6cffe469084a57b0b2d468a581476fe9a478ede3cc633be17ec45460a62"
+      "bytes": 5646,
+      "sha256": "002960e2ee298eee8fe7576faa9c74c0378678fe1f37cf3680264324434b386f"
     },
     {
       "file": "COPYING",
@@ -63,13 +63,13 @@
     },
     {
       "file": "NOTICE.md",
-      "bytes": 5332,
-      "sha256": "74ce5d51e72c01d2cd8534d84377764225aa5410739b823d7ae06ff4f448b8d1"
+      "bytes": 6838,
+      "sha256": "e30597e9bccc71753046a31d790abe0fcc8383a4e8273d504f4bba2764b0ce93"
     },
     {
       "file": "README.md",
-      "bytes": 11597,
-      "sha256": "5bc800e43b799ac064ceddd7cdc5febfe02e6f497ac5ae61e6415ed764231f1f"
+      "bytes": 12599,
+      "sha256": "5d4dc0634b842ef80bb81a48262be0e0e1868583eb7d6c0c635afefb50878bdb"
     },
     {
       "file": "SECURITY.md",
@@ -88,8 +88,8 @@
     },
     {
       "file": "docs/README.md",
-      "bytes": 3578,
-      "sha256": "02631c49f66b93c1a517dc1f8b18a0c89d29bf166128a049755c3ede40a4eb70"
+      "bytes": 3912,
+      "sha256": "f10a6af4f211d0084b5c2dc1b85d93e7479afa5f56f5f38eb322243ae68e79a8"
     },
     {
       "file": "docs/assets/individual-fr.jpg",
@@ -113,18 +113,18 @@
     },
     {
       "file": "docs/guides/GUIDE_ADMINISTRATEUR.md",
-      "bytes": 10245,
-      "sha256": "17acb54b4f891aa32811f84307acf52d4a5f06593e68a4cc8ab21826609d4823"
+      "bytes": 13846,
+      "sha256": "40f7f6d2aa6f741f42e1484bb3d4f284d8250b68de910faf4ee038e38b1407b1"
     },
     {
       "file": "docs/guides/GUIDE_UTILISATEUR.md",
-      "bytes": 21117,
-      "sha256": "d978ca8f4e1007235083204f34139c210db5f5832504024f6d39e226ac188c26"
+      "bytes": 22953,
+      "sha256": "59b44fa242d344fb6d53f5de81e0dcdb055161a4b81fb53851928e28924a086e"
     },
     {
       "file": "docs/guides/PERIMETRE_ET_VERIFICATION.md",
-      "bytes": 5404,
-      "sha256": "726d49de4c475da74b761839e5fd856633beb1612c31254ab77fa63633bc9cbb"
+      "bytes": 5932,
+      "sha256": "9160ad396a86348da09672c9a4513e5ae1bc6c3699b8b5bc0078c02e35d46f98"
     },
     {
       "file": "docs/maintenance/COLLABORATION_AUTH_EMAILS.md",
@@ -133,8 +133,8 @@
     },
     {
       "file": "docs/maintenance/COLLABORATION_AUTH_INTEGRATION.md",
-      "bytes": 47201,
-      "sha256": "766f90187c4b6a2db012142096f0c0420db48af92ba950ba795971ad5987763a"
+      "bytes": 47233,
+      "sha256": "2ab1558f33e77686b9ff942f6229663fc4b93e1d05b95e2cea500ac85bbd9b34"
     },
     {
       "file": "docs/maintenance/COLLABORATION_SECURITY.md",
@@ -159,7 +159,7 @@
     {
       "file": "docs/maintenance/PRESENTATION_PUBLIQUE.md",
       "bytes": 5406,
-      "sha256": "699e574bfc0113f5e0482b50c3e4fa9bd2d40f73b921b4886cf6380466ea3519"
+      "sha256": "a65843503dc64fddbec7584274c1708e27f9ea0b01ed052d25da03b1b304870d"
     },
     {
       "file": "docs/maintenance/SYNCHRONISATION_GIT.md",
@@ -283,8 +283,8 @@
     },
     {
       "file": "docs/references/INTEROPERABILITE.md",
-      "bytes": 7493,
-      "sha256": "eaecbd902142d9496fdc7992ec9df3d0ffb6a35749770ec0be08d15113354aae"
+      "bytes": 12586,
+      "sha256": "bb0e72d4065b69d6df133bc95139a37ae5e2ef45c6e35e5b1cf1ac5bf9dd64b1"
     },
     {
       "file": "docs/references/METHODE.md",
@@ -403,8 +403,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 346883,
-      "sha256": "9e77620eba8f6a64d9d4f51b76bcdff6cd80d10dc7102e4eabb3d5d74f25f052"
+      "bytes": 346211,
+      "sha256": "a242749d8753dc425fca1124de8a2ddc85ae8a958b1c46ca1b65aa5540665fa2"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -563,8 +563,8 @@
     },
     {
       "file": "src/js/services/reporting-export.js",
-      "bytes": 5732,
-      "sha256": "af024aa303147042cb502cd7f87de23fea14261aa9d6fe4fbfd5b654203c7a35"
+      "bytes": 14669,
+      "sha256": "650aba7354a9268d164da92164689405782d9b08a6395ed8990dcd37029b30ed"
     },
     {
       "file": "src/js/services/storage-manager.js",
@@ -1258,8 +1258,8 @@
     },
     {
       "file": "tools/public-tests/reporting.test.cjs",
-      "bytes": 4782,
-      "sha256": "4372ea80055bdc81f8b988f0ac74da48a7c5207ca2f84e00172f173e756e58ee"
+      "bytes": 9585,
+      "sha256": "4959da396aa2c772a2716fadd3f5238d587bc2ae6da533f4e087d2c183606530"
     },
     {
       "file": "tools/public-tests/rescue-export.test.cjs",
@@ -1668,8 +1668,8 @@
     },
     {
       "file": "tools/scripts/build-legal.cjs",
-      "bytes": 5319,
-      "sha256": "8fe7813405b6def2e0e12a092fe02b11ec4e7a38d7906c47a23c7c59a9c5edc2"
+      "bytes": 5324,
+      "sha256": "4bec90e3f2968321921c35b83eaa3e9af1c27c3f0c4879a2535ec8a60b08b0f6"
     },
     {
       "file": "tools/scripts/build-pdf-report.cjs",
@@ -1728,8 +1728,8 @@
     },
     {
       "file": "tools/scripts/legal-content.cjs",
-      "bytes": 45621,
-      "sha256": "b4fdfe5cd9ee0f9a919da09fe208e5701a97708697171cdfa91a4e55a8de92cf"
+      "bytes": 46860,
+      "sha256": "e8a7bd92000d412f5adb10f43abf8baffca0e287153be02752bfc92d699769c2"
     },
     {
       "file": "tools/scripts/offline-assets.json",
