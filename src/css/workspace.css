@@ -2406,7 +2406,7 @@ th{font-size:13px;color:var(--ink)}table{font-size:13px}
 .zscore-notice-stack .zscore-notice-close{flex:0 0 26px;width:26px;height:26px;min-height:26px;margin:-2px 0 0;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);font:inherit;font-size:20px;line-height:1}
 .zscore-notice-close:focus-visible{outline:2px solid var(--accent)}
 /* Keep persistent import/update notices separate at the lower edge. */
-body:has(#import-toast:not([hidden])) .zscore-notice-stack,body:has(#update-notice:not([hidden])>.update-toast) .zscore-notice-stack{inset-block-end:auto;inset-block-start:84px}
+body:has(#import-toast:not([hidden])) .zscore-notice-stack{inset-block-end:auto;inset-block-start:84px}
 :is(#collaboration-dialog,#collaboration-action-dialog) .collab-operation-progress{position:fixed;inset-inline-start:16px;inset-block-end:16px;max-width:calc(100vw - 32px);margin:0;padding:8px 12px;background:var(--surface);border:1px solid var(--control-line);border-radius:8px;font-size:13px;z-index:19;pointer-events:none}
 .collab-operation-progress:empty{display:none}
 @media(max-width:760px){.zscore-notice-stack{inset-inline-end:12px;inset-block-end:calc(78px + env(safe-area-inset-bottom));width:min(410px,calc(100vw - 24px));max-width:calc(100vw - 24px)}:is(#collaboration-dialog,#collaboration-action-dialog) .collab-operation-progress{inset-block-end:calc(76px + env(safe-area-inset-bottom))}}
@@ -3850,3 +3850,39 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
  .clinical-workspace .clinical-entry-form .reference-profile .choice-value,
  .settings-clinical .choice-value{white-space:normal;overflow:visible;overflow-wrap:anywhere}
 }
+
+/* R0.202: grouped age entry, native notification dismissal and bounded chart. */
+.clinical-workspace .age-fields.gestation-group:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:4px 8px}
+.gestation-heading{grid-column:1/-1;font-size:.82rem;line-height:1.15;font-weight:600}
+.gestation-heading span{display:block;font-weight:500}
+.fenton-chart-figure{display:flex;justify-content:center;overflow:auto;max-width:100%}
+.fenton-chart-img{width:auto;max-height:76dvh;object-fit:contain}
+.zscore-notice-stack .zscore-notice[role="button"]{cursor:pointer}
+.zscore-notice-stack .zscore-notice[role="button"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:760px){.clinical-workspace .reference-profile .form-grid,.clinical-workspace .settings-reference .form-grid{grid-template-columns:minmax(0,1fr)}}
+
+.fenton-charts:has(.fenton-chart-img) > .toolbar { display:none; }
+.fenton-chart-view.chart-zoomed .fenton-chart-figure{justify-content:flex-start}.fenton-chart-view.chart-zoomed .fenton-chart-img{width:auto;max-width:none;max-height:none}
+
+/* Keep updates in the normal reading order, away from form controls. */
+#update-notice:not(:empty){position:static;inline-size:100%;margin-block-end:12px;z-index:auto}
+#update-notice>.update-toast{box-shadow:none}
+#update-notice>.update-toast>.btn+.btn{margin-inline-start:8px}
+#update-notice:not(:empty)~*{min-inline-size:0}
+#import-toast svg{display:none}
+.individual-compact-form .entry-flow-grid .entry-age-caption.entry-age-birth{grid-template-columns:1fr;row-gap:0}
+.clinical-workspace [aria-invalid="true"]{border-color:var(--danger)}
+.fenton-chart-figure{margin:6px 0;max-block-size:76dvh}
+.fenton-chart-img{max-inline-size:100%;height:auto}
+.fenton-chart-view.chart-zoomed .fenton-chart-img{max-inline-size:none;flex:none}
+@container measure-panel (min-width:720px) and (max-width:1230px){
+ .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid.entry-flow-fenton{
+  display:grid;grid-template-columns: minmax(105px, .9fr) minmax(140px,1.35fr) minmax(210px,1.65fr) minmax(150px,1fr) minmax(108px,.85fr);align-items:end;gap:10px 8px;
+ }
+ .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid.entry-flow-fenton>.field{inline-size:100%;width:100%;grid-column:auto}
+ .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid.entry-flow-fenton>.field:is([data-field="weight"],[data-field="height"],[data-field="headCircumference"]){max-inline-size:135px}
+}
+/* Preserve the full identity width when chart actions are available. */
+.batch-record>.batch-record-identity{grid-template-columns:auto minmax(0,1fr)}
+.batch-record-identity>.batch-record-tools{grid-column:2/-1;justify-content:flex-start;flex-wrap:wrap}
+.batch-record-identity>.batch-record-tools .btn{white-space:normal}

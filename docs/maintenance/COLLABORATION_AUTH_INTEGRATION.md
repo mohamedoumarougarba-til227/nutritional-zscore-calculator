@@ -1,6 +1,6 @@
 # Collaboration Auth integration gate
 
-This branch contains the official SDK transport adapter, not yet a connected UI. The existing calculator is unchanged. The operator reported saving a separate Brevo SMTP credential in the dedicated Supabase project; delivery is not verified.
+The application includes a connected, optional collaboration panel and a bundled SDK. The following integration history describes requirements at successive stages. Verify current service configuration and delivery separately. Local calculation does not require an account.
 
 ## Reproducible SDK packaging
 - Use the official @supabase/supabase-js browser build from a verified stable, security-reviewed version. Pin the exact version, lockfile and dependency integrity. Prefer a reproducible vendored build, following the existing PDF vendor method, with readable upstream sources, license notices, SHA-256 and provenance. No CDN scripts, no unpinned dependencies or remote scripts, no secret/service key. The calculator's offline build must remain network-independent. Verify license/source archive and npm audit, resolve warnings.

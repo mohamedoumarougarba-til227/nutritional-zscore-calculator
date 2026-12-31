@@ -5,6 +5,60 @@ const NutritionPDF=typeof module!=='undefined'&&module.exports?require('./nutrit
 const FentonPDF=typeof module!=='undefined'&&module.exports?require('./fenton-client.js'):globalThis.FentonClient;
 class PDFManager {
     static fontPaths = ['vendor/pdf/Amiri-Regular.ttf', 'vendor/pdf/Amiri-Bold.ttf'];
+    // The vendored report-only jsPDF intentionally excludes image decoders. Embed
+    // an existing authenticated JPEG as a PDF DCT stream, without decoding it or
+    // enabling HTML, canvas, remote loading or other general-purpose plugins.
+    static jpegRegistry = new WeakMap();
+    static jpegMetadata(base64) {
+        if(typeof base64!=='string'||base64.length>4*1024*1024||!base64.length)throw Error('pdfInvalid');
+        let data;try{data=atob(base64);}catch(_){throw Error('pdfInvalid');}
+        const b=i=>data.charCodeAt(i),u=i=>b(i)*256+b(i+1);
+        if(data.length<12||u(0)!==0xffd8||u(data.length-2)!==0xffd9)throw Error('pdfInvalid');
+        for(let pos=2;pos+4<data.length;){
+            if(b(pos++)!==255)throw Error('pdfInvalid');
+            while(b(pos)===255)pos++;
+            const marker=b(pos++);
+            if(marker===0xda||marker===0xd9)break;
+            if(marker===0x01||marker>=0xd0&&marker<=0xd7)continue;
+            const length=u(pos);
+            if(length<2||pos+length>data.length)throw Error('pdfInvalid');
+            if(marker===0xc0||marker===0xc1||marker===0xc2){
+                if(length<8||b(pos+2)!==8)throw Error('pdfInvalid');
+                const height=u(pos+3),width=u(pos+5),components=b(pos+7);
+                if(!height||!width||height>12000||width>12000||height*width>36000000||![1,3].includes(components)||length!==8+3*components)throw Error('pdfInvalid');
+                return {data,height,width,components};
+            }
+            pos+=length;
+        }
+        throw Error('pdfInvalid');
+    }
+    static embedJpeg(doc,base64,x,y,width,height,metadata=this.jpegMetadata(base64)) {
+        if(![x,y,width,height].every(Number.isFinite)||width<=0||height<=0)throw Error('pdfInvalid');
+        const internal=doc.internal;
+        let registry=this.jpegRegistry.get(doc);
+        if(!registry){
+            registry=new Map();this.jpegRegistry.set(doc,registry);
+            internal.events.subscribe('putResources',()=>{
+                for(const item of registry.values()){
+                    const objectId=internal.newObject();item.objectId=objectId;
+                    internal.putStream({data:item.data,filters:[],alreadyAppliedFilters:['/DCTDecode'],objectId,
+                        additionalKeyValues:[{key:'Type',value:'/XObject'},{key:'Subtype',value:'/Image'},
+                            {key:'Width',value:item.width},{key:'Height',value:item.height},
+                            {key:'ColorSpace',value:item.components===1?'/DeviceGray':'/DeviceRGB'},
+                            {key:'BitsPerComponent',value:8}]});
+                    internal.write('endobj');
+                }
+            });
+            internal.events.subscribe('putXobjectDict',()=>{
+                for(const item of registry.values())internal.write('/'+item.name+' '+item.objectId+' 0 R');
+            });
+        }
+        let item=registry.get(base64);
+        if(!item){item={...metadata,name:'ZSJpeg'+registry.size};registry.set(base64,item);}
+        const scale=internal.scaleFactor;
+        internal.write('q',internal.f3(width*scale),'0 0',internal.f3(height*scale),
+            internal.getCoordinateString(x),internal.getVerticalCoordinateString(y+height),'cm /'+item.name+' Do Q');
+    }
     static async loadFonts(fetcher = fetch, pins = JSON.parse(document.querySelector('meta[name="zscore-data-integrity"]')?.content || '{}')) {
         const responses = await Promise.all(this.fontPaths.map(path => fetcher(path)));
         const bytes = await Promise.all(responses.map(async (response, i) => {
@@ -99,7 +153,7 @@ class PDFManager {
                         if(v.flagged)parts.push(t('flagged'));
                         return parts.join('\n');
                     }
-                    return [v?.marker||t('notCalculated'),v?.error?t(v.error):''].filter(Boolean).join('\n');
+                    return [r.applicableIndicators?.includes(key)?v?.marker||t('notCalculated'):t('pdfScoreNotApplicable'),v?.error?t(v.error):''].filter(Boolean).join('\n');
                 }
                 const lines = [valid ? 'Z = ' + v.zscore.toFixed(2) : t('notCalculated')];
                 if (valid) lines.push(t(v.classification || (r.referenceFamily==='INTERGROWTH2015'?'intergrowthDescriptive':'unknown')));
@@ -379,6 +433,12 @@ class PDFManager {
                 return ['Z '+score.zscore.toFixed(2)+(row.percentiles[i]?' | '+row.percentiles[i]:''),classification,score.flagged?t('flagged'):'',score.error?t(score.error):''].filter(Boolean).join('\n');
             });
             const context=[row.screening];
+            if(['FENTON2025','INTERGROWTH2015'].includes(result?.referenceFamily)){
+                const hc=result.headCircumferenceForAge||result.additionalGrowth?.indicators?.headCircumferenceForAge;
+                if(Number.isFinite(child.headCircumference)&&!isFenton)measures.push(t('headCircumference')+': '+child.headCircumference+' cm');
+                const z=hc?.zText??(Number.isFinite(hc?.zscore)?hc.zscore.toFixed(2):null);
+                context.unshift(t('headCircumferenceForAge')+': '+(z===null?t(hc?.error||'pdfScoreUnavailable'):'Z '+z+(hc?.percentileText?' | P '+hc.percentileText:CentilePDF.text(hc)?' | P '+CentilePDF.text(hc):'')));
+            }
             if(assessment?.orientation)context.push(t(assessment.orientation));
             if(assessment?.missing?.length&&assessment.category!=='nutritionIncomplete')context.push(t('pdfClinicalMissing'));
             if(Array.isArray(result?.warnings))context.push(...result.warnings.map(t));
@@ -574,9 +634,10 @@ class PDFManager {
                 }});
             y=doc.lastAutoTable.finalY+5;
         };
-        const selected=new Set(options.sections??[this.reportSections[0]]);
+        const fentonImage=result?.referenceFamily==='FENTON2025'&&options.fentonChartJpg;
+        const selected=new Set(options.sections??[this.reportSections[0],...(fentonImage?['pdfGrowthReport']:[])]);
         const chartData=options.charts??{entries:[],sections:{}};
-        const active=this.reportSections.filter(key=>selected.has(key)&&(key===this.reportSections[0]||chartData.sections[key]?.length));
+        const active=this.reportSections.filter(key=>selected.has(key)&&(key===this.reportSections[0]||chartData.sections[key]?.length||key==='pdfGrowthReport'&&fentonImage));
         if(!active.length)throw new Error('pdfInvalid');
         title=active[0];header();
         const estimated=['months','totalMonths'].includes(child.ageMode)||child.agePrecision==='completedMonths';
@@ -643,12 +704,7 @@ class PDFManager {
                     return [t(item.labelKey),zCell,pCell,interp];
                 });
                 table([t('pdfIndicator'),'Z','P',t('pdfInterpretation')],fRows);
-                if(options.fentonChartJpg&&typeof doc.addImage==='function'){
-                    doc.addPage();header();y=23;
-                    heading(t('chartsDashboard'),'03');
-                    doc.addImage('data:image/jpeg;base64,'+options.fentonChartJpg,'JPEG',margin,y,width,Math.min(230,width*1.25));
-                    y+=Math.min(235,width*1.25+5);
-                }
+
             }else if(result){
                 heading(t('pdfGrowthIndicators'),'02');
                 table([t('pdfIndicator'),'Z','P',t('pdfInterpretation')],indicators.map((key,i)=>[t(key),score(result[key]),centile(row.percentiles[i]?.slice(2)||'—'),interpretation(result[key])]));
@@ -683,6 +739,16 @@ class PDFManager {
             note(labels.notice,'warning');
         }
         for(const key of active.filter(key=>key!==this.reportSections[0])){
+            if(key==='pdfGrowthReport'&&fentonImage){
+                if(selected.has(this.reportSections[0]))doc.addPage();
+                title='pdfGrowthReport';sectionReference=t('fentonAttribution');header();y=26;identity();
+                const dimensions=this.jpegMetadata(fentonImage);
+                const scale=Math.min(width/dimensions.width,(bottom-y-4)/dimensions.height);
+                if(!Number.isFinite(scale)||scale<=0)throw Error('pdfInvalid');
+                const iw=dimensions.width*scale,ih=dimensions.height*scale;
+                this.embedJpeg(doc,fentonImage,margin+(width-iw)/2,y,iw,ih,dimensions);y+=ih+4;
+                continue;
+            }
             const panels=chartData.sections[key];
             const panelHeight=62,gap=5;
             const references=[...new Set(panels.map(p=>p.reference))];
@@ -744,7 +810,7 @@ class PDFManager {
         for(let i=1;i<=count;i++){
             doc.setPage(i);
             place(language==='ar'?t('brand'):'Z-Score Niger',rtl?right:margin,12,{size:17,bold:true});
-            place(t(pages.get(i)||active[0]),rtl?margin:right,12,{size:11,bold:true,align:rtl?'left':'right'});
+            place(t((pages.get(i)||active[0])==='pdfSingleReport'&&['FENTON2025','INTERGROWTH2015','CDC2000'].includes(result?.referenceFamily)?'pdfGrowthIndicators':pages.get(i)||active[0]),rtl?margin:right,12,{size:11,bold:true,align:rtl?'left':'right'});
             const reference=pageReferences.get(i);
             if(reference)place(reference,rtl?margin:right,16,{size:7.5,align:rtl?'left':'right'});
             doc.setDrawColor(50).setLineWidth(.25);
@@ -1063,14 +1129,15 @@ class PDFManager {
                     if(result.additionalGrowth?.referenceVersion&&result.additionalGrowth.referenceVersion!==result.referenceVersion)
                         notes.push(t('pdfExtraShort')+': '+result.additionalGrowth.referenceVersion);
                 }
-                const groups=model.indicators.map((key,i)=>{
+                const groups=model.indicators.flatMap((key,i)=>{
+                    if(result?.applicableIndicators&&!result.applicableIndicators.includes(key))return [];
                     let lines=this.scoreWithPercentile(row,i).split('\n');
                     if(lines.includes(oedemaNote)){
                         notes.push(oedemaNote);
                         lines=lines.filter(v=>v!==oedemaNote);
                         if(lines[0]===t('notCalculated'))lines[0]=t('pdfOedemaSuspended');
                     }
-                    return [{value:t(key),bold:true,color:green},...(key==='bmiForAge'&&detailed.bmi?[{value:detailed.bmi}]:[]),{value:lines.shift(),bold:true},...lines.map(value=>({value}))];
+                    return [[{value:t(key),bold:true,color:green},...(key==='bmiForAge'&&detailed.bmi?[{value:detailed.bmi}]:[]),{value:lines.shift(),bold:true},...lines.map(value=>({value}))]];
                 });
                 const protocol=result?.nutrition?(NutritionPDF.is2025(result.nutrition)?t('screeningTitlePcima2025'):NutritionPDF.isNational(result.nutrition)?t('screeningTitlePcima'):t('uiScreening')):t('uiScreening');
                 const orientation=result?.nutrition?.orientation,orientationShort=orientation?t(orientation+'Short'):'';
@@ -1183,6 +1250,36 @@ class PDFManager {
                 if(y+bandHeight(heading)+bandHeight(detail)>limit)nextPage();
                 const top=y;y=drawBand(heading,0,heading.length,y);y=drawBand(detail,0,detail.length,y);closeFragment(top,y);
             }
+        }
+        if(!compact&&Array.isArray(options.chartAnnexes)&&options.chartAnnexes.length){
+            // For charts-only, discard the numerical report pages already constructed.
+            if(options.chartOnly)while(doc.getNumberOfPages()>1)doc.deletePage(doc.getNumberOfPages());
+            const chartPage=(a,continuation=false)=>{
+                doc.addPage();doc.setFont(font,'normal');
+                const entry=entries[a.index],c=entry.child;
+                let y=12;
+                y=text(t('pdfGrowthReport')+' · #'+a.lotIndex+(continuation?' · '+t('pdfRowContinuation').replace('{number}',a.lotIndex):''),y,13,true);
+                y=text([c.name||t('unknown'),c.caseId||t('unknown'),c.measurementDate,entry.result?.referenceVersion].filter(Boolean).join(' · '),y,10,true);
+                return y+4;
+            };
+            for(const a of options.chartAnnexes){
+                if(!Number.isInteger(a.index)||!entries[a.index])throw Error('pdfInvalid');
+                let y=chartPage(a);
+                if(a.image){
+                    const d=this.jpegMetadata(a.image);
+                    const scale=Math.min(usable/d.width,(height-y-18)/d.height),iw=d.width*scale,ih=d.height*scale;
+                    this.embedJpeg(doc,a.image,(width-iw)/2,y,iw,ih,d);
+                }else if(a.panels?.length){
+                    const panelWidth=(usable-8)/2;
+                    const place=(v,x,yy,{size=8,bold=false,align=rtl?'right':'left'}={})=>{doc.setFont(font,bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(40);doc.text(render(v),x,yy,{align});};
+                    for(let i=0;i<a.panels.length;i++){
+                        if(i&&i%2===0)y+=65;
+                        if(y+57>height-18)y=chartPage(a,true);
+                        this.drawReportChart(doc,a.panels[i],margin+(i%2)* (panelWidth+8),y,panelWidth,{place,t,number:(n,d=0)=>Number(n).toFixed(d),rtl});
+                    }
+                }else text(t(a.error||'pdfGrowthUnavailable'),y,10);
+            }
+            if(options.chartOnly)doc.deletePage(1);
         }
         const pages=doc.getNumberOfPages();
         for(let i=1;i<=pages;i++){

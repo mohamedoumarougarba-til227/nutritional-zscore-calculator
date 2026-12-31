@@ -1,4 +1,4 @@
-# Périmètre et vérification — 5.9.1
+# Périmètre et vérification — 5.18.0
 
 L’application calcule les indicateurs de croissance OMS 2006 avant 60 mois moyens et OMS 2007 à partir de 60 et avant 229 mois moyens. Un mois moyen vaut 30,4375 jours. Poids/âge n’est pas proposé à partir de 121 mois ; poids/taille n’appartient pas à la référence OMS 2007. Les indicateurs disponibles et leur référence sont conservés avec chaque résultat.
 
@@ -21,7 +21,7 @@ Ces vérifications établissent une concordance numérique sur ces jeux. Elles n
 Un CSV peut contenir jusqu’à 50 000 fiches et 50 Mio. Les colonnes non standard ouvrent une préparation des correspondances, unités et dates. Jusqu’à 5 000 fiches sont conservées dans un travail actif ; les séries plus grandes sont réparties en travaux sauvegardés. Une erreur de validation n’ajoute aucune fiche. Un échec d’enregistrement d’une série répartie ne crée pas quelques travaux seulement.
 
 Les résultats, dossiers locaux et exports ne sont pas automatiquement envoyés à un service distant. Le partage entre utilisateurs n’est pas activé.
-## Socle public et compléments — sources 5.9.1
+## Socle public et compléments — sources 5.18.0
 
 `npm test` est public, sans installation npm, et refuse une suite vide. Ses 118 tests couvrent domaines, méthode, œdèmes/PB, CSV, historique, contrôle du format réel d’import et copie des identifiants, chiffrement sur fichier fictif, langues, intégrité, profils CDC et INTERGROWTH explicites, agrégats et aperçu paginé des versions complètes. Ils ne simulent pas une transaction IndexedDB complète ni un appareil physique ; ces vérifications restent distinctes. INTERGROWTH utilise le PMA exact et trois mesures postnatales, sans extrapoler les catégories OMS. Le chargement JavaScript classique et les modèles HTML/PDF sont contrôlés ; cela ne prouve pas leur affichage réel sur navigateur.
 
@@ -29,10 +29,14 @@ Le paquet numérique ajoute 962 cas complémentaires, évalués séparément ave
 
 
 
-## Profil américain — 5.9.1 / moteur 4.5.0
+## Profil américain — 5.18.0 / moteur 4.7.0
 
 Les tests du profil américain couvrent import CSV explicite, conservation des visites lors des réglages et restaurations, courbes CDC utilisant l’inverse IMC étendu, groupes de lots indépendants et modèles PDF FR/EN/AR. Le contrôle numérique comporte 254 cas CDC Decimal/libm, 161 probabilités et 120 positions de courbes. Les 962 cas facultatifs OMS restent distincts des sorties R OMS historiques.
 
 Des PDF fictifs sont générés avec le moteur embarqué et rendus séparément pour contrôler la disposition ; ces preuves locales ne sont pas les tests publics et ne prouvent ni une impression physique ni l’interface navigateur. Les visites OMS antérieures restent lisibles sans recalcul. Voir [profil CDC](../references/CDC.md).
 
 Les observations navigateur datées sont consignées dans la [matrice manuelle](../maintenance/VALIDATION_MANUELLE.md) ; seules les lignes effectivement exécutées font preuve.
+
+## Périmètre de la version candidate
+
+Les profils locaux sont séparés des calculs Fenton 2025 en ligne et des espaces collaboratifs. Le fonctionnement des formulaires et les tests d’images simulées ne qualifient ni les conditions de disponibilité du fournisseur ni une chaîne clinique institutionnelle. Consulter le guide administrateur pour les flux et la preuve du mode autonome. Les pages de la version publiée doivent être rapprochées du manifeste, du commit et de la release signée avant citation externe.

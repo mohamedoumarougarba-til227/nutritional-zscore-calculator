@@ -62,26 +62,28 @@
         return !nav || nav.onLine !== false;
     }
 
+    function measurementNumber(value, error) {
+        const Parser=typeof module!=='undefined'&&module.exports?require('./clinical-engine.js').ClinicalEngine:ClinicalEngine;
+        try{return Parser.decimal(value,error);}catch(_){fail(error);}
+    }
+
     function toWeightGrams(weight, weightUnit = 'kg') {
         if (weight === undefined || weight === null || weight === '') return '';
-        const s = String(weight).trim().replace(',', '.');
-        const n = Number(s);
+        const n = measurementNumber(weight, 'fentonWeightInvalid');
         if (!Number.isFinite(n) || n <= 0) fail('fentonWeightInvalid', String(weight));
         return weightUnit === 'g' ? String(Math.round(n * 100) / 100) : String(Math.round(n * 1000 * 100) / 100);
     }
 
     function toLengthCm(height, heightUnit = 'cm') {
         if (height === undefined || height === null || height === '') return '';
-        const s = String(height).trim().replace(',', '.');
-        const n = Number(s);
+        const n = measurementNumber(height, 'fentonHeightInvalid');
         if (!Number.isFinite(n) || n <= 0) fail('fentonHeightInvalid', String(height));
         return heightUnit === 'm' ? String(Math.round(n * 100 * 100) / 100) : String(n);
     }
 
     function toHeadCm(head) {
         if (head === undefined || head === null || head === '') return '';
-        const s = String(head).trim().replace(',', '.');
-        const n = Number(s);
+        const n = measurementNumber(head, 'fentonHeadInvalid');
         if (!Number.isFinite(n) || n <= 0) fail('fentonHeadInvalid', String(head));
         return String(n);
     }
@@ -298,7 +300,7 @@
         };
     }
 
-    function buildResultRecord(visit, parsedRow, { mode, appVersion = '5.17.0', apiVersion = '2.1.3.0', language = 'fr', series = null }) {
+    function buildResultRecord(visit, parsedRow, { mode, appVersion = '5.18.0', apiVersion = '2.1.3.0', language = 'fr', series = null }) {
         const status = parsedRow.gaOutOfRange ? 'out_of_range' : 'complete';
         return Object.freeze({
             referenceFamily: 'FENTON2025',
@@ -353,7 +355,7 @@
     class FentonClient {
         static get PUBLIC_ENABLED() { return PUBLIC_ENABLED; }
         static get PROFILES() { return PROFILES; }
-        static get VALIDATION_REVISION() { return 'fenton-validation-r0201-v2'; }
+        static get VALIDATION_REVISION() { return 'fenton-validation-r0202-v1'; }
         static isFentonProfile(profile) { return isFentonProfile(profile); }
         static modeFromProfile(profile) { return modeFromProfile(profile); }
 
@@ -376,6 +378,8 @@
             if (!isFentonProfile(profile)) fail('fentonProfileInvalid', String(profile));
             if (!['M', 'F'].includes(raw.gender)) fail('fentonSexInvalid', String(raw.gender));
 
+            if(!legacyRead && raw.gestationalAgeWeeks!==undefined && raw.gestationalAgeWeeks!==null && raw.gestationalAgeWeeks!=='' &&
+                (raw.gestationalAgeDays===undefined||raw.gestationalAgeDays===null||raw.gestationalAgeDays===''))fail('fentonDaysRequired');
             const gaDays = computeGaDays(raw);
             // New calculations: use the mode-specific F11-qualified API domain.
             // The wire codec and stored-entry validator retain their wider legacy domain.
@@ -669,7 +673,7 @@
             enabledOverride,
             previewToken,
             signal,
-            appVersion = '5.17.0'
+            appVersion = '5.18.0'
         } = {}) {
             if (!this.isEnabled({ enabledOverride })) fail('fentonDisabled');
             if (explicit !== true) fail('fentonExplicitConfirmationRequired');
@@ -744,7 +748,7 @@
             enabledOverride,
             previewToken,
             signal,
-            appVersion = '5.17.0'
+            appVersion = '5.18.0'
         } = {}) {
             if (!this.isEnabled({ enabledOverride })) fail('fentonDisabled');
             if (explicit !== true) fail('fentonExplicitConfirmationRequired');
@@ -867,7 +871,7 @@
             enabledOverride,
             previewToken,
             signal,
-            appVersion = '5.17.0'
+            appVersion = '5.18.0'
         } = {}) {
             if (typeof localCalculator !== 'function') fail('localCalculatorRequired');
             const { local, fentonGrowth, fentonBirthsize } = this.partitionBatch(items);
@@ -1231,7 +1235,7 @@
             const deltaZNote = mode === 'growth' && result?.profileContext?.birthGaSource !== 'explicit' && t('fentonDeltaZBaselineNote') !== 'fentonDeltaZBaselineNote'
                 ? `<p class="fenton-deltaz-note hint">${esc(t('fentonDeltaZBaselineNote'))}</p>`
                 : '';
-            return `<div class="fenton-charts" data-reference="FENTON2025" data-fenton-mode="${esc(mode)}"><div class="toolbar"><button type="button" class="btn primary" data-action="fenton-chart" data-format="jpg"${disabled}>${esc(t('fentonChartJpg'))}</button><button type="button" class="btn" data-action="fenton-chart" data-format="pdf"${disabled}>${esc(t('fentonChartPdf'))}</button></div><div data-fenton-chart-preview class="fenton-chart-preview" aria-live="polite"></div>${deltaZNote}<p class="fenton-attribution hint">${esc(t('fentonAttribution'))}</p></div>`;
+            return `<div class="fenton-charts" data-reference="FENTON2025" data-fenton-mode="${esc(mode)}"><div class="toolbar"><button type="button" class="btn primary" data-action="fenton-chart" data-format="jpg"${disabled}>${esc(t('fentonChartLoad'))}</button></div><div data-fenton-chart-preview class="fenton-chart-preview" aria-live="polite"></div>${deltaZNote}<p class="fenton-attribution hint">${esc(t('fentonAttribution'))}</p></div>`;
         }
 
         /**
