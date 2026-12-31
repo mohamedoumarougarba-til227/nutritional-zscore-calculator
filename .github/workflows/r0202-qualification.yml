@@ -1,13 +1,17 @@
-name: R0203 browser and offline qualification
+name: R0.202 isolated qualification
 on:
   push:
-    branches: ['qa/r0202-chromium']
+    branches: ['codex/r0202-qualification']
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: r0202-qualification-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  browser:
+  qualify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -15,172 +19,34 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24
-      - run: |
-          unzip -p src/data/zscore-sources.zip .github/workflows/r0202-qualification.yml > .github/workflows/r0202-qualification.yml
-          node tools/scripts/build-release.cjs
-          sha256sum src/data/zscore-sources.zip
-      - name: Local synthetic tests
+      - run: npm ci --ignore-scripts --no-audit --no-fund --include=dev
+      - name: Qualify the final read-only workflow
+        run: sed -i '/^  commit-generated:/,$d' .github/workflows/r0202-qualification.yml
+      - name: Rebuild candidate release without deployment
+        run: npm run build:release
+      - name: Full public qualification
         run: |
-          mkdir -p /tmp/evidence
-          git show HEAD:src/release-manifest.json > /tmp/test-manifest
-          python -m pip install --quiet playwright==1.55.0
-          export BROWSER=$(which google-chrome)
-          python -m http.server 8858 --directory src --bind 127.0.0.1 > /tmp/server-log 2>&1 &
-          python -u - <<'PY'
-          from playwright.sync_api import sync_playwright
-          import json,base64,re,glob,os
-          with sync_playwright() as p:
-           b=p.chromium.launch(executable_path=os.environ['BROWSER'],args=['--no-sandbox'])
-           a=b.new_page(locale='fr-FR',viewport={'width':1440,'height':900},service_workers='block')
-           a.set_default_timeout(4500)
-           errors=[]
-           a.on("pageerror",lambda e:errors.append(str(e)))
-           calls=[]
-           jpg=base64.b64decode(re.search("const jpg='([^']+)'",open('tools/public-tests/r0202-pdf-annex.test.cjs').read()).group(1))
-           def route(r):
-            if '/api/fenton-gateway' in r.request.url:
-             d=r.request.post_data_json;calls.append(d.get('action','scores'))
-             if d.get('action')=='chart':
-              r.fulfill(body=jpg,content_type='image/jpeg');return
-             def metric(v):return dict(status='ok',value=str(v),z='0.135',percentile='55',deltaZ='0.000',marker=None)
-             obs=d['observations'][0]
-             row=dict(gaDays=obs['ageDays'],gaWeeksRaw='38.2857',gaOutOfRange=False,weight=metric(obs['weightG']),length=metric(obs['lengthCm']),head=metric(obs['headCm']))
-             r.fulfill(json=dict(ok=True,parsed=dict(layout='single',dataType=d['mode'],sex=d['sex'],rows=[row])));return
-            if r.request.url.startswith('http://127.0.0.1:8858/'):r.continue_()
-            else:r.abort()
-           a.route('**/*',route)
-           def choice(key,val):
-            a.locator('#'+key+'-picker').click()
-            a.locator('#choice-popup [data-value="'+val+'"]').click()
-           def shot(name):
-            a.screenshot(path='/tmp/evidence/'+name+'.png')
-           try:
-            a.goto('http://127.0.0.1:8858/')
-            a.locator('[data-tour-language]').select_option('fr')
-            a.locator('[data-tour=skip]').click()
-            if a.locator('[data-action=dismiss-update]').is_visible():a.locator('[data-action=dismiss-update]').click()
-            a.locator('#single-growthProfile-picker').wait_for()
-            choice('single-growthProfile','fenton-growth')
-            choice('single-fentonMode','fenton-birthsize')
-            choice('single-gender','F')
-            for key,val in dict(weight="3 100",height="49",headCircumference="34",postmenstrualDays="45").items():
-             a.locator('#single-'+key).fill(val)
-            a.locator('#measure-card [type=submit]:visible').first.click()
-            a.wait_for_timeout(250);shot('invalid')
-            if a.locator('.zscore-notice-stack [role=button]:visible').count():a.locator('.zscore-notice-stack [role=button]:visible').first.click()
-            assert not calls
-            a.locator('#single-postmenstrualDays').fill('268')
-            a.locator("#single-weight").fill("3 10")
-            a.locator("#measure-card [type=submit]:visible").first.click()
-            a.wait_for_timeout(230);shot("invalid-weight")
-            assert not calls and not a.locator("[data-confirm-accept]:visible").count()
-            a.locator("#single-weight").fill("3 100")
-            for width in [390,1280,1920,1440]:
-             a.set_viewport_size(dict(width=width,height=900));a.wait_for_timeout(230);shot('form'+str(width))
-             assert a.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
-            a.locator('#measure-card [type=submit]:visible').first.click()
-            a.locator('[data-confirm-accept]').click()
-            a.wait_for_timeout(700);shot('results')
-            print('Preload',calls,errors)
-            assert len(calls)==2 and calls[-1]=='chart'
-            a.locator('[data-scope=single][data-view=charts]:visible').first.click()
-            a.locator('.fenton-chart-view img:visible').first.wait_for()
-            a.locator('[data-action=fenton-chart-zoom]:visible').first.click()
-            shot('chart')
-            a.locator('[data-action=export-pdf]:visible').first.click()
-            assert a.locator('#report-sections [value=pdfGrowthReport]').is_checked()
-            with a.expect_download() as download:a.locator('[data-action=individual-report-confirm]').click()
-            download.value.save_as('/tmp/evidence/single.pdf')
-            assert jpg in open('/tmp/evidence/single.pdf','rb').read()
-            assert len(calls)==2 and not errors
-            print('PASS individual PDF, cached chart, zoom')
-            a.locator('[data-page=batch]:visible').first.click()
-            choice('batch-growthProfile','intergrowth')
-            choice('batch-ageMode','days')
-            choice('batch-gender','F')
-            for key,val in dict(weight='2 050',height='43',headCircumference='30,5',ageDays='30',gestationalAgeWeeks='34',gestationalAgeDays='').items():a.locator('#batch-'+key).fill(val)
-            a.locator('#measure-card [type=submit]:visible').first.click()
-            a.wait_for_timeout(250);shot('ig-invalid')
-            assert a.locator('#batch-ageDays').input_value()=='30'
-            a.locator('#batch-gestationalAgeDays').fill('0')
-            a.locator('#measure-card [type=submit]:visible').first.click()
-            a.wait_for_timeout(300)
-            a.locator('[data-scope=batch][data-view=results]:visible').first.click()
-            a.locator('.batch-record:visible').first.wait_for()
-            shot('batch')
-            a.locator("[data-action=calculate-batch]:visible").first.click()
-            a.wait_for_timeout(450);shot("batchcomputed")
-            assert len(calls)==2
-            print('PASS IG',errors)
-            assert not errors
-           finally:
-            print('END',calls,errors,a.locator('body').inner_text()[:850])
-            shot('end');b.close()
-          PY
-          python -u - <<'PY'
-          """Run from repository root with src/ served only on 127.0.0.1:8858."""
-          from playwright.sync_api import sync_playwright
-          import os
-          with sync_playwright() as p:
-           b=p.chromium.launch(executable_path=os.environ['BROWSER'])
-           page=b.new_page(locale='fr-FR',service_workers='block')
-           page.set_default_timeout(7000)
-           blocked=[]
-           def guard(route):
-            url=route.request.url
-            if url.startswith('http://127.0.0.1:8858/') and '/api/' not in url:route.continue_()
-            else:blocked.append(True);route.abort()
-           page.route('**/*',guard)
-           page.goto('http://127.0.0.1:8858/')
-           page.locator('[data-tour-language]').select_option('fr')
-           page.locator('[data-tour=skip]').click()
-           if page.locator('[data-action=dismiss-update]').is_visible():page.locator('[data-action=dismiss-update]').click()
-           def choice(k,v):
-            page.locator('#single-'+k+'-picker').click()
-            page.locator('#choice-popup [data-value="'+v+'"]').click()
-           choice('growthProfile','who')
-           choice('ageMode','days')
-           choice('gender','M')
-           choice('oedema','n')
-           choice('position','L')
-           for k,v in dict(ageDays='365',height='70',weight='8000',muac='120').items():page.locator('#single-'+k).fill(v)
-           page.locator('#measure-card [type=submit]:visible').first.press('Enter')
-           page.locator('[data-action=export-pdf]:visible').first.wait_for()
-           body=page.locator('body').inner_text().replace('−','-').replace('.',',')
-           assert '-1,70' in body and '-2,42' in body,body[:1250]
-           print('PASS WHO 365d / 8000g / 70cm / calculated without external service. Blocked requests',len(blocked))
-           b.close()
-          PY
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: synthetic-browser
-          path: /tmp/evidence
-          retention-days: 1
+          npm test
+          npm run verify:public
+          if test -f tools/scripts/clinical-audit.cjs; then npm run audit:clinical; else echo "Private clinical audit not present in public checkout — NOT RUN"; fi
+          npm run audit:licenses
+          npm run check:release
+          npm run check:public -- --tracked
+      - name: Double build
+        run: |
+          git diff --binary > /tmp/release-before.patch
+          npm run build:release
+          git diff --binary > /tmp/release-after.patch
+          cmp /tmp/release-before.patch /tmp/release-after.patch
+          npm run check:release
+      - name: Package generated artifacts
+        run: |
+          mkdir -p /tmp/r0202-release
+          git diff --binary > /tmp/r0202-release/generated.patch
+          sha256sum src/index.html src/sw.js src/release-manifest.json src/data/zscore-sources.json src/data/zscore-sources.zip src/legal.html src/legal-en.html src/legal-ar.html > /tmp/r0202-release/SHA256SUMS
+          while read -r hash file; do mkdir -p "/tmp/r0202-release/$(dirname "$file")"; cp "$file" "/tmp/r0202-release/$file"; done < /tmp/r0202-release/SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: staged-public-archive
-          path: src/data/zscore-sources.zip
+          name: r0202-generated-release
+          path: /tmp/r0202-release
           retention-days: 1
-  stage:
-    needs: browser
-    if: github.ref == 'refs/heads/qa/r0202-chromium'
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: staged-public-archive
-          path: /tmp/release
-      - run: |
-          echo '1bdb5f70a60bc3651667cefc31545e28b1c9ddb34630479a80bde75b6c7b4d78  /tmp/release/zscore-sources.zip' | sha256sum -c -
-          cp /tmp/release/zscore-sources.zip src/data/zscore-sources.zip
-          git add -- src/data/zscore-sources.zip
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'build: stage qualified source archive'
-          git push origin HEAD:refs/heads/qa/r0202-chromium
-          git rev-parse HEAD
