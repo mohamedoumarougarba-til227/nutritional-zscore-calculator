@@ -43,7 +43,7 @@ jobs:
            choice('oedema','n')
            choice('position','L')
            for k,v in dict(ageDays='365',height='70',weight='8000',muac='120').items():page.locator('#single-'+k).fill(v)
-           page.locator('#measure-card [type=submit]:visible').first.click()
+           page.locator('#measure-card [type=submit]:visible').first.press('Enter')
            page.locator('[data-action=export-pdf]:visible').first.wait_for()
            body=page.locator('body').inner_text().replace('−','-').replace('.',',')
            assert '-1,70' in body and '-2,42' in body,body[:1250]
