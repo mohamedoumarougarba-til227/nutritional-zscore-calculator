@@ -1,4 +1,6 @@
-# État des sources 5.18.1 — 1er janvier 2027
+# État des sources 5.18.1 / actualisation 5.18.2 — 1er janvier 2027
+
+**Actualisation 5.18.2 (1er janvier 2027) :** enrichissement des pages légales FR/EN/AR (9 sections stables avec sommaire accessible : droits, mineurs, prestataires et conservation, conduite/signalements), ajout du guide [prestataires et conservation](../guides/PRESTATAIRES_ET_CONSERVATION.md) et mise à jour des confirmations en lecture seule ; aucun changement des moteurs scientifiques (`4.7.0` / `4.2.0`), des tables de référence ni de la visionneuse Fenton qualifiée en `5.18.1`.
 
 Correctif d'ergonomie de la visionneuse Fenton et d'harmonisation documentaire. La version 5.18.0 constitue la base de production connue ; vérifier le manifeste du site avant toute annonce de mise en production de 5.18.1. Moteur de croissance 4.7.0 et moteur clinique 4.2.0 inchangés.
 

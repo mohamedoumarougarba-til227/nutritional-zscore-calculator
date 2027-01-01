@@ -44,3 +44,5 @@ Les guides utilisateur et administrateur décrivent le fonctionnement courant de
 
 
 **Actualisation 5.18.1 :** voir [état des sources et limites](maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.
+
+- [Prestataires, flux et conservation](guides/PRESTATAIRES_ET_CONSERVATION.md)

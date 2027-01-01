@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "version": "5.18.1",
+  "version": "5.18.2",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14416825,
-  "sha256": "7ed6edeec6c6c23ab6e28b6e539c3bfca3cb3996ff097f4b144ea6ca3e8f8c73",
+  "bytes": 14447543,
+  "sha256": "57047de66c4d4e04d8570646c4030cb53d525660ebb46c367f2f805c3ebe6059",
   "files": [
     {
       "file": ".gitattributes",
@@ -48,8 +48,8 @@
     },
     {
       "file": ".gitignore",
-      "bytes": 14864,
-      "sha256": "7a756aaf9c705f9625173de6f9abc94f40c3cd4918d33a15dd3f76c627fec606"
+      "bytes": 14910,
+      "sha256": "4fc41f5affdf0344fcdf7874431b128d95219cc298573a1e82cb821ecfafe401"
     },
     {
       "file": "CONTRIBUTING.md",
@@ -68,13 +68,13 @@
     },
     {
       "file": "README.md",
-      "bytes": 13178,
-      "sha256": "ae967a5e3679465d3d14450482b60ba9e756fdee7bb0ea96a47f462a1236c1e3"
+      "bytes": 13277,
+      "sha256": "07145fa2d3e85976673e8481c2ea51a1fe32a7196e5b8f3dca3a57e058a04c7b"
     },
     {
       "file": "SECURITY.md",
-      "bytes": 3265,
-      "sha256": "957a8b8f8282dcc7095b29e589ecc131767a015a0d1f633efd5a4583cf25db14"
+      "bytes": 3303,
+      "sha256": "520be5b58d76b00ff4f3b246c347f07dabde0bd06498053a011a883b1818a90e"
     },
     {
       "file": "SOURCE-README.txt",
@@ -88,8 +88,8 @@
     },
     {
       "file": "docs/README.md",
-      "bytes": 4177,
-      "sha256": "dece66d0a06d91c478f1c6f3fdd5277260863359213f85a84de0ded4ee94d6da"
+      "bytes": 4257,
+      "sha256": "4380c504dfa6a93ea2e0caceba3eb7db92b49a43bffa4fc377d70b98045835da"
     },
     {
       "file": "docs/assets/individual-fr.jpg",
@@ -113,8 +113,8 @@
     },
     {
       "file": "docs/guides/CONFIDENTIALITE_ET_PREJUDICES.md",
-      "bytes": 7272,
-      "sha256": "e375ad20bb60bcaf3ad191eba03b23ed07ea26a0803456920d96e66d417f408f"
+      "bytes": 9242,
+      "sha256": "c18be29067bf278daa5d8bc016bdd406e473034266329e535c77621b4a87d5c6"
     },
     {
       "file": "docs/guides/GUIDE_ADMINISTRATEUR.md",
@@ -130,6 +130,11 @@
       "file": "docs/guides/PERIMETRE_ET_VERIFICATION.md",
       "bytes": 6363,
       "sha256": "487a38cd9404dc84a5eb944aa9e134ab76ca3c3efb407c47bae2bf5e72569a62"
+    },
+    {
+      "file": "docs/guides/PRESTATAIRES_ET_CONSERVATION.md",
+      "bytes": 8053,
+      "sha256": "3035beec426818bf149396373fd8f140e8e6c86f94fad41983d2d4ed70de2956"
     },
     {
       "file": "docs/maintenance/COLLABORATION_AUTH_EMAILS.md",
@@ -153,8 +158,8 @@
     },
     {
       "file": "docs/maintenance/ETAT_VERSION_5_18_1.md",
-      "bytes": 2169,
-      "sha256": "10c61990663d5b878e336f88dedced88927ed65de5e6e4770f82297647fbd88b"
+      "bytes": 2684,
+      "sha256": "2a0c15f9d063dfb46ecad4d42848981f7c08fdd605aef912fb681e3f5b19eca8"
     },
     {
       "file": "docs/maintenance/MISES_A_JOUR.md",
@@ -329,12 +334,12 @@
     {
       "file": "package-lock.json",
       "bytes": 722,
-      "sha256": "cfd3ab194bf728ec261bcce879b6080456140fc5543de00072f1757ed3f965c5"
+      "sha256": "5c72944c34b51ce291ba4823c7f3a69a15e9e7b2f106948d1dcafc1df5c3fe12"
     },
     {
       "file": "package.json",
       "bytes": 984,
-      "sha256": "43b4707b050d6aff7cf99bef2ad72d4a90e12c63e8c52716a0a78fcdbf8bcae1"
+      "sha256": "589a22100602d6a5502dce988807f8722b22e9bc31029470bd9b2a167998bdab"
     },
     {
       "file": "src/assets/icons/icon-128.png",
@@ -378,8 +383,8 @@
     },
     {
       "file": "src/css/legal.css",
-      "bytes": 1546,
-      "sha256": "327242333fad456650c8ebdc92498f0f5a036fc8da7dee1fd28e8645113e223b"
+      "bytes": 2023,
+      "sha256": "abb5dd421f76fb37ae009375209daea04f5b000f40f2fc83c697d0e10f7c8a54"
     },
     {
       "file": "src/css/workspace.css",
@@ -494,7 +499,7 @@
     {
       "file": "src/js/services/fenton-client.js",
       "bytes": 70062,
-      "sha256": "da142162a9b06d326a24e7386306195fd52cafa7f1f67610976c479a1324db17"
+      "sha256": "f6e94b48d8282b52be05f6aace72750faf7caacc665f6b8d29964f200a9a5be3"
     },
     {
       "file": "src/js/services/fenton-wire.js",
@@ -594,7 +599,7 @@
     {
       "file": "src/js/workspace-app.js",
       "bytes": 386704,
-      "sha256": "d6a3c05754d08df3e38425a64e362d67c541b3ac687f554917449be18d10d5f1"
+      "sha256": "51d157f3f58913f443a8df05698f050432d873f96a6467bc45ccccbada5e9556"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
@@ -1168,8 +1173,8 @@
     },
     {
       "file": "tools/git-sync-allowlist.json",
-      "bytes": 19714,
-      "sha256": "6f6c5eab3305a2ca1f8f703d69a1b58c3c1cadcc95a5cd2af66b385e9b9088e8"
+      "bytes": 19765,
+      "sha256": "ed4bdcf1150fcd61d95dac52995980cae1fe6a005a478a9338fff3eea8950e96"
     },
     {
       "file": "tools/public-tests/batch-correction.test.cjs",
@@ -1208,8 +1213,8 @@
     },
     {
       "file": "tools/public-tests/input-offline.test.cjs",
-      "bytes": 18701,
-      "sha256": "6063ce892c10a04e008d026859e108335104c766520b2f5c7ece554b4378aa3a"
+      "bytes": 19720,
+      "sha256": "60fedcec6dd7b40e178fa6dd5c02b9ae5152ef8a6ea16ecf13631e800dba85b3"
     },
     {
       "file": "tools/public-tests/intergrowth-routing.test.cjs",
@@ -1678,8 +1683,8 @@
     },
     {
       "file": "tools/scripts/build-legal.cjs",
-      "bytes": 5695,
-      "sha256": "dbf23301b444a188d7814ab0b952e3614917f170e4757ea503f4a3c9e789ef0e"
+      "bytes": 6392,
+      "sha256": "ac79c4db556baf49bc5c65c83e60a63e0880d1e7d6c0a1401c5579603b2c88ae"
     },
     {
       "file": "tools/scripts/build-pdf-report.cjs",
@@ -1738,8 +1743,8 @@
     },
     {
       "file": "tools/scripts/legal-content.cjs",
-      "bytes": 49424,
-      "sha256": "33a7a4a7725360ee2b97a1f7c17a609e1e9b97510bdda09cf4ee9ffafe275db7"
+      "bytes": 66935,
+      "sha256": "aa5cbd5868365881018ebf6e3a071b6fd3db551ab574d5c91750befd3e5de780"
     },
     {
       "file": "tools/scripts/offline-assets.json",
