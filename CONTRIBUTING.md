@@ -4,7 +4,7 @@ Z-score Niger ([site officiel](https://zscore.tilniger.com/), [éditeur TIL](htt
 
 ## Lancer et vérifier
 
-Node.js 20 ou ultérieur suffit. Aucune installation npm n’est nécessaire pour l’application ou les tests publics.
+Node.js 20 ou ultérieur suffit. Aucune installation npm n’est nécessaire pour lancer l’application. Pour les tests publics complets d'IndexedDB, exécuter `npm ci` (dépendance de développement fake-indexeddb verrouillée).
 
 ```sh
 npm test
@@ -52,8 +52,10 @@ Publier uniquement des exemples inventés. Pour une vulnérabilité, suivre [SEC
 
 Les liens Markdown locaux doivent viser des fichiers de la sélection publique. Ne créez pas de lien cliquable vers `.local/`, `docs/projet/` ou une preuve privée absente d’un clone ; mentionnez si nécessaire son statut interne sans la publier. Un test public contrôle ces cibles à partir de l’allowlist, y compris dans l’archive de sources sans `.git`. Les URL distantes et les ancres restent à relire séparément.
 
-## Conduite et signalement
+## Conduite et traitement des signalements
 
-Respecter les personnes dans les contributions et les espaces partagés. Sont interdits harcèlement, discrimination, menaces, usurpation, contenu illicite et divulgation de dossiers. Ne jamais joindre de données de santé aux tickets. Signaler en privé au responsable du service ou à contact@tilniger.com avec date, contexte et référence minimale. Si le responsable est en cause, utiliser l’autre canal. Sur GitHub, choisir aussi les fonctions de blocage et de signalement de la plateforme.
+Respecter les personnes dans les contributions et les espaces partagés ; les désaccords techniques se discutent sur les faits. Sont interdits : harcèlement, intimidation, discrimination, menaces, usurpation, contenu illicite et divulgation sans droit de dossiers ou de données personnelles. Ne jamais joindre de données de santé ni de secrets aux tickets.
 
-Procédure proposée aux responsables. Recueillir uniquement les éléments nécessaires, évaluer le risque, limiter l’accès selon les pouvoirs disponibles, examiner contradictoirement si cela est sûr, masquer ou retirer le contenu lorsque permis, préserver les obligations d’intégrité des dossiers médicaux et documenter la suite. Une correction clinique suit le circuit habilité. Prévoir réexamen par une autre personne si possible. Aucun filtrage automatique ou délai garanti. Pour les failles voir SECURITY.md.
+Signaler en privé au responsable du service ou à [contact@tilniger.com](mailto:contact@tilniger.com) avec date, contexte et référence minimale. Si le responsable est en cause, utiliser l’autre canal. Sur GitHub, utiliser également les fonctions de blocage et de signalement de la plateforme.
+
+Procédure proposée aux responsables (voir [procédure et recours](docs/guides/CONFIDENTIALITE_ET_PREJUDICES.md)) : recueillir uniquement les éléments nécessaires, évaluer le risque, limiter l’accès selon les pouvoirs disponibles, examiner contradictoirement si cela est sûr, masquer ou retirer le contenu lorsque permis, préserver les obligations d’intégrité des dossiers médicaux et documenter la suite. Une correction clinique suit le circuit habilité. Les fonctions collaboratives sont soumises aux mêmes règles, sans modération automatique intégrée. Ne pas annoncer de délai garanti ni d’indépendance de recours non établis. Pour les failles, voir [SECURITY.md](SECURITY.md).

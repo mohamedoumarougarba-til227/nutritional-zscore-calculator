@@ -35,3 +35,6 @@ Le domaine canonique (novembre 2026) est `https://zscore.tilniger.com`. La produ
 Les réglages `gitProviderOptions.createDeployments` et `disableRepositoryDispatchEvents` concernent les événements/statuts GitHub ; ils ne doivent pas être confondus avec une validation du déclenchement des builds Vercel.
 
 Vercel réécrit `vercel.json` avant le build. La copie de référence `tools/reference/vercel-config.json` conserve les octets revus pour l’archive des sources. Hors environnement Vercel, toute différence entre les deux fichiers bloque la construction : les modifier ensemble lors d’un changement d’hébergement. Les autres fichiers restent vérifiés sans exception.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

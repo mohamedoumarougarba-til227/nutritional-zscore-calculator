@@ -1,4 +1,4 @@
-# Guide utilisateur — Z-score Niger 5.18.0
+# Guide utilisateur — Z-score Niger 5.18.1
 
 ## Créer une copie après un échec de sauvegarde
 
@@ -27,7 +27,7 @@ Télécharger le contrôle des lignes pour retrouver leurs numéros dans ce trav
 Sélectionner explicitement ce profil dans les réglages pour les nouveaux travaux, ou dans la référence de la visite. Entrer le PMA exact en jours (189–448), ou l’âge gestationnel à la naissance et l’âge chronologique exact (jours/deux dates). Les mois estimés ne sont pas convertis. Renseigner au moins un poids en g, une longueur couchée en cm ou un périmètre crânien en cm. Les âges inconnus restent inconnus. Les résultats décrivent une position dans cette référence postnatale, sans catégorie de diagnostic OMS ni admission/prescription. Naissance, perte/reprise de poids et PMA avant 32 semaines demandent une interprétation particulière avec le soignant. Voir [méthode et limites](../references/INTERGROWTH.md).
 
 
-## Profil américain explicite — sources 5.18.0 / moteur 4.7.0
+## Profil américain explicite — sources 5.18.1 / moteur 4.7.0
 
 Réglages propose OMS 2006/2007 ou OMS avant deux ans puis CDC 2000/IMC étendu 2022. Ce choix est conservé par visite et modifiable explicitement dans le formulaire ; la préférence seule ne réécrit pas les travaux existants. Les imports peuvent indiquer `growthProfile` (`who`/`us`). CDC couvre 24 à moins de 240 mois sans poids/taille. Catégories, courbes et résumés sont séparés des références OMS ; âge déclaré, âge utilisé et méthode figurent dans les sorties. Voir [méthode CDC](../references/CDC.md).
 
@@ -128,8 +128,14 @@ Chaque visite garde son contexte. Ouvrir une ancienne visite ne la convertit pas
 
 En saisie individuelle ou dans un lot, choisir Fenton dans Référentiels et dépistage. Pour une naissance saisir le terme à la naissance, pour le suivi l’âge postmenstruel. En semaines et jours, saisir explicitement zéro pour une semaine complète. Exemple fictif féminin, 38 semaines et 2 jours, 3 100 g, 49 cm, périmètre crânien 34 cm. La confirmation couvre les mesures et la courbe. Quitter sans confirmer si la transmission n’est pas autorisée. Une panne ne déclenche aucune substitution de référence.
 
-La synthèse individuelle lance le chargement de la courbe de la visite. Dans Courbes et évolution, agrandir ou ajuster. Le PDF et l’impression réutilisent l’image disponible en mémoire. Une nouvelle autorisation peut être nécessaire si elle manque. Dans Enfants du lot, ouvrir les courbes par fiche, choisir les annexes du PDF détaillé ou exporter les courbes seules par sélection, page ou lot (50 fiches par export avec courbes). Contrôler le numéro de ligne et le dossier, surtout en cas de doublon. Le PDF compact reste tabulaire. Le chargement d’une courbe en lot est facultatif.
+La synthèse individuelle lance le chargement de la courbe de la visite. Dans Courbes et évolution, zoomer, déplacer ou ouvrir l’aperçu centré. Le PDF et l’impression réutilisent l’image disponible en mémoire. Une nouvelle autorisation peut être nécessaire si elle manque. Dans Enfants du lot, ouvrir les courbes par fiche, choisir les annexes du PDF détaillé ou exporter les courbes seules par sélection, page ou lot (50 fiches par export avec courbes). Contrôler le numéro de ligne et le dossier, surtout en cas de doublon. Le PDF compact reste tabulaire. Le chargement d’une courbe en lot est facultatif.
 
 Avec INTERGROWTH, 30 jours de vie et 34 semaines + 0 jour à la naissance donnent 268 jours postmenstruels. Ne pas remplacer une valeur inconnue par zéro. Position inconnue ou non couchée et œdèmes non renseignés peuvent empêcher certains résultats. Les cadres PCIMA sont réservés au profil OMS. Les alertes temporaires se ferment au toucher ou au clavier. Vérifier aussi les avertissements persistants.
 
 La connexion au compte collaboratif ne sauvegarde pas tout votre appareil. Vérifier le service, le destinataire et les droits avant toute opération partagée. Utiliser des données fictives pour une démonstration.
+
+## Visionneuse Fenton 2025 (5.18.1)
+La courbe officielle disponible apparaît ajustée à la fenêtre, sans défilement horizontal de la page. Tourner la molette sur la courbe ou pincer à deux doigts ; utiliser la jauge verticale à gauche (100 % = ajustement, maximum 500 %). Déplacer par glissement quand la courbe est agrandie. Un clic ouvre un aperçu centré ; double-clic ou touche 0 rétablit le cadrage dans la vue active. Les flèches déplacent l'image, +/− modifient le zoom. Fermer l'aperçu en cliquant hors du cadre, avec Échap ou la commande de fermeture. L'export et l'impression utilisent l'image originale disponible, pas le cadrage visible ; aucun calcul réseau n'est déclenché par ces gestes. Une courbe indisponible ne doit jamais être inventée.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

@@ -34,3 +34,6 @@ Protocole PCIMA applicable et pages utiles ; lieux de référence accessibles ; 
 ## Document PCIMA de mars 2025 reçu
 
 Le [cadre 2025](PCIMA_NIGER_2025.md), identifié séparément, ajoute les observations mère–nourrisson, le PB infantile <110 mm de 42 jours à moins de six mois avec âge exact, le poids/âge infantile et les risques MAM. Les ambiguïtés de la source suspendent les conclusions non justifiées, sans modifier les tables OMS ni les visites 2023. Le test d’appétit déclaré suit le contexte sélectionné.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

@@ -78,3 +78,6 @@ Remplacer simplement les tables GPL par un téléchargement Excel ou PDF du site
 ## Preuves et portée
 
 Le contrôle local `node tools/scripts/audit-licenses.cjs` vérifie les empreintes des ressources et notices. Ses résultats techniques ne valent pas avis juridique. L’extraction des 28 notices du bundle exact, les décisions et les résultats des commandes sont conservés sous `.local/audit/2026-10-20/droits-proprietaires/`, hors dépôt et hors paquet public. Les informations légales FR/EN/AR sont préparées, sans prétendre qu’une autorisation propriétaire de l’ensemble ou une certification médicale aurait été acquise.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

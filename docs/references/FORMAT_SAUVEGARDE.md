@@ -31,3 +31,6 @@ Références : [OWASP, stockage cryptographique](https://cheatsheetseries.owasp.
 OMS, profil américain explicite et INTERGROWTH postnatal utilisent le même flux version 1, sans réécrire les visites existantes. Les résultats gardent le schéma 4, leur référence, leur moteur et le contexte de profil. `ageDomainVersion` vaut 2 pour OMS, 3 pour le profil US, 4 pour INTERGROWTH. Ce dernier conserve séparément PMA, âge chronologique et gestation à la naissance lorsqu’ils sont connus, via `intergrowthContext` version 1. Un PMA directement renseigné ne fabrique pas les âges inconnus. Voir [INTERGROWTH](INTERGROWTH.md).
 
 Les applications antérieures à 5.6.0 peuvent refuser les visites INTERGROWTH ; elles ne doivent pas les lire comme des mesures OMS. La lecture d’un résultat ne recalcule pas le score : types, liens, sommes d’âges, unités, arrondis, centiles et suspensions sont contrôlés, sans certifier la vérité médicale des mesures. Import en copie et chiffrement gardent le même protocole ; aucun ancien format réintroduit.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

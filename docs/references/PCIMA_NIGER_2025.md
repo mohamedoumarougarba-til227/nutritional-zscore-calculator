@@ -1,6 +1,6 @@
 # PCIMA Niger — document de mars 2025
 
-CURRENT — sources 5.11.0, moteur combiné 4.7.0. Cadre explicite `niger2025`, aide `Niger-PCIMA-2025-screening-v1`. Lecture et préparation du 23 novembre 2026, documentation de publication complétée le 24 novembre. La version effectivement servie se vérifie dans le pied de page et le manifeste ; ce document ne revendique pas une validation clinique.
+CURRENT — sources 5.18.1, moteur combiné 4.7.0, moteur clinique 4.2.0 ; règles introduites dans les versions antérieures. Cadre explicite `niger2025`, aide `Niger-PCIMA-2025-screening-v1`. Lecture et préparation du 23 novembre 2026, documentation de publication complétée le 24 novembre. La version effectivement servie se vérifie dans le pied de page et le manifeste ; ce document ne revendique pas une validation clinique.
 
 ## Source, rangement et portée
 
@@ -110,3 +110,6 @@ Pour le contexte global, voir les [recommandations OMS 2023](https://www.who.int
 `node --test tools/public-tests/pcima-2025.test.cjs` couvre les bornes, l’inconnu, les risques, la conservation/import, les exports, les langues et le chargement hors réseau du module. `npm test` conserve aussi les tests 2023 et les cas WHO v1. Les comparaisons numériques des références restent distinctes de l’aide à l’orientation.
 
 Revue métier encore utile : confirmation de l’édition appliquée dans le service, lecture des messages, résolution autorisée des ambiguïtés de source et essais sur situations fictives complètes. La lecture intégrale et des tests logiciels réussis **ne sont ni une validation clinique, ni un essai physique sur téléphone, ni une homologation**. L’indisponibilité du relecteur n’est pas masquée ; les branches ambiguës restent bornées plutôt que présentées comme décidées.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

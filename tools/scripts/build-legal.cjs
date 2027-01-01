@@ -27,7 +27,7 @@ function legalPages(){
 <main id="content"><a href="./">${escape(c.back)}</a><h1>${escape(c.title)}</h1><p class="muted">${escape(c.updated)}</p><p>${escape(c.intro)}</p>
 <nav class="legal-toc" aria-label="${escape(c.title)}">${c.sections.map(([id,title])=>`<a href="#${id}">${escape(title)}</a>`).join('')}</nav>
 ${c.sections.map(([id,title,paragraphs])=>`<section id="${id}" class="card"><h2>${escape(title)}</h2>${paragraphs.map(p=>`<p>${para(p)}</p>`).join('')}</section>`).join('\n')}
-<section class="card"><h2>${escape(c.links)}</h2><ul class="legal-links">${[[githubLabels[lang][0],repo],[githubLabels[lang][1],repo+'/releases/tag/v'+version],...links].map(([label,url])=>`<li><a href="${escape(url)}"${url.startsWith('https:')?' target="_blank" rel="noopener noreferrer"':''}>${escape(label)}</a></li>`).join('')}</ul></section>
+<section class="card"><h2>${escape(c.links)}</h2><ul class="legal-links">${[[githubLabels[lang][0],repo],[githubLabels[lang][1],repo+'/releases/tag/v'+version],...links,[{fr:'Confidentialité, conduite et recours',en:'Privacy, conduct and appeals',ar:'الخصوصية والسلوك والاعتراض'}[lang],repo+'/blob/v'+version+'/docs/guides/CONFIDENTIALITE_ET_PREJUDICES.md'],['NOTICE',repo+'/blob/v'+version+'/NOTICE.md'],['CONTRIBUTING',repo+'/blob/v'+version+'/CONTRIBUTING.md'],['SECURITY',repo+'/blob/v'+version+'/SECURITY.md']].map(([label,url])=>`<li><a href="${escape(url)}"${url.startsWith('https:')?' target="_blank" rel="noopener noreferrer"':''}>${escape(label)}</a></li>`).join('')}</ul></section>
 <footer><span>© 2026 Tout Informatique Lazaret</span><a href="mailto:${publisher.email}">${escape(c.contact)}</a></footer></main></body></html>\n`;
         return [pages[lang],html];
     }));

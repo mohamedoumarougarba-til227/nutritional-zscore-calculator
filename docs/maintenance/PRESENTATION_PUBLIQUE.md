@@ -36,3 +36,9 @@ GitHub accepte une image de moins de 1 Mo et recommande 1280 × 640 : [documenta
 ## Support et portée
 
 Présenter l’outil comme une aide ouverte au calcul, au suivi local et à l’exploration avec références explicites. Les tests publics et comparaisons numériques ne sont pas un audit clinique ni une validation terrain. Les utilisateurs doivent protéger leurs postes, sauvegardes et exports ; l’hébergeur peut traiter des journaux techniques HTTP. Les issues servent aux problèmes reproductibles sur données synthétiques, sans SLA ni support d’urgence médicale.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.
+
+## Présentation de la version actuelle
+Présenter le cœur local (OMS, CDC, INTERGROWTH selon leurs domaines) séparément du service Fenton 2025 en ligne et des espaces collaboratifs authentifiés. Le mode personnel ne nécessite pas de compte. La PWA et les calculs locaux fonctionnent après installation des ressources ; l'absence de réseau empêche les services distants. Les exports DHIS2/SNIS restent préparatoires. Ne pas présenter les traitements en ligne comme tous libres ou la qualification comme une validation clinique. Les captures publiques doivent identifier la version et utiliser des données synthétiques ; une image de qualification simulée n'est pas une courbe officielle.

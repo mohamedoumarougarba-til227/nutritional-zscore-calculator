@@ -58,3 +58,6 @@ npm run audit:licenses
 ```
 
 Comparer le diff du bundle, `report-provenance.json`, les notices et les empreintes avant d’accepter une nouvelle sortie. Vérifier les modules exclus et les rapports fictifs dans les trois langues ; un hash différent doit être expliqué. L’absence du builder n’empêche ni `npm test`, ni une construction normale de release.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

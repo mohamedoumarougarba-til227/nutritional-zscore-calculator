@@ -109,3 +109,6 @@ Le développement et les essais du périmètre décrit continuent sans attendre 
 Les besoins de dossier de soins, registre de programme, référence officielle et pharmacie seraient des lots distincts ; ils ne sont pas cachés derrière une mention de conformité globale. Les médicaments et les décisions d’admission/sortie ne font pas partie de ce lot de calcul/dépistage.
 
 Voir [évaluation nutritionnelle](EVALUATION_NUTRITIONNELLE.md), [méthode numérique](METHODE.md), [références nationales](REFERENCES_NATIONALES.md) et [validation manuelle](../maintenance/VALIDATION_MANUELLE.md).
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

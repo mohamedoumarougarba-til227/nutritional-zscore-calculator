@@ -196,3 +196,6 @@ Même navigateur sur ordinateur et moteur 4.4.0. Garçon fictif, PMA exact 224 j
 | Conservation | Les 26 sessions initiales restent strictement identiques dans les 41 finales ; trois versions calculées valides ajoutées, aucun calcul pour les PMA refusés | Inclut brouillons, copies et sauvegarde avant mise à jour ; aucun original supprimé |
 
 Le correctif est couvert par une régression publique FR/EN/AR incluant centile absent ou signalé. Aucun calcul, référence, catégorie, CSV ou format de sauvegarde modifié. Les autres essais d’accessibilité, de matériel cible et d’adoption restent distincts.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.
