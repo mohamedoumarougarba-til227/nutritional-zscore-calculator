@@ -42,3 +42,6 @@ L'édition nationale actuellement applicable reste **non authentifiée**. Pour f
 Le moteur 2.0.0 a été comparé à WHO Anthro R : 7 652 cas, 19 974 valeurs d'indicateurs, sans écart inexpliqué dans les comparaisons retenues. Les 2 982 suspensions conservatrices liées à une mesure debout avant neuf mois sont isolées et attendent une décision métier : l'application suspend là où Anthro peut produire un score signalé. Ne pas assimiler ce choix à une règle nationale validée.
 
 La revue doit couvrir classifications et limites, bornes avant arrondi, unités, âges exacts/estimés, position de mesure, œdèmes, valeurs inhabituelles et interprétation des courbes. Consigner professionnel, date, version, source, cas fictifs, conclusion et retest. La grille VALIDATION_TERRAIN.md (référence interne non distribuée) distingue cette revue des tests automatisés et des essais physiques.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

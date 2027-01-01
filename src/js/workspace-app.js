@@ -11,8 +11,87 @@ const DateUI=typeof module!=='undefined'&&module.exports?require('./services/pdf
 const DraftHistoryUI=typeof module!=='undefined'&&module.exports?require('./services/history-manager.js').HistoryManager:globalThis.HistoryManager;
 const LanguageUI=typeof module!=='undefined'&&module.exports?require('./workspace-bootstrap.js').ReleaseGuard:globalThis.ReleaseGuard;
 const FentonUI=typeof module!=='undefined'&&module.exports?require('./services/fenton-client.js'):globalThis.FentonClient;
+// Local image viewer: no requests, no persisted chart or viewport data.
+function defineFentonImageViewer(){
+    if(!globalThis.customElements||customElements.get('fenton-image-viewer'))return;
+    customElements.define('fenton-image-viewer',class extends HTMLElement{
+        connectedCallback(){
+            if(this.controller)return;
+            const img=this.querySelector('img'),stage=this.querySelector('.fenton-image-stage'),range=this.querySelector('input'),label=this.querySelector('output');
+            if(!img||!stage||!range||!label)return;
+            const abort=new AbortController(),listen=(el,event,fn,options={})=>el.addEventListener(event,fn,{...options,signal:abort.signal});
+            this.controller=abort;
+            const points=new Map();let zoom=1,x=0,y=0,fit=1,w=0,h=0,timer=0,dragged=false,pinch=null,origin=null;
+            const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+            const render=()=>{
+                if(!img.naturalWidth||!stage.clientWidth||!stage.clientHeight)return;
+                const maxX=Math.max(0,(w*zoom-stage.clientWidth)/2),maxY=Math.max(0,(h*zoom-stage.clientHeight)/2);
+                x=clamp(x,-maxX,maxX);y=clamp(y,-maxY,maxY);
+                img.style.width=(w*zoom)+'px';img.style.height=(h*zoom)+'px';
+                img.style.transform='translate(-50%,-50%) translate('+x+'px,'+y+'px)';
+                range.value=String(Math.round(zoom*100));label.textContent=range.value+'%';
+                range.setAttribute('aria-valuetext',label.textContent);
+                stage.classList.toggle('is-zoomed',zoom>1.001);
+            };
+            const measure=()=>{
+                if(!img.naturalWidth||!stage.clientWidth||!stage.clientHeight)return;
+                fit=Math.min(stage.clientWidth/img.naturalWidth,stage.clientHeight/img.naturalHeight,1);
+                w=img.naturalWidth*fit;h=img.naturalHeight*fit;render();
+            };
+            const setZoom=(next,cx=stage.clientWidth/2,cy=stage.clientHeight/2)=>{
+                next=clamp(next,1,5);const ratio=next/zoom;
+                x=(x-(cx-stage.clientWidth/2))*ratio+cx-stage.clientWidth/2;
+                y=(y-(cy-stage.clientHeight/2))*ratio+cy-stage.clientHeight/2;
+                zoom=next;if(zoom===1){x=0;y=0;}render();
+            };
+            const reset=()=>{zoom=1;x=0;y=0;render();};
+            const stopClick=()=>{clearTimeout(timer);timer=0;};
+            const local=p=>{const r=stage.getBoundingClientRect();return {x:p.clientX-r.left,y:p.clientY-r.top};};
+            const open=()=>{
+                if(this.hasAttribute('data-modal')||this.modal?.open||!this.isConnected||!img.naturalWidth)return;
+                const dialog=document.createElement('dialog');dialog.className='fenton-lightbox';
+                dialog.setAttribute('aria-label',img.alt);
+                const close=document.createElement('button');close.type='button';close.className='btn fenton-lightbox-close';close.textContent='×';close.setAttribute('aria-label',this.dataset.closeLabel);
+                const clone=this.cloneNode(true);clone.setAttribute('data-modal','');clone.querySelector('img').removeAttribute('style');
+                const cloneOut=clone.querySelector('output'),cloneStage=clone.querySelector('.fenton-image-stage');
+                if(cloneOut)cloneOut.textContent='100%';if(cloneStage)cloneStage.classList.remove('is-zoomed');
+                dialog.append(close,clone);document.body.append(dialog);this.modal=dialog;
+                close.addEventListener('click',()=>dialog.close());
+                dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+                dialog.addEventListener('close',()=>{dialog.remove();this.modal=null;if(this.isConnected)stage.focus({preventScroll:true});},{once:true});
+                dialog.showModal();close.focus({preventScroll:true});
+            };
+            listen(img,'load',measure);this.observer=new ResizeObserver(measure);this.observer.observe(stage);
+            listen(range,'input',()=>setZoom(Number(range.value)/100));
+            listen(stage,'wheel',e=>{e.preventDefault();stopClick();const p=local(e);setZoom(zoom*Math.exp(-clamp(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1),-250,250)*.0025),p.x,p.y);},{passive:false});
+            listen(stage,'pointerdown',e=>{
+                if(e.pointerType==='mouse'&&e.button!==0)return;
+                const p=local(e);if(!points.size){dragged=false;pinch=null;origin=p;}points.set(e.pointerId,p);stage.setPointerCapture(e.pointerId);
+                if(points.size>=2){dragged=true;stopClick();const [a,b]=points.values();pinch={distance:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};}
+            });
+            listen(stage,'pointermove',e=>{
+                const old=points.get(e.pointerId);if(!old)return;const p=local(e);points.set(e.pointerId,p);
+                if(points.size>=2){const [a,b]=points.values(),distance=Math.hypot(a.x-b.x,a.y-b.y),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
+                    if(pinch&&pinch.distance>0){setZoom(zoom*distance/pinch.distance,pinch.cx,pinch.cy);x+=cx-pinch.cx;y+=cy-pinch.cy;render();}
+                    pinch={distance,cx,cy};dragged=true;
+                }else if(dragged||Math.hypot(p.x-origin.x,p.y-origin.y)>3){dragged=true;stopClick();x+=p.x-old.x;y+=p.y-old.y;render();}
+            });
+            const end=e=>{points.delete(e.pointerId);pinch=null;if(e.type!=='pointerup'){dragged=true;stopClick();}};
+            listen(stage,'pointerup',end);listen(stage,'pointercancel',end);listen(stage,'lostpointercapture',e=>{if(points.has(e.pointerId))end(e);});
+            listen(stage,'click',e=>{if(dragged){dragged=false;return;}if(e.detail>=2||timer){stopClick();reset();return;}timer=setTimeout(()=>{timer=0;if(!this.hasAttribute('data-modal'))open();},300);});
+            listen(stage,'dblclick',e=>{e.preventDefault();stopClick();reset();});
+            listen(stage,'keydown',e=>{if(!['Enter',' ','+','-','0','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+                e.preventDefault();if(e.key==='Enter'||e.key===' '){open();return;}if(e.key==='0'){reset();return;}
+                if(e.key==='+')setZoom(zoom*1.2);else if(e.key==='-')setZoom(zoom/1.2);else{x+=e.key==='ArrowLeft'?40:e.key==='ArrowRight'?-40:0;y+=e.key==='ArrowUp'?40:e.key==='ArrowDown'?-40:0;render();}
+            });
+            this.cleanup=stopClick;measure();
+        }
+        disconnectedCallback(){this.controller?.abort();this.controller=null;this.observer?.disconnect();this.cleanup?.();if(this.modal?.open)this.modal.close();}
+    });
+}
+
 class WorkspaceApp {
-    static version = '5.18.0';
+    static version = '5.18.1';
     static resultIndicators(result) { return result?.applicableIndicators||ClinicalEngine.indicators; }
     static profileLabelKey(profile) {
         if(profile==='fenton-growth')return 'profileFentonGrowth';
@@ -1318,7 +1397,7 @@ class WorkspaceApp {
             ?`${this.nutritionHTML(child,result,true)}${warnings}${FentonUI.renderSummaryHTML(result,k=>this.t(k),v=>this.esc(v))}${result.status!=='complete'?`<div class="toolbar"><button type="button" class="btn primary" data-action="fenton-retry">${this.esc(this.t('fentonRetry'))}</button></div>`:''}`
             :`${this.nutritionHTML(child,result,true)}${warnings}<section class="result-clinical" aria-label="${this.esc(this.t('growthResults'))}"><h3 class="growth-heading">${this.t(result.referenceFamily==='CDC2000'?'growthResultsCdc':'growthResults')}</h3><div class="indicator-grid">${indicators}</div>${this.additionalResultsHTML(result,true,false)}</section>`;
         const history=`<section class="result-record"><div class="record-heading"><h3>${this.t('followup')}</h3>${child.caseId?`<button class="btn" data-action="view-case" data-case-id="${value(child.caseId)}" title="${this.esc(this.t('viewCaseVersions'))}">${this.icon('history')}<span>${this.t('viewVersionsShort')}</span></button>`:''}</div><p class="hint">${this.t('followupHelp')}</p><div data-single-history></div></section>`;
-        return `<div class="dashboard-toolbar">${this.resultHeadingHTML(entry)}${this.resultActionsHTML(child)}</div>${this.viewNav('single',[['summary','uiSummary','single'],['charts','chartsDashboard','chart'],['details','calculationDetails','info']],active)}${notices}<div data-single-visits>${child.caseId?'':`<p class="hint">${this.t('caseWithoutId')}</p>`}</div>${panel('summary',summary)}${panel('charts',`<section class="dashboard-charts" aria-label="${this.esc(this.t('chartsDashboard'))}"><h3>${this.t('chartsDashboard')}</h3><div data-single-charts></div></section>`)}${panel('details',`<section class="result-record compact-record detail-record"><h3>${this.t('calculationDetails')}</h3>${detailGrid}${this.profileDetailsHTML(child,result)}</section>${history}`)}`;
+        return `<div class="dashboard-toolbar">${this.resultHeadingHTML(entry)}${this.resultActionsHTML(child)}</div>${this.viewNav('single',[['summary','uiSummary','single'],['charts','chartsDashboard','chart'],['details','calculationDetails','info']],active)}${notices}<div data-single-visits>${child.caseId?'':`<p class="hint">${this.t('caseWithoutId')}</p>`}</div>${panel('summary',summary)}${panel('charts',`<section class="dashboard-charts" aria-label="${this.esc(this.t('chartsDashboard'))}"><div data-single-charts></div></section>`)}${panel('details',`<section class="result-record compact-record detail-record"><h3>${this.t('calculationDetails')}</h3>${detailGrid}${this.profileDetailsHTML(child,result)}</section>${history}`)}`;
     }
     additionalResultsHTML(result,expanded=false,showReference=true) {
         const extra=result?.additionalGrowth;if(!extra)return '';
@@ -2337,7 +2416,6 @@ class WorkspaceApp {
         else if(action==='fenton-cancel'){this.fentonAbortController?.abort();this.toast('fentonCancelledNotice');}
         else if(action==='fenton-retry'){await this.submitFentonSingle();}
         else if(action==='fenton-chart'){await this.handleFentonChart('jpg',button);}
-        else if(action==='fenton-chart-zoom'){const view=button.closest('.fenton-chart-view'),expanded=view?.classList.toggle('chart-zoomed');button.setAttribute('aria-pressed',String(!!expanded));button.textContent=this.t(expanded?'chartFit':'chartZoom');}
         else if(action==='batch-chart'){await this.openBatchChart(Number(button.dataset.index));}
         else if(action==='batch-chart-export'){this.batchReportDialog(false,true);}
         else if(action==='batch-report-confirm'){await this.confirmBatchReport();}
@@ -3188,7 +3266,7 @@ class WorkspaceApp {
     fentonPreviewHTML(entry) {
         const image=this.cachedFentonChart(entry);
         if(!image)return '';
-        return `<div class="fenton-chart-view"><button type="button" class="btn" data-action="fenton-chart-zoom" aria-pressed="false">${this.esc(this.t("chartZoom"))}</button><figure class="fenton-chart-figure"><img class="fenton-chart-img" src="data:image/jpeg;base64,${this.esc(image)}" alt="${this.esc(this.t('fentonChartJpg'))}"></figure></div>`;
+        return `<fenton-image-viewer data-close-label="${this.esc(this.t('close'))}" class="fenton-image-viewer"><div class="fenton-image-controls"><output aria-hidden="true">100%</output><input type="range" min="100" max="500" step="1" value="100" aria-label="${this.esc(this.t('chartViewerZoom'))}"></div><div class="fenton-image-stage" tabindex="0" role="group" aria-label="${this.esc(this.t('chartViewerHelp'))}"><img class="fenton-chart-img" src="data:image/jpeg;base64,${this.esc(image)}" alt="${this.esc(this.t('fentonChartJpg'))}" draggable="false"></div></fenton-image-viewer>`;
     }
     async handleFentonChart(format, button) {
         const workspace=this.state,entry=workspace.single;
@@ -3403,6 +3481,7 @@ class WorkspaceApp {
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = { WorkspaceApp };
 else {
+    defineFentonImageViewer();
     if(typeof ReleaseGuard==='undefined'){
         const root=document.getElementById('app-root');root.textContent='Fichiers indisponibles. Aucun calcul ouvert. Réessayez. / Files unavailable. No calculator opened. Try again. / الملفات غير متاحة. لم تُفتح أداة الحساب. أعد المحاولة.';root.setAttribute('role','alert');root.className='startup';
         const retry=document.createElement('button');retry.className='btn';retry.textContent='Réessayer / Try again / أعد المحاولة';retry.addEventListener('click',()=>location.reload());root.append(retry);

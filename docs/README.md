@@ -41,3 +41,6 @@ Cadres nationaux : [PCIMA Niger 2025](references/PCIMA_NIGER_2025.md), [2023 con
 
 ## Repères de lecture
 Les guides utilisateur et administrateur décrivent le fonctionnement courant des sources. Les journaux, audits datés et captures gardent leur contexte historique. Pour les droits actuels consulter [NOTICE](../NOTICE.md), pour les limites du partage le [guide administrateur](guides/GUIDE_ADMINISTRATEUR.md).
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

@@ -34,3 +34,6 @@ Prévoir un **profil de référentiel de croissance**, distinct de la langue et 
 - profils spécialisés proposés uniquement pour les populations et références effectivement prises en charge.
 
 Le professionnel voit le profil sélectionné et la référence de chaque résultat. Un changement de réglage s’applique aux nouveaux calculs ; il ne change pas les visites conservées. Ni le pays, ni la langue, ni une adresse IP ne doivent provoquer une substitution silencieuse de référence. Les bornes de sauvegarde, courbes, statistiques, CSV et PDF doivent être testées ensemble avant activation.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

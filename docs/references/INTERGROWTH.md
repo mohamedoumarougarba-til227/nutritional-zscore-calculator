@@ -1,6 +1,6 @@
 # INTERGROWTH-21st — suivi postnatal des prématurés
 
-CURRENT — sources interface 5.9.1, moteur combiné 4.5.0, contrat de visite 1. Le profil `intergrowth` est un choix explicite des réglages ou de la visite, jamais déduit du pays, de la langue ou du poids. OMS reste le choix par défaut. Aucun ancien résultat OMS/CDC n’est recalculé ni converti. Le noyau est dans `src/js/services/reference-intergrowth.js` ; les points d’entrée `tools/reference/intergrowth/*.cjs` utilisent ce même code.
+CURRENT — sources interface 5.18.1, moteur combiné 4.7.0 ; le contrat de visite historique reste documenté. Le profil `intergrowth` est un choix explicite des réglages ou de la visite, jamais déduit du pays, de la langue ou du poids. OMS reste le choix par défaut. Aucun ancien résultat OMS/CDC n’est recalculé ni converti. Le noyau est dans `src/js/services/reference-intergrowth.js` ; les points d’entrée `tools/reference/intergrowth/*.cjs` utilisent ce même code.
 
 ## Provenance et droits
 
@@ -39,3 +39,6 @@ La FAQ officielle distingue l’évaluation initiale de taille à la naissance e
 Le recoupement privé initial des 1 596 cellules des six tables officielles conserve ses preuves. Maximum absolu : 0,005027 kg, 0,049912 cm longueur et 0,049917 cm PC. Une cellule garçon, 55 semaines, −3 Z imprime 4,40 kg ; les coefficients donnent 4,405026478… kg, légèrement au-delà d’une demi-unité imprimée. Écart conservé dans un test sans retoucher les coefficients. Ni GIGS R ni l’application officielle exécutés ; aucun contrôle clinique ou physique présumé. Vérifications visuelles navigateur, clavier/lecteur d’écran, RTL et essai de mise à jour offline restent distincts et à consigner.
 
 Fenton reste séparé : données complètes et droits de redistribution/adaptation compatibles non acquis. La gratuité d’un calculateur ou une permission accordée à un tiers ne suffisent pas. Les questions de licences/équations ne sont pas à faire trancher à l’ami infirmier.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

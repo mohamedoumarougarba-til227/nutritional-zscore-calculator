@@ -45,3 +45,9 @@ Source WHO `anthroplus`, commit `7cfcdb39026e9a55de55732bc3cf14c82261bcf7`. Troi
 ## Revue du 20 octobre 2026
 
 Voir [audit de distribution propriétaire](AUDIT_DROITS_DISTRIBUTION.md) : inventaire des ressources réelles, notices embarquées, GitHub privé et conditions Vercel. La préférence du propriétaire est de garder le code propre propriétaire si les composants le permettent ; aucune GPL globale n’a été appliquée. La qualification des tables OMS et une notice interne de jsPDF restent à résoudre. Le dépôt privé existe et la version 4.0.0 a été synchronisée avec un commit signé ; les constats antérieurs d’absence de Git sont historiques. Aucun projet Vercel ni abonnement payant n’a été créé.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.
+
+## État de distribution des sources 5.18.1
+La décision GPLv3 du code original demeure. Les données OMS dérivées d'Anthro et AnthroPlus conservent leurs notices et provenances GPL ; CDC suit ses propres conditions, GIGS conserve sa GPL-3-or-later. Fenton 2025 est un service facultatif distant sous autorisation non commerciale décrite dans NOTICE : ni tables Fenton ni droits de redistribution générale des courbes ne sont conférés. Les textes PCIMA restent distincts de l'implémentation originale. Les ressources PDF, polices et SDK conservent leurs licences upstream (voir NOTICE et inventaire PDF/Supabase). Les infrastructures et services de messagerie ne deviennent pas des composants GPL du seul fait de leur utilisation. Le fichier COPYING et les notices originales sont inchangés. L'audit technique ne remplace pas une vérification des conditions contractuelles de l'hébergement ni des préférences de traitement des données.

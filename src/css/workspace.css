@@ -231,8 +231,6 @@ main{padding:12px 16px;max-width:none;min-width:0;width:100%}
 .dashboard-charts{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
 .dashboard-charts .growth-charts{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:0 12px}
 .dashboard-charts .growth-charts>summary{font-size:14px;padding-block:12px}
-.fenton-chart-figure{margin:.75rem 0 0}
-.fenton-chart-img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;margin-top:.5rem}
 .chart-panels{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 @media screen{.zscore-charts .chart-panels{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}}
 .chart-tile{min-width:0;border:1px solid var(--line);border-radius:8px;align-self:start;break-inside:avoid}
@@ -3855,14 +3853,11 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 .clinical-workspace .age-fields.gestation-group:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:4px 8px}
 .gestation-heading{grid-column:1/-1;font-size:.82rem;line-height:1.15;font-weight:600}
 .gestation-heading span{display:block;font-weight:500}
-.fenton-chart-figure{display:flex;justify-content:center;overflow:auto;max-width:100%}
-.fenton-chart-img{width:auto;max-height:76dvh;object-fit:contain}
 .zscore-notice-stack .zscore-notice[role="button"]{cursor:pointer}
 .zscore-notice-stack .zscore-notice[role="button"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:760px){.clinical-workspace .reference-profile .form-grid,.clinical-workspace .settings-reference .form-grid{grid-template-columns:minmax(0,1fr)}}
 
 .fenton-charts:has(.fenton-chart-img) > .toolbar { display:none; }
-.fenton-chart-view.chart-zoomed .fenton-chart-figure{justify-content:flex-start}.fenton-chart-view.chart-zoomed .fenton-chart-img{width:auto;max-width:none;max-height:none}
 
 /* Keep updates in the normal reading order, away from form controls. */
 #update-notice:not(:empty){position:static;inline-size:100%;margin-block-end:12px;z-index:auto}
@@ -3872,9 +3867,6 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 #import-toast svg{display:none}
 .individual-compact-form .entry-flow-grid .entry-age-caption.entry-age-birth{grid-template-columns:1fr;row-gap:0}
 .clinical-workspace [aria-invalid="true"]{border-color:var(--danger)}
-.fenton-chart-figure{margin:6px 0;max-block-size:76dvh}
-.fenton-chart-img{max-inline-size:100%;height:auto}
-.fenton-chart-view.chart-zoomed .fenton-chart-img{max-inline-size:none;flex:none}
 @container measure-panel (min-width:720px) and (max-width:1230px){
  .clinical-workspace .clinical-entry-form.individual-compact-form>.entry-flow-grid.entry-flow-fenton{
   display:grid;grid-template-columns: minmax(105px, .9fr) minmax(140px,1.35fr) minmax(210px,1.65fr) minmax(150px,1fr) minmax(108px,.85fr);align-items:end;gap:10px 8px;
@@ -3886,3 +3878,21 @@ dialog.zscore-confirm-dialog::backdrop{background:rgba(13,33,27,.45)}
 .batch-record>.batch-record-identity{grid-template-columns:auto minmax(0,1fr)}
 .batch-record-identity>.batch-record-tools{grid-column:2/-1;justify-content:flex-start;flex-wrap:wrap}
 .batch-record-identity>.batch-record-tools .btn{white-space:normal}
+
+/* Fenton: responsive page-sized canvas, bounded pan and no document overflow. */
+.fenton-image-viewer{display:grid;grid-template-columns:44px minmax(0,1fr);direction:ltr;gap:8px;max-inline-size:100%;inline-size:min(100%,calc(66dvh * .78 + 60px));margin:8px auto;align-items:center;min-inline-size:0}
+.fenton-image-controls{display:flex;flex-direction:column;align-items:center;gap:8px;min-inline-size:0;font-variant-numeric:tabular-nums}
+.fenton-image-controls output{font-size:12px}
+.fenton-image-controls input[type=range]{writing-mode:vertical-lr;direction:rtl;inline-size:min(28dvh,180px);block-size:28px;min-width:0;width:28px;height:min(28dvh,180px);padding:0;accent-color:var(--accent)}
+.fenton-image-stage{position:relative;overflow:hidden;min-inline-size:0;height:min(66dvh,720px);background:var(--surface,#fff);border:1px solid var(--line);border-radius:8px;touch-action:none;cursor:zoom-in;user-select:none}
+.fenton-image-stage:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fenton-image-stage.is-zoomed{cursor:grab}
+.fenton-image-stage.is-zoomed:active{cursor:grabbing}
+.fenton-image-stage .fenton-chart-img{position:absolute;left:50%;top:50%;margin:0;border:0;border-radius:0;width:auto;height:auto;max-width:none;max-height:none;max-inline-size:none;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none}
+.fenton-lightbox{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(calc(100vw - 24px),calc(82dvh * .78 + 88px),1000px);max-width:calc(100vw - 24px);height:fit-content;max-height:calc(100dvh - 24px);gap:6px;padding:8px 12px 12px;overflow:hidden;border-radius:12px}
+.fenton-lightbox::backdrop{background:rgba(0,0,0,.64)}
+.fenton-lightbox-close{display:block;margin-inline-start:auto;margin-block-end:0}
+.fenton-lightbox .fenton-image-viewer{inline-size:min(100%,calc(82dvh * .78 + 60px));margin:0 auto}
+.fenton-lightbox .fenton-image-stage{height:min(82dvh,calc(100dvh - 108px))}
+@media(max-width:480px){.fenton-image-viewer{grid-template-columns:32px minmax(0,1fr);gap:4px}.fenton-image-stage{height:min(58dvh,calc((100vw - 104px) * 1.45))}.fenton-lightbox .fenton-image-stage{height:min(78dvh,calc(100dvh - 108px),calc((100vw - 84px) * 1.45))}}
+@media print{.fenton-image-viewer{display:block;inline-size:auto;margin:8px 0}.fenton-image-controls{display:none!important}.fenton-image-stage{height:auto;border:0;overflow:visible}.fenton-image-stage .fenton-chart-img{position:static;display:block;width:100%!important;height:auto!important;max-width:100%!important;transform:none!important}}

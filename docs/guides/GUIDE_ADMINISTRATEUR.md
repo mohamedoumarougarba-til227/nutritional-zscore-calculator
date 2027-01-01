@@ -1,6 +1,6 @@
 # Administrer et mettre à jour Z-score Niger
 
-Guide actuel pour les sources 5.18.0 et le moteur combiné 4.7.0. Le cœur local est gratuit et sans compte. Les espaces partagés requièrent une authentification. Son interface consulte les références en lecture seule ; aucune API distante d'édition ou de dossier patient n'est présente. L'administration consiste à préparer une version et à contrôler le compte de l'hébergement. Aucun module d'administration côté navigateur n'est distribué ; les références publiques ne sont modifiables que par une nouvelle publication du titulaire.
+Guide actuel pour les sources 5.18.1 et le moteur combiné 4.7.0. Le cœur local est gratuit et sans compte. Les espaces partagés requièrent une authentification. Son interface consulte les références en lecture seule ; aucune API distante d'édition ou de dossier patient n'est présente. L'administration consiste à préparer une version et à contrôler le compte de l'hébergement. Aucun module d'administration côté navigateur n'est distribué ; les références publiques ne sont modifiables que par une nouvelle publication du titulaire.
 
 ## Environnement et propriété
 
@@ -76,3 +76,6 @@ Pour une borne autonome, n’exposer aucune route API, ne fournir aucune clé et
 | Conservation et droits | Le responsable du traitement détermine la finalité et la base licite, documente les protections des mineurs, durées, lieux, transferts et droits. Supprimer séparément les exports et copies inutiles selon cette politique. La révocation d’un accès n’efface pas une copie téléchargée. Pour un dossier contacter le service détenteur. Pour le service technique contacter TIL sans données médicales. Respecter les obligations de conservation. |
 
 Avant déploiement institutionnel, confirmer les responsabilités, contrats, transferts et mécanismes d’effacement. Aucun hébergement exclusivement nigérien ni délai uniforme de purge n’est garanti. Consulter les [règles de conduite](../../CONTRIBUTING.md) et [limites de sécurité](../../SECURITY.md).
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

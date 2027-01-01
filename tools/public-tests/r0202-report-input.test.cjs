@@ -68,8 +68,32 @@ test('notification queue expires and dismisses on demand',()=>{
 test('Fenton validation messages exist in every interface language',()=>{
     const translations=require('../../src/data/interface-translations.json');
     for(const locale of ['fr','en','ar']){
-        for(const key of ['fentonWeightInvalid','fentonSexInvalid','fentonGaMissing','fentonBirthDomain','fentonGrowthDomain']){
+        for(const key of ['fentonWeightInvalid','fentonSexInvalid','fentonGaMissing','fentonBirthDomain','fentonGrowthDomain','chartViewerZoom','chartViewerHelp']){
             assert.ok(translations[locale][key]?.trim(),locale+' '+key);
         }
+        assert.equal(translations[locale].chartZoom,undefined,locale+' chartZoom removed');
+        assert.equal(translations[locale].chartFit,undefined,locale+' chartFit removed');
     }
+});
+test('Fenton chart viewer markup uses bounded custom element without duplicate zoom controls or heading',()=>{
+    const translations=require('../../src/data/interface-translations.json');
+    const app=Object.assign(Object.create(WorkspaceApp.prototype),{
+        prefs:{language:'fr',timeZone:'UTC',dateFormat:'auto'},
+        state:{single:null,batch:[],stale:false},
+        translations,
+        fentonCharts:new Map()
+    });
+    const entry={child:Fenton.normalizeChild(fixture),result:{id:'r-view',referenceFamily:'FENTON2025',fentonMode:'birthsize',referenceVersion:'Fenton 2025',apiVersion:'0.1.2025',engineVersion:'4.7.0',calculatedAt:'2027-01-01T12:00:00Z',status:'complete',gaDays:268,applicableIndicators:[],indicators:{wfa:{status:'ok',value:'3100',z:'0.00',percentile:'50.0'},lhfa:{status:'ok',value:'49',z:'0.00',percentile:'50.0'},hcfa:{status:'ok',value:'34',z:'0.00',percentile:'50.0'}}}};
+    const key=WorkspaceApp.fentonChartIdentity(entry,'fr');
+    app.fentonCharts.set(key,{pending:null,image:'/9j/AA=='});
+    const html=app.fentonPreviewHTML(entry);
+    assert.match(html,/^<fenton-image-viewer\b/);
+    assert.match(html,/type="range" min="100" max="500" step="1" value="100"/);
+    assert.match(html,/<output aria-hidden="true">100%<\/output>/);
+    assert.doesNotMatch(html,/fenton-chart-zoom/);
+    const prevCE=globalThis.ClinicalEngine;globalThis.ClinicalEngine=ClinicalEngine;
+    try{
+        const resHtml=app.resultsHTML(entry,false,false);
+        assert.match(resHtml,/id="single-view-charts"[^>]*><section class="dashboard-charts"[^>]*><div data-single-charts><\/div><\/section><\/section>/);
+    }finally{if(prevCE===undefined)delete globalThis.ClinicalEngine;else globalThis.ClinicalEngine=prevCE;}
 });

@@ -1,0 +1,15 @@
+# État des sources 5.18.1 — 1er janvier 2027
+
+Correctif d'ergonomie de la visionneuse Fenton et d'harmonisation documentaire. La version 5.18.0 constitue la base de production connue ; vérifier le manifeste du site avant toute annonce de mise en production de 5.18.1. Moteur de croissance 4.7.0 et moteur clinique 4.2.0 inchangés.
+
+| Fonction | Périmètre |
+|---|---|
+| OMS, CDC, INTERGROWTH | Calcul local sans compte, après installation/chargement complet ; référentiels et limites propres. |
+| PCIMA Niger 2023/2025 | Aide clinique bornée avec profil compatible ; pas de prescription ni homologation. |
+| Fenton Growth et BirthSize | Option en ligne déjà activée pour le calcul individuel en production 5.18.0 ; lots mixtes et affichage des courbes disponibles selon résultat et image récupérée. La collaboration Fenton doit être distinguée d'une qualification clinique opérationnelle. |
+| PDF, CSV, sauvegarde | Exports locaux selon disponibilité des résultats et droits sur les ressources ; .zscore.enc facultatif. DHIS2/SNIS : export préparatoire, pas d'intégration institutionnelle revendiquée. |
+| Collaboration | Espace optionnel authentifié ; dépendances distantes, rôles et flux distincts. |
+
+La visionneuse n'effectue aucun appel API : consultation en mémoire, ajustement à 100 %, zoom jusqu'à 500 %, déplacement borné, aperçu modal. La courbe originale disponible reste la source d'export. Les résultats antérieurs ne sont pas recalculés par ce changement.
+
+La preuve des 29 253 comparaisons et des campagnes antérieures concerne les versions et moteurs qualifiés à leurs commits respectifs ; elle ne vaut pas certification clinique. Contrôler les nouveaux changements avec tests publics, vérification numérique, contrôle des droits, build manifeste reproductible et essai navigateur synthétique. Ne pas consommer de quota Fenton pour le zoom ou les tests d'interaction. Les sources sont sous GPLv3 dans leur périmètre ; les droits des tiers restent distincts. Voir [NOTICE](../../NOTICE.md), [confidentialité et conduite](../guides/CONFIDENTIALITE_ET_PREJUDICES.md) et [méthode](../references/METHODE.md).

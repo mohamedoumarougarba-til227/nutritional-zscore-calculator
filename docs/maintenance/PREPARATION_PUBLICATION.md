@@ -119,3 +119,6 @@ Les informations légales, de confidentialité, de stockage local, les condition
 ## Liaison Git établie — 21 octobre 2026
 
 Le choix GPL et les sources correspondantes sont mis en œuvre en 4.1.0. Le projet Vercel `zscore-niger` est créé, avec un premier paquet préconstruit vérifié ; le titulaire a ensuite autorisé l’accès au dépôt privé dans l’application GitHub Vercel. La liaison est maintenant établie sur `main`. La construction Git doit être contrôlée par son SHA, son état et les octets servis ; voir [Synchronisation Git](SYNCHRONISATION_GIT.md). La production est accessible sans connexion ; seules les préversions restent protégées par authentification Vercel. Les constats précédents d’absence de projet et de liaison sont historiques.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

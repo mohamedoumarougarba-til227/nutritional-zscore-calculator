@@ -293,3 +293,6 @@ Import CSV jusqu’à 50 000 fiches/50 Mio, association des colonnes, unités et
 - Socle public synthétique de 16 tests, runner refusant zéro test, suite privée séparée et 962 cas complémentaires Decimal.
 - CI sans déploiement, contribution, sécurité, templates et documentation actuelle ; la présence du workflow ne prouve pas encore une exécution GitHub.
 - Format unique .zscore et protection .zscore.enc conservés ; aucun résultat historique recalculé et aucun backend patient ajouté.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

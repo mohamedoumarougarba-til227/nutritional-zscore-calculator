@@ -1,6 +1,6 @@
 # Référence CDC — profil américain explicite
 
-**CURRENT — sources 5.9.1, moteur combiné 4.5.0, service CDC 1.0.0.** Le choix est explicite dans Réglages et dans chaque formulaire. Il est conservé par visite : changer la préférence ne transforme ni ne recalcule les dossiers existants. Les nouvelles visites d’un dossier conservent son profil ; un professionnel peut le changer explicitement. La version hébergée se vérifie dans son pied de page ; une branche de développement peut différer de la dernière release publiée. Les tests automatisés ci-dessous ne constituent pas des essais navigateur ou une relecture clinique.
+**CURRENT — sources 5.18.1, moteur combiné 4.7.0 ; méthode CDC introduite antérieurement.** Le choix est explicite dans Réglages et dans chaque formulaire. Il est conservé par visite : changer la préférence ne transforme ni ne recalcule les dossiers existants. Les nouvelles visites d’un dossier conservent son profil ; un professionnel peut le changer explicitement. La version hébergée se vérifie dans son pied de page ; une branche de développement peut différer de la dernière release publiée. Les tests automatisés ci-dessous ne constituent pas des essais navigateur ou une relecture clinique.
 
 ## Périmètre et sources
 
@@ -66,3 +66,6 @@ La préférence s’applique aux nouveaux brouillons et aux imports sans colonne
 Le CSV de résultats ajoute les colonnes `growth_profile`, `reported_age_months`, `age_precision`, la méthode et le Z modifié par indicateur, puis les seuils/paramètres de l’IMC. Ce CSV n’est pas une sauvegarde réimportable de l’espace de travail : utiliser `.zscore` ou `.zscore.enc`.
 
 Les courbes physiques CDC emploient l’inverse de la méthode étendue pour l’IMC au-dessus du P95 ; elles ne prolongent pas les LMS d’origine dans cette zone. Les points conservent l’âge effectif et la mesure harmonisée enregistrés. Les références OMS/CDC ne sont pas reliées dans une même courbe. Les résumés utilisent les catégories propres à chaque famille et excluent les valeurs suspendues/signalées des dénominateurs. L’export préparatoire DHIS2 compte les lignes et observations de dépistage enregistrées ; il ne convertit pas une catégorie d’IMC CDC en malnutrition aiguë OMS.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

@@ -7,7 +7,7 @@ Réglages propose OMS 2006/2007 ou OMS avant deux ans puis CDC 2000/IMC étendu 
 Contrôles numériques, modèles de sortie et parcours navigateur datés sont distingués dans la [matrice manuelle](../maintenance/VALIDATION_MANUELLE.md). Les observations décrites n'établissent ni validation clinique, ni accessibilité complète ou impression papier. La version publiée est identifiée par son tag, son SHA et son manifeste ; elle peut différer du checkout de travail.
 
 
-CURRENT — sources 5.9.1, moteur combiné 4.5.0. Cette page explique le calcul ; ce n’est pas un protocole de traitement.
+CURRENT — sources 5.18.1, moteur combiné 4.7.0 ; les sections historiques ci-dessous décrivent leur version d’introduction. Cette page explique le calcul ; ce n’est pas un protocole de traitement.
 
 ## Références et domaines
 
@@ -57,3 +57,11 @@ Sans position renseignée, la longueur couchée avant 731 jours et la taille deb
 Des œdèmes inconnus restent inconnus dans le dossier : les scores liés au poids sont calculés avec un avertissement conditionnel, selon la convention numérique du [logiciel OMS anthro](https://github.com/WorldHealthOrganization/anthro/blob/master/man/anthro_zscores.Rd). Leur interprétation nécessite de confirmer l’absence d’œdèmes. Aucune observation négative n’est enregistrée automatiquement ; la synthèse conserve les observations manquantes et ne conclut pas à une absence de critère. Des œdèmes déclarés présents suspendent les scores liés au poids. INTERGROWTH conserve sa règle distincte de suspension si les œdèmes sont inconnus. Les domaines, coefficients LMS, seuils et résultats antérieurs avec observations complètes sont inchangés. Les comparaisons numériques automatisées, les contrôles navigateur et la validation physique/métier sont des preuves distinctes.
 
 Le CSV ajoute en fin de ligne les colonnes warnings, measurement_position_used, measurement_position_assumed et age_estimated. Elles distinguent observation brute, convention utilisée et âge estimé sans modifier l’ordre des colonnes précédentes. Les codes d’avertissement restent techniques ; les messages localisés sont dans l’interface et les PDF. Le format de sauvegarde n’est pas remplacé par ce CSV.
+
+
+**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.
+
+## Profils prématurés - distinction des calculs
+INTERGROWTH-21st postnatal utilise les équations GIGS embarquées, dans le domaine PMA documenté de 27 à 64 semaines, et ne reprend pas les seuils cliniques OMS 6–59 mois. Le PMA peut être fourni directement ou calculé à partir de l'âge postnatal et du terme de naissance. Ne pas confondre terme de naissance et PMA de suivi.
+
+Fenton 2025 est un service officiel optionnel, non un moteur LMS local : Growth (PMA 160–350 jours) et BirthSize (âge gestationnel 160–295 jours). Les domaines peuvent être plus étroits par mesure. Poids, longueur et périmètre crânien sont les résultats pris en charge selon les entrées et le fournisseur ; pas d'IMC, PB, poids/taille ou dépistage PCIMA transposé. Les résultats et versions retournés restent associés à chaque visite. Les ΔZ de suivi se rapportent au terme explicite ou à la première mesure de référence lorsque le terme manque ; aucun calcul hors domaine ou résultat de substitution n'est promis. La courbe officielle retournée peut être indisponible indépendamment des scores.
