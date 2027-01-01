@@ -114,7 +114,24 @@ test('initial data verification considers pinned application CSS and ignores unr
 
 test('legal source access points to the exact GitHub release without a local ZIP download control in FR EN AR',()=>{
     const {legalPages}=require('../scripts/build-legal.cjs'),pages=legalPages(),repo='https://github.com/mohamedoumarougarba-til227/nutritional-zscore-calculator';
-    for(const [file,html]of Object.entries(pages)){assert(html.includes('href="'+repo+'"'));assert(html.includes(repo+'/releases/tag/v'+App.version));assert(!/href="data\/(?:zscore|who-data)-sources\.(?:zip|json)"/.test(html));assert(!html.includes('<details>'));for(const doc of ['PCIMA_NIGER_2023.md','PCIMA_NIGER_2025.md','PCIMA_SOURCES.json'])assert(html.includes(repo+'/blob/v'+App.version+'/docs/references/'+doc));if(file==='legal-ar.html')assert(html.includes('dir="rtl"'));}
+    const expectedSections=['legal','privacy','rights','children','providers','conduct','cookies','terms','sources'];
+    for(const [file,html]of Object.entries(pages)){
+        assert(html.includes('href="'+repo+'"'));
+        assert(html.includes(repo+'/releases/tag/v'+App.version));
+        assert(!/href="data\/(?:zscore|who-data)-sources\.(?:zip|json)"/.test(html));
+        assert(!html.includes('<details>'));
+        for(const doc of ['PCIMA_NIGER_2023.md','PCIMA_NIGER_2025.md','PCIMA_SOURCES.json'])assert(html.includes(repo+'/blob/v'+App.version+'/docs/references/'+doc));
+        for(const guide of ['CONFIDENTIALITE_ET_PREJUDICES.md','PRESTATAIRES_ET_CONSERVATION.md'])assert(html.includes(repo+'/blob/v'+App.version+'/docs/guides/'+guide),file+' missing '+guide);
+        const ids=[...html.matchAll(/<section id="([a-z0-9-]+)" class="card">/g)].map(m=>m[1]);
+        assert.deepEqual(ids,expectedSections,file+' section IDs mismatch');
+        const tocAnchors=[...html.matchAll(/<nav class="legal-toc"[^>]*>([\s\S]*?)<\/nav>/g)][0]?.[1];
+        assert(tocAnchors,file+' missing legal-toc');
+        const hrefs=[...tocAnchors.matchAll(/href="#([a-z0-9-]+)"/g)].map(m=>m[1]);
+        assert.deepEqual(hrefs,expectedSections,file+' TOC anchors mismatch');
+        assert(html.includes('id="content"')&&html.includes('href="#content"'),file+' skip link target');
+        if(file==='legal-ar.html')assert(html.includes('dir="rtl"'));
+        else assert(html.includes('dir="ltr"'));
+    }
 });
 
 test('PCIMA privacy/attribution is explicit in every language and GPL corresponding sources remain distributable offline',()=>{
