@@ -741,7 +741,7 @@ test('invitation results are transient and service ellipsis opens the metadata e
 
 
 test('recent invitation history validates chronology across pages and rejects duplicates or pending rows',()=>{const {safeRecentInvitationHistory:read}=require('../../src/js/components/collaboration-account.js');const a={id:'81000000-0000-4000-8000-000000000001',recipient:'a@example.invalid',service_id:null,org_role:'member',service_role:null,status:'revoked',created_at:'2026-12-09T18:00:00Z',expires_at:'2026-12-11T18:00:00Z'},b={...a,id:'81000000-0000-4000-8000-000000000002',created_at:'2026-12-09T17:00:00Z'};assert.deepEqual(read([a,b],'owner').map(x=>x.id),[a.id,b.id]);assert.throws(()=>read([b,a],'owner'),{code:'invalid_response'});assert.throws(()=>read([a,a],'owner'),{code:'invalid_response'});assert.throws(()=>read([{...a,status:'pending'}],'owner'),{code:'invalid_response'});assert.deepEqual(read([{...b,created_at:a.created_at},a],'owner').map(x=>x.id),[b.id,a.id]);});
-test('invitation creation and copy display stacked transient notices without occupying row space',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("this.#notifyInvitation('inviteEmailShare',false,18000)"));assert.ok(s.includes("this.#notifyInvitation(ok?'secretCopied':'secretCopyFailed',!ok)"));assert.ok(!s.includes('collab-secret-copy-status'));assert.ok(s.includes("this.#button(deliveryHead,'inviteEmailSend'"));assert.ok(!s.includes("this.#p(area,this.#t('inviteEmailShare')"));assert.ok(require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/workspace-bootstrap.js'),'utf8').includes('this.items=this.items.slice(-3)'));});
+test('invitation creation and copy display stacked transient notices without occupying row space',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');assert.ok(s.includes("this.#notifyInvitation('inviteEmailShare',false,18000)"));assert.ok(s.includes("this.#notifyInvitation(ok?'secretCopied':'secretCopyFailed',!ok)"));assert.ok(!s.includes('collab-secret-copy-status'));assert.ok(s.includes("this.#button(deliveryHead,'inviteEmailSend'"));assert.ok(!s.includes("this.#p(area,this.#t('inviteEmailShare')"));const {NoticeQueue}=require('../../src/js/workspace-bootstrap.js');const q=new NoticeQueue();for(let i=0;i<5;i++)q.push('notice '+i);assert.equal(q.live().length,3);});
 
 
 test('active authenticator management only exposes verified removal and cancel, with optional enrollment kept in the account menu',()=>{const s=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../src/js/components/collaboration-account.js'),'utf8');const manage=s.slice(s.indexOf('    #manageMfa(body){'),s.indexOf('    #mfa(body,state){'));assert.ok(manage.includes("this.#heading(body,'manageMfa');"));assert.ok(!manage.includes('mfaManageHelp'));assert.ok(!manage.includes('mfaAddFactor'));assert.ok(!manage.includes('enrollTotp'));assert.ok(manage.includes("this.#button(row,'mfaRemoveFactor'"));assert.ok(manage.includes('this.#client.removeVerifiedTotp(target,d.mfaProofFactor,d.totp)'));assert.ok(manage.includes("await this.#confirm('mfaRemoveConfirm')"));assert.ok(manage.includes("this.#button(body,'cancel'"));assert.ok(s.includes("else this.#button(security,'activateMfa'"));assert.ok(s.includes("this.#run(()=>this.#startOptionalMfa()"));});
@@ -1409,4 +1409,26 @@ test('R0.178 receipt presentation groups only ordinary reads after recovery chec
  assert.ok(receipts.includes("['collab_service_workspace_context',base],['collab_service_restore_receipts',params]"));assert.ok(receipts.indexOf('ctx=await this.#freshContext(context)')<receipts.indexOf('safeRestoreReceiptRows(raw'));
  assert.ok(refresh.indexOf('this.#lotRefreshPending=true')<refresh.indexOf("this.#notify(success,'success')"));assert.ok(refresh.indexOf("this.#notify(success,'success')")<refresh.indexOf('confirmedWriteRefresh('));
  assert.ok(s.includes("this.#t(this.#busy?'writeRefreshing':'writeRefresh')"));
+});
+
+test('Fenton progress retains its cancel action through transient notices, and scope cleanup removes it',()=>{
+    const {NoticeQueue}=require('../../src/js/workspace-bootstrap.js');
+    let now=1000,cancelled=0;const q=new NoticeQueue(()=>now);
+    const id=q.push('Calcul en cours',{scope:'fenton-progress',actionLabel:'Annuler',onAction:()=>cancelled++});
+    for(let i=0;i<5;i++)q.push('Info '+i);
+    assert.equal(q.live().length,3);assert.ok(q.live().some(n=>n.id===id));
+    now+=60000;assert.equal(q.live().length,1);assert.equal(q.live()[0].actionLabel,'Annuler');
+    q.live()[0].onAction();assert.equal(cancelled,1);q.clear('fenton-progress');assert.equal(q.live().length,0);
+});
+test('Fenton cancellation aborts the current controller only and clears progress',()=>{
+    const {WorkspaceApp}=require('../../src/js/workspace-app.js');
+    const saved=globalThis.ZScoreNotices,events=[];
+    try{
+        globalThis.ZScoreNotices={push:(m,o)=>events.push(o),clear:s=>events.push(s)};
+        const app=Object.create(WorkspaceApp.prototype);app.t=k=>k;app.toast=k=>events.push(k);
+        const first=new AbortController();app.fentonAbortController=first;app.setFentonBusy('single',true,first);
+        const old=events.at(-1);const second=new AbortController();app.fentonAbortController=second;app.setFentonBusy('batch',true,second);
+        old.onAction();assert.equal(second.signal.aborted,false);assert.equal(first.signal.aborted,false);
+        events.at(-1).onAction();assert.equal(second.signal.aborted,true);assert.equal(events.at(-1),'fentonCancelledNotice');
+    }finally{if(saved===undefined)delete globalThis.ZScoreNotices;else globalThis.ZScoreNotices=saved;}
 });

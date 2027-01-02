@@ -87,14 +87,16 @@ class ReleaseGuard {
 class NoticeQueue {
     constructor(clock=Date.now){this.clock=clock;this.items=[];this.sequence=0;}
     live(){const now=this.clock();this.items=this.items.filter(n=>n.until>now);return this.items.slice();}
-    push(message,{kind='info',duration,scope='app'}={}){
+    push(message,{kind='info',duration,scope='app',actionLabel,onAction}={}){
         if(typeof message!=='string'||!message.trim())return;
         if(!['success','info','warning','error'].includes(kind))kind='info';
         const ttl=Number.isFinite(duration)?Math.max(1500,Math.min(20000,duration)):({success:5000,info:6500,warning:8000,error:9000})[kind];
         this.live();
         this.items=this.items.filter(n=>!(n.message===message&&n.scope===scope));
-        const item={id:++this.sequence,message,kind,scope,until:this.clock()+ttl};
-        this.items.push(item);this.items=this.items.slice(-3);return item.id;
+        const action=typeof onAction==='function'&&typeof actionLabel==='string'&&actionLabel.trim();
+        const item={id:++this.sequence,message,kind,scope,until:action?Infinity:this.clock()+ttl,...(action?{actionLabel,onAction}:{})};
+        this.items.push(item);
+        while(this.items.length>3){const index=this.items.findIndex(n=>!n.onAction);this.items.splice(index<0?0:index,1);}return item.id;
     }
     dismiss(id){this.items=this.items.filter(n=>n.id!==id);}
     clear(scope){this.items=scope?this.items.filter(n=>n.scope!==scope):[];}
@@ -132,13 +134,21 @@ class NoticeCenter {
                 const card=this.doc.createElement('div');card.className='zscore-notice zscore-notice-'+item.kind;
                 const icon=this.doc.createElement('span');icon.className='zscore-notice-icon';icon.setAttribute('aria-hidden','true');icon.textContent=({success:'✓',info:'i',warning:'!',error:'!'})[item.kind];
                 const message=this.doc.createElement('span');message.className='zscore-notice-text';message.textContent=item.message;message.setAttribute('role',item.kind==='error'?'alert':'status');message.setAttribute('aria-atomic','true');
-                card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label',item.message+' — '+closeLabel);
-                card.addEventListener('click',()=>this.dismiss(item.id));
-                card.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();this.dismiss(item.id);}});
-                card.append(icon,message);this.host.append(card);
+                card.append(icon,message);
+                if(item.onAction){
+                    const action=this.doc.createElement('button');action.type='button';action.className='btn zscore-notice-action';action.textContent=item.actionLabel;
+                    action.addEventListener('click',()=>{if(!this.queue.live().some(n=>n.id===item.id))return;this.dismiss(item.id);item.onAction();});
+                    card.append(action);
+                }else{
+                    card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label',item.message+' — '+closeLabel);
+                    card.addEventListener('click',()=>this.dismiss(item.id));
+                    card.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();this.dismiss(item.id);}});
+                }
+                this.host.append(card);
             }
         }
-        this.timer=setTimeout(()=>this.refresh(),Math.max(1,Math.min(...items.map(n=>n.until))-this.queue.clock()));
+        const deadline=Math.min(...items.map(n=>n.until));
+        if(Number.isFinite(deadline))this.timer=setTimeout(()=>this.refresh(),Math.max(1,deadline-this.queue.clock()));
     }
 }
 

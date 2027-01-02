@@ -77,5 +77,10 @@
   "vendor/supabase/supabase-2.120.0.umd.js.LICENSE.txt",
   "vendor/supabase/NOTICE-supabase.txt",
   "vendor/supabase/provenance.json",
-  "js/components/collaboration-account.js"
+  "js/components/collaboration-account.js",
+  "favicon.ico",
+  "assets/icons/icon-32.png",
+  "assets/icons/icon-maskable-512.png",
+  "assets/icons/social-preview.png",
+  "assets/icons/email-logo-v1.png"
 ]

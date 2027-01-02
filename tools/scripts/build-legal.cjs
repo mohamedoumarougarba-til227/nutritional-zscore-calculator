@@ -20,9 +20,9 @@ function legalPages(){
         const html=`<!doctype html>
 <html lang="${lang}" dir="${lang==='ar'?'rtl':'ltr'}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<title>${escape(c.title)} · Z-score Niger</title><meta name="description" content="${escape(seoDescriptions[lang])}"><link rel="canonical" href="https://zscore.tilniger.com/${pages[lang]}"><link rel="icon" type="image/png" href="assets/icons/icon-192.png"><link rel="stylesheet" href="css/workspace.css"><link rel="stylesheet" href="css/legal.css"></head>
+<title>${escape(c.title)} · Z-score Niger</title><meta name="description" content="${escape(seoDescriptions[lang])}"><link rel="canonical" href="https://zscore.tilniger.com/${pages[lang]}"><link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png"><link rel="icon" type="image/x-icon" href="favicon.ico"><link rel="stylesheet" href="css/workspace.css"><link rel="stylesheet" href="css/legal.css"></head>
 <body class="legal-page"><a class="skip" href="#content">${escape(c.title)}</a>
-<header class="legal-header"><a class="brand" href="./"><span class="brand-mark">Z</span><span>Z-score Niger</span></a>
+<header class="legal-header"><a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span><span>Z-score Niger</span></a>
 <nav aria-label="Language">${Object.entries(pages).map(([code,file])=>`<a href="${file}" lang="${code}" hreflang="${code}"${code===lang?' aria-current="page"':''}>${{fr:'Français',en:'English',ar:'العربية'}[code]}</a>`).join('')}</nav></header>
 <main id="content"><a href="./">${escape(c.back)}</a><h1>${escape(c.title)}</h1><p class="muted">${escape(c.updated)}</p><p>${escape(c.intro)}</p>
 <nav class="legal-toc" aria-label="${escape(c.title)}">${c.sections.map(([id,title])=>`<a href="#${id}">${escape(title)}</a>`).join('')}</nav>

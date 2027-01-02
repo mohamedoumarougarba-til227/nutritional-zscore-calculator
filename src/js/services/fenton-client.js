@@ -300,7 +300,7 @@
         };
     }
 
-    function buildResultRecord(visit, parsedRow, { mode, appVersion = '5.18.3', apiVersion = '2.1.3.0', language = 'fr', series = null }) {
+    function buildResultRecord(visit, parsedRow, { mode, appVersion = '5.18.4', apiVersion = '2.1.3.0', language = 'fr', series = null }) {
         const status = parsedRow.gaOutOfRange ? 'out_of_range' : 'complete';
         return Object.freeze({
             referenceFamily: 'FENTON2025',
@@ -673,7 +673,7 @@
             enabledOverride,
             previewToken,
             signal,
-            appVersion = '5.18.3'
+            appVersion = '5.18.4'
         } = {}) {
             if (!this.isEnabled({ enabledOverride })) fail('fentonDisabled');
             if (explicit !== true) fail('fentonExplicitConfirmationRequired');
@@ -748,7 +748,7 @@
             enabledOverride,
             previewToken,
             signal,
-            appVersion = '5.18.3'
+            appVersion = '5.18.4'
         } = {}) {
             if (!this.isEnabled({ enabledOverride })) fail('fentonDisabled');
             if (explicit !== true) fail('fentonExplicitConfirmationRequired');
@@ -871,7 +871,7 @@
             enabledOverride,
             previewToken,
             signal,
-            appVersion = '5.18.3'
+            appVersion = '5.18.4'
         } = {}) {
             if (typeof localCalculator !== 'function') fail('localCalculatorRequired');
             const { local, fentonGrowth, fentonBirthsize } = this.partitionBatch(items);

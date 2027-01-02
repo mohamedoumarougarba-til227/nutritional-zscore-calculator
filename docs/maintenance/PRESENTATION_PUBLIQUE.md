@@ -25,13 +25,11 @@ Les JPEG sont des captures brutes de l’application locale dans le navigateur i
 
 Les résultats arrondis ci-dessus permettent de reproduire les captures ; la classification éventuelle utilise les valeurs non arrondies. La date et l’heure de calcul visibles décrivent seulement cet essai. Les saisies et calculs ne changent pas lorsqu’on passe de FR à EN ou AR ; l’interprétation clinique reste distincte de cette démonstration.
 
-## Social preview
+## Identité et aperçu de partage
 
-[PNG 1280 × 640](../assets/social-preview.png) et [source SVG éditable](../assets/social-preview.svg), création originale du projet sous GPL-3.0. Aucun logo OMS, photographie de patient ou label d’approbation. Les polices Amiri utilisées pour le rendu sont déjà embarquées, sous OFL avec leurs notices conservées.
+L'icône officielle fournie par TIL est conservée en [SVG éditable](../assets/icon-master.svg) et [PNG maître](../assets/icon-master.png). Les déclinaisons Web/PWA sont générées localement par `tools/scripts/generate-icons.py` (Pillow). Le masque Android dispose d'une variante dédiée. Le favicon, les boutons de menu et le démarrage utilisent cette identité.
 
-Le générateur optionnel `tools/scripts/build-social-preview.py` utilise Python et Pillow déjà disponibles dans l’environnement choisi. Il ne télécharge aucune ressource. Sa réexécution n’est nécessaire ni pour lancer l’application, ni pour les tests publics, ni pour corriger la documentation. Ne pas installer une dépendance uniquement pour une faute dans le README. SVG et PNG sont des ressources documentaires ; ils ne sont pas ajoutés au cache de l’application.
-
-GitHub accepte une image de moins de 1 Mo et recommande 1280 × 640 : [documentation officielle](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/customizing-your-repositorys-social-media-preview). Le PNG préparé respecte ces dimensions. L’envoi de la preview reste une opération externe distincte, non réalisée par sa présence dans les sources. Description/topics ont été appliqués dans le lot autorisé du 4 novembre. Aucune sollicitation ou publication sociale automatique n’est prévue.
+La [carte de partage 1200 × 630](../assets/social-preview.png) et sa [source SVG](../assets/social-preview.svg) sont les ressources originales fournies par TIL. Le script `tools/scripts/build-social-preview.py` copie le PNG vers la ressource Open Graph publique. Les caches de navigateurs ou de services d'aperçu peuvent différer dans le temps. Le remplacement effectif de la carte sociale du dépôt GitHub est une opération distincte dans ses paramètres.
 
 ## Support et portée
 

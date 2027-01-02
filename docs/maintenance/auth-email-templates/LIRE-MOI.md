@@ -1,6 +1,6 @@
 # Z-Score Niger — modèles d’e-mails Auth
 
-13 modèles natifs Supabase, FR/EN/AR selon `Data.language` (anglais par défaut si absent/inconnu). Pas de code dans le sujet, pas de lien de confirmation consommable automatiquement, pas de pixel ni d'image externe. Le Z correspond au monogramme CSS de l'app : 44 px, rayon 12, fond #12523b, texte blanc 25 px gras 800, contour #798b7f. Les clients e-mail peuvent rendre les coins différemment. Les aperçus utilisent uniquement des données fictives.
+13 modèles natifs Supabase, FR/EN/AR selon `Data.language` (anglais par défaut si absent/inconnu). Pas de code dans le sujet, pas de lien de confirmation consommable automatiquement, pas de pixel de suivi. Le logo officiel est un PNG public fixe (44 px affichés, 128 px de source) servi par zscore.tilniger.com. Le chargement de l'image peut être bloqué par le client e-mail ou donner lieu à une requête technique vers le site; aucun identifiant, code ou paramètre de suivi n'est associé à l'image. Le nom reste lisible sans image. Vérifier que le PNG public est disponible avant d'appliquer les templates. Les aperçus utilisent uniquement des données fictives.
 
 1. Ouvrir Authentication > Emails : https://supabase.com/dashboard/project/gvzblriartwetmjbrmid/auth/templates
 2. Copier le sujet de SUJETS.txt et le contenu intégral du fichier HTML dans Source, puis Save changes. Vérifier Preview et la réception réelle. Les expressions Go doivent rester littérales.
