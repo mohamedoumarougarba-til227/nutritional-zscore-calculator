@@ -56,7 +56,7 @@ Le forfait Vercel Hobby est réservé aux usages personnels non commerciaux. Une
 - Licences exactes et commits figés dans `tools/reference/who`, `tools/reference/who2007` et `tools/reference/pdf-report/sources.json`.
 - [Conditions Vercel](https://vercel.com/legal/terms), version consultée du 19 octobre 2026, et [Fair Use Guidelines](https://vercel.com/docs/limits/fair-use-guidelines).
 
-Contact public : contact@tilniger.com.
+Contact public Z-score : zscore@tilniger.com.
 
 
-**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.
+**Actualisation 5.18.3 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.

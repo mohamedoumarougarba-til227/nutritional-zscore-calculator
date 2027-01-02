@@ -385,4 +385,6 @@
 
 !/docs/guides/CONFIDENTIALITE_ET_PREJUDICES.md
 !/docs/guides/PRESTATAIRES_ET_CONSERVATION.md
+!/docs/guides/OVERVIEW_EN.md
 !/docs/maintenance/ETAT_VERSION_5_18_1.md
+!/tools/public-tests/contact-email-consistency.test.cjs

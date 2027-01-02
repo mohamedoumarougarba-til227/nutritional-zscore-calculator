@@ -91,7 +91,7 @@ function defineFentonImageViewer(){
 }
 
 class WorkspaceApp {
-    static version = '5.18.2';
+    static version = '5.18.3';
     static resultIndicators(result) { return result?.applicableIndicators||ClinicalEngine.indicators; }
     static profileLabelKey(profile) {
         if(profile==='fenton-growth')return 'profileFentonGrowth';

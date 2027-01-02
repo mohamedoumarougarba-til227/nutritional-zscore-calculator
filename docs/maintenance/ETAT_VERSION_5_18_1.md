@@ -1,4 +1,6 @@
-# État des sources 5.18.1 / actualisation 5.18.2 — 1er janvier 2027
+# État des sources 5.18.1 / actualisations 5.18.2 et 5.18.3 — 2 janvier 2027
+
+**Actualisation 5.18.3 (2 janvier 2027) :** migration complète et vérifiée du contact public Z-score vers `zscore@tilniger.com` (avec test public automatisé permanent), nettoyage éditorial des notes internes dans les pages légales FR/EN/AR et références PCIMA 2025, ajout de la vue d'ensemble en anglais ([OVERVIEW_EN.md](../guides/OVERVIEW_EN.md)), consolidation des preuves prestataires et gouvernance TIL ; aucun changement des moteurs scientifiques (`4.7.0` / `4.2.0`), des tables de référence ni de la visionneuse Fenton.
 
 **Actualisation 5.18.2 (1er janvier 2027) :** enrichissement des pages légales FR/EN/AR (9 sections stables avec sommaire accessible : droits, mineurs, prestataires et conservation, conduite/signalements), ajout du guide [prestataires et conservation](../guides/PRESTATAIRES_ET_CONSERVATION.md) et mise à jour des confirmations en lecture seule ; aucun changement des moteurs scientifiques (`4.7.0` / `4.2.0`), des tables de référence ni de la visionneuse Fenton qualifiée en `5.18.1`.
 

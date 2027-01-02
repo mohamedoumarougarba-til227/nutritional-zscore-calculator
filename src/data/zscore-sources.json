@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "version": "5.18.2",
+  "version": "5.18.3",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14447543,
-  "sha256": "57047de66c4d4e04d8570646c4030cb53d525660ebb46c367f2f805c3ebe6059",
+  "bytes": 14463826,
+  "sha256": "f6ce6ec78b9661a7e7fed504e55d3deb2f99f099385d111f50b01bb724dbf9e2",
   "files": [
     {
       "file": ".gitattributes",
@@ -48,13 +48,13 @@
     },
     {
       "file": ".gitignore",
-      "bytes": 14910,
-      "sha256": "4fc41f5affdf0344fcdf7874431b128d95219cc298573a1e82cb821ecfafe401"
+      "bytes": 14995,
+      "sha256": "f92e154b8ea60b2cd204cbc701ff2a7e93621d5722ffbd7575d23ea5a226fd36"
     },
     {
       "file": "CONTRIBUTING.md",
-      "bytes": 6113,
-      "sha256": "a7b404b74ca4e9eda2bf698bd92fd4d67d17f4e85418d42fb5a1eb8a65f133ff"
+      "bytes": 6150,
+      "sha256": "6c92d44ffa784789b52c14b318ba3a390e89e74efd3b6d4d02f21891aa9a3ecd"
     },
     {
       "file": "COPYING",
@@ -63,23 +63,23 @@
     },
     {
       "file": "NOTICE.md",
-      "bytes": 7473,
-      "sha256": "911ee77bb1c140e321a4d699e380720f94bb33e064bdba1215c22d7172bcc95d"
+      "bytes": 7480,
+      "sha256": "1edcdf641e753d59a4777ef28a2761f9a268cdfc73d460d408130aedc54f947f"
     },
     {
       "file": "README.md",
-      "bytes": 13277,
-      "sha256": "07145fa2d3e85976673e8481c2ea51a1fe32a7196e5b8f3dca3a57e058a04c7b"
+      "bytes": 13529,
+      "sha256": "2abd24e15ffc19ffdec2f332742e1da52d485912384c2a11ee461d06896ff480"
     },
     {
       "file": "SECURITY.md",
-      "bytes": 3303,
-      "sha256": "520be5b58d76b00ff4f3b246c347f07dabde0bd06498053a011a883b1818a90e"
+      "bytes": 3325,
+      "sha256": "9068d5437d1ac9968fbb5553709fae99bebe158bed3f83204662bf9c18e2da64"
     },
     {
       "file": "SOURCE-README.txt",
-      "bytes": 2618,
-      "sha256": "f009a0ebe6a27c4386c0ee09c13baf88216e0a04a85414fb6a196197077a6564"
+      "bytes": 2617,
+      "sha256": "6d7c4adb396ec1d250cf7bc1bfc4ca2e1e6204174d4bb5b3490006c0c3cfd805"
     },
     {
       "file": "api/fenton-gateway.js",
@@ -88,8 +88,8 @@
     },
     {
       "file": "docs/README.md",
-      "bytes": 4257,
-      "sha256": "4380c504dfa6a93ea2e0caceba3eb7db92b49a43bffa4fc377d70b98045835da"
+      "bytes": 4360,
+      "sha256": "227c08fb7d4c669f5962c1903444e943bc64a7412be6ca73ac718d85fa6631bc"
     },
     {
       "file": "docs/assets/individual-fr.jpg",
@@ -113,18 +113,23 @@
     },
     {
       "file": "docs/guides/CONFIDENTIALITE_ET_PREJUDICES.md",
-      "bytes": 9242,
-      "sha256": "c18be29067bf278daa5d8bc016bdd406e473034266329e535c77621b4a87d5c6"
+      "bytes": 9517,
+      "sha256": "67f9730e2f06b77f011dd767fc4ca6e74df71343df0757ecf681ef21003b208b"
     },
     {
       "file": "docs/guides/GUIDE_ADMINISTRATEUR.md",
       "bytes": 14117,
-      "sha256": "8c23552d2e1131728ac1ce7b6e0edaa00f9eb47e50f8ee8031e46cd498e780f0"
+      "sha256": "0571c9d20a017bff73340ba1fbd84a9108e1e3015da21fffcc0d97e75096bc7b"
     },
     {
       "file": "docs/guides/GUIDE_UTILISATEUR.md",
       "bytes": 24030,
-      "sha256": "25324dd05f76911c0eccecb4447127464794dfbcda29dae3cf57cc16a87ee191"
+      "sha256": "69181892825165aec60b497ed21591b3278755aa07e117a6f4cf53d7f878d5c7"
+    },
+    {
+      "file": "docs/guides/OVERVIEW_EN.md",
+      "bytes": 8577,
+      "sha256": "c4581aa4788082ad41a3d2c9c80382d4fea2c22fab341d820ed0897d91e4c55a"
     },
     {
       "file": "docs/guides/PERIMETRE_ET_VERIFICATION.md",
@@ -133,8 +138,8 @@
     },
     {
       "file": "docs/guides/PRESTATAIRES_ET_CONSERVATION.md",
-      "bytes": 8053,
-      "sha256": "3035beec426818bf149396373fd8f140e8e6c86f94fad41983d2d4ed70de2956"
+      "bytes": 8874,
+      "sha256": "de74123609e142d03d3e7691fa67ce9dd9cf7f63661266594bf723f0815189c2"
     },
     {
       "file": "docs/maintenance/COLLABORATION_AUTH_EMAILS.md",
@@ -158,8 +163,8 @@
     },
     {
       "file": "docs/maintenance/ETAT_VERSION_5_18_1.md",
-      "bytes": 2684,
-      "sha256": "2a0c15f9d063dfb46ecad4d42848981f7c08fdd605aef912fb681e3f5b19eca8"
+      "bytes": 3231,
+      "sha256": "bac79d3ff6a5facc3238a34da89d23dde42dc07c667ffc7b34e0365245885748"
     },
     {
       "file": "docs/maintenance/MISES_A_JOUR.md",
@@ -188,68 +193,68 @@
     },
     {
       "file": "docs/maintenance/auth-email-templates/01-confirm-signup.html",
-      "bytes": 10211,
-      "sha256": "caad8aa0f0ba2edf3acc99fd98d0ab6a1a06f832efec6ec776cb56aa111c7bab"
+      "bytes": 10205,
+      "sha256": "6df3d6f0ca3795ef87a1faed9425ced323dce709cab535cb56d6a1fb13e4a3ac"
     },
     {
       "file": "docs/maintenance/auth-email-templates/02-reset-password.html",
-      "bytes": 10159,
-      "sha256": "45dcb3f32c22d80c21c64134862e6d89ff44f4a64221b11548c6cf7278285b41"
+      "bytes": 10153,
+      "sha256": "fd14d1c0c42f0e462a8fb522748332bbc623cb98614cc9570816a34c0fc55dd9"
     },
     {
       "file": "docs/maintenance/auth-email-templates/03-reauthentication.html",
-      "bytes": 10195,
-      "sha256": "ba8fccd8e88033bb65b1418ffaf461abb014b69afa84d5ce8445eed4e21abcb2"
+      "bytes": 10189,
+      "sha256": "0b18c96d443e224bbd497e23dba16a5f16fa2fabb209402630672a24239bda4c"
     },
     {
       "file": "docs/maintenance/auth-email-templates/04-invite-user.html",
-      "bytes": 10407,
-      "sha256": "43ce9e2642642f8d937cb3ca1f7964ead66a21d3309e0af7b718b9dcadc97f3d"
+      "bytes": 10401,
+      "sha256": "e92d06db745c1fa25464e2632f11ef9d9f5ab992a403d3b9b9645299515390d5"
     },
     {
       "file": "docs/maintenance/auth-email-templates/05-change-email.html",
-      "bytes": 10480,
-      "sha256": "49e3f95a2c3c0efb5c6486ec99b8df25092d847397a3e7710e8d9b9db9873a82"
+      "bytes": 10474,
+      "sha256": "5ae1b5e9d1f2c06f8106c9ae63596d48dda0be4f1733deff59daa312c710666e"
     },
     {
       "file": "docs/maintenance/auth-email-templates/06-magic-link.html",
-      "bytes": 10180,
-      "sha256": "a11f30317665b03d4194e96213799febb4adfc4c36625828d2f8541f289f4d49"
+      "bytes": 10174,
+      "sha256": "418a326ae87cf160ebe1751cd542cdec6c73ca3a98af9a1b93f9f9a539a4468a"
     },
     {
       "file": "docs/maintenance/auth-email-templates/07-password-changed.html",
-      "bytes": 8489,
-      "sha256": "335cff895dba599aa8a92f9049b5a818698e2bb13955fc9615f645e7694b69c0"
+      "bytes": 8483,
+      "sha256": "3614b9b0dea7ac5a5e43f80b3ef306c00ba7dcc6b86f6d4b7653fe010e790e89"
     },
     {
       "file": "docs/maintenance/auth-email-templates/08-email-changed.html",
-      "bytes": 8524,
-      "sha256": "efbc0c9a53267d47d9a461d930d405c42a1cd97b0551dc445d62145de0538164"
+      "bytes": 8518,
+      "sha256": "0e7be54e457fd1add61138d2b257743b5612299696de658fdd795e84008fb50e"
     },
     {
       "file": "docs/maintenance/auth-email-templates/09-mfa-added.html",
-      "bytes": 8587,
-      "sha256": "c49000a6ad8635ea2a669b70daa83c594a79da5e01c2b4c393e4c1c8ee0e9811"
+      "bytes": 8581,
+      "sha256": "4f2c1e1245fc1dce4732341858450d9e7010173e57aa56680ce4d62ab1c60beb"
     },
     {
       "file": "docs/maintenance/auth-email-templates/10-mfa-removed.html",
-      "bytes": 8550,
-      "sha256": "97355022c7151535745d740cf6a7a163e32180b8f12e3d840be4b5c5d493914a"
+      "bytes": 8544,
+      "sha256": "f4a74d9d8ad2a09632339646f79bc26e6f68217d4477b2dc7dc8bf221db72be3"
     },
     {
       "file": "docs/maintenance/auth-email-templates/11-phone-changed.html",
-      "bytes": 8667,
-      "sha256": "f4a868f1294ef4ab9d8caf8297ca5eaa99c55c6ebff2c33fcadbffb987b04a9d"
+      "bytes": 8661,
+      "sha256": "aa61cbb455afec9de42dba0b68980a64a36d0179dc72c5326032b2ad2ae4d99a"
     },
     {
       "file": "docs/maintenance/auth-email-templates/12-identity-linked.html",
-      "bytes": 8523,
-      "sha256": "89e1ccf0294bce220ae4a099a89c6c978b55d57df2f3011c80649ac43ef5f7bc"
+      "bytes": 8517,
+      "sha256": "c97a8ab0bf5205cebe7c5e036ca035159b54843f3b0305b868f5612fbf83d82d"
     },
     {
       "file": "docs/maintenance/auth-email-templates/13-identity-unlinked.html",
-      "bytes": 8548,
-      "sha256": "fc94de7122456c25c8d6c31ba38e1dfd2751756646e36ab6d5e27cb815bc0751"
+      "bytes": 8542,
+      "sha256": "d7071f59762736d8d19b79b9c67704b637670dbf1d0572322b05fb91b37ad784"
     },
     {
       "file": "docs/maintenance/auth-email-templates/LIRE-MOI.md",
@@ -273,8 +278,8 @@
     },
     {
       "file": "docs/references/DISTRIBUTION_GPL.md",
-      "bytes": 7081,
-      "sha256": "bf423d27d9dd217022fda29d885e902a99f702c022dc8e745fea50d7f6753156"
+      "bytes": 7088,
+      "sha256": "6b69215725abb10c30a4798dc4d880597b65b68186f5cfac4fe7d3897ac3e15a"
     },
     {
       "file": "docs/references/DROITS_ET_LICENCES.md",
@@ -313,13 +318,13 @@
     },
     {
       "file": "docs/references/PCIMA_NIGER_2025.md",
-      "bytes": 17125,
-      "sha256": "1104d0b788f50f0c310a0c8dc907c9c02fbb6da6a330e8c6cad9e600e2a77d91"
+      "bytes": 16808,
+      "sha256": "6e72ed0b1ea4bb8ece8c34094c358fd0b8b2b2d250c00a31181e823bd72a7873"
     },
     {
       "file": "docs/references/PCIMA_SOURCES.json",
-      "bytes": 1484,
-      "sha256": "7cebc66edad196b9bc464ace5108eb21c3c6fedf96d21e7d2a0ce6345a415102"
+      "bytes": 1622,
+      "sha256": "894745501b41c02b6d95d6db093be0560932c6a81309a75af7c81181e3f6d731"
     },
     {
       "file": "docs/references/REFERENCES_NATIONALES.md",
@@ -334,12 +339,12 @@
     {
       "file": "package-lock.json",
       "bytes": 722,
-      "sha256": "5c72944c34b51ce291ba4823c7f3a69a15e9e7b2f106948d1dcafc1df5c3fe12"
+      "sha256": "953f78ddeddddd6e124f944ab42cafd8ab8985f3f63b5b38630359f670d3ae83"
     },
     {
       "file": "package.json",
       "bytes": 984,
-      "sha256": "589a22100602d6a5502dce988807f8722b22e9bc31029470bd9b2a167998bdab"
+      "sha256": "a0e04a65102606f963eed2e68592d056a98180577eb7997d8d784b0cb5b93b78"
     },
     {
       "file": "src/assets/icons/icon-128.png",
@@ -499,7 +504,7 @@
     {
       "file": "src/js/services/fenton-client.js",
       "bytes": 70062,
-      "sha256": "f6e94b48d8282b52be05f6aace72750faf7caacc665f6b8d29964f200a9a5be3"
+      "sha256": "3341940f7e0a949bab69d41e5fda287090a3b1d97c42a78e9a25cd19b9c3de70"
     },
     {
       "file": "src/js/services/fenton-wire.js",
@@ -599,7 +604,7 @@
     {
       "file": "src/js/workspace-app.js",
       "bytes": 386704,
-      "sha256": "51d157f3f58913f443a8df05698f050432d873f96a6467bc45ccccbada5e9556"
+      "sha256": "be4dd38183275f8074dddf5932e4fc1a38ccf523599ced450420541a59b7c729"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
@@ -748,8 +753,8 @@
     },
     {
       "file": "supabase/functions/collaboration-invitation-email/message.mjs",
-      "bytes": 7339,
-      "sha256": "b4257afc4c74cf09752bbd4c390a190f73487179598f07337bf48796b996a145"
+      "bytes": 7336,
+      "sha256": "9433df35b013029e3e0d25e28eca9de9661456c064a48ce63bac544a470ff7d8"
     },
     {
       "file": "supabase/functions/collaboration-ownership-email/index.ts",
@@ -758,8 +763,8 @@
     },
     {
       "file": "supabase/functions/collaboration-ownership-email/message.mjs",
-      "bytes": 7190,
-      "sha256": "d63a1c4fc2a4c8522889e2407c3c56b0a969f3c1379d8f5d050878d390cf115b"
+      "bytes": 7187,
+      "sha256": "2c83c6f659d8af4ca20945a7ee7ec2bcb2731468bb403c86c25ff990f29b90d2"
     },
     {
       "file": "supabase/migrations/20261130023150_collaboration_identity_boundary.sql",
@@ -1173,8 +1178,8 @@
     },
     {
       "file": "tools/git-sync-allowlist.json",
-      "bytes": 19765,
-      "sha256": "ed4bdcf1150fcd61d95dac52995980cae1fe6a005a478a9338fff3eea8950e96"
+      "bytes": 19860,
+      "sha256": "8e9ab23ee6c377d4804ac7df9c0561ba337b3684197680fb755508397afd6371"
     },
     {
       "file": "tools/public-tests/batch-correction.test.cjs",
@@ -1200,6 +1205,11 @@
       "file": "tools/public-tests/collaboration-invitation-email.test.cjs",
       "bytes": 6106,
       "sha256": "e99df8b8384e88499b907dfb6900456403fb3759a08c2451144294acf26aeb2e"
+    },
+    {
+      "file": "tools/public-tests/contact-email-consistency.test.cjs",
+      "bytes": 6211,
+      "sha256": "fd65ce7a54d999c91f0f071a2281ff8d162ee59f9af4b16290b7aac10a89e2d5"
     },
     {
       "file": "tools/public-tests/fenton-integration.test.cjs",
@@ -1683,8 +1693,8 @@
     },
     {
       "file": "tools/scripts/build-legal.cjs",
-      "bytes": 6392,
-      "sha256": "ac79c4db556baf49bc5c65c83e60a63e0880d1e7d6c0a1401c5579603b2c88ae"
+      "bytes": 6589,
+      "sha256": "0b138d00d18b8248fea0d299de388dd3638c74b2b39f91d311ebca3fab4f5f11"
     },
     {
       "file": "tools/scripts/build-pdf-report.cjs",
@@ -1703,8 +1713,8 @@
     },
     {
       "file": "tools/scripts/build-source-archive.cjs",
-      "bytes": 6721,
-      "sha256": "dd98f9f88b6b394de1cec86e0c6808804caf31658c56b3ffc14dafed9bced25c"
+      "bytes": 6720,
+      "sha256": "93f1b8567824dc9b35a11a638d576ac235aca33d52bcea15411b728dc67c02e5"
     },
     {
       "file": "tools/scripts/build-who-additional.py",
@@ -1743,8 +1753,8 @@
     },
     {
       "file": "tools/scripts/legal-content.cjs",
-      "bytes": 66935,
-      "sha256": "aa5cbd5868365881018ebf6e3a071b6fd3db551ab574d5c91750befd3e5de780"
+      "bytes": 65937,
+      "sha256": "2373c635026215d28678c4dd78408226fb0c090a3d31387d6e2cd9a42fab163c"
     },
     {
       "file": "tools/scripts/offline-assets.json",
