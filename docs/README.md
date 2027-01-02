@@ -1,6 +1,6 @@
 # Documentation
 
-**Liens officiels (novembre 2026) :** [application Z-score Niger](https://zscore.tilniger.com/) · [Tout Informatique Lazaret](https://tilniger.com/) · [contact@tilniger.com](mailto:contact@tilniger.com). Les anciennes URL d'hébergement et adresses de Badge Access ne sont plus les contacts de Z-score.
+**Liens officiels (janvier 2027) :** [application Z-score Niger](https://zscore.tilniger.com/) · [Tout Informatique Lazaret](https://tilniger.com/) · [zscore@tilniger.com](mailto:zscore@tilniger.com) · [English Overview](guides/OVERVIEW_EN.md). Les anciennes URL d'hébergement et adresses de Badge Access ne sont plus les contacts de Z-score.
 
 Les statuts ci-dessous distinguent l’état actuel des études et résultats datés. Un ancien nombre de tests ne prouve pas une réexécution sur le checkout courant.
 
@@ -43,6 +43,4 @@ Cadres nationaux : [PCIMA Niger 2025](references/PCIMA_NIGER_2025.md), [2023 con
 Les guides utilisateur et administrateur décrivent le fonctionnement courant des sources. Les journaux, audits datés et captures gardent leur contexte historique. Pour les droits actuels consulter [NOTICE](../NOTICE.md), pour les limites du partage le [guide administrateur](guides/GUIDE_ADMINISTRATEUR.md).
 
 
-**Actualisation 5.18.1 :** voir [état des sources et limites](maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.
-
-- [Prestataires, flux et conservation](guides/PRESTATAIRES_ET_CONSERVATION.md)
+**Actualisation 5.18.3 (2 janvier 2027) :** voir [état des sources et limites](maintenance/ETAT_VERSION_5_18_1.md), [vue d'ensemble en anglais](guides/OVERVIEW_EN.md), [confidentialité et préjudices](guides/CONFIDENTIALITE_ET_PREJUDICES.md) et [prestataires et conservation](guides/PRESTATAIRES_ET_CONSERVATION.md). Les sections datées et preuves historiques conservent leur version et leur portée.

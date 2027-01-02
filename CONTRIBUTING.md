@@ -1,6 +1,6 @@
 # Contribuer
 
-Z-score Niger ([site officiel](https://zscore.tilniger.com/), [éditeur TIL](https://tilniger.com/), contact [contact@tilniger.com](mailto:contact@tilniger.com)) est une application statique, local-first, avec un mode local sans compte et des fonctions distantes facultatives. Les contributions doivent préserver cette architecture et la GPLv3. La maintenance se fait selon les disponibilités ; aucune réponse immédiate n’est garantie.
+Z-score Niger ([site officiel](https://zscore.tilniger.com/), [éditeur TIL](https://tilniger.com/), contact Z-score [zscore@tilniger.com](mailto:zscore@tilniger.com)) est une application statique, local-first, avec un mode local sans compte et des fonctions distantes facultatives. Les contributions doivent préserver cette architecture et la GPLv3. La maintenance se fait selon les disponibilités ; aucune réponse immédiate n’est garantie.
 
 ## Lancer et vérifier
 
@@ -56,6 +56,6 @@ Les liens Markdown locaux doivent viser des fichiers de la sélection publique. 
 
 Respecter les personnes dans les contributions et les espaces partagés ; les désaccords techniques se discutent sur les faits. Sont interdits : harcèlement, intimidation, discrimination, menaces, usurpation, contenu illicite et divulgation sans droit de dossiers ou de données personnelles. Ne jamais joindre de données de santé ni de secrets aux tickets.
 
-Signaler en privé au responsable du service ou à [contact@tilniger.com](mailto:contact@tilniger.com) avec date, contexte et référence minimale. Si le responsable est en cause, utiliser l’autre canal. Sur GitHub, utiliser également les fonctions de blocage et de signalement de la plateforme.
+Signaler en privé au responsable du service ou à [zscore@tilniger.com](mailto:zscore@tilniger.com) avec date, contexte et référence minimale. Si le responsable est en cause, utiliser l’autre canal ou un recours externe compétent. Sur GitHub, utiliser également les fonctions de blocage et de signalement de la plateforme.
 
 Procédure proposée aux responsables (voir [procédure et recours](docs/guides/CONFIDENTIALITE_ET_PREJUDICES.md)) : recueillir uniquement les éléments nécessaires, évaluer le risque, limiter l’accès selon les pouvoirs disponibles, examiner contradictoirement si cela est sûr, masquer ou retirer le contenu lorsque permis, préserver les obligations d’intégrité des dossiers médicaux et documenter la suite. Une correction clinique suit le circuit habilité. Les fonctions collaboratives sont soumises aux mêmes règles, sans modération automatique intégrée. Ne pas annoncer de délai garanti ni d’indépendance de recours non établis. Pour les failles, voir [SECURITY.md](SECURITY.md).

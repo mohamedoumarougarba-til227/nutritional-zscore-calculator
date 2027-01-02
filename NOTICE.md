@@ -21,7 +21,7 @@ Les données saisies, dossiers d’enfants, sauvegardes privées et documents de
 
 **L’utilisation des contenus CDC et des liens correspondants ne constitue aucune approbation du CDC, du HHS ou du gouvernement des États-Unis de cette application, de TIL ou de ses services.** Aucun logo CDC n’est utilisé. Depuis les sources 5.5.0, le projet propose un profil américain explicite, avec références conservées par visite et contrôles numériques distincts de la validation clinique ou physique.
 
-Contact public : contact@tilniger.com. Site officiel de l'éditeur : https://tilniger.com/. Application : https://zscore.tilniger.com/.
+Contact public Z-score : zscore@tilniger.com. Site officiel de l'éditeur : https://tilniger.com/. Application : https://zscore.tilniger.com/.
 
 ## Supabase JS SDK (collaborative foundations)
 
@@ -35,5 +35,5 @@ Le SDK Supabase embarqué conserve ses [notices MIT et 0BSD](src/vendor/supabase
 
 Le client et la passerelle écrits par TIL sont distincts du service [FentonGrowth.ca](https://fentongrowth.ca/) de Dr Tanis R. Fenton et collaborateurs. L’accord décrit pour le service gratuit autorise la conservation, l’affichage, l’impression et l’export des résultats individuels et courbes retournés, sous réserve de confidentialité. Aucune table Fenton n’est incluse. Ne pas distribuer les données sources ni réutiliser les accès de TIL. Tout nouvel exploitant doit obtenir son propre accès et vérifier ses conditions, notamment commerciales. La gratuité actuelle ne garantit pas un accès futur.
 
-## Distribution 5.18.1
+## Distribution 5.18.3
 La GPLv3 du code original n'étend pas ses droits aux services hébergés, aux données des utilisateurs ni aux ressources Fenton retournées. Conserver COPYING, les licences originales (MIT de jsPDF et AutoTable, MIT/0BSD de Supabase, OFL d'Amiri, autres notices tierces dont BSD lorsque applicable) et les attributions du manifeste de distribution. L'outil de visualisation ne modifie pas les images officielles et ne les ajoute pas aux sources publiques. Les attributions des contributeurs restent consultables dans l'historique Git ; aucun titulaire, marque ou autorisation supplémentaire n'est présumé.

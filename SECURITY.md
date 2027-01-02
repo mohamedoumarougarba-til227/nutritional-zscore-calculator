@@ -1,6 +1,6 @@
 # Sécurité et signalement
 
-Pour une vulnérabilité, écrire à **contact@tilniger.com**, objet « Z-score Niger — signalement sécurité ». Fournir une description, la version/SHA, les étapes de reproduction et un exemple entièrement fictif. Ne pas transmettre une sauvegarde réelle pour démontrer le problème.
+Pour une vulnérabilité, écrire à **zscore@tilniger.com**, objet « Z-score Niger — signalement sécurité ». Fournir une description, la version/SHA, les étapes de reproduction et un exemple entièrement fictif. Ne pas transmettre une sauvegarde réelle pour démontrer le problème.
 
 Le [signalement privé GitHub](https://github.com/mohamedoumarougarba-til227/nutritional-zscore-calculator/security/advisories/new) est également disponible (activation vérifiée le 5 novembre 2026). Utiliser ce canal ou l’adresse ci-dessus pour un problème sensible, plutôt qu’une issue publique. Aucun rapport ne doit contenir de dossier patient réel ou de secret.
 
@@ -19,4 +19,4 @@ La sauvegarde `.zscore.enc` protège le fichier exporté, pas la session ouverte
 Une suite de tests verte ne constitue pas une garantie de sécurité, une certification WCAG ou une validation clinique.
 
 ## Autres préjudices et droits relatifs aux données
-Les signalements d’abus, de harcèlement, de divulgation ou de contenu illicite et les demandes de rectification, export ou suppression suivent le [guide confidentialité et préjudices](docs/guides/CONFIDENTIALITE_ET_PREJUDICES.md). Ne pas les publier dans une issue. Le canal de contact est disponible ; le circuit de traitement est documenté ; les délais légaux, la suppléance et les procédures institutionnelles restent à confirmer. Les notifications techniques ne sont pas un service d’urgence.
+Les signalements d’abus, de harcèlement, de divulgation ou de contenu illicite et les demandes de rectification, export ou suppression suivent le [guide confidentialité et préjudices](docs/guides/CONFIDENTIALITE_ET_PREJUDICES.md) via **zscore@tilniger.com**. Ne pas les publier dans une issue publique. Le canal dédié, les cibles internes TIL et les voies de réexamen sont documentés dans ce guide ; les délais légaux applicables priment toujours et les notifications techniques ne constituent pas un service d’urgence.

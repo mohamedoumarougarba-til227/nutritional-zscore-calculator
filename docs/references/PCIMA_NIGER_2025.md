@@ -1,14 +1,14 @@
 # PCIMA Niger — document de mars 2025
 
-CURRENT — sources 5.18.1, moteur combiné 4.7.0, moteur clinique 4.2.0 ; règles introduites dans les versions antérieures. Cadre explicite `niger2025`, aide `Niger-PCIMA-2025-screening-v1`. Lecture et préparation du 23 novembre 2026, documentation de publication complétée le 24 novembre. La version effectivement servie se vérifie dans le pied de page et le manifeste ; ce document ne revendique pas une validation clinique.
+CURRENT — sources 5.18.3, moteur combiné 4.7.0, moteur clinique 4.2.0 ; règles introduites dans les versions antérieures. Cadre explicite `niger2025`, aide `Niger-PCIMA-2025-screening-v1`. La version effectivement servie se vérifie dans le pied de page et le manifeste ; ce document ne revendique pas une validation clinique.
 
 ## Source, rangement et portée
 
 Le document reçu compte **274 pages PDF** et porte la mention « Version validée en MARS 2025 », avec un préambule signé reproduit. Empreinte SHA-256 : `e407dbe2b6b1cba3dde3108f367eb66ea4e5d529ecc9015a1c0ae85147e66d98` ; 5 667 851 octets. Ces éléments identifient la copie examinée ; ils ne constituent pas une authentification indépendante de sa diffusion ou de sa mise en vigueur nationale.
 
-Les pages ci-dessous sont les **pages PDF, couverture comprise** : la page imprimée est généralement inférieure d’une unité. Lecture séquentielle de tout le texte, complétée par les images des pages sans texte utile et des figures/tableaux déterminants. La page 2 est blanche ; les deux dernières présentent des photographies puis la quatrième de couverture. La lecture des 28 annexes ne signifie pas que leurs actes cliniques sont exécutés par le logiciel.
+Les renvois ci-dessous correspondent à la pagination du PDF, couverture comprise (la page imprimée est généralement inférieure d’une unité). Le logiciel met en œuvre uniquement les règles de dépistage bornées documentées ci-dessous ; il n’exécute pas les autres actes cliniques du protocole ni les procédures des 28 annexes.
 
-Les copies originales et preuves sont conservées. Rangement local du mainteneur : `.local/references/pcima/niger/2025-03/PCIMA-Niger-2025-03.pdf` et, séparément, `.local/references/pcima/niger/2023-01/PCIMA-Niger-2023-01.pdf`. L’[inventaire de provenance](PCIMA_SOURCES.json), cette analyse et le code original sont publics. Le PDF reçu reste privé : aucune licence de redistribution intégrale établie, illustrations tierces et coordonnées personnelles dans l’annexe des participants. La GPL du logiciel ne transforme pas ce livre en œuvre sous GPL. Aucun PDF privé n’est nécessaire pour exécuter les tests synthétiques publics.
+Les copies originales et preuves de provenance sont conservées séparément par le mainteneur et ne sont pas distribuées dans le dépôt public. L’[inventaire de provenance](PCIMA_SOURCES.json), cette analyse et le code original sont publics. Le PDF reçu reste privé : aucune licence de redistribution intégrale établie, illustrations tierces et coordonnées personnelles dans l’annexe des participants. La GPL du logiciel ne transforme pas ce livre en œuvre sous GPL. Aucun PDF privé n’est nécessaire pour exécuter les tests synthétiques publics.
 
 Le [cadre janvier 2023](PCIMA_NIGER_2023.md) est conservé avec son identifiant. Une visite 2023 n’est ni renommée ni recalculée en 2025. Les tables et méthodes LMS OMS 2006/2007 restent inchangées. La prise en charge nationale n’est pas une nouvelle table de Z-scores. Le cadre général OMS reste le choix initial ; les cadres Niger sont sélectionnés explicitement avec le profil de croissance OMS.
 
@@ -112,4 +112,4 @@ Pour le contexte global, voir les [recommandations OMS 2023](https://www.who.int
 Revue métier encore utile : confirmation de l’édition appliquée dans le service, lecture des messages, résolution autorisée des ambiguïtés de source et essais sur situations fictives complètes. La lecture intégrale et des tests logiciels réussis **ne sont ni une validation clinique, ni un essai physique sur téléphone, ni une homologation**. L’indisponibilité du relecteur n’est pas masquée ; les branches ambiguës restent bornées plutôt que présentées comme décidées.
 
 
-**Actualisation 5.18.1 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.
+**Actualisation 5.18.3 :** voir [état des sources et limites](../maintenance/ETAT_VERSION_5_18_1.md) et [confidentialité et préjudices](../guides/CONFIDENTIALITE_ET_PREJUDICES.md). Les sections datées et preuves historiques conservent leur version et leur portée.
