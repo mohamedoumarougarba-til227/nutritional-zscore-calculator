@@ -388,3 +388,12 @@
 !/docs/guides/OVERVIEW_EN.md
 !/docs/maintenance/ETAT_VERSION_5_18_1.md
 !/tools/public-tests/contact-email-consistency.test.cjs
+
+!/src/favicon.ico
+!/src/assets/icons/icon-32.png
+!/src/assets/icons/icon-maskable-512.png
+!/src/assets/icons/social-preview.png
+!/docs/assets/icon-master.svg
+!/docs/assets/icon-master.png
+!/tools/public-tests/fenton-viewer-layout.test.cjs
+!/src/assets/icons/email-logo-v1.png

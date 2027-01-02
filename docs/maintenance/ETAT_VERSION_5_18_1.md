@@ -1,4 +1,6 @@
-# État des sources 5.18.1 / actualisations 5.18.2 et 5.18.3 — 2 janvier 2027
+# État des sources 5.18.1 / actualisations 5.18.2, 5.18.3 et 5.18.4 — 2 janvier 2027
+
+**Actualisation 5.18.4 (2 janvier 2027) :** intégration complète de l'identité visuelle officielle TIL (logo maître SVG/PNG, icônes Web/PWA 32–512 px, variante maskable Android, `favicon.ico` multi-tailles, carte Open Graph/Twitter `1200×630`, ressource publique fixe `email-logo-v1.png` et mise à jour des 13 modèles e-mail Auth FR/EN/AR et des deux fonctions de notification métier), amélioration de la visionneuse Fenton (élargissement dynamique du cadre avec le zoom sans débordement horizontal, rotation `90°` conservée en modale, impression/PDF sur la courbe originale non pivotée) et notification de progression Fenton annulable avec `AbortController` sans bloc interne de formulaire ; aucun changement des moteurs scientifiques (`4.7.0` / `4.2.0`) ni des tables de référence.
 
 **Actualisation 5.18.3 (2 janvier 2027) :** migration complète et vérifiée du contact public Z-score vers `zscore@tilniger.com` (avec test public automatisé permanent), nettoyage éditorial des notes internes dans les pages légales FR/EN/AR et références PCIMA 2025, ajout de la vue d'ensemble en anglais ([OVERVIEW_EN.md](../guides/OVERVIEW_EN.md)), consolidation des preuves prestataires et gouvernance TIL ; aucun changement des moteurs scientifiques (`4.7.0` / `4.2.0`), des tables de référence ni de la visionneuse Fenton.
 

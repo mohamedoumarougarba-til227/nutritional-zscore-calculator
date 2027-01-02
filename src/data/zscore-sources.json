@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "version": "5.18.3",
+  "version": "5.18.4",
   "license": "GPL-3.0-only (original application code); upstream component licences retained",
   "file": "zscore-sources.zip",
-  "bytes": 14463826,
-  "sha256": "f6ce6ec78b9661a7e7fed504e55d3deb2f99f099385d111f50b01bb724dbf9e2",
+  "bytes": 14798978,
+  "sha256": "1ffb099bd4b6fdccb5b43ff6940897daeafe636af106317e5de54de4e5adce8f",
   "files": [
     {
       "file": ".gitattributes",
@@ -48,8 +48,8 @@
     },
     {
       "file": ".gitignore",
-      "bytes": 14995,
-      "sha256": "f92e154b8ea60b2cd204cbc701ff2a7e93621d5722ffbd7575d23ea5a226fd36"
+      "bytes": 15272,
+      "sha256": "1d27b85cbed8ead6d71841ca13dfee8fa3025a64cd4079afb926c88ef17e5aa9"
     },
     {
       "file": "CONTRIBUTING.md",
@@ -69,7 +69,7 @@
     {
       "file": "README.md",
       "bytes": 13529,
-      "sha256": "2abd24e15ffc19ffdec2f332742e1da52d485912384c2a11ee461d06896ff480"
+      "sha256": "f0e8f75cb64325ce67df226daafe79acb1d219e68f2155278b815bd5c88a89ce"
     },
     {
       "file": "SECURITY.md",
@@ -92,6 +92,16 @@
       "sha256": "227c08fb7d4c669f5962c1903444e943bc64a7412be6ca73ac718d85fa6631bc"
     },
     {
+      "file": "docs/assets/icon-master.png",
+      "bytes": 52646,
+      "sha256": "f0c3ef14adb202d7c62ee97f64a444d8c5cecec7242fcc0f479176bbbded50af"
+    },
+    {
+      "file": "docs/assets/icon-master.svg",
+      "bytes": 3593,
+      "sha256": "dfa2d81a7fa0f6318a788dff921818a06bfb0e953f2f112731f60f470d05b9ed"
+    },
+    {
       "file": "docs/assets/individual-fr.jpg",
       "bytes": 106706,
       "sha256": "aaf166952bfad7d5870cec5c5dcd9c23388259f226be10345d330bde592c3b33"
@@ -103,13 +113,13 @@
     },
     {
       "file": "docs/assets/social-preview.png",
-      "bytes": 53645,
-      "sha256": "d1f3d6693e3cc02a8b76583153c2e95c0c7fea36125a4b886b4a2dd2a62e6ebe"
+      "bytes": 62288,
+      "sha256": "32b6c150b4311e4c86b8f68c2aca4f760367ef89d3cee5c3d6eac1b5fadf9ebe"
     },
     {
       "file": "docs/assets/social-preview.svg",
-      "bytes": 2758,
-      "sha256": "1592cee9c2d8f7a03fa21bd2aeb7483dbb71941333fe1cd4716ac00a45a55266"
+      "bytes": 11050,
+      "sha256": "7a252655c55003a990a3e9852d4c14b57dbcdce1a9253835c59d416cc6aea88c"
     },
     {
       "file": "docs/guides/CONFIDENTIALITE_ET_PREJUDICES.md",
@@ -143,8 +153,8 @@
     },
     {
       "file": "docs/maintenance/COLLABORATION_AUTH_EMAILS.md",
-      "bytes": 14293,
-      "sha256": "b351d5dd52cfad7e0c01e5c1ded1126c8cd82002fca9f0d52a813ebda5d157b3"
+      "bytes": 14468,
+      "sha256": "1767d63886e07001554212024cd4055baf3c4749df07b9794e83445615cb5849"
     },
     {
       "file": "docs/maintenance/COLLABORATION_AUTH_INTEGRATION.md",
@@ -163,8 +173,8 @@
     },
     {
       "file": "docs/maintenance/ETAT_VERSION_5_18_1.md",
-      "bytes": 3231,
-      "sha256": "bac79d3ff6a5facc3238a34da89d23dde42dc07c667ffc7b34e0365245885748"
+      "bytes": 4043,
+      "sha256": "1744087f775f992b0fa40cdd809c13e12a8d36e270ba4e1333b7976a409bb475"
     },
     {
       "file": "docs/maintenance/MISES_A_JOUR.md",
@@ -178,8 +188,8 @@
     },
     {
       "file": "docs/maintenance/PRESENTATION_PUBLIQUE.md",
-      "bytes": 6379,
-      "sha256": "ef818862ef970fb1e70fc74ce0639093e0dfa0b7c24ac86129e5286525cbc9b3"
+      "bytes": 5848,
+      "sha256": "d08e228fbac2b7bb477651d9219f860262ac601956fb7e8baebac6cbe86ac7ff"
     },
     {
       "file": "docs/maintenance/SYNCHRONISATION_GIT.md",
@@ -193,73 +203,73 @@
     },
     {
       "file": "docs/maintenance/auth-email-templates/01-confirm-signup.html",
-      "bytes": 10205,
-      "sha256": "6df3d6f0ca3795ef87a1faed9425ced323dce709cab535cb56d6a1fb13e4a3ac"
+      "bytes": 9803,
+      "sha256": "90879f4b458b2622c6b52bdb8e8b5a5246bf2234865c1e5028a993cbe05bdfb4"
     },
     {
       "file": "docs/maintenance/auth-email-templates/02-reset-password.html",
-      "bytes": 10153,
-      "sha256": "fd14d1c0c42f0e462a8fb522748332bbc623cb98614cc9570816a34c0fc55dd9"
+      "bytes": 9751,
+      "sha256": "e36dbd5620221557b99323f14f85f2373ea7f98c5bef278707697477bb4d2b81"
     },
     {
       "file": "docs/maintenance/auth-email-templates/03-reauthentication.html",
-      "bytes": 10189,
-      "sha256": "0b18c96d443e224bbd497e23dba16a5f16fa2fabb209402630672a24239bda4c"
+      "bytes": 9787,
+      "sha256": "e1062447bab51447762c84098ff7d004c4ee4de86cdd8809cc7f9e2957f34b34"
     },
     {
       "file": "docs/maintenance/auth-email-templates/04-invite-user.html",
-      "bytes": 10401,
-      "sha256": "e92d06db745c1fa25464e2632f11ef9d9f5ab992a403d3b9b9645299515390d5"
+      "bytes": 9999,
+      "sha256": "28b5a805302cab042a4e1353e52cbc8cabc95e56de107badf91979e1b8a8b462"
     },
     {
       "file": "docs/maintenance/auth-email-templates/05-change-email.html",
-      "bytes": 10474,
-      "sha256": "5ae1b5e9d1f2c06f8106c9ae63596d48dda0be4f1733deff59daa312c710666e"
+      "bytes": 10072,
+      "sha256": "ed7026e0407bad4479e4f9986f64c7b521dec7ddab031db8d8e144243859956b"
     },
     {
       "file": "docs/maintenance/auth-email-templates/06-magic-link.html",
-      "bytes": 10174,
-      "sha256": "418a326ae87cf160ebe1751cd542cdec6c73ca3a98af9a1b93f9f9a539a4468a"
+      "bytes": 9772,
+      "sha256": "de3673080a48c06f1bb69225b1073c3cc97e2d01f8f5f3c8fa833cd22330ed29"
     },
     {
       "file": "docs/maintenance/auth-email-templates/07-password-changed.html",
-      "bytes": 8483,
-      "sha256": "3614b9b0dea7ac5a5e43f80b3ef306c00ba7dcc6b86f6d4b7653fe010e790e89"
+      "bytes": 8081,
+      "sha256": "dadbc6eb3959775b4174e1e9503d0ed3940bc9e11d4f072570af7a69b96410d9"
     },
     {
       "file": "docs/maintenance/auth-email-templates/08-email-changed.html",
-      "bytes": 8518,
-      "sha256": "0e7be54e457fd1add61138d2b257743b5612299696de658fdd795e84008fb50e"
+      "bytes": 8116,
+      "sha256": "4abc42b7556c3401466304d7a620190eb9a8bd60a9396db02355ce8215e2e9e0"
     },
     {
       "file": "docs/maintenance/auth-email-templates/09-mfa-added.html",
-      "bytes": 8581,
-      "sha256": "4f2c1e1245fc1dce4732341858450d9e7010173e57aa56680ce4d62ab1c60beb"
+      "bytes": 8179,
+      "sha256": "9c22415767f9fe6e25fbf6953141a36de29ae2581a8fcb8105ab366950959a6d"
     },
     {
       "file": "docs/maintenance/auth-email-templates/10-mfa-removed.html",
-      "bytes": 8544,
-      "sha256": "f4a74d9d8ad2a09632339646f79bc26e6f68217d4477b2dc7dc8bf221db72be3"
+      "bytes": 8142,
+      "sha256": "226a1a7667dc73ec9d34f4ef0887c9ab29552e94f859ec41c56e184eba36bfa3"
     },
     {
       "file": "docs/maintenance/auth-email-templates/11-phone-changed.html",
-      "bytes": 8661,
-      "sha256": "aa61cbb455afec9de42dba0b68980a64a36d0179dc72c5326032b2ad2ae4d99a"
+      "bytes": 8259,
+      "sha256": "631bacab4faaf6302b1f1310f1a00ac4c504dedd9f59270fc5db87e894bfeaf5"
     },
     {
       "file": "docs/maintenance/auth-email-templates/12-identity-linked.html",
-      "bytes": 8517,
-      "sha256": "c97a8ab0bf5205cebe7c5e036ca035159b54843f3b0305b868f5612fbf83d82d"
+      "bytes": 8115,
+      "sha256": "f0b5b4bc74826a0489013739cdaea88ae834ee3cfab451e54b69f34e3a9afeb4"
     },
     {
       "file": "docs/maintenance/auth-email-templates/13-identity-unlinked.html",
-      "bytes": 8542,
-      "sha256": "d7071f59762736d8d19b79b9c67704b637670dbf1d0572322b05fb91b37ad784"
+      "bytes": 8140,
+      "sha256": "5e5b0825417c2119dde7bb3e8f76143d4f12b38283c8ced9e02a9aa70868dc31"
     },
     {
       "file": "docs/maintenance/auth-email-templates/LIRE-MOI.md",
-      "bytes": 2053,
-      "sha256": "a0e71458d4f644130cee37249e997dc820da20008492963b5b60472253198084"
+      "bytes": 2273,
+      "sha256": "c56d445cf9891288ae9fa473ac7b5e69804b74969b88241cb7fd202b5b2c0910"
     },
     {
       "file": "docs/maintenance/auth-email-templates/SUJETS.txt",
@@ -339,52 +349,72 @@
     {
       "file": "package-lock.json",
       "bytes": 722,
-      "sha256": "953f78ddeddddd6e124f944ab42cafd8ab8985f3f63b5b38630359f670d3ae83"
+      "sha256": "c1e34b730d15215a30b63410a40cfe7e79068d81c75301f4d50fb30c0c6b854f"
     },
     {
       "file": "package.json",
       "bytes": 984,
-      "sha256": "a0e04a65102606f963eed2e68592d056a98180577eb7997d8d784b0cb5b93b78"
+      "sha256": "b34a41c0b745f518006326ece205f037678de7c9b9c4c5c25177097473eddea7"
+    },
+    {
+      "file": "src/assets/icons/email-logo-v1.png",
+      "bytes": 9380,
+      "sha256": "fb2444193ac0128110b0594c3f73225a363652c556539e0a9d3010c5eba8f861"
     },
     {
       "file": "src/assets/icons/icon-128.png",
-      "bytes": 447,
-      "sha256": "8d4e1f07a5d4f6d481d0c8e04e52c53d6b53a195028e7748bfe3096bed0b5ccf"
+      "bytes": 9380,
+      "sha256": "fb2444193ac0128110b0594c3f73225a363652c556539e0a9d3010c5eba8f861"
     },
     {
       "file": "src/assets/icons/icon-144.png",
-      "bytes": 490,
-      "sha256": "424de15afe25fe0a5c7a06d4df90493bba151b772a2271f576cd6e62628ee0cd"
+      "bytes": 10807,
+      "sha256": "ef488a7055be78fbef169ba5fc77bde65ace4dfe6e78c6149606f60de4e584b2"
     },
     {
       "file": "src/assets/icons/icon-152.png",
-      "bytes": 515,
-      "sha256": "fbb43ab84d8d045dce2aae5a0905eb07404fa656ea2072444493b64dc48b5cad"
+      "bytes": 11444,
+      "sha256": "c9e4f6708279f6fc6b35811f46326d33094e8714246f1ee5e0886ed0fdc0a6f4"
     },
     {
       "file": "src/assets/icons/icon-192.png",
-      "bytes": 836,
-      "sha256": "6d4f52557f5d40e4c28434a83708413105fb9577b784a8c531855ece8e247ac3"
+      "bytes": 14575,
+      "sha256": "c5055785fb8acf5c7fc62b79002475562ba9041a97add1ed40b2aaca1b2d6e2c"
+    },
+    {
+      "file": "src/assets/icons/icon-32.png",
+      "bytes": 1859,
+      "sha256": "52d2a4a6ca15831998a5e69479d71906d65d8314fb9ab191190338e4c5a12875"
     },
     {
       "file": "src/assets/icons/icon-384.png",
-      "bytes": 2427,
-      "sha256": "c1ac6a1310110bc7f06018d03dac0e195a65dace76e6fe5bd741ef9cfe262941"
+      "bytes": 30624,
+      "sha256": "301b329c6b577845b5c9841e5fed62575422690866180ce713a8ee9477f0a58b"
     },
     {
       "file": "src/assets/icons/icon-512.png",
-      "bytes": 3465,
-      "sha256": "29ffc7fa1f1cd314004433c327a7c849bcaf33c21a922bf52a06dfcdc0417acc"
+      "bytes": 42077,
+      "sha256": "498f5f7df3893e5c821c55404011b622efae88e51d7679d0762206c6069f6650"
     },
     {
       "file": "src/assets/icons/icon-72.png",
-      "bytes": 235,
-      "sha256": "05415be98a795437e17dc628ae581f70ed9a047fd8a90284b1e55a2a0c81a864"
+      "bytes": 4988,
+      "sha256": "59b873fafc5fdd7d481ac4976971d8290935d059e2a1bb5e54f5688763693454"
     },
     {
       "file": "src/assets/icons/icon-96.png",
-      "bytes": 327,
-      "sha256": "a5867c3fa3f5b4c1a0134a9d8bfb588df90970d0835023611d2e1a4c47fe25cd"
+      "bytes": 6935,
+      "sha256": "292f301ee41c4bfc986058892094864afa8379f07f65912ffd7828c6de0c14c4"
+    },
+    {
+      "file": "src/assets/icons/icon-maskable-512.png",
+      "bytes": 19950,
+      "sha256": "4e6f8b84e9499440b45c7909591e756c6120ff58e5b5a507d4486d784f154de3"
+    },
+    {
+      "file": "src/assets/icons/social-preview.png",
+      "bytes": 62288,
+      "sha256": "32b6c150b4311e4c86b8f68c2aca4f760367ef89d3cee5c3d6eac1b5fadf9ebe"
     },
     {
       "file": "src/css/legal.css",
@@ -393,8 +423,8 @@
     },
     {
       "file": "src/css/workspace.css",
-      "bytes": 448219,
-      "sha256": "6b61005969e0a49f251c921b3742739db6dcdf8b925c593844625888beae817e"
+      "bytes": 448912,
+      "sha256": "fb43b38b37da06530e0ca5d08541971f051a294ee39d89d6846fae49649fcdcf"
     },
     {
       "file": "src/data/LICENSE-TIL.txt",
@@ -423,8 +453,8 @@
     },
     {
       "file": "src/data/interface-translations.json",
-      "bytes": 346605,
-      "sha256": "3f26d44fb96dffb19917d938da10eb762773428bd08066a136099ffeea28aad7"
+      "bytes": 346740,
+      "sha256": "907724de990643f51d8a4197d5288e0c197f67e5781a489361466d88fb6560a4"
     },
     {
       "file": "src/data/who-2007-manifest.json",
@@ -457,14 +487,19 @@
       "sha256": "3f563c1dc59b6a5d7f7521f70536b101687af301d391b8181a54440baf008d40"
     },
     {
+      "file": "src/favicon.ico",
+      "bytes": 41193,
+      "sha256": "b3bb134361e1377f68dc8c75040fbc072a956ddb7ecb662e55174710801d9a5b"
+    },
+    {
       "file": "src/index.html",
-      "bytes": 5482,
-      "sha256": "b6452618ed7d400aa02104769b7d4f17e7f35f6b70a25428b4d3ccad93b364f4"
+      "bytes": 5982,
+      "sha256": "1d4aed0a8d6c07f42e4db09fd46736d80b0d71d5304148ce35747747e9425d1d"
     },
     {
       "file": "src/js/components/collaboration-account.js",
-      "bytes": 683145,
-      "sha256": "11c7af1486a179c21245d9af2451008c6d8bf0776e61b5099943262b85588d31"
+      "bytes": 683144,
+      "sha256": "152407dea394c73666b7ffe481670a42fa4f7f9525708d535d2971248d88b2df"
     },
     {
       "file": "src/js/components/growth-chart.js",
@@ -504,7 +539,7 @@
     {
       "file": "src/js/services/fenton-client.js",
       "bytes": 70062,
-      "sha256": "3341940f7e0a949bab69d41e5fda287090a3b1d97c42a78e9a25cd19b9c3de70"
+      "sha256": "d74332e72fe36ddd210a5966dfebc08c95adca32517d9fc2ff3a1b261d4f1671"
     },
     {
       "file": "src/js/services/fenton-wire.js",
@@ -603,18 +638,18 @@
     },
     {
       "file": "src/js/workspace-app.js",
-      "bytes": 386704,
-      "sha256": "be4dd38183275f8074dddf5932e4fc1a38ccf523599ced450420541a59b7c729"
+      "bytes": 388693,
+      "sha256": "461a3de36ec23fa5ab29cf4e1590be5a96f73c464fb054a837f7db2e39c285d9"
     },
     {
       "file": "src/js/workspace-bootstrap.js",
-      "bytes": 19500,
-      "sha256": "d95a2d556050bb2c7f4167cd56cd5157dd2194f27aa79b2eb3b969bd58fa12e8"
+      "bytes": 20296,
+      "sha256": "f1cde370e7047178f32be5aa45447154bed4818ede253f289961734f79b47c10"
     },
     {
       "file": "src/manifest.json",
-      "bytes": 1541,
-      "sha256": "6d6f5493c56069d6d4f94760656330e45b9b86384c031db4114b94b1e463c5e2"
+      "bytes": 1668,
+      "sha256": "65c61f8abd91e60d6a0b09426b452c27f63acfae480add2a36d10f78308fc32e"
     },
     {
       "file": "src/robots.txt",
@@ -753,8 +788,8 @@
     },
     {
       "file": "supabase/functions/collaboration-invitation-email/message.mjs",
-      "bytes": 7336,
-      "sha256": "9433df35b013029e3e0d25e28eca9de9661456c064a48ce63bac544a470ff7d8"
+      "bytes": 7204,
+      "sha256": "28927abadb30dcb0c02ece743a4a49c6ea45cd64553890afadb128a20fb0ec9f"
     },
     {
       "file": "supabase/functions/collaboration-ownership-email/index.ts",
@@ -763,8 +798,8 @@
     },
     {
       "file": "supabase/functions/collaboration-ownership-email/message.mjs",
-      "bytes": 7187,
-      "sha256": "2c83c6f659d8af4ca20945a7ee7ec2bcb2731468bb403c86c25ff990f29b90d2"
+      "bytes": 7293,
+      "sha256": "e3c7a2811e1edb476d804dd1920ada514d87c601f9bdfdc207037a4ca0e23f23"
     },
     {
       "file": "supabase/migrations/20261130023150_collaboration_identity_boundary.sql",
@@ -1178,8 +1213,8 @@
     },
     {
       "file": "tools/git-sync-allowlist.json",
-      "bytes": 19860,
-      "sha256": "8e9ab23ee6c377d4804ac7df9c0561ba337b3684197680fb755508397afd6371"
+      "bytes": 20176,
+      "sha256": "fb26118324807c418007bcb16abdabd3cd23582bf2295bacb0621c976185fb85"
     },
     {
       "file": "tools/public-tests/batch-correction.test.cjs",
@@ -1193,8 +1228,8 @@
     },
     {
       "file": "tools/public-tests/collaboration-account.test.cjs",
-      "bytes": 212731,
-      "sha256": "7bed54c3143ee023e91c5acba82963f320d4df4e1f06ca365ed0e20853da7a4e"
+      "bytes": 214413,
+      "sha256": "b6f980a1b52c58121ed0038982fcbe577f7c49f18ae7e7bac4cb283bffd13a31"
     },
     {
       "file": "tools/public-tests/collaboration-client.test.cjs",
@@ -1203,8 +1238,8 @@
     },
     {
       "file": "tools/public-tests/collaboration-invitation-email.test.cjs",
-      "bytes": 6106,
-      "sha256": "e99df8b8384e88499b907dfb6900456403fb3759a08c2451144294acf26aeb2e"
+      "bytes": 7617,
+      "sha256": "b3165b954093154a0aa0975a8cde07452339f8d2e2832da02fd0a3bd6c220d01"
     },
     {
       "file": "tools/public-tests/contact-email-consistency.test.cjs",
@@ -1215,6 +1250,11 @@
       "file": "tools/public-tests/fenton-integration.test.cjs",
       "bytes": 137735,
       "sha256": "164c2048ced2897f76c753cc62dba5250472f4617dbc27216501d14acce28f81"
+    },
+    {
+      "file": "tools/public-tests/fenton-viewer-layout.test.cjs",
+      "bytes": 3272,
+      "sha256": "96a46d6d3b8c15dc47e2bd97d1693181dbec01652e1346ae222adf054c72cef3"
     },
     {
       "file": "tools/public-tests/individual-report.test.cjs",
@@ -1693,8 +1733,8 @@
     },
     {
       "file": "tools/scripts/build-legal.cjs",
-      "bytes": 6589,
-      "sha256": "0b138d00d18b8248fea0d299de388dd3638c74b2b39f91d311ebca3fab4f5f11"
+      "bytes": 6676,
+      "sha256": "a93b31e31b58c84c5c3d01eed987465a4041b919c592de319f95b4051e117e49"
     },
     {
       "file": "tools/scripts/build-pdf-report.cjs",
@@ -1708,8 +1748,8 @@
     },
     {
       "file": "tools/scripts/build-social-preview.py",
-      "bytes": 2945,
-      "sha256": "52ba5a91d2afff6a4f265838224cdebeebbeb576428748dd483b58b7ca98f84b"
+      "bytes": 271,
+      "sha256": "ae0052b9f3cd3026ec5d814f522c8fb06eb5a5d794e7a37cc8c0f3065e15e581"
     },
     {
       "file": "tools/scripts/build-source-archive.cjs",
@@ -1748,8 +1788,8 @@
     },
     {
       "file": "tools/scripts/generate-icons.py",
-      "bytes": 1167,
-      "sha256": "0b17bf59425642c2e23ab9925dd87ccfaa32573197ca1b2cdb4e1644673ce7b1"
+      "bytes": 912,
+      "sha256": "8791e2dec2e5fce3e39ea73d185114980f6796ac0715bbb26853587d0c3a86a1"
     },
     {
       "file": "tools/scripts/legal-content.cjs",
@@ -1758,13 +1798,13 @@
     },
     {
       "file": "tools/scripts/offline-assets.json",
-      "bytes": 2580,
-      "sha256": "95a3ac3f534f5cf155384cd6c7c14f9277769bdedac219fd02a26f5782103de8"
+      "bytes": 2740,
+      "sha256": "c630f7f05f86ffa3a1620fa033dae53f172f0002853127d3a644f271328d49d2"
     },
     {
       "file": "tools/scripts/prepare-public.cjs",
-      "bytes": 8004,
-      "sha256": "462bdab2dbbce9cc99f06235c8465ecec4974d47386101190db7590c834f25d4"
+      "bytes": 8073,
+      "sha256": "c12942aac614c9182fbd29790992487b1dc8389bcc72feae35e83133752b01b5"
     },
     {
       "file": "tools/scripts/public-headers.txt",
